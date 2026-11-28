@@ -7,6 +7,7 @@
 pub mod math;
 pub mod order;
 pub mod rng;
+pub mod special;
 
 use std::ops::Mul;
 

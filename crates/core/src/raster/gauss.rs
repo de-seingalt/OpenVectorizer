@@ -64,6 +64,12 @@ impl Kernel {
     }
 }
 
+/// Smoothing taps g[0..=r] of the kernel [`Kernel::new`] builds for `sigma`, in double precision
+/// (the synthetic scenes blur with them: a sampled Gaussian has the wrong variance under 0.8).
+pub fn smoothing_taps(sigma: f64) -> Vec<f64> {
+    if sigma >= SAMPLED_MIN_SIGMA { sampled(sigma).0 } else { discrete(sigma).0 }
+}
+
 /// Sampled Gaussian, radius ⌈4σ⌉, renormalised so that Σg = 1 and Σ x·g′(x) = −1.
 fn sampled(sigma: f64) -> (Vec<f64>, Vec<f64>) {
     let r = (4.0 * sigma).ceil() as usize;
@@ -167,44 +173,87 @@ fn set_scaled(out: &mut [f32], a: &[f32], k: f32) {
     }
 }
 
-/// Smoothed value and both derivatives of `src` at scale `kernel`, delivered row by row in
-/// increasing y to `sink(y, smooth, d/dx, d/dy)`.
-pub fn derivatives(src: &Plane<f32>, kernel: &Kernel, mut sink: impl FnMut(u32, &[f32], &[f32], &[f32])) {
-    let (w, h) = (src.width() as usize, src.height());
-    let (g, d) = (&kernel.g, &kernel.d);
-    debug_assert_eq!(g.len(), d.len());
-    let r = g.len() - 1;
-    let n = 2 * r + 1;
-    // Ring of horizontally filtered rows y−r..=y+r (mirrored): smoothed and x-derivative.
-    let mut hs = vec![vec![0.0f32; w]; n];
-    let mut hd = vec![vec![0.0f32; w]; n];
-    let mut padded = Vec::new();
-    let mut fill = |slot: usize, y: i64, hs: &mut [Vec<f32>], hd: &mut [Vec<f32>]| {
-        pad(src.row(mirror(y, h)), r, &mut padded);
-        smooth_row(&padded, g, &mut hs[slot]);
-        derive_row(&padded, d, &mut hd[slot]);
-    };
-    for k in 0..n {
-        fill(k, k as i64 - r as i64, &mut hs, &mut hd);
+/// Row-by-row Gaussian derivatives of one plane: a ring of horizontally filtered rows feeds the
+/// vertical pass. Several streams can advance together, which the colour tensor needs (§5.2).
+#[derive(Debug)]
+pub struct Stream<'a> {
+    src: &'a Plane<f32>,
+    kernel: &'a Kernel,
+    /// Ring of horizontally filtered rows y−r..=y+r (mirrored): smoothed and x-derivative.
+    hs: Vec<Vec<f32>>,
+    hd: Vec<Vec<f32>>,
+    padded: Vec<f32>,
+    y: u32,
+}
+
+impl<'a> Stream<'a> {
+    pub fn new(src: &'a Plane<f32>, kernel: &'a Kernel) -> Self {
+        debug_assert_eq!(kernel.g.len(), kernel.d.len());
+        let (w, r) = (src.width() as usize, kernel.radius());
+        let n = 2 * r + 1;
+        let mut stream = Stream {
+            src,
+            kernel,
+            hs: vec![vec![0.0f32; w]; n],
+            hd: vec![vec![0.0f32; w]; n],
+            padded: Vec::new(),
+            y: 0,
+        };
+        for k in 0..n {
+            stream.fill(k, k as i64 - r as i64);
+        }
+        stream
     }
-    let (mut s, mut dx, mut dy) = (vec![0.0f32; w], vec![0.0f32; w], vec![0.0f32; w]);
-    for y in 0..h {
+
+    fn fill(&mut self, slot: usize, y: i64) {
+        let r = self.kernel.radius();
+        pad(self.src.row(mirror(y, self.src.height())), r, &mut self.padded);
+        smooth_row(&self.padded, &self.kernel.g, &mut self.hs[slot]);
+        derive_row(&self.padded, &self.kernel.d, &mut self.hd[slot]);
+    }
+
+    /// Write the next row (increasing y) of the x- and y-derivatives, and of the smoothed plane
+    /// if `smooth` is given. Returns the row's y, or `None` after the last row.
+    pub fn next_row(&mut self, smooth: Option<&mut [f32]>, dx: &mut [f32], dy: &mut [f32]) -> Option<u32> {
+        let y = self.y;
+        if y >= self.src.height() {
+            return None;
+        }
+        let (g, d) = (&self.kernel.g, &self.kernel.d);
+        let r = g.len() - 1;
+        let n = 2 * r + 1;
         // Ring slot of row y + k (k in −r..=r).
         let slot = |k: i64| (i64::from(y) + k).rem_euclid(n as i64) as usize;
         let c = slot(0);
-        set_scaled(&mut s, &hs[c], g[0]);
-        set_scaled(&mut dx, &hd[c], g[0]);
+        set_scaled(dx, &self.hd[c], g[0]);
         dy.fill(0.0);
         for j in 1..=r {
             let (a, b) = (slot(-(j as i64)), slot(j as i64));
-            add_pair(&mut s, &hs[a], &hs[b], g[j]);
-            add_pair(&mut dx, &hd[a], &hd[b], g[j]);
-            add_diff(&mut dy, &hs[a], &hs[b], d[j]);
+            add_pair(dx, &self.hd[a], &self.hd[b], g[j]);
+            add_diff(dy, &self.hs[a], &self.hs[b], d[j]);
         }
-        sink(y, &s, &dx, &dy);
+        if let Some(s) = smooth {
+            set_scaled(s, &self.hs[c], g[0]);
+            for j in 1..=r {
+                add_pair(s, &self.hs[slot(-(j as i64))], &self.hs[slot(j as i64)], g[j]);
+            }
+        }
         // Replace row y − r by row y + r + 1.
         let next = i64::from(y) + r as i64 + 1;
-        fill(next.rem_euclid(n as i64) as usize, next, &mut hs, &mut hd);
+        self.fill(next.rem_euclid(n as i64) as usize, next);
+        self.y += 1;
+        Some(y)
+    }
+}
+
+/// Smoothed value and both derivatives of `src` at scale `kernel`, delivered row by row in
+/// increasing y to `sink(y, smooth, d/dx, d/dy)`.
+pub fn derivatives(src: &Plane<f32>, kernel: &Kernel, mut sink: impl FnMut(u32, &[f32], &[f32], &[f32])) {
+    let w = src.width() as usize;
+    let mut stream = Stream::new(src, kernel);
+    let (mut s, mut dx, mut dy) = (vec![0.0f32; w], vec![0.0f32; w], vec![0.0f32; w]);
+    while let Some(y) = stream.next_row(Some(&mut s), &mut dx, &mut dy) {
+        sink(y, &s, &dx, &dy);
     }
 }
 

@@ -12,9 +12,10 @@
 mod align;
 pub mod analysis;
 pub mod baseline;
+pub mod calib;
 mod color;
 mod denoise;
-mod edges;
+pub mod edges;
 mod error;
 mod fit;
 pub mod guide;
@@ -26,6 +27,7 @@ pub mod planar;
 pub mod raster;
 mod repeat;
 mod shape;
+mod soft_edge;
 #[cfg(any(test, feature = "synth"))]
 pub mod synth;
 

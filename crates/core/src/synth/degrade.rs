@@ -1,19 +1,17 @@
 //! Degradations of a rendered scene: optical blur, noise, upscaling. All deterministic.
 
-use crate::num::math::{exp, ln, sin_cos};
+use crate::num::math::{ln, sin_cos};
 use crate::num::rng::Pcg32;
 use crate::raster::Plane;
 use std::f64::consts::PI;
 
-/// Normalized Gaussian kernel of standard deviation `sigma`, radius ⌈4σ⌉.
+/// Normalized Gaussian kernel of standard deviation `sigma`: sampled, or Lindeberg's discrete
+/// kernel for small σ, whose variance is exactly σ² (the sampled one would blur by 0.46 px
+/// when asked for 0.5, and not at all when asked for 0.25).
 fn kernel(sigma: f64) -> Vec<f64> {
-    let r = (4.0 * sigma).ceil() as i64;
-    let mut k: Vec<f64> = (-r..=r).map(|i| exp(-((i * i) as f64) / (2.0 * sigma * sigma))).collect();
-    let sum: f64 = k.iter().sum();
-    for v in &mut k {
-        *v /= sum;
-    }
-    k
+    let half = crate::raster::gauss::smoothing_taps(sigma);
+    let r = half.len() as i64 - 1;
+    (-r..=r).map(|i| half[i.unsigned_abs() as usize]).collect()
 }
 
 fn blur_plane(p: &Plane<f64>, k: &[f64]) -> Plane<f64> {

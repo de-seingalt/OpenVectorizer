@@ -7,15 +7,30 @@ use crate::RgbaImage;
 use crate::num::math::cbrt;
 use std::sync::OnceLock;
 
-const M1: [[f64; 3]; 3] = [
+pub const M1: [[f64; 3]; 3] = [
     [0.412_221_470_8, 0.536_332_536_3, 0.051_445_992_9],
     [0.211_903_498_2, 0.680_699_545_1, 0.107_396_956_6],
     [0.088_302_461_9, 0.281_718_837_6, 0.629_978_700_5],
 ];
+/// First row of `M2`: the weights of l′, m′, s′ in L.
+pub const M2_L: [f64; 3] = M2[0];
 const M2: [[f64; 3]; 3] = [
     [0.210_454_255_3, 0.793_617_785_0, -0.004_072_046_8],
     [1.977_998_495_1, -2.428_592_205_0, 0.450_593_709_9],
     [0.025_904_037_1, 0.782_771_766_2, -0.808_675_766_0],
+];
+
+/// Inverse of `M2` (Oklab → l′, m′, s′, the cube roots of LMS) and of `M1` (LMS → linear RGB),
+/// as published by Ottosson.
+pub const M2_INV: [[f64; 3]; 3] = [
+    [1.0, 0.396_337_777_4, 0.215_803_757_3],
+    [1.0, -0.105_561_345_8, -0.063_854_172_8],
+    [1.0, -0.089_484_177_5, -1.291_485_548_0],
+];
+pub const M1_INV: [[f64; 3]; 3] = [
+    [4.076_741_662_1, -3.307_711_591_3, 0.230_969_929_2],
+    [-1.268_438_004_6, 2.609_757_401_1, -0.341_319_396_5],
+    [-0.004_196_086_3, -0.703_418_614_7, 1.707_614_701_0],
 ];
 
 /// LMS values are bounded below before differentiating: the cube root has an infinite slope
@@ -129,6 +144,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::needless_range_loop)] // matrix indices
     fn white_is_l1_and_the_jacobian_matches_finite_differences() {
         let white = to_oklab([1.0; 3]);
         assert!((white[0] - 1.0).abs() < 1e-6 && white[1].abs() < 1e-6 && white[2].abs() < 1e-6, "{white:?}");
@@ -144,6 +160,15 @@ mod tests {
             for i in 0..3 {
                 let fd = (a[i] - b[i]) / (2.0 * h);
                 assert!((fd - j[i][k]).abs() < 1e-5 * (1.0 + fd.abs()), "{i}{k}: {fd} vs {}", j[i][k]);
+            }
+        }
+        // The published inverses undo the forward matrices.
+        for (m, inv) in [(&M1, &M1_INV), (&M2, &M2_INV)] {
+            for i in 0..3 {
+                for k in 0..3 {
+                    let p: f64 = (0..3).map(|n| m[i][n] * inv[n][k]).sum();
+                    assert!((p - f64::from(u8::from(i == k))).abs() < 1e-6, "{i}{k}: {p}");
+                }
             }
         }
         // Encoding round trip of the decode slope.

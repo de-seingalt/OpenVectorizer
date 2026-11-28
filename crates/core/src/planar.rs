@@ -19,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::RgbaImage;
-use crate::edges::EdgeMap;
 use crate::fit::{
     CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, arc_tolerance, fit_prepared, prepare,
 };
@@ -27,6 +26,7 @@ use crate::guide::{CANDIDATE_GEOMETRY, Guide, GuideKind, GuideStatus, Guides};
 use crate::num::sq;
 use crate::options::CORNER_EDIT_REACH;
 use crate::palette::{Quantized, TRANSPARENT};
+use crate::soft_edge::EdgeMap;
 use crate::{CornerEdit, CornerMode, Options, Stacking};
 
 /// Component id of transparent pixels and of the outside of the image.

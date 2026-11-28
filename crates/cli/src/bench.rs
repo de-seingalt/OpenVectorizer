@@ -67,20 +67,20 @@ impl Variant {
     }
 }
 
-fn to_dynamic(img: &RgbaImage) -> Result<DynamicImage> {
+pub(crate) fn to_dynamic(img: &RgbaImage) -> Result<DynamicImage> {
     let buf = image::RgbaImage::from_raw(img.width(), img.height(), img.data().to_vec())
         .context("invalid RGBA buffer")?;
     Ok(DynamicImage::ImageRgba8(buf))
 }
 
-fn from_dynamic(img: DynamicImage) -> Result<RgbaImage> {
+pub(crate) fn from_dynamic(img: DynamicImage) -> Result<RgbaImage> {
     let rgba = img.into_rgba8();
     let (w, h) = rgba.dimensions();
     Ok(RgbaImage::new(w, h, rgba.into_raw())?)
 }
 
 /// JPEG has no alpha: flatten on white first, like most real-world JPEG logos.
-fn jpeg(img: &DynamicImage, quality: u8) -> Result<DynamicImage> {
+pub(crate) fn jpeg(img: &DynamicImage, quality: u8) -> Result<DynamicImage> {
     let mut rgba = img.to_rgba8();
     for p in rgba.pixels_mut() {
         let a = u16::from(p[3]);
