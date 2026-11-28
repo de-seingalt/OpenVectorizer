@@ -123,6 +123,12 @@ impl NoiseModel {
         top * (1.0 - ty) + bottom * ty
     }
 
+    /// The local factor when it is the same everywhere (one tile, or nothing measured).
+    pub fn uniform_factor(&self) -> Option<f64> {
+        let first = self.factors[0];
+        self.factors.iter().all(|f| f.to_bits() == first.to_bits()).then_some(f64::from(first))
+    }
+
     /// Noise covariance of (L, a, b) at a pixel of linear colour `rgb` and SVG position (x, y):
     /// J · diag(σ²) · Jᵀ.
     pub fn oklab_covariance(&self, rgb: [f64; 3], x: f64, y: f64) -> [[f64; 3]; 3] {

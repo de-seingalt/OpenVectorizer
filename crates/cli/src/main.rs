@@ -3,9 +3,12 @@
 //! ```text
 //! openvectorizer convert logo.png -o logo.svg --preset logo --detail 0.7
 //! openvectorizer eval testdata --baseline testdata/baseline.json [--variants clean,jpeg35] [--filter flags]
+//! openvectorizer edges [--compare]      # sub-pixel edge detection on synthetic ground truth
+//! openvectorizer calibrate [--write]    # calibration tables of the edge detection
 //! ```
 
 mod bench;
+mod edgebench;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,6 +68,29 @@ enum Command {
         variants: Vec<Variant>,
         #[arg(long)]
         filter: Option<String>,
+    },
+    /// Measure the sub-pixel edge detection of the custom algorithm on synthetic scenes with an
+    /// exact ground truth: position and blur errors, false edges, timings, memory.
+    Edges {
+        /// Scenes per condition.
+        #[arg(long, default_value_t = 12)]
+        scenes: u32,
+        /// Side of the scenes (px).
+        #[arg(long, default_value_t = 256)]
+        size: u32,
+        /// Also measure the method alternatives (docs/ALGORITHME.md §18.2), each with tables
+        /// calibrated for it.
+        #[arg(long)]
+        compare: bool,
+    },
+    /// Generate the calibration tables of the edge detection (docs/ALGORITHME.md §13.1).
+    Calibrate {
+        /// Write the tables to `crates/core/src/calib/tables.rs` instead of printing them.
+        #[arg(long)]
+        write: bool,
+        /// Scenes per measurement, in units of four.
+        #[arg(long, default_value_t = openvectorizer_core::calib::generate::EFFORT)]
+        effort: u32,
     },
 }
 
@@ -182,6 +208,8 @@ fn main() -> Result<()> {
             variants: &variants,
             filter: filter.as_deref(),
         }),
+        Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
+        Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Eval { corpus, out, baseline, max_regression, variants, filter, opts } => {
             bench::run(&bench::EvalArgs {
                 corpus: &corpus,

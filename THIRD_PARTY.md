@@ -3,6 +3,19 @@
 Code source d'autres projets intégré (copié ou porté) dans ce dépôt, avec sa licence.
 Les dépendances Cargo et npm ne sont pas listées ici : leurs licences sont dans leurs paquets.
 
+## Méthodes implémentées depuis les articles (aucun code repris)
+
+Le module `crates/core/src/edges/` n'intègre aucun code tiers. Il implémente, depuis leurs
+publications seules :
+
+- le détecteur de Canny/Devernay et son chaînage, d'après F. Devernay (INRIA RR-2724, 1995) et
+  R. Grompone von Gioi & G. Randall (IPOL 2017) ; le code de référence, sous AGPL, n'a pas été lu ;
+- l'effet de surface partielle, d'après A. Trujillo-Pino et al. (Image and Vision Computing, 2013) ;
+- le détecteur de lignes de C. Steger (PAMI, 1998) ; le greffon ImageJ, sous GPL, n'a pas été lu.
+
+`crates/core/src/num/special.rs` (erf, loi normale) est écrit pour ce projet à partir des
+développements classiques (série entière et fraction continue).
+
 ## libm (Rust) — `crates/core/src/num/math/`
 
 Fonctions transcendantes déterministes (`exp`, `ln`, `ln_1p`, `sin`, `cos`, `sin_cos`, `tan`,

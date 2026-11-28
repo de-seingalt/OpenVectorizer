@@ -13,7 +13,7 @@ name = "openvectorizer"
 path = "src/main.rs"
 
 [dependencies]
-openvectorizer-core.workspace = true
+openvectorizer-core = { workspace = true, features = ["synth"] }
 openvectorizer-eval.workspace = true
 anyhow.workspace = true
 clap.workspace = true
