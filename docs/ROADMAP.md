@@ -109,7 +109,17 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       σ = 0,8, pyramide en une passe, commande `openvectorizer analyze` (classes, bruit, chronomètres sur le corpus).
       Mesures : bruit gaussien à 10 % près ; JPEG 60 % détectés pour 2 % de fausses alarmes ; pixel art 3/3 ;
       ~80 ms/MP en natif pour les étapes A–B
-- [ ] P2 — Bords sous-pixel, chaînage, analyse par point, traits fins
+- [x] P2 — Bords sous-pixel (module `edges/`, pas encore branché au tracé) : tenseur couleur blanchi sur les canaux
+      codés à variance stabilisée, suppression des non-maxima rangée par rangée, tuiles plates sautées, seuils par la
+      loi exacte de la plus grande valeur propre, bruit remesuré sur la plus petite, chaînage et hystérésis, flou par
+      point, trois localisateurs choisis par variance prédite (Devernay, surface partielle, ajustement d'une marche
+      floue), variance et σ_sys par point, traits fins (Steger, largeur par surface partielle), tables de calibration
+      générées (`openvectorizer calibrate`), rapport `openvectorizer edges`.
+      Mesures (scènes synthétiques, erreur RMS de position) : net 0,006 px ; 30 dB 0,023 px ; 20 dB 0,062 px (cible
+      0,05 : tenue à partir de 22 dB) ; flou 1 px 0,007 px ; JPEG q50 + flou 1 : 0,119 px (cible 0,15). Flou retrouvé
+      à 6 % près ou mieux (0,09 px sur un bord net). Fausses détections : 55 points par MP sur un bruit de 10 codes,
+      0 sur un dégradé ; échec sur du bruit fort compressé en JPEG (10⁵ points par MP). JPEG reconnus : 51 %, les
+      autres gardent leurs échos. Étape C : 88 à 220 ms pour 2 MP en natif ; ~95 Mo au pic avec l'analyse raster
 - [ ] P3 — Bord réel / bord de postérisation dans le pipeline actuel, mesure des coutures
 - [ ] P4 — Détecteurs (segments, coins, arrondis, cercles, ellipses, taches), graphe de repères
 - [ ] P5a / P5b — Critère unique, segmentation, modèle « sur repère », ajustement conjoint
