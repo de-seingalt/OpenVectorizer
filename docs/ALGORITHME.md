@@ -194,7 +194,7 @@ Un repère agit sur le tracé par ce qu'il **offre** à la segmentation : des ru
 
 Avant tout calcul :
 
-- **JPEG** : rapport entre la marche moyenne de luminance au travers des frontières de blocs 8×8 et la marche moyenne ailleurs, en ne comptant que les marches situées dans des régions qui varient (la marche et ses deux voisines le long de la ligne sont faibles, et les voisines ne sont pas nulles). Le décodage JPEG laisse des discontinuités aux frontières de blocs partout où l'image varie (dégradés, oscillations autour des bords), alors qu'un bord du dessin tombé sur la grille sépare deux aplats. Seuil 1,10, mesuré sur le benchmark (P1) : 60 % des JPEG détectés, 2 % de fausses alarmes. Deux méthodes essayées ont été écartées : la marche aux frontières sans condition (89 % détectés, mais 10 % de fausses alarmes sur les icônes et drapeaux calés sur une grille de 8 px), et le regroupement des coefficients DCT sur les multiples d'un pas de quantification (inexploitable sur les logos aplatis sur blanc, dont l'écrêtage à 255 déplace les coefficients). Le drapeau ne pilote que le plancher de bruit et la localisation sur L seul ; la calibration des seuils sur l'image (§18.2, M2) le rend moins critique.
+- **JPEG** : rapport entre la marche moyenne de luminance au travers des frontières de blocs 8×8 et la marche moyenne ailleurs, en ne comptant que les marches situées dans des régions qui varient (la marche et ses deux voisines le long de la ligne sont faibles, et les voisines ne sont pas nulles). Le décodage JPEG laisse des discontinuités aux frontières de blocs partout où l'image varie (dégradés, oscillations autour des bords), alors qu'un bord du dessin tombé sur la grille sépare deux aplats. Seuil 1,10, mesuré sur le benchmark (P1) : 60 % des JPEG détectés, 2 % de fausses alarmes. En P2, les scènes synthétiques ont montré que ce rapport seul prend 27 % des disques floutés pour des JPEG (peu de pixels qui varient, donc un rapport très dispersé). On exige en plus que l'écart entre les deux moyennes dépasse 4 erreurs types : 5 % de disques floutés pris à tort, 0,9 % de fausses alarmes sur le benchmark, mais seulement 51 % des JPEG détectés. Deux méthodes essayées ont été écartées : la marche aux frontières sans condition (89 % détectés, mais 10 % de fausses alarmes sur les icônes et drapeaux calés sur une grille de 8 px), et le regroupement des coefficients DCT sur les multiples d'un pas de quantification (inexploitable sur les logos aplatis sur blanc, dont l'écrêtage à 255 déplace les coefficients). Le drapeau pilote le plancher de bruit, le retrait des échos de compression (§5.4) et le σ_sys propre au JPEG (§5.6). Un JPEG non reconnu garde donc ses échos : c'est la principale faiblesse mesurée de l'étape C.
 - **Pixel art** : grille native d'au moins 2 px, la plus grande période c telle qu'au moins 98 % des changements de couleur, dans les deux directions, tombent sur une même phase modulo c ; peu de couleurs. L'exigence d'une grille d'au moins 2 px évite de prendre pour du pixel art un logo simplement crénelé. Mesuré en P1 : les trois images de pixel art du corpus sont reconnues (grille de 20 px), plus le drapeau suisse, dont tous les bords tombent sur une grille de 9 px : sans dommage, ce sont des rectangles exacts. Première version : avertissement dans l'interface et traitement à la résolution native, sans flou, en polygones exacts sur les arêtes inter-pixels. Un vrai mode pixel art (à la Kopf-Lischinski) est une étape ultérieure, après vérification du brevet signalé [R5 §2].
 - **Petite image** (côté < 128 px) : σ₀ = 0,7 avec le noyau gaussien discret de Lindeberg (le noyau échantillonné est faux sous 0,8), estimation de bruit globale. Taille minimale supportée : 16 px.
 - **Transparence** : présence d'un alpha non constant (§4.4).
@@ -216,7 +216,7 @@ Le bruit de l'image n'est ni uniforme ni indépendant d'un canal à l'autre dans
 
 ### 4.4 Alpha
 
-Si l'alpha n'est pas constant, il forme un canal à part, avec son propre bruit et un plancher de 0,5/255. Un canal constant est retiré du calcul, faute de quoi son poids serait infini. La frontière avec le transparent est le croisement à 50 % d'alpha. Ce bord prime sur le bord de couleur au même endroit : les pixels de bord semi-transparents prémultipliés créent sinon un faux liseré coloré. La zone transparente est une entrée « aucune » de la palette. Les remplissages semi-transparents (ombres, halos) sont hors du périmètre de cette version : ils sont traités comme des couleurs opaques mélangées au fond.
+Si l'alpha n'est pas constant, il forme un canal à part, avec son propre bruit et un plancher de 0,5/255. Un canal constant est retiré du calcul, faute de quoi son poids serait infini. La frontière avec le transparent est le croisement à 50 % d'alpha. Ce bord prime sur le bord de couleur au même endroit : les pixels de bord semi-transparents prémultipliés créent sinon un faux liseré coloré. En pratique (P2) : la couleur sous un pixel transparent est arbitraire (souvent celle de la forme voisine), donc la détection et la localisation lisent les couleurs **prémultipliées**, le contraste Oklab d'un point est pondéré par l'opacité, la marche d'alpha est stockée à part et compte comme un contraste (un côté transparent vaut une marche entière), et la normale pointe vers le côté opaque. La zone transparente est une entrée « aucune » de la palette. Les remplissages semi-transparents (ombres, halos) sont hors du périmètre de cette version : ils sont traités comme des couleurs opaques mélangées au fond.
 
 ---
 
@@ -228,21 +228,24 @@ C'est le socle. Méthode : Canny/Devernay dans la variante de Grompone von Gioi 
 
 Une pile complète de dérivées à plusieurs échelles en pleine résolution coûterait environ 3 milliards de multiplications-additions à 2 MP, soit plusieurs secondes en WASM [revue ingé. B1]. On organise donc le calcul ainsi :
 
-- **Plans pleine résolution à une seule échelle σ₀** (≈ 1, de 0,7 à 1,5 selon le bruit), calculés **par bandes** de 64 à 256 lignes avec une marge égale au rayon du noyau + 2. Dans la bande, on ne fait que la NMS, la position de Devernay et les valeurs brutes par point (force, normale, contraste) ; les plans de dérivées sont ensuite libérés. On **garde** en pleine résolution les plans source (sRGB et Oklab) et les trois plans Oklab lissés à σ₀ (sans dérivées) : l'analyse finale par point en a besoin après le chaînage global.
+- **Plans pleine résolution à une seule échelle σ₀** (1, ou 0,7 pour les petites images), calculés **rangée par rangée** : les dérivées des canaux avancent ensemble, et le tenseur ne vit que dans un anneau de trois rangées, sur lequel passe la NMS (R3 : la « bande » est devenue trois rangées). Il n'en sort que les maxima locaux (pixel, axe, λ+ et ses deux voisins, tenseur), 36 octets par candidat. On **garde** en pleine résolution les plans source (sRGB et Oklab) et les trois plans Oklab lissés à σ₀ (sans dérivées) : le contraste des points et les traits fins en ont besoin après le chaînage global.
 - **Pyramide** (§2) pour les grandes échelles : chaque niveau coûte le quart du précédent. On y détecte les structures larges, floues ou peu contrastées : grandes lignes, grands cercles, taches, traits épais.
-- **Analyse par point**, après le chaînage global : flou, échelle de localisation, relocalisation finale et variance se calculent pour chaque point de bord sur un **profil 1D le long de sa normale**, échantillonné dans les plans lissés à σ₀. Les échelles plus grandes s'obtiennent en convoluant ce profil en 1D. Le noyau effectif est alors anisotrope : σ_loc en travers du bord, σ₀ le long du bord. Les formules des §3.2, §5.5 et §5.6 en tiennent compte. Pour un bord droit, c'est exact ; pour un bord de courbure κ, ce schéma diffère du lissage 2D au premier ordre (≈ κσ_loc²/2), et il est en fait le moins biaisé des deux, car il lisse moins le long de la courbe. Le reste est tabulé sur la vérité terrain. Les localisateurs qui exigent des pixels bruts (surface partielle, ajustement erf) lisent les plans source.
+- **Analyse par point**, après le chaînage global : flou, relocalisation finale et variance se calculent pour chaque point sur une **petite fenêtre de pixels bruts**, lue le long de l'axe dominant sans interpolation (R5, adopté) : k le long de l'axe (en travers du bord), i le long de l'autre axe de l'image. Les canaux de localisation y sont projetés sur un seul scalaire, la différence de couleur entre les deux côtés pondérée par le bruit (filtre adapté) : son bruit vaut 1 et sa marche vaut le rapport signal/bruit. Le profil est lissé à σ₀ le long de i, puis dérivé le long de k aux échelles voulues : pour un bord droit, c'est exactement la dérivée gaussienne 2D. Un bord dont la normale fait l'angle φ avec l'axe y paraît 1/cos φ plus large. Tous les localisateurs lisent cette fenêtre : les plans lissés ne servent qu'au contraste Oklab et aux traits fins.
 
 ### 5.2 Gradient couleur généralisé
 
-Dérivées gaussiennes séparables à σ₀ : noyaux renormalisés (Σ g = 1, Σ x·g′(x) = −1), bords par réflexion, rayon ⌈4σ⌉ [R1 §1.1]. Tenseur de Di Zenzo **blanchi par la covariance du bruit** :
+Dérivées gaussiennes séparables à σ₀ : noyaux renormalisés (Σ g = 1, Σ x·g′(x) = −1), bords par réflexion, rayon ⌈4σ⌉ [R1 §1.1]. Tenseur de Di Zenzo **blanchi par le bruit** :
 
-  G = ∇Lᵀ Σ_n⁻¹ ∇L,  g_ij = Σ_{c,c′} ∂_i L_c (Σ_n⁻¹)_{cc′} ∂_j L_{c′}
-  λ± = ½ [ (g11 + g22) ± √((g11 − g22)² + 4 g12²) ], θ = ½ atan2(2 g12, g11 − g22)
+  G = ∇Sᵀ ∇S,  g_ij = Σ_c ∂_i S_c · ∂_j S_c,  S_c(v) = Σ_{u<v} 1/σ_c(u)
+  λ± = ½ [ (g11 + g22) ± √((g11 − g22)² + 4 g12²) ]
 
+**Espace de détection (M1, adopté en P2).** Les plans S_c sont les canaux sRGB codés, passés par une table de 256 valeurs qui **stabilise la variance** : σ_c(u) est le bruit mesuré au code u (§4.3), et le bruit de S vaut 1 partout où la fonction de niveau le décrit. Le tenseur des dérivées de S est donc blanchi sans calcul par pixel. La méthode d'origine (dérivées Oklab ramenées en lumière linéaire par le jacobien inverse du pixel, puis divisées par le bruit du pixel : G = ∇Lᵀ Σ_n⁻¹ ∇L) reste disponible pour comparaison. Elle a deux défauts mesurés : le poids 1/σ, lu au code brut du pixel, est corrélé au bruit lui-même dans les zones sombres (1 300 faux points par MP à 20 dB, contre 50) ; et il varie en travers d'un bord contrasté, ce qui déplace le maximum (jusqu'à 0,6 px sur un bord isoluminant flouté de 0,5 px). Chiffres au §18.2.
+
+- **Canaux actifs** C : 3 ; 1 si l'image est grise (R = G = B partout : un seul canal porte tout) ; un de plus si l'alpha n'est pas constant (§4.4).
 - **Force** E = √λ+, en unités de bruit.
-- **Normale orientée** n = (cos θ, sin θ), de signe choisi pour que n · ∇L_L > 0. Sur un bord isoluminant, on prend le canal de plus grand |n · ∇L_c|.
+- **Normale orientée** n : vecteur propre de λ+ (forme stable du §14.7, sans angle), de signe choisi pour que n · ∇L_L > 0. Sur un bord isoluminant (|∂_n L| sous 10 % du contraste), on prend le plus fort de a et b.
 - **Indicateur de jonction** ρ = λ−/λ+ : proche de 0 sur un bord simple, grand près d'un coin ou d'une jonction.
-- **Contraste par point** en Oklab non pondéré. Pour un bord en marche floue, Δ_c = √(2π) · s · ∂_n L_c, avec s² = σ² + σ_b² (σ_b : §5.5).
+- **Contraste par point** en Oklab non pondéré, calculé aux seuls maxima par différences centrées des plans Oklab lissés. Pour un bord en marche floue, Δ_c = √(2π) · s · ∂_n L_c, avec s² = σ₀² + ⅓ + 1⁄12 + σ_b² (la différence centrée et le pixel ajoutent leur variance ; σ_b : §5.5), corrigé de la distance du pixel au bord.
 - **Variance du gradient sous le bruit** σ_g² = Σ_x k′(x)² · Σ_y k(y)², calculée sur les noyaux discrets réels. La valeur continue 1/(8πσ⁴) est fausse de 4 % à σ = 0,8.
 - On ne lisse pas le tenseur (échelle d'intégration nulle) pour la localisation.
 
@@ -261,7 +264,11 @@ L'inégalité stricte d'un côté départage les plateaux de façon déterminist
 
 - η = 0 si a − 2b + c = 0 ;
 - |η| ≤ ½ ;
-- biais résiduel de quelques centièmes de pixel, tabulé par simulation et soustrait [R1 §3.1].
+- biais résiduel tabulé par simulation et soustrait [R1 §3.1].
+
+Mesuré en P2 : sur une marche nette anti-crénelée alignée sur la grille, la parabole sur E est **exacte** quel que soit le noyau de dérivation antisymétrique (a − 2b + c ne dépend pas de la couverture α du pixel de bord, et η = ½ − α : c'est la formule de la surface partielle). Le biais ne vient que de l'obliquité : au plus 0,03 px, pour une pente de ½ à ¾. La table est indexée par (flou, pente, |η|) et impaire en η. La variante sur ln λ+ (M4) est exacte pour un profil gaussien mais biaisée de 0,04 px sur ces marches nettes : non retenue (§18.2).
+
+R1 est appliqué : axe dominant ⇔ g11 ≥ g22, comparaison sur λ+, rien d'enregistré sous le seuil bas, normale calculée aux seuls maxima. R2 aussi, dans sa forme exacte la plus simple : une tuile 8×8 dont tous les octets, ainsi que ceux des tuiles voisines à portée du noyau, sont identiques a des dérivées exactement nulles et est sautée (80 % des tuiles d'un logo de 2 MP ; environ −15 % sur le temps de l'étape C ; résultat identique au bit près, testé). La borne générale par étendue n'ajouterait que les tuiles dont l'étendue est sous un code.
 
 ### 5.4 Seuils et chaînage
 
@@ -269,47 +276,76 @@ Après blanchiment, en zone plate, trace(G)/σ_g² suit une loi χ² à 2C degr�
 
   P(χ²_{2C} > x) = e^{−x/2} Σ_{i<C} (x/2)^i / i!
 
-Les seuils haut H et bas L correspondent à p_H = 10⁻⁵ et p_L = 10⁻² par pixel. Ils sont calculés une fois par (C, p) par Newton sécurisé en log. Le test sur λ+ ≤ trace est conservateur (d'un facteur ≈ 2,6 à 10⁻²). Une table de la plus grande valeur propre d'une loi de Wishart, simulée une fois à graine fixe, peut le rendre exact.
+Les seuils haut H et bas L correspondent à p_H = 10⁻⁵ et p_L = 10⁻² par pixel. Ils sont calculés une fois par (C, p), par bissection sur le logarithme de la queue. Le test sur λ+ ≤ trace est conservateur (d'un facteur ≈ 2,6 à 10⁻²).
 
-**Plancher perceptif** : un point n'est gardé que si |Δ| ≥ ΔE_min = 0,02 (réglé par Détail). Cela écarte les bords statistiquement réels mais invisibles, et les échos JPEG.
+**Loi exacte de λ+ (M3, adopté).** Pour C = 3, la densité jointe des valeurs propres du tenseur, ¼ (λ₁ − λ₂) e^{−(λ₁+λ₂)/2}, s'intègre en
+
+  P(λ+/σ_g² > x) = x e^{−x/2} + e^{−x}
+
+(vérifiée par simulation sur 4·10⁵ tirages, dans les tests). Pour C = 1, le tenseur est de rang 1 et λ+ est la trace : e^{−x/2}. Ces deux formes remplacent la table simulée. Pour C = 4 (alpha), il n'y a pas de forme élémentaire : on garde la borne par la trace.
+
+**Échelle du bruit mesurée sur l'image (M2, adopté sous une autre forme).** Le modèle de bruit du §4.3 est mesuré en haute fréquence : il sous-estime un bruit corrélé (image agrandie, texture, JPEG). On mesure donc le bruit dans la statistique elle-même, mais sur la **plus petite** valeur propre λ− = trace − λ+. Un bord, un dégradé ou le pied d'un bord font varier tous les canaux dans une seule direction : ils ajoutent un terme de rang 1 au tenseur et laissent λ− au bruit. Pour C = 3, la même densité jointe donne P(λ−/σ_g² > x) = e^{−x} : λ− suit une loi exponentielle de moyenne 1 (vérifié par simulation). Le facteur d'échelle est la médiane de λ− sur l'image (un pixel sur quatre, zéros exacts exclus), divisée par ln 2 ; il multiplie les deux seuils et les variances de position (§5.6), et ne descend jamais sous 1 (le plancher de bruit est voulu). Les quantiles bas de trace(G), prévus au départ, ne conviennent pas : sur un logo propre, les seuls pixels non nuls sont les pieds des bords, et leurs quantiles ne disent rien du bruit. Mesuré : facteur 1,01 sur du bruit blanc, 31 sur du bruit agrandi ×2, 270 sur une texture ; les faux points passent de 83 000 à 12 700 par MP sur l'ensemble des images sans bord (le reste vient d'un seul cas, ci-dessous). Pour C ≠ 3, le facteur reste à 1.
+
+**Plancher perceptif** : un point n'est gardé que si |Δ| ≥ ΔE_min = 0,02 (réglé par Détail). Cela écarte les bords statistiquement réels mais invisibles. Le contraste dépend du flou, connu seulement après le chaînage : on écarte d'abord les points sous ΔE_min/4 en supposant le bord net, puis on applique le plancher avec le flou mesuré (un point écarté coupe sa chaîne).
+
+**Rampes.** Un dégradé raide dépasse les seuils partout, et la quantification y crée des maxima locaux qui ne sont pas des bords. Deux règles les écartent (P2) : un point dont la réponse ne retombe pas d'un côté (plus de 70 % du maximum à 3 et à 6 px) est sur une rampe ; un bord dont le flou mesuré dépasse 4 σ₀ n'est pas un bord de ce niveau et revient à la pyramide. Sans elles, la formule du contraste, qui suppose une marche, prend une rampe pour un bord très flou et très contrasté.
+
+**Artefacts JPEG** (image reconnue comme JPEG, §4.1). Le plancher perceptif ne suffit pas contre les échos : à qualité 50, ils dépassent ΔE_min et donnent 7 500 faux points par MP autour des formes. Deux règles par chaîne :
+- **écho** : un point dont le contraste est sous le quart de celui du bord le plus fort de son macrobloc 16×16 (la quantification ne résonne que dans les blocs que traverse un bord fort) ; une chaîne faite pour plus de la moitié d'échos est retirée (370 faux points par MP restants) ;
+- **frontière de bloc** : chaîne dont 80 % des points longent une ligne de la grille de 8 px (à moins de 0,75 px) avec un contraste sous 3 ΔE_min.
+Le prix : dans un JPEG, un vrai bord faible collé à un bord quatre fois plus contrasté est perdu pour l'étape C.
 
 **Chaînage** [R1 §7.1] :
 - voisinage 5×5 ;
 - lien A → B si g(A)·g(B) > 0 et AB · g(A)^⊥ > 0 (le côté sombre reste du même côté) ;
 - au plus un successeur et un prédécesseur par point ;
 - pour l'indépendance à l'ordre de parcours, liens triés par longueur quantifiée au 1/16 de pixel (tri par paquets, linéaire) puis par indice, et acceptés gloutonnement ;
-- le chaînage se fait sur la liste globale des points, après les bandes, pour que le découpage en bandes ne change pas le résultat.
+- un lien B → A est refusé si A → B existe (pas de boucle de deux points) ;
+- le chaînage se fait sur la liste globale des points, triée par rangée puis colonne : un index du début de chaque rangée tient lieu de plan (R9).
 
 **Hystérésis** le long des chaînes : une chaîne survit si un point dépasse H ; les points sous L la coupent. Les extrémités près des jonctions (le gradient y est indéfini) gardent leur tangente pour l'étape D.
 
-**Validation des chaînes** (optionnelle) : NFA = N_chaînes · H(μ)^{n_eff}, où μ est le gradient minimal le long de la chaîne et H(μ) = P(|∇| ≥ μ) la distribution empirique sur l'image. Les points d'une chaîne ont été sélectionnés par la NMS, donc le modèle de fond est optimiste : ε se calibre sur des images de bruit.
+**Validation des chaînes** (optionnelle, non faite en P2 : elle viendra avec les NFA de l'étape D) : NFA = N_chaînes · H(μ)^{n_eff}, où μ est le gradient minimal le long de la chaîne et H(μ) = P(|∇| ≥ μ) la distribution empirique sur l'image. Les points d'une chaîne ont été sélectionnés par la NMS, donc le modèle de fond est optimiste : ε se calibre sur des images de bruit.
 
 ### 5.5 Analyse par point : flou, localisation finale
 
-Sur le profil normal de chaque point (§5.1) :
+Sur la fenêtre de chaque point (§5.1), en deux passes : le profil et le flou, puis la position.
 
 1. **Flou σ_b**, par forme fermée sur deux échelles. Pour une marche de flou t₀, le gradient vérifie E²(t) ∝ h²/(t₀ + t). Avec deux échelles t₁ < t₂ et R = E²(t₁)/E²(t₂) :
    t₀ = (t₂ − R·t₁)/(R − 1).
-   Cette formule reste valable pour t₀ < σ₀², alors que le maximum de Lindeberg (γ = ½) bute sur le bas de la pile. Pour éviter le biais d'un rapport moyenné à faible rapport signal/bruit, on moyenne d'abord E²(t₁) et E²(t₂) sur une portion droite de la chaîne, puis on applique la formule une fois. Les points à moins de 2σ₂ d'un autre bord ou d'une jonction sont exclus : leur contraste change d'une échelle à l'autre. Les gains des noyaux discrets sont corrigés par une table. Le maximum γ = ½ sert seulement de contrôle.
-2. **Échelle de localisation** σ_loc = max(σ₀, σ_b/2), en travers du bord. On ne localise jamais à une échelle grossière. Sur un bord courbe, le lissage le long du bord et le flou optique introduisent un biais ≈ κ(σ₀² + σ_b²)/2 vers le centre de courbure, qu'on soustrait ; le résidu d'ordre κσ_loc² dû au profil courbe est tabulé par simulation.
-3. **Localisateur** :
-   - si σ_b < 0,7 px et pas de JPEG, **effet de surface partielle** (Trujillo-Pino 2013 ; formules et port MIT dans [R1 §3.2]), appliqué aux **pixels bruts** d'une fenêtre 3×9 : son modèle (marche échantillonnée par surface) n'est pas valable sur un profil lissé. Il donne une précision < 0,01 px, plus une courbure et un contraste par point, pour un coût négligeable par point ;
-   - si le bord est flou, **ajustement d'une marche floue** I(x) = B + (A − B)·Φ((n·x − ρ)/s) par Gauss-Newton, sur les pixels bruts d'une bande autour du bord, à leurs centres, le modèle étant intégré sur la surface de chaque pixel. Il donne position, flou, couleurs et covariance ;
-   - sinon, Devernay.
-4. **Espace de localisation** : on détecte dans Oklab, mais la position finale se calcule sur les canaux sRGB gamma. C'est là que les moteurs SVG anti-crénèlent, et le croisement à 50 % reproduit alors le raster. C'est une hypothèse d'une synthèse, à valider sur vérité terrain avant d'en faire le défaut ; un interrupteur interne permet de comparer.
-5. **JPEG** : le sous-échantillonnage de la chrominance (4:2:0) décale les bords de a et b jusqu'à 1 px. On localise alors sur L seul, et la chrominance ne sert qu'à la détection.
+   Ici t₁ = σ₀², t₂ = 4σ₀², et E est le sommet de la dérivée du profil le long de l'axe (sommet d'une parabole sur ln E). Le long de l'axe, t₀ vaut (1⁄12 + σ_b²)/cos²φ + σ₀² tan²φ : le pixel compte pour 1⁄12, et le lissage le long de i élargit un bord oblique. Pour éviter le biais d'un rapport moyenné à faible rapport signal/bruit, on moyenne d'abord E²(t₁) et E²(t₂) sur la portion droite de la chaîne autour du point (8 points de chaque côté, tant que la normale tourne de moins de 20°), puis on applique la formule une fois. Les points dont la fenêtre contient un autre bord sont exclus. Une table (flou vrai → estimation brute, par σ₀) corrige les noyaux discrets. Le maximum γ = ½ n'est pas calculé.
+   Mesuré (P2) : σ_b = 0,5 ; 1 ; 2 retrouvés à 0,03 ; 0,02 ; 0,02 px près. Sur un bord net, l'estimation moyenne est 0,04 px et son erreur quadratique 0,09 px : σ_b² est connu à ±0,01 px², mais la racine amplifie près de zéro, et un bord aligné sur la grille à mi-pixel ne se distingue pas d'un flou de 0,29 px. Le générateur de scènes floutait avec une gaussienne échantillonnée, fausse sous 0,8 px (0,46 pour 0,5 demandé) : il utilise maintenant le noyau discret de Lindeberg.
+2. **Échelle de localisation.** En P2, le niveau de pleine résolution localise toujours à σ₀ en travers du bord (Devernay, surface partielle) ; l'ajustement erf suit le flou par sa fenêtre et son modèle. σ_loc = max(σ₀, σ_b/2) ne servirait qu'au-delà de σ_b = 2σ₀, où l'ajustement erf est de toute façon choisi. Au-delà de 4σ₀, le point revient à la pyramide (§5.4).
+   Sur un bord courbe, le lissage et le flou optique tirent le point vers le centre de courbure de κ(σ₀² + σ_b²)/2 pour Devernay, de κσ_b²/2 pour les deux autres (qui modélisent la courbure). La lecture le long de l'axe (R5) ajoute pour Devernay un terme de sens opposé, κ s² tan²φ : le long de l'axe, la normale d'un bord courbe tourne vers l'axe, et le maximum de la dérivée le suit. Les deux termes sont soustraits ; κ vient du cercle passant par le point et ses voisins à trois points de distance sur la chaîne, borné à 0,3 px⁻¹. Le résidu, κ(r₀ + r₁σ_b²) par localisateur, est tabulé sur des disques de 4 à 35 px de rayon (r₀ = 0,16 ; −0,06 ; 0,08 px² pour Devernay, surface partielle, erf).
+3. **Localisateur** : celui dont la variance totale prédite, var_n + σ_sys² (§3.1), est la plus petite ; à égalité, le moins coûteux. C'est le critère du §3 appliqué au choix de la méthode ; les seuils fixes sur σ_b et sur le JPEG ne sont plus que des conditions de validité.
+   - **Devernay** sur la dérivée du profil à σ₀ (parabole sur E, table de biais du §5.3). Le maximum est cherché à ±2 px du pixel détecté, car la détection a eu lieu dans un autre espace.
+   - **Effet de surface partielle** (Trujillo-Pino 2013), si σ_b < 0,7 px et pas de JPEG : sur trois colonnes de pixels bruts de 2m + 1 rangées, la somme d'une colonne donne la position moyenne du bord dans cette colonne, ȳ = ((2m + 1)(A + B)/2 − S)/(A − B), et les trois positions donnent la parabole a + b·i + c·i² (a = ȳ₀ − c/12). A et B sont lus sur les deux rangées au-delà de la fenêtre ; m suit la pente et le flou (2 à 4 pour un bord net). La somme est insensible au flou tant que la transition tient dans la fenêtre, mais elle additionne le bruit de toutes ses rangées : variance ≈ 8/SNR² pour m = 2, contre 0,8/SNR² pour Devernay. La surface partielle n'est donc choisie que sur les images propres (SNR ≳ 150).
+   - **Ajustement d'une marche floue** B + (A − B)·Φ((k − a − b·i − c·i²)·cos φ/s) par Gauss-Newton sur (a, b, c, A, B), au plus 4 itérations, sur les pixels bruts de 5 à 9 colonnes. La largeur s² = σ_b² + 1⁄12 est fixée par le flou de la portion droite (la boîte du pixel remplace l'intégration du modèle sur sa surface, exacte jusqu'au quatrième moment) ; Φ est lue dans une table. Le nombre de colonnes est le plus petit qui donne une erreur prédite sous 0,03 px : plus de colonnes moyennent plus de bruit, mais arrondissent les coins et corrèlent les voisins. C'est le meilleur localisateur dès que le bord est flou ou bruité.
+   Un localisateur qui échoue (fenêtre traversée par un autre bord, côtés non plats, divergence) laisse la place à Devernay, et le point est marqué.
+4. **Espace de localisation** : on détecte dans l'espace stabilisé, et la position finale se calcule sur les canaux sRGB gamma. C'est là que les moteurs SVG anti-crénèlent, et le croisement à 50 % reproduit alors le raster. **Confirmé en P2** sur des scènes mélangées en sRGB gamma : 0,006 px (net) et 0,007 px (flou 1) en sRGB gamma, contre 0,042 et 0,142 px en Oklab. Sur des scènes mélangées en lumière linéaire (flou optique), aucun des deux espaces n'est le bon : 0,089 et 0,088 px en sRGB gamma, 0,070 et 0,118 px en Oklab. L'interrupteur reste ; une localisation en lumière linéaire pour les photos est à mesurer en P8.
+5. **JPEG** : l'hypothèse de départ (localiser sur L seul, à cause du sous-échantillonnage de la chrominance) est **infirmée par la mesure**. Sur JPEG qualité 50 flouté de 1 px, les trois canaux donnent 0,119 px contre 0,150 px sur L seul ; avec une chrominance sous-échantillonnée 4:2:0 (simulée : moyennée par blocs 2×2 et répétée), 0,131 contre 0,159 px. La projection adaptée pondère déjà chaque canal par son contraste et son bruit. On localise donc sur les trois canaux ; l'interrupteur reste.
 
 ### 5.6 Variance par point
 
-Pour l'estimateur de Devernay avec le noyau anisotrope du §5.1 (σ_loc en travers, σ₀ le long), et s² = σ_loc² + σ_b² [R1 §7.2, adapté ; algèbre vérifiée par la revue] :
+Pour l'estimateur de Devernay à σ₀, avec s² = σ₀² + σ_b² + 1⁄12 [R1 §7.2, adapté ; algèbre vérifiée par la revue] :
 
-  var_n = (3/8) · (1/SNR²) · s⁶ / (σ_loc⁵ · σ₀),  SNR² = hᵀ Σ_n⁻¹ h
+  var_n = (3/8) · (1/SNR²) · (s/σ₀)⁶,  SNR² = Σ_c Δ_c² / σ_c²
 
-Pour un noyau isotrope (σ₀ = σ_loc), on retrouve (3/8)(1/SNR²)(s/σ_loc)⁶. Le SNR est calculé sur les canaux de **localisation** (sRGB gamma, ou L seul en JPEG, §5.5), avec leur propre covariance de bruit, et non sur les canaux Oklab de détection.
+Le SNR est calculé sur les canaux de **localisation** (sRGB gamma), avec leur bruit mesuré aux couleurs des deux côtés : c'est la marche du scalaire projeté. Pour la surface partielle, la variance est la propagation du bruit dans la formule fermée ; pour l'ajustement erf, le terme (JᵀJ)⁻¹ de la position, l'ajustement se faisant sur les pixels bruts, de bruit 1. Toutes sont multipliées par le facteur d'échelle du bruit mesuré sur l'image (§5.4).
 
-où h est le vecteur de contraste. Pour la surface partielle et l'ajustement erf, la variance vient de la covariance de l'ajustement, σ² (JᵀJ)⁻¹, avec un κ_c propre à chaque méthode. Les échantillons d'un profil lissé étant corrélés, cette covariance est calculée par moindres carrés généralisés avec la covariance connue du profil, ou bien l'ajustement se fait sur les échantillons bruts. S'y ajoute σ_sys (§3.1).
+**Mesuré en P2** (bords droits bruités à 25 dB, covariances de la même scène sans bruit soustraites) :
 
-Chaque point stocke : position, normale orientée, contraste Δ, force E, σ_b, σ_loc, var_n, ρ, identifiant de chaîne. Stockage en structure de tableaux, environ 50 octets par point.
+| Localisateur | variance mesurée / prédite | longueur de corrélation ℓ (κ_c = ℓ/Δs) | σ_sys à σ_b = 0 ; 0,5 ; 1 ; 2 (px) |
+|---|---|---|---|
+| Devernay | 1,63 | 2,2 px | 0,007 ; 0,007 ; 0,011 ; 0,033 |
+| Surface partielle | 0,95 | 1,4 px | 0,005 ; 0,013 ; 0,032 ; 0,111 |
+| Ajustement erf | 0,81 | 5,6 px | 0,019 ; 0,014 ; 0,012 ; 0,054 |
+
+- La formule de Devernay sous-estime l'écart-type de 28 % (risque n° 3 du §17) : le rapport est tabulé et appliqué. Après correction, l'erreur mesurée suit la prédiction à 1 % près là où le bruit domine (0,0231 px pour 0,0233 à 30 dB ; 0,0617 pour 0,0614 à 20 dB).
+- La longueur de corrélation de Devernay est 2,2 px, et non 2√π σ₀ = 3,5 px (§3.2) : les valeurs mesurées sont tabulées par localisateur et servent à κ_c, stocké par chaîne avec l'espacement moyen de ses points.
+- **JPEG** : la compression déplace les bords d'une façon que le bruit ne décrit pas (0,12 px à qualité 50 pour 0,02 px prédit), et la qualité d'une image décodée n'est pas connue. Un σ_sys propre aux images reconnues comme JPEG est donc calibré à qualité 50 (0,11 px pour l'ajustement erf, 0,16 px pour Devernay) : prudent à haute qualité (0,11 prédit pour 0,045 mesuré à qualité 90).
+
+Chaque point stocke : position, normale orientée, contraste Δ (Oklab), marche d'alpha, force E, σ_b, σ_loc, var_n, σ_sys, ρ, identifiant de chaîne, estimation brute du flou, localisateur, drapeaux (sans profil, repli, fenêtre encombrée, flanc de trait). Stockage en structure de tableaux dans l'ordre des chaînes, 74 octets par point.
 
 ### 5.7 Traits fins (Steger)
 
@@ -322,6 +358,14 @@ Un trait de largeur W ≲ 3–4 px donne deux bords trop proches pour être loca
 - largeur et décalage corrigés par une table (largeur, asymétrie) → (largeur vraie, décalage), construite par simulation du profil analytique.
 
 **Choix entre crête et paire de bords** : déterministe, selon la largeur corrigée. On traite le trait comme une crête si W < c · σ_loc, où c est tabulé par simulation : c'est la largeur à laquelle l'erreur de localisation à deux bords égale celle de la crête. Comparer les deux réponses normalisées n'aurait pas de sens, car elles n'ont pas la même unité.
+
+**Réalisé et mesuré en P2.**
+- Niveau 0 seulement : hessienne par différences à trois points sur L lissé à σ₀, seuils à 2,58 et 4,42 écarts-types du bruit de la hessienne (p_L et p_H bilatéraux, bruit de L propagé par le jacobien, facteur d'échelle du §5.4), chaînage au plus court avec un lien de chaque côté de la normale. La normalisation N_γ est calculée et testée (exposant 4γ), mais la sélection entre niveaux de pyramide attend les taches et les traits larges (P4).
+- **Largeur** : la table de Steger (écart des deux flancs → largeur) est mal conditionnée sous 2σ, où l'écart des flancs ne dépend presque plus de la largeur : 0,6 px d'erreur quadratique sur des traits de 1 à 3 px. La largeur vient donc de l'**effet de surface partielle** sur les pixels bruts de L : sur une colonne en travers du trait, Σ (valeur − côté) = largeur × contraste quel que soit le flou, et le contraste est la valeur extrême dès qu'un pixel est entièrement couvert. Erreur : 0,22 à 0,30 px de 1 à 2 px de large. Sous 1,5 px, largeur et contraste ne sont pas séparables (0,37 px à 0,75 px de large) : la largeur est alors une borne supérieure. La table de Steger ne sert plus qu'au décalage du centre vers le flanc faible.
+- **Centre** : 0,05 à 0,10 px d'erreur quadratique de 2 à 0,75 px de large.
+- **Fausse crête de mélange** : entre deux couleurs de clarté voisine, la clarté de leur mélange (anti-crénelage en sRGB gamma) sort de l'intervalle des deux, et une crête de L longe le bord. Une crête dont le contraste de L est sous la moitié du contraste Oklab d'un point de bord situé à moins de 0,6 px est retirée.
+- **Seuil crête / paire de bords** : c = 2,4 (σ₀ = 1) et 2,9 (σ₀ = 0,7), mesuré : à 2 px, les flancs déduits de la crête sont à 0,19 px et les deux bords à 0,31 px ; à 3 px, 0,18 contre 0,085 px.
+- **Limites** : le calcul sur L seul manque les traits de même clarté que leur fond (rappel de 88 à 91 % sur des couleurs tirées au hasard, plus de 95 % sur des traits sombres sur fond clair) ; quelques points de crête parasites subsistent sur les traits de 3 à 4 px (2 % de leur longueur) et sur le bruit (190 points par MP pour un bruit de 10 codes). Les points de bord situés sur les flancs d'une crête retenue sont marqués.
 
 Le repère « Trait » contraint les deux frontières de la zone fine à rester parallèles, et peut créer cette zone si la postérisation l'a perdue (§8.2). L'émission en trait SVG (`stroke`) viendra plus tard.
 
@@ -665,7 +709,11 @@ Les instances d'une forme répétée sont moyennées dans leur repère canonique
 | fenêtre de candidats (angles, rayons) | 2–4°, 3–5 % | génération seulement |
 | ρ_éch, β, τ_abs | réglage Échelle ; plafond 4 px | utilisateur ; perception |
 | z du pontage, budget de couleur | 4 ; 2 % × Échelle | perception, calibré sur corpus |
-| bandes de calcul | 64–256 lignes | technique, sans effet sur le résultat |
+| écho JPEG ; frontière de bloc (§5.4) | ¼ du bord le plus fort du macrobloc ; 0,75 px de la grille, 3 ΔE_min | modèle de la dégradation, calibré sur synthèse |
+| rampe (§5.4) | 70 % du maximum à 3 et 6 px ; flou > 4 σ₀ | limite du niveau de pleine résolution |
+| erreur visée de l'ajustement erf (§5.5) | 0,03 px, 5 à 9 colonnes | budget |
+| seuil crête / paire de bords (§5.7) | 2,4 σ₀ | calibration |
+| tuiles d'activité, anneau de rangées | 8 px, 3 rangées | technique, sans effet sur le résultat |
 | tuiles de bruit | 256 px plats min. | technique, **influe** sur les seuils locaux |
 | nœuds, fenêtre W, k, plafonds de paires | 1 nœud / 16 points, 200–400, 8, §14.3 | budget, **influe** sur l'optimum quand une portée optimale dépasse la borne |
 
@@ -721,9 +769,9 @@ C'est le seul moyen de mesurer une précision sous-pixel [R5 §4.2]. Un généra
 - **Rendu** : anti-crénelage analytique ou sur-échantillonnage 16×16.
 - **Dégradations** : flou σ_b ∈ {0 ; 0,5 ; 1 ; 2}, bruit (SNR de 10 à 40 dB), JPEG qualité {30, 50, 75, 90}, agrandissement au plus proche et bilinéaire, tailles {32, 64, 128, 512, 4096}.
 
-Graines fixes ; images de 256² au plus pour les tests rapides ; le profil de test compile `core` en optimisé. Rien n'est stocké dans le dépôt, à part le code.
+Graines fixes ; images de 256² au plus pour les tests rapides ; le profil de test compile `core` en optimisé (réglé en P2 dans `Cargo.toml` : les 107 tests de `core` prennent moins d'une seconde). Rien n'est stocké dans le dépôt, à part le code.
 
-**Calibration** : ce corpus fixe σ_sys, les tables (Devernay, c(φ), Steger, κ_c), ε et les a priori π. Le corpus de calibration et le corpus de mesure sont distincts (graines différentes).
+**Calibration** : ce corpus fixe σ_sys, les tables (Devernay, c(φ), Steger, κ_c), ε et les a priori π. Le corpus de calibration et le corpus de mesure sont distincts (graines différentes). Depuis P2, `openvectorizer calibrate --write` régénère `crates/core/src/calib/tables.rs` en 30 s (graines à partir de 10 000, scènes de 160 px pour σ₀ = 1 et de 112 px pour σ₀ = 0,7) : carte du flou, biais de Devernay, résidu de courbure, σ_sys avec et sans JPEG, rapport de variance, longueur de corrélation, tables de Steger. Chaque mesure utilise les tables des mesures précédentes et l'identité pour les suivantes ; relancer l'outil sur ses propres tables redonne le même fichier.
 
 | Étape | Mesure | Cible (net, SNR ≥ 20 dB) | Cible (JPEG q50, flou 1) |
 |---|---|---|---|
@@ -736,6 +784,30 @@ Graines fixes ; images de 256² au plus pour les tests rapides ; le profil de te
 | D | **fausses détections** (repères significatifs par MP sur bruit pur, texture, blocs JPEG, dégradés) | ≤ 1 | ≤ 1 |
 | F′ | traits fins, texte, points : composantes connexes justes, largeur | 100 %, ± 0,2 px | > 95 %, ± 0,4 px |
 | G–I | primitives retrouvées avec le bon type | > 90 % | > 75 % |
+
+**Mesures de l'étape C (P2)**, par `openvectorizer edges` : 12 scènes de 256 px par condition, chacune avec un polygone, un disque, une ellipse et un polygone à coins arrondis de couleurs tirées au hasard (distance sRGB de 0,35 à 0,9 avec le fond). L'erreur est la distance de chaque point détecté au contour exact ; les points à moins de 4 + 2,5 σ_b px d'un coin vif sont détectés mais non mesurés (un coin flouté n'est plus sur son contour). Le rapport signal/bruit est 20 log₁₀(contraste / σ du bruit) pour le bord le plus faible de la scène. Le rappel est de 100 % dans toutes les conditions.
+
+| Condition | Erreur RMS (px) | prédite (px) | σ_b estimé (moyenne ± erreur RMS) | Faux points par MP |
+|---|---|---|---|---|
+| net | 0,006 | 0,008 | 0,04 ± 0,09 | 0 |
+| net, 40 dB | 0,009 | 0,010 | 0,05 ± 0,09 | 0 |
+| net, 30 dB | 0,023 | 0,023 | 0,06 ± 0,10 | 10 |
+| net, 20 dB | **0,062** | 0,061 | 0,08 ± 0,14 | 51 |
+| flou 0,5 | 0,006 | 0,009 | 0,50 ± 0,03 | 0 |
+| flou 1 | 0,007 | 0,013 | 1,00 ± 0,02 | 0 |
+| flou 2 | 0,022 | 0,047 | 2,01 ± 0,02 | 0 |
+| flou 1, 30 dB | 0,034 | 0,031 | 1,00 ± 0,03 | 9 |
+| JPEG q90 | 0,045 | 0,113 | 0,14 ± 0,18 | 4 |
+| JPEG q50 | 0,121 | 0,124 | 0,56 ± 0,60 | 374 |
+| JPEG q50, flou 1 | 0,119 | 0,136 | 1,15 ± 0,20 | 360 |
+| JPEG q30, flou 1 | 0,182 | 0,143 | 1,19 ± 0,28 | 899 |
+| JPEG q50 4:2:0 simulé, flou 1 | 0,131 | 0,143 | 1,23 ± 0,29 | 240 |
+
+- **Position, cible nette (< 0,05 px)** : tenue jusqu'à 30 dB. À 20 dB exactement, 0,062 px : c'est le plancher du bruit (0,61/SNR pour Devernay à σ₀ = 1, un peu moins pour l'ajustement erf sur 9 colonnes), que la prédiction donne à 1 % près. La cible est tenue à partir de 22 dB environ ; en dessous, c'est la variance par point, exacte, qui compte pour les étapes G et H.
+- **Position, cible JPEG q50 + flou 1 (< 0,15 px)** : 0,119 px, tenue. Les images JPEG nettes sont à 0,12 px (les échos restants pèsent sur la moyenne) ; à qualité 30, 0,18 px.
+- **Flou (< 15 % ou < 0,1 px ; < 25 % en JPEG)** : 6 %, 2 % et 1 % à σ_b = 0,5 ; 1 ; 2. Sur les bords nets, 0,09 px d'erreur quadratique : sous 0,1 px, de justesse (§5.5). JPEG q50 + flou 1 : 20 %.
+- **Fausses détections** (images de 512 px sans aucun bord, par MP) : bruit blanc de 2 codes, 0 ; de 10 codes, 55 points en 16 chaînes dont 1 d'au moins 8 points ; bruit agrandi ×2, 62 points ; texture (bruit de 20 codes flouté à 1,2 px), 109 points ; dégradé, 0 ; dégradé JPEG q50, 0 ; dégradé JPEG q30, 640 points en 175 chaînes, toutes de moins de 8 points. Ces taux sont ceux que fixent p_H et p_L ; la cible « ≤ 1 par MP » porte sur les repères de l'étape D, que les NFA valideront. **Un cas échoue** : du bruit de 10 codes compressé en JPEG q50 donne 10⁵ points par MP. Ses blocs 8×8 sont de vrais motifs contrastés, et le facteur d'échelle (8) ne suffit pas ; il relève des seuils locaux (P7) ou du Nettoyage.
+- **Traits fins** : §5.7.
 
 ### 13.2 Batterie de cas « défauts signalés »
 
@@ -840,6 +912,19 @@ Détail de G–J pour une image de 2 MP à N ≈ 10⁵ points de frontière (cas
 
 **Objectifs** (mode Équilibré, 2 MP, hors Nettoyage) : ≤ 1,2 s en SIMD et ≤ 2,5 s en scalaire. Pour relancer G–J après un déplacement de curseur (§14.6) : ≤ 300 ms sur le corpus Logo et Illustration, dont les frontières sont 10 à 20 fois plus courtes que celles d'une photo. Le débruitage bilatéral actuel (jusqu'à 7×7 avec exponentielles, de l'ordre de 500 opérations par pixel) coûte à lui seul environ 1 G opérations quand il est actif. Il faudra l'optimiser (approximation séparable, table d'exponentielles), ou ne l'activer par défaut que si le bruit mesuré le justifie. Ces chiffres sont des estimations, remplacées par des mesures dès la phase P1.
 
+**Mesuré en P2** (natif, un thread, scène de 1920×1080 à 60 formes, meilleur de trois passes) :
+
+| Étape | Image nette | Floue 0,7 px + bruit 3 % | JPEG q60 |
+|---|---|---|---|
+| A–B : classification, Oklab, bruit, lissage, pyramide | 291 ms (dont bruit 209) | 236 ms | 277 ms |
+| C : tenseur et NMS | 23 ms | 54 ms | 24 ms |
+| C : chaînage et hystérésis | 2 ms | 6 ms | 7 ms |
+| C : analyse par point (14 600 points) | 39 ms | 79 ms | 65 ms |
+| C : traits fins | 24 ms | 84 ms | 46 ms |
+| **C au total** | **88 ms** | **223 ms** | **142 ms** |
+
+L'analyse par point coûte 3 à 5 µs par point (environ 400 lectures de pixels, plus l'ajustement erf quand il est choisi) : c'est dix fois l'estimation de 300 opérations, et le premier poste à optimiser en P7 pour les photos (10⁵ points et plus). L'estimation du bruit (P1) est le poste le plus lourd de l'ensemble.
+
 ### 14.3 Bornes explicites
 
 Chaque étape par paires ou par programmation dynamique a un plafond. Au-delà, elle se dégrade proprement et le compte.
@@ -878,6 +963,8 @@ Plan f32 de 2 MP = 8 Mo. La mémoire WASM ne rétrécit jamais : le pic est perm
 | **Objectif de pic** | **≤ 200 Mo à 2 MP, ≤ 300 Mo à 4 MP, ≤ 500 Mo à 8 MP (Précis)** |
 
 Ces chiffres sont mesurés dès la phase P2 (§13.5). Les plafonds de résolution par mode (§12.5) bornent le cas des très grandes images.
+
+**Mesuré en P2** à 2 MP : source 8 Mo ; Oklab et Oklab lissé 50 Mo ; pyramide 8 Mo ; transitoire de l'étape C 27 à 30 Mo, dont 25 Mo pour les trois plans stabilisés de la détection (M1), libérés avant l'analyse par point ; résultat 1,1 Mo pour 14 600 points (74 octets par point). Soit environ 95 Mo au pic pour les étapes A à C, dans le budget.
 
 ### 14.6 Cache des étapes
 
@@ -953,9 +1040,9 @@ Les phases P3 et suivantes améliorent le pipeline existant pièce par pièce, a
 ## 17. Risques et questions ouvertes
 
 1. **Modèle de fond des NFA sur des images plates** : sur des aplats, de la postérisation ou des blocs JPEG, les orientations ne sont pas indépendantes et uniformes. Des alignements de blocs peuvent paraître significatifs. Parades : calibration de ε sur ces images, distribution empirique, plancher perceptif. Cible : ≤ 1 fausse détection par MP (§13.1).
-2. **Espace de localisation** (§5.5, point 4) : hypothèse non publiée, à confirmer sur vérité terrain.
-3. **Formule de variance** (§5.6) : algèbre vérifiée, mais le modèle (marche droite, bruit blanc) reste à confronter à Kakarala & Hero (1992) et à la mesure. σ_sys absorbe l'écart.
-4. **Analyse par profil 1D** (§5.1) : écart du premier ordre (≈ κσ_loc²/2) avec un lissage 2D sur les bords courbes, corrigé par table ; à mesurer sur les petits cercles.
+2. **Espace de localisation** (§5.5, point 4) : confirmé en P2 pour les bords mélangés en sRGB gamma (0,006 px contre 0,042 px en Oklab). Reste ouvert pour le flou optique en lumière linéaire (0,09 px dans les deux espaces).
+3. **Formule de variance** (§5.6) : mesurée en P2. Elle sous-estime la variance de Devernay d'un facteur 1,63 ; le facteur est tabulé, et la prédiction corrigée suit alors la mesure à 1 % près à 30 et 20 dB. En JPEG, elle ne décrit pas l'erreur : un σ_sys propre au JPEG la remplace.
+4. **Analyse par profil 1D** (§5.1) : mesurée en P2 sur des disques de 4 à 35 px de rayon. La lecture le long de l'axe ajoute un terme κ s² tan²φ, modélisé et soustrait ; le résidu tabulé est de 0,16 κ px² pour Devernay (0,016 px sur un disque de 10 px de rayon).
 5. **Loi de complexité locale** (§12.2) : sans référence, à calibrer.
 6. **Coût sur les photos** : bornes de §14.3 et repli Béziers ; le préréglage Photo n'est basculé qu'après mesure (P8).
 7. **Réparation de topologie** (§8.2) : la plus nouvelle des étapes, sans référence directe dans la littérature. Le critère d'acceptation par ΔE est simple ; ses effets de bord sur les frontières voisines sont à surveiller.
@@ -978,7 +1065,7 @@ Elles ne changent pas la méthode. Certaines changent les derniers bits d'un cal
 | Piste | Contenu | Remplace ou précise | Phase |
 |---|---|---|---|
 | R1 | NMS sans angle ni seconde racine : axe dominant ⇔ g11 ≥ g22 ; comparaison sur λ+ ; rejet précoce si g11 + g22 < L ; normale calculée aux seuls maxima | §5.3 | P2 |
-| R2 | Carte d'activité par tuiles 8×8 (min et max par canal sur les octets source) : une tuile dont la borne λ+ ≤ 2 Σ_c (étendue_c · ‖k′‖₁ · ‖k‖₁)² est sous L est sautée ; le saut est exact | §5.1 | P2 |
+| R2 | Carte d'activité par tuiles 8×8 (min et max par canal sur les octets source) : une tuile dont la borne λ+ ≤ 2 Σ_c (étendue_c · ‖k′‖₁ · ‖k‖₁)² est sous L est sautée ; le saut est exact. **P2** : réalisé pour les tuiles d'étendue nulle (§5.3) | §5.1 | P2 |
 | R3 | Filtres séparables en boucles élément par élément (« axpy décalés »), tampon circulaire de 2r + 1 lignes ; forme symétrique k_j·(x₋ⱼ + x₊ⱼ) | §5.1, §14.4, §14.5 (la bande de 10 Mo devient quelques lignes) | P1 |
 | R4 | Pyramide : flou et moyenne 2×2 en une seule passe au pas de 2 | §2, §5.1 | P1 |
 | R6 | Moments par bloc entre deux nœuds, centrés sur leur barycentre, accumulés par translation : plus aucune différence de grandes sommes | §10.1 (remplace les sommes préfixes par blocs) | P5a |
@@ -1006,6 +1093,21 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | M8 | A priori de type tirés de la fréquence des primitives dans le corpus d'aller-retour | valeurs de goût (§3.3) | représentativité du corpus pour les logos | P6a–P8 |
 | M10 | Coûts N_c et n_type calculés localement, avant toute loi de complexité locale | λ_local = λ(1 + log(1 + κ_loc)) (§12.2) | cas « adaptation locale » | P7 |
 | M11 | Force du débruitage indexée sur le bruit mesuré, automatique en JPEG | constantes du filtre bilatéral actuel | cas « artefacts JPEG » ; table de conversion du réglage | P7 |
+
+**Résultats de la phase P2** (`openvectorizer edges --compare` : 12 scènes de 256 px par condition, tables recalibrées pour chaque variante quand elles en dépendent ; temps de l'étape C seule sur une scène de 1 MP, image nette puis bruitée à 20 dB). Erreurs RMS de position en px.
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M1 | **Adoptée** : détection sur les canaux codés à variance stabilisée | Contre Oklab blanchi par pixel : net 0,0057 / 0,0049 ; 30 dB 0,023 / 0,027 ; 20 dB 0,062 / 0,063 ; JPEG q50 + flou 1 : 0,119 / 0,138 ; 4:2:0 simulé : 0,131 / 0,167 ; faux points à 20 dB : 51 / 1 300 par MP ; temps : 26 / 26 ms (net), 85 / 112 ms (20 dB). Mêmes cibles ou mieux, moins cher sous le bruit, et plus de jacobien par pixel. Coût : 25 Mo de plans transitoires à 2 MP |
+| M2 | **Adoptée sous une autre forme** : médiane de la plus petite valeur propre λ−, de loi exponentielle exacte pour C = 3 (§5.4) | Faux points sur les images sans bord : 12 700 par MP avec, 82 800 sans ; précision inchangée sur les scènes. La forme proposée (deux quantiles bas de trace(G)) est écartée : sur un logo propre, les pixels non nuls sont les pieds des bords |
+| M3 | **Adoptée** : loi fermée pour C = 3 (et C = 1), borne par la trace pour C = 4 | Formule confirmée par simulation (4·10⁵ tirages, écarts sous 4 écarts-types à x = 2 ; 6 ; 12 ; 18). Les seuils valent alors les probabilités annoncées : 30 % de faux points de plus que la borne (12 700 contre 9 800 par MP), précision identique |
+| M4, position | **Écartée** : parabole sur E conservée | Parabole sur ln : net 0,0067 contre 0,0057 ; identique ailleurs. La parabole sur E est exacte sur une marche nette alignée (§5.3), celle sur ln ne l'est que pour un profil gaussien |
+| M4, flou | **Écartée** : flou à deux échelles conservé | Courbure de ln à une échelle : bord net 0,06 ± 0,10 px contre 0,04 ± 0,09 ; égal à 0,5, 1 et 2 px ; meilleur en JPEG 4:2:0 (1,15 ± 0,23 contre 1,23 ± 0,29). Aucun gain de temps mesurable (25,8 contre 25,7 ms) : pas de raison de changer |
+| R5 | **Adoptée** : fenêtres le long de l'axe dominant | Contre la normale interpolée : net 0,0057 / 0,0084 ; σ_b d'un bord net 0,04 ± 0,09 / 0,10 ± 0,14 ; 20 dB 0,062 / 0,057 (l'interpolation lisse le bruit) ; temps 26 / 39 ms. Sur les petits cercles, le terme κ s² tan²φ est corrigé (§5.5) |
+| Espace de localisation (§5.5) | sRGB gamma confirmé | Oklab : net 0,042 ; flou 1 : 0,142 ; temps 76 ms |
+| JPEG sur L seul (§5.5) | **Écartée** : trois canaux | L seul : 0,150 contre 0,119 (JPEG q50 + flou 1) ; 0,159 contre 0,131 (4:2:0 simulé) |
+| R2 | Adoptée (forme exacte simple) | 26 ms contre 30 ms sans saut de tuiles, résultat identique au bit près |
+| Choix du localisateur (§5.5) | Par variance prédite | Devernay seul : 20 dB 0,072 ; flou 1 à 30 dB 0,056 ; JPEG 0,216. Surface partielle seule : net 0,004 ; 30 dB 0,066. Erf seul : net 0,019. Le choix par variance prend le meilleur partout (0,0057 ; 0,023 ; 0,062 ; 0,034 ; 0,119) |
 
 ---
 
