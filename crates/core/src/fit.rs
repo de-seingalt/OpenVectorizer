@@ -225,9 +225,13 @@ pub struct Prepared {
     pub frame: Vec<Corner>,
     /// The exact circle or ellipse this closed boundary follows, if any.
     shape: Option<Curve>,
-    /// A soft boundary (a band boundary inside a gradient, not an edge of the drawing): traced
-    /// freely, no geometry is imposed on it.
+    /// A boundary that is mostly a posterization edge (a band boundary inside a gradient, not
+    /// an edge of the drawing, docs/ALGORITHME.md §9.3): no whole-shape geometry is imposed on
+    /// it.
     pub soft: bool,
+    /// Per point, whether it lies on a posterization edge; empty when none does. Those
+    /// sub-pieces are traced freely, without lines, arcs or fillets.
+    pub poster: Vec<bool>,
 }
 
 impl Prepared {
@@ -316,6 +320,19 @@ impl Prepared {
         self.pts[n - 1] = end;
     }
 
+    /// Take the edge status of `old`, the same boundary before it was regularized.
+    pub fn take_status(&mut self, old: &mut Prepared) {
+        self.soft = old.soft;
+        if old.poster.len() == self.pts.len() {
+            self.poster = std::mem::take(&mut old.poster);
+        }
+    }
+
+    /// Whether point `i` lies on a posterization edge.
+    fn is_poster(&self, i: usize) -> bool {
+        self.soft && self.poster.is_empty() || self.poster.get(i).copied().unwrap_or(false)
+    }
+
     /// The boundary points (with the end junctions of an open run).
     pub fn pts(&self) -> &[P] {
         &self.pts
@@ -355,6 +372,10 @@ impl Prepared {
                     .filter(|f| guides.is_forced(GuideKind::Arc, f.middle))
             });
             let Some(f) = found.filter(|f| !guides.is_disabled(GuideKind::Arc, f.middle)) else { continue };
+            // No geometry on a posterization edge (§9.3).
+            if (a.from..=b.to).any(|i| self.is_poster(at(i))) {
+                continue;
+            }
             let turn = acos(a.dir.dot(b.dir).clamp(-1.0, 1.0));
             let Some(apex) = intersect(a.origin, a.dir, b.origin, b.dir) else { continue };
             // Beyond MAX_FILLET_CORNER_TURN the lines are nearly parallel (the rounded end of a
@@ -484,7 +505,7 @@ pub fn prepare(
     keep.dedup();
     let keep = merge_close_vertices(&keep, n, closed);
     let corners = find_corners(&pts, &keep, closed);
-    Prepared { pts, closed, corners, frame: Vec::new(), shape: None, soft: false }
+    Prepared { pts, closed, corners, frame: Vec::new(), shape: None, soft: false, poster: Vec::new() }
 }
 
 /// A sharp tip a few pixels wide leaves 2 or 3 simplified-polygon vertices a couple of points
@@ -642,8 +663,11 @@ pub fn fit_prepared(
     if let Some(shape) = run.shape.as_ref().filter(|_| !params.plain) {
         return shape.clone();
     }
-    let params = FitParams { plain: params.plain || run.soft, ..params };
     let n = run.pts.len();
+    let poster: Vec<bool> = (0..n).map(|i| run.is_poster(i)).collect();
+    let mixed = poster.iter().any(|&p| p) && poster.iter().any(|&p| !p);
+    let base = params;
+    let params = FitParams { plain: params.plain || poster.first() == Some(&true), ..params };
     let mut anchors: Vec<Anchor> = Vec::new();
     let frame = run.frame.iter().map(|c| (c, CornerStyle::Sharp));
     for (corner, style) in run.corners.iter().zip(styles.iter().copied()).chain(frame) {
@@ -677,6 +701,9 @@ pub fn fit_prepared(
         let last = Anchor { index: n - 1, p: pts[n - 1], t_in: None, t_out: None, arc: None };
         anchors.insert(0, first);
         anchors.push(last);
+    }
+    if mixed {
+        status_breaks(run, &poster, &mut anchors);
     }
     anchors.sort_by_key(|a| a.index);
     anchors.dedup_by_key(|a| a.index);
@@ -734,9 +761,24 @@ pub fn fit_prepared(
         if span.len() < 3 && (span[0] - span[span.len() - 1]).len() < 1e-9 {
             continue;
         }
+        let params = FitParams { plain: base.plain || poster[(a.index + 1) % n], ..base };
         fit_span(&span, a.t_out, b.t_in.map(|t| -t), params, fillets, guides, &mut segs);
     }
     Curve { start: anchors[0].p, segs }
+}
+
+/// A smooth break wherever the status of the boundary changes (real edge or posterization
+/// edge): each span between anchors is then of one status.
+fn status_breaks(run: &Prepared, poster: &[bool], anchors: &mut Vec<Anchor>) {
+    let n = poster.len();
+    let first = usize::from(!run.closed);
+    for i in first..n {
+        if poster[i] != poster[(i + n - 1) % n] {
+            let next = if run.closed { (i + 1) % n } else { (i + 1).min(n - 1) };
+            let t = (run.pts[next] - run.pts[(i + n - 1) % n]).normalized();
+            anchors.push(Anchor { index: i, p: run.pts[i], t_in: Some(t), t_out: Some(t), arc: None });
+        }
+    }
 }
 
 /// Straight parts must stay this close to their line (px)...

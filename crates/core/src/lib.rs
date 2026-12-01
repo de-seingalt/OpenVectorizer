@@ -4,13 +4,16 @@
 //! No file I/O, no threads, no platform APIs, so it compiles unchanged to native
 //! and to `wasm32-unknown-unknown`.
 //!
-//! Pipeline (see `docs/ROADMAP.md`): [`palette`] cleans the colors, [`planar`] traces shared
-//! boundaries and writes the SVG. The Photo preset still uses `VTracer` ([`baseline`]).
+//! Pipeline (see `docs/ROADMAP.md`): [`analysis`] and [`edges`] measure the noise and the
+//! sub-pixel edges of the source, [`palette`] cleans the colors, [`planar`] traces shared
+//! boundaries, with the status of each part (real edge or posterization edge, [`assoc`]), and
+//! writes the SVG. The Photo preset still uses `VTracer` ([`baseline`]).
 //! Each future stage (palette, planar map, sub-pixel edges, corners, primitives,
 //! SVG writer) gets its own module and replaces part of the baseline.
 
 mod align;
 pub mod analysis;
+pub mod assoc;
 pub mod baseline;
 pub mod calib;
 mod color;
@@ -27,7 +30,6 @@ pub mod planar;
 pub mod raster;
 mod repeat;
 mod shape;
-mod soft_edge;
 #[cfg(any(test, feature = "synth"))]
 pub mod synth;
 
@@ -35,7 +37,7 @@ pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{CornerEdit, CornerMode, Corners, Options, Preset, Stacking};
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
-pub use planar::CornerInfo;
+pub use planar::{AssocReport, CornerInfo};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -77,17 +79,73 @@ pub struct Stats {
 /// # Errors
 /// Returns [`Error`] if the image is empty or the tracer fails.
 pub fn vectorize(image: &RgbaImage, options: &Options) -> Result<Output, Error> {
+    vectorize_traced(image, options, false, &mut || 0.0).map(|(output, _)| output)
+}
+
+/// What a vectorization measured on the way, for the benchmark and the tests.
+#[derive(Debug, Clone, Default)]
+pub struct Trace {
+    /// Duration of each stage, in the unit of the clock.
+    pub timings: analysis::Timings,
+    /// Status of the boundaries (empty for the Photo preset).
+    pub association: planar::AssocReport,
+    /// Edge points found on the source image.
+    pub edge_points: u32,
+}
+
+/// [`vectorize`], with what it measured. `cracks` also records the status of every crack edge
+/// of the boundaries. `clock` returns the current time (ms); it is only read (the engine has
+/// no clock of its own).
+///
+/// # Errors
+/// Returns [`Error`] if the image is empty or the tracer fails.
+pub fn vectorize_traced(
+    image: &RgbaImage,
+    options: &Options,
+    cracks: bool,
+    clock: &mut dyn FnMut() -> f64,
+) -> Result<(Output, Trace), Error> {
     let options = options.validated()?;
+    let mut trace = Trace::default();
     let (svg, palette, corners) = match options.preset {
         // Photos keep VTracer's own gradient layering for now.
         Preset::Photo => (baseline::trace(image, &options)?, None, planar::CornerStats::default()),
         Preset::Logo | Preset::Illustration => {
-            // Compression artifacts are cleaned first: the colours and the sub-pixel edges are
-            // measured on the cleaned image.
+            let mut last = clock();
+            let mut lap = |name: &'static str, trace: &mut Trace, clock: &mut dyn FnMut() -> f64| {
+                let now = clock();
+                trace.timings.push((name, now - last));
+                last = now;
+            };
+            // Stages A–C on the source image: the noise is measured before any clean-up, and
+            // the edges are those of the image as it is (§4.3).
+            let (mut analysis, _) = analysis::analyze_levels(image, false, &mut || 0.0);
+            lap("analysis", &mut trace, clock);
+            // Thin strokes (Steger) are for the topology repair (§8.2, phase P6b): not yet.
+            let config = edges::EdgeConfig { ridges: false, ..edges::EdgeConfig::default() };
+            let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
+            lap("edges", &mut trace, clock);
+            trace.edge_points = edges.points.len() as u32;
+            // The association reads the colours, not the smoothed planes: free them.
+            analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
+            let assoc = assoc::Association::new(image, &analysis, &edges);
+            // Compression artifacts are cleaned for the colours: the palette and the coverage
+            // points are measured on the cleaned image.
             let cleaned = denoise::denoise(image, options.denoise);
-            let image = cleaned.as_ref().unwrap_or(image);
-            let quantized = palette::quantize(image, &options);
-            let (svg, corners) = planar::to_svg(&quantized, Some(image), &options, &fit_params(&options));
+            let cleaned = cleaned.as_ref().unwrap_or(image);
+            lap("denoise", &mut trace, clock);
+            let quantized = palette::quantize(cleaned, &options);
+            lap("palette", &mut trace, clock);
+            let (svg, corners, association) = planar::to_svg_with(
+                &quantized,
+                Some(cleaned),
+                Some(&assoc),
+                cracks,
+                &options,
+                &fit_params(&options),
+            );
+            lap("tracing", &mut trace, clock);
+            trace.association = association;
             (svg, Some(quantized.info), corners)
         }
     };
@@ -99,7 +157,7 @@ pub fn vectorize(image: &RgbaImage, options: &Options) -> Result<Output, Error> 
         corners: corners.total,
         sharp_corners: corners.sharp,
     };
-    Ok(Output { svg, stats, palette, corners: corners.list, guides: corners.guides })
+    Ok((Output { svg, stats, palette, corners: corners.list, guides: corners.guides }, trace))
 }
 
 /// Curve fitting settings derived from the user options.

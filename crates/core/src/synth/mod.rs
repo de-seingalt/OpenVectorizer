@@ -7,9 +7,11 @@
 //!
 //! Compiled for tests and with the `synth` feature (calibration tools, benchmarks).
 
+pub mod complaints;
 pub mod degrade;
 pub mod geom;
 pub mod random;
+pub mod svg;
 
 pub use geom::{Cubic, Feature, Geom, Pt};
 

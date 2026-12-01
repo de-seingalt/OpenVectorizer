@@ -16,7 +16,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use openvectorizer_core::{Options, RgbaImage, vectorize};
+use openvectorizer_core::{AssocReport, Options, RgbaImage, vectorize_traced};
 use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
@@ -229,6 +229,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
 
     let mut cases = BTreeMap::new();
     let mut categories: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut stages: BTreeMap<&'static str, (BTreeMap<&'static str, f64>, AssocReport)> = BTreeMap::new();
     println!(
         "{:<40} {:>8} {:>8} {:>7} {:>6} {:>7} {:>6}",
         "case", "ΔE mean", "ΔE p95", "PSNR", "paths", "nodes", "ms"
@@ -248,8 +249,15 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             let key = format!("{}@{}", src.name, variant.name());
             let input = variant.apply(&reference)?;
             let t = Instant::now();
-            let result = vectorize(&input, args.options).with_context(|| key.clone())?;
+            let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
+            let (result, trace) =
+                vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
             let ms = t.elapsed().as_secs_f64() * 1000.0;
+            let st = stages.entry(variant.name()).or_default();
+            for (name, ms) in &trace.timings {
+                *st.0.entry(name).or_default() += ms;
+            }
+            st.1.add(&trace.association);
             let metrics =
                 evaluate(&reference, &result.svg).with_context(|| format!("evaluating output of {key}"))?;
             write_outputs(args.out, &key, &input, &reference, &result.svg)?;
@@ -283,6 +291,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
         categories.iter().map(|(c, keys)| (c.clone(), Summary::of(keys.iter().map(|k| &cases[k])))).collect();
     let report = Report { overall: Summary::of(cases.values()), by_variant, by_category, cases };
     print_summary(&report);
+    print_stages(&stages);
     fs::write(args.out.join("report.json"), serde_json::to_string_pretty(&report)?)?;
     fs::write(args.out.join("index.html"), gallery(&report))?;
     println!("\nOutputs (input / SVG / error heatmap per case): {}", args.out.display());
@@ -346,6 +355,24 @@ fn write_outputs(out: &Path, key: &str, input: &RgbaImage, reference: &RgbaImage
 fn save_png(path: &Path, img: &RgbaImage) -> Result<()> {
     image::save_buffer(path, img.data(), img.width(), img.height(), image::ExtendedColorType::Rgba8)?;
     Ok(())
+}
+
+/// Per variant: time of each stage, and status of the boundaries (docs/ALGORITHME.md §9.3).
+fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, AssocReport)>) {
+    println!("\nBoundary status (share of the boundary length off the image frame) and time per stage (s)");
+    for (variant, (times, a)) in stages {
+        let total = (a.real + a.posterization).max(1) as f64;
+        let times: Vec<String> = times.iter().map(|(k, ms)| format!("{k} {:.1}", ms / 1000.0)).collect();
+        println!(
+            "@{variant:<8} real {:>5.1}%  posterization {:>5.1}%  runs: {} real, {} posterization, {} mixed  | {}",
+            100.0 * a.real as f64 / total,
+            100.0 * a.posterization as f64 / total,
+            a.runs_real,
+            a.runs_posterization,
+            a.runs_mixed,
+            times.join(", ")
+        );
+    }
 }
 
 fn print_summary(r: &Report) {

@@ -470,3 +470,23 @@ pub fn calibrate(write: bool, effort: u32) -> Result<()> {
     }
     Ok(())
 }
+
+/// `openvectorizer seams`: seams of the complaint-suite scenes (Oklab distance; the perceptual floor is 0.02).
+pub fn seams() {
+    use openvectorizer_core::Options;
+    use openvectorizer_core::synth::complaints::{measure_seams, seam_scenes};
+    println!(
+        "{:<26} {:>5} {:>7}  {:<21}  {:<21}",
+        "scene", "scale", "pixels", "gap filler: mean, p95", "without: mean, p95"
+    );
+    for (name, scene) in seam_scenes() {
+        let image = scene.image();
+        for scale in [1, 4] {
+            let (drawn, bare) = measure_seams(&image, &Options::default(), scale);
+            println!(
+                "{name:<26} {scale:>4}× {:>7}  {:>8.4} / {:<8.4}  {:>8.4} / {:<8.4}",
+                drawn.pixels, drawn.mean, drawn.p95, bare.mean, bare.p95
+            );
+        }
+    }
+}
