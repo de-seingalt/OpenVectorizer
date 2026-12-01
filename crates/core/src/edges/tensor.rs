@@ -4,7 +4,7 @@
 //! kept in a ring of three rows, on which the suppression runs. Nothing but the candidate
 //! records outlives a row: the "strip" of §5.1 is three rows of four values (§18.1, R3).
 
-use super::thresholds::Histogram;
+use super::thresholds::{Histogram, LocalSamples};
 use super::{Detection, EdgeConfig};
 use crate::RgbaImage;
 use crate::analysis::Analysis;
@@ -39,6 +39,8 @@ pub struct TensorOutput {
     pub histogram: Histogram,
     /// Share of the pixels in tiles skipped as flat.
     pub skipped: f64,
+    /// Samples of λ+ by tile, for the local factor of the thresholds (if asked for).
+    pub local: LocalSamples,
 }
 
 /// How the image is read by the detection.
@@ -385,6 +387,7 @@ pub fn candidates(image: &RgbaImage, analysis: &Analysis, config: &EdgeConfig, t
     let mut ring: [Vec<Vec<f32>>; 4] = std::array::from_fn(|_| vec![vec![0.0f32; wu]; 3]);
     let mut spans = Vec::new();
     let mut out = TensorOutput {
+        local: LocalSamples::new(w, h),
         channels: layout.channels(),
         skipped: skipped_tiles as f64 / flat.len().max(1) as f64,
         ..TensorOutput::default()
@@ -409,6 +412,10 @@ pub fn candidates(image: &RgbaImage, analysis: &Analysis, config: &EdgeConfig, t
                     let d = g11[x] - g22[x];
                     lam[x] = 0.5 * (g11[x] + g22[x] + (d * d + 4.0 * g12[x] * g12[x]).sqrt());
                 }
+            }
+            if config.local_thresholds {
+                out.local.add_row(y, lam);
+                out.local.end_row(y, h);
             }
             if config.calibrate_thresholds && y % 2 == 0 {
                 // The smaller eigenvalue λ− = trace − λ+ carries the noise alone (M2).

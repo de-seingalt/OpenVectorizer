@@ -136,9 +136,136 @@ pub fn threshold_scale(hist: &Histogram, c: u32) -> f64 {
     hist.quantile(0.5).map_or(1.0, |m| (m / std::f64::consts::LN_2).clamp(1.0, SCALE_MAX))
 }
 
+/// Side of the tiles of the local scale (px).
+pub const LOCAL_TILE: u32 = 32;
+/// Quantile of λ+ read in each tile: low enough that edges, even dense hatching, leave it to
+/// the background between them.
+pub const LOCAL_QUANTILE: f64 = 0.5;
+/// Fewer samples in a tile than this: no local estimate.
+const LOCAL_MIN_SAMPLES: usize = 64;
+
+/// Local factor of the thresholds (P7, §12.2 point 1): per tile of [`LOCAL_TILE`] px, the
+/// [`LOCAL_QUANTILE`] of λ+ over the tile, divided by the same quantile of the model's law. The
+/// global factor (M2) reads the smaller eigenvalue, which noise of one colour direction leaves
+/// at zero: luminance noise saved as JPEG, whose blocks are contrasted patterns of lightness,
+/// passes it unseen. λ+ sees any noise; a low quantile keeps the edges out of the estimate. The
+/// factor at a point is the larger of the global factor and the bilinear interpolation of the
+/// tiles: where no tile exceeds the global factor, nothing changes.
+#[derive(Debug, Clone, Default)]
+pub struct LocalScale {
+    pub global: f64,
+    tiles_w: u32,
+    tiles_h: u32,
+    /// Factor of each tile (0 where unmeasured).
+    tiles: Vec<f32>,
+}
+
+impl LocalScale {
+    /// The global factor alone.
+    pub fn uniform(global: f64) -> Self {
+        LocalScale { global, tiles_w: 0, tiles_h: 0, tiles: Vec::new() }
+    }
+
+    /// From the per-tile quantiles of λ+ (units of `σ_g²`, row-major, `tiles_w` per row) of an
+    /// image with `c` active channels.
+    pub fn new(global: f64, tiles_w: u32, tiles_h: u32, quantiles: &[f32], c: u32, exact: bool) -> Self {
+        let model = solve(|x| tail(c, exact, x), 1.0 - LOCAL_QUANTILE);
+        let tiles: Vec<f32> =
+            quantiles.iter().map(|&q| (f64::from(q) / model).min(SCALE_MAX) as f32).collect();
+        // Nothing above the global factor: the map is not needed.
+        if tiles.iter().all(|&t| f64::from(t) <= global) {
+            return Self::uniform(global);
+        }
+        LocalScale { global, tiles_w, tiles_h, tiles }
+    }
+
+    /// Tiles whose factor exceeds the global one.
+    pub fn raised(&self) -> usize {
+        self.tiles.iter().filter(|&&t| f64::from(t) > self.global).count()
+    }
+
+    /// The factor at pixel (x, y).
+    pub fn at(&self, x: u32, y: u32) -> f64 {
+        if self.tiles.is_empty() {
+            return self.global;
+        }
+        let t = f64::from(LOCAL_TILE);
+        let fx = ((f64::from(x) + 0.5) / t - 0.5).clamp(0.0, f64::from(self.tiles_w - 1));
+        let fy = ((f64::from(y) + 0.5) / t - 0.5).clamp(0.0, f64::from(self.tiles_h - 1));
+        let (x0, y0) = (fx.floor() as u32, fy.floor() as u32);
+        let (x1, y1) = ((x0 + 1).min(self.tiles_w - 1), (y0 + 1).min(self.tiles_h - 1));
+        let (ax, ay) = (fx - f64::from(x0), fy - f64::from(y0));
+        let v = |i: u32, j: u32| f64::from(self.tiles[(j * self.tiles_w + i) as usize]);
+        let top = v(x0, y0) * (1.0 - ax) + v(x1, y0) * ax;
+        let bottom = v(x0, y1) * (1.0 - ax) + v(x1, y1) * ax;
+        (top * (1.0 - ay) + bottom * ay).max(self.global)
+    }
+}
+
+/// Collects the samples of λ+ of one band of tiles and their quantiles.
+#[derive(Debug, Default)]
+pub struct LocalSamples {
+    pub tiles_w: u32,
+    pub tiles_h: u32,
+    band: Vec<Vec<f32>>,
+    pub quantiles: Vec<f32>,
+}
+
+impl LocalSamples {
+    pub fn new(width: u32, height: u32) -> Self {
+        let (tw, th) = (width.div_ceil(LOCAL_TILE), height.div_ceil(LOCAL_TILE));
+        LocalSamples { tiles_w: tw, tiles_h: th, band: vec![Vec::new(); tw as usize], quantiles: Vec::new() }
+    }
+
+    /// One pixel in four of row `y` (even rows, even columns).
+    pub fn add_row(&mut self, y: u32, lam: &[f32]) {
+        if !y.is_multiple_of(2) {
+            return;
+        }
+        for (x, &l) in lam.iter().enumerate().step_by(2) {
+            self.band[x / LOCAL_TILE as usize].push(l);
+        }
+    }
+
+    /// Close the band of tiles that ends with row `y` if it does (or if it is the last row).
+    pub fn end_row(&mut self, y: u32, height: u32) {
+        if !(y + 1).is_multiple_of(LOCAL_TILE) && y + 1 != height {
+            return;
+        }
+        for tile in &mut self.band {
+            let q = if tile.len() >= LOCAL_MIN_SAMPLES {
+                let k = ((tile.len() - 1) as f64 * LOCAL_QUANTILE).round() as usize;
+                *tile.select_nth_unstable_by(k, f32::total_cmp).1
+            } else {
+                0.0
+            };
+            self.quantiles.push(q);
+            tile.clear();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_local_factor_never_goes_below_the_global_one() {
+        let model = solve(|x| tail(3, true, x), 1.0 - LOCAL_QUANTILE) as f32;
+        // Tiles at the model's level: nothing raised, the factor is the global one everywhere.
+        let calm = LocalScale::new(1.5, 2, 2, &[model; 4], 3, true);
+        assert_eq!(calm.raised(), 0);
+        assert!((calm.at(40, 40) - 1.5).abs() < 1e-12);
+        // One noisy tile, eight times the model: raised there, interpolated towards its
+        // neighbours, and never under the global factor.
+        let tiles = [model * 8.0, model, model, model];
+        let noisy = LocalScale::new(1.5, 2, 2, &tiles, 3, true);
+        assert_eq!(noisy.raised(), 1);
+        assert!((noisy.at(0, 0) - 8.0).abs() < 1e-5, "{}", noisy.at(0, 0));
+        let half = noisy.at(LOCAL_TILE, LOCAL_TILE / 2);
+        assert!(half > 1.5 && half < 8.0, "{half}");
+        assert!((noisy.at(2 * LOCAL_TILE - 1, 2 * LOCAL_TILE - 1) - 1.5).abs() < 1e-12);
+    }
     use crate::num::rng::Pcg32;
     use crate::synth::degrade::gaussian;
 

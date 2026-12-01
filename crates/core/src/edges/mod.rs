@@ -26,6 +26,7 @@ use crate::calib::Tables;
 use crate::num::math::{exp, ln};
 use chain::{PixelIndex, RawChain};
 use local::{BOX_VAR, DIFF_VAR, Local, Scratch, Seed};
+use thresholds::LocalScale;
 
 /// Space in which the tensor is computed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +88,8 @@ pub struct EdgeConfig {
     pub exact_tail: bool,
     /// Scale the thresholds by the factor measured on the image's own statistic (M2).
     pub calibrate_thresholds: bool,
+    /// And locally by the factor measured on λ+ by tile (P7, §12.2).
+    pub local_thresholds: bool,
     /// Parabola on the logarithm of the response instead of the response (M4).
     pub log_devernay: bool,
     /// Windows along the dominant axis without interpolation (R5), instead of along the normal.
@@ -112,6 +115,7 @@ impl Default for EdgeConfig {
             blur: BlurMethod::TwoScale,
             exact_tail: true,
             calibrate_thresholds: true,
+            local_thresholds: true,
             log_devernay: false,
             axis_profiles: true,
             tile_skip: true,
@@ -213,6 +217,8 @@ pub struct EdgeStats {
     pub jpeg: bool,
     /// Factor applied to the thresholds (M2), 1 if not measured.
     pub threshold_scale: f64,
+    /// Tiles whose local factor exceeds it (P7).
+    pub raised_tiles: u32,
     /// Thresholds on λ+ in units of `σ_g²`.
     pub t_low: f64,
     pub t_high: f64,
@@ -301,14 +307,15 @@ fn provisional(
     a: &Analysis,
     alpha: Option<&RgbaImage>,
     cands: &[tensor::Candidate],
-    t_low: f32,
+    low0: f64,
+    local: &LocalScale,
     config: &EdgeConfig,
 ) -> Vec<Prov> {
     let s0 = (a.sigma0 * a.sigma0 + DIFF_VAR + BOX_VAR).sqrt();
     let mut out = Vec::with_capacity(cands.len());
     for c in cands {
         let l = c.lam[1];
-        if l < t_low {
+        if l < (low0 * local.at(c.x, c.y)) as f32 {
             continue;
         }
         let [g11, g22, g12] = c.g;
@@ -487,17 +494,30 @@ pub fn detect(
     let (low0, high0) = thresholds::thresholds(channels, config.exact_tail, config.p_low, config.p_high);
 
     // Tensor and suppression, row by row.
-    let found = tensor::candidates(image, analysis, config, low0 as f32);
+    let mut found = tensor::candidates(image, analysis, config, low0 as f32);
     let scale = if config.calibrate_thresholds {
         thresholds::threshold_scale(&found.histogram, channels)
     } else {
         1.0
     };
+    let factor = if config.local_thresholds && analysis.info.jpeg {
+        let samples = std::mem::take(&mut found.local);
+        LocalScale::new(
+            scale,
+            samples.tiles_w,
+            samples.tiles_h,
+            &samples.quantiles,
+            channels,
+            config.exact_tail,
+        )
+    } else {
+        LocalScale::uniform(scale)
+    };
     let (t_low, t_high) = (low0 * scale, high0 * scale);
     lap("tensor", &mut timings, clock);
 
     // Chaining and hysteresis on the global list (sorted by row then column).
-    let prov = provisional(analysis, layout.alpha.then_some(image), &found.candidates, t_low as f32, config);
+    let prov = provisional(analysis, layout.alpha.then_some(image), &found.candidates, low0, &factor, config);
     let candidates = found.candidates.len();
     let skipped = found.skipped;
     drop(found);
@@ -506,7 +526,9 @@ pub fn detect(
     let normal: Vec<(f32, f32)> = prov.iter().map(|p| (p.seed.nx, p.seed.ny)).collect();
     let index = PixelIndex::new(image.height(), pixel.iter().copied());
     let links = chain::link(&index, &pixel, &pos, &normal);
-    let mut raw = chain::chains(&links, |_| true, |p| f64::from(prov[p as usize].lam) >= t_high, 2);
+    let high = |p: &Prov| high0 * factor.at(p.seed.px, p.seed.py);
+    let mut raw =
+        chain::chains(&links, |_| true, |p| f64::from(prov[p as usize].lam) >= high(&prov[p as usize]), 2);
     if analysis.info.jpeg {
         raw = drop_jpeg_artefacts(raw, &prov, config, image.width(), image.height());
     }
@@ -621,8 +643,8 @@ pub fn detect(
             points.strength.push(p.lam.sqrt());
             points.sigma_b.push(blurs[j]);
             points.sigma_loc.push(l.sigma_loc);
-            // The noise measured on the image is `scale` times the model's (M2).
-            points.var_n.push(l.var_n * scale as f32);
+            // The noise measured on the image is `scale` times the model's (M2), locally.
+            points.var_n.push(l.var_n * factor.at(p.seed.px, p.seed.py) as f32);
             points.sigma_sys.push(tables.sigma_sys(l.localizer as usize, b, analysis.info.jpeg) as f32);
             points.rho.push(p.rho);
             points.chain.push(0);
@@ -660,7 +682,7 @@ pub fn detect(
     lap("points", &mut timings, clock);
 
     let ridges = if config.ridges {
-        steger::detect(image, analysis, config, tables, scale, &mut points)
+        steger::detect(image, analysis, config, tables, &factor, &mut points)
     } else {
         steger::Ridges::default()
     };
@@ -670,6 +692,7 @@ pub fn detect(
         channels,
         jpeg: analysis.info.jpeg,
         threshold_scale: scale,
+        raised_tiles: factor.raised() as u32,
         t_low,
         t_high,
         candidates: candidates as u32,

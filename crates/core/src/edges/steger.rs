@@ -7,6 +7,7 @@
 
 use super::chain::NONE;
 use super::tensor::ChannelNoise;
+use super::thresholds::LocalScale;
 use super::{EdgeConfig, EdgePoints, FLAG_STROKE};
 use crate::RgbaImage;
 use crate::analysis::Analysis;
@@ -104,14 +105,14 @@ fn bilinear(p: &Plane<f32>, x: f64, y: f64) -> f64 {
 }
 
 /// Ridge candidates of the plane: sub-pixel centre, normal, strength.
-fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: f64) -> Vec<Cand> {
+fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &LocalScale) -> Vec<Cand> {
     let l = &a.smoothed[0];
     let (w, h) = (l.width(), l.height());
     let mut out = Vec::new();
     if w < 3 || h < 3 {
         return out;
     }
-    let gain = second_difference_gain(&Kernel::new(a.sigma0)) * scale;
+    let gain0 = second_difference_gain(&Kernel::new(a.sigma0));
     // A stroke at the perceptual floor, half a pixel wide, gives at least this curvature: a
     // cheap first test before the noise of the pixel is computed.
     let floor = 0.1 * config.delta_e_min;
@@ -165,7 +166,7 @@ fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: f64) 
                 let s = row[c] * f64::from(noise[c].encoded(p[c], factor) * noise[c].slope[p[c] as usize]);
                 var += s * s;
             }
-            let z = lam.abs() / (var * gain).sqrt();
+            let z = lam.abs() / (var * (gain0 * scale.at(x as u32, y))).sqrt();
             if z < Z_LOW {
                 continue;
             }
@@ -359,13 +360,13 @@ fn area_width(raw: &Plane<f32>, x: f64, y: f64, nx: f64, ny: f64, light: bool) -
 }
 
 /// Detect the thin strokes and mark the edge points that are their flanks. `scale` is the
-/// factor measured on the noise of the image (M2).
+/// factor measured on the noise of the image (M2), local (P7).
 pub fn detect(
     image: &RgbaImage,
     a: &Analysis,
     config: &EdgeConfig,
     tables: &ScaleTables,
-    scale: f64,
+    scale: &LocalScale,
     edges: &mut EdgePoints,
 ) -> Ridges {
     let l = &a.smoothed[0];
