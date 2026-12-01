@@ -51,6 +51,10 @@
     symmetry: '#7c3aed',
     repeat: '#16a34a',
     align: '#0284c7',
+    segment: '#0d9488',
+    corner: '#65a30d',
+    junction: '#db2777',
+    blob: '#ca8a04',
   };
 
   /** Path of a corner drawn as its two sides near the apex, joined by its arc when rounded. */

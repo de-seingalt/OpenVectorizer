@@ -23,9 +23,9 @@ use crate::bench::{from_dynamic, jpeg, to_dynamic};
 
 /// A degradation of a rendered scene.
 #[derive(Clone, Copy)]
-struct Condition {
-    name: &'static str,
-    blur: f64,
+pub(crate) struct Condition {
+    pub(crate) name: &'static str,
+    pub(crate) blur: f64,
     snr_db: Option<f64>,
     jpeg: Option<u8>,
     /// Halve the resolution of the chroma before compressing (4:2:0).
@@ -36,7 +36,7 @@ const fn cond(name: &'static str, blur: f64, snr_db: Option<f64>, jpeg: Option<u
     Condition { name, blur, snr_db, jpeg, subsample: false }
 }
 
-const CONDITIONS: [Condition; 14] = [
+pub(crate) const CONDITIONS: [Condition; 14] = [
     cond("net", 0.0, None, None),
     cond("net, 40 dB", 0.0, Some(40.0), None),
     cond("net, 30 dB", 0.0, Some(30.0), None),
@@ -89,7 +89,7 @@ fn subsample_chroma(image: &RgbaImage) -> Result<RgbaImage> {
     Ok(RgbaImage::new(image.width(), image.height(), out)?)
 }
 
-fn through_jpeg(image: &RgbaImage, quality: u8) -> Result<RgbaImage> {
+pub(crate) fn through_jpeg(image: &RgbaImage, quality: u8) -> Result<RgbaImage> {
     from_dynamic(jpeg(&to_dynamic(image)?, quality)?)
 }
 
@@ -98,7 +98,7 @@ fn jpeg50(image: &RgbaImage) -> RgbaImage {
     through_jpeg(image, 50).expect("JPEG round trip of a synthetic scene")
 }
 
-fn degrade(sc: &Scene, c: Condition, seed: u64) -> Result<RgbaImage> {
+pub(crate) fn degrade(sc: &Scene, c: Condition, seed: u64) -> Result<RgbaImage> {
     let mut planes = blur(&sc.render(), c.blur);
     if let Some(db) = c.snr_db {
         planes = noise(&planes, noise_sigma(weakest_contrast(sc), db), seed);
@@ -136,7 +136,7 @@ fn measure(
     Ok(total)
 }
 
-fn megapixels(scenes: u32, size: u32) -> f64 {
+pub(crate) fn megapixels(scenes: u32, size: u32) -> f64 {
     f64::from(scenes) * f64::from(size) * f64::from(size) / 1e6
 }
 
@@ -181,7 +181,7 @@ fn noise_planes(size: u32, sigma: f64, seed: u64) -> [Plane<f64>; 4] {
 }
 
 /// Images without any edge: every detection is false.
-fn empty_image(kind: usize, size: u32, seed: u64) -> Result<(&'static str, RgbaImage)> {
+pub(crate) fn empty_image(kind: usize, size: u32, seed: u64) -> Result<(&'static str, RgbaImage)> {
     let gradient = || {
         let mut sc = Scene::new(size, size, [0.5; 3]);
         let s = f64::from(size);
@@ -214,7 +214,7 @@ fn empty_image(kind: usize, size: u32, seed: u64) -> Result<(&'static str, RgbaI
     })
 }
 
-const EMPTY_KINDS: usize = 8;
+pub(crate) const EMPTY_KINDS: usize = 8;
 
 fn false_edge_table(config: &EdgeConfig) -> Result<()> {
     const SIZE: u32 = 512;
@@ -281,7 +281,7 @@ fn ridge_table(scenes: u32, size: u32, config: &EdgeConfig) {
 }
 
 /// Peak resident memory of the process (MB), where the system tells.
-fn peak_rss_mb() -> Option<f64> {
+pub(crate) fn peak_rss_mb() -> Option<f64> {
     let status = fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
     let kb: f64 = line.split_whitespace().nth(1)?.parse().ok()?;

@@ -7,7 +7,8 @@
 //! Pipeline (see `docs/ROADMAP.md`): [`analysis`] and [`edges`] measure the noise and the
 //! sub-pixel edges of the source, [`palette`] cleans the colors, [`planar`] traces shared
 //! boundaries, with the status of each part (real edge or posterization edge, [`assoc`]), and
-//! writes the SVG. The Photo preset still uses `VTracer` ([`baseline`]).
+//! writes the SVG; [`detect`] measures the primitives on the raster (shown as candidate guides,
+//! not yet followed). The Photo preset still uses `VTracer` ([`baseline`]).
 //! Each future stage (palette, planar map, sub-pixel edges, corners, primitives,
 //! SVG writer) gets its own module and replaces part of the baseline.
 
@@ -18,6 +19,7 @@ pub mod baseline;
 pub mod calib;
 mod color;
 mod denoise;
+pub mod detect;
 pub mod edges;
 mod error;
 mod fit;
@@ -91,7 +93,12 @@ pub struct Trace {
     pub association: planar::AssocReport,
     /// Edge points found on the source image.
     pub edge_points: u32,
+    /// What stage D found (phase P4).
+    pub detections: detect::DetectStats,
 }
+
+/// Most raster guides (stage D) sent to the editor, by decreasing significance.
+const MAX_RASTER_GUIDES: usize = 1000;
 
 /// [`vectorize`], with what it measured. `cracks` also records the status of every crack edge
 /// of the boundaries. `clock` returns the current time (ms); it is only read (the engine has
@@ -126,6 +133,11 @@ pub fn vectorize_traced(
             let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
             lap("edges", &mut trace, clock);
             trace.edge_points = edges.points.len() as u32;
+            // Stage D (phase P4): primitive candidates, shown to the user; the tracing does not
+            // read them yet.
+            let (mut detections, _) =
+                detect::detect(image, &analysis, &edges, &detect::DetectConfig::default(), &mut || 0.0);
+            lap("detect", &mut trace, clock);
             // The association reads the colours, not the smoothed planes: free them.
             analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
             let assoc = assoc::Association::new(image, &analysis, &edges);
@@ -136,6 +148,9 @@ pub fn vectorize_traced(
             lap("denoise", &mut trace, clock);
             let quantized = palette::quantize(cleaned, &options);
             lap("palette", &mut trace, clock);
+            detections.stats.junctions =
+                detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
+            lap("junctions", &mut trace, clock);
             let (svg, corners, association) = planar::to_svg_with(
                 &quantized,
                 Some(cleaned),
@@ -146,6 +161,11 @@ pub fn vectorize_traced(
             );
             lap("tracing", &mut trace, clock);
             trace.association = association;
+            let mut corners = corners;
+            let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
+            let raster = detections.arena.export(&edits, &corners.guides, MAX_RASTER_GUIDES);
+            corners.guides.extend(raster);
+            trace.detections = detections.stats;
             (svg, Some(quantized.info), corners)
         }
     };
