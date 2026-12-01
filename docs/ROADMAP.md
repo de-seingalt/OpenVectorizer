@@ -131,7 +131,22 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       (1×), 0,004 et 0,001 (4×), contre 0,07 à 0,09 sans. Positions des points de bord à la place de la couverture :
       ΔE −2 % mais 10 images dégradées de plus de 10 %, non retenu. Temps : +50 % à 2 MP (925 → 1 420 ms), dont
       ~110 ms d'étape A et ~340 ms d'étape C
-- [ ] P4 — Détecteurs (segments, coins, arrondis, cercles, ellipses, taches), graphe de repères
+- [x] P4 — Détecteurs de primitives et arène de repères (module `detect`, branché dans `vectorize`, repères exportés
+      comme **candidats** : le tracé ne les suit pas encore) : coniques entières d'abord (cercle Hyper + Levenberg-Marquardt
+      de Chernov, ellipse Halíř-Flusser + distance d'Eberly), segments par croissance (écart maximal de Šidák avec la
+      variance de la droite), validation a contrario (masque 2×2), fusion des fragments ; coins par paires de branches,
+      sommet par intersection pondérée, vif ou arrondi par un modèle du lieu observé flou (tables `corner_locus` et
+      `corner_sigma` générées par `calibrate`) ; Förstner aux extrémités ; regroupement d'arcs ; taches (laplacien
+      normalisé sur la pyramide) ; jonctions topologiques typées (L, T, Y, flèche, X) ; fusion des doublons ; nouveaux
+      types de guides Segment, Coin, Jonction, Tache dans l'interface ; rapport `openvectorizer detect`.
+      Mesures (12 scènes de 256 px par condition) : net — segments 100 %, extrémités 0,016 px ; coins 100 %, 0,006 px,
+      vif/arrondi 100 %, rayon 0,3 % ; cercles et ellipses 0,001 px, axes 0,00 %, angle 0,00°. 20 dB — segments 98 %,
+      extrémités 0,60 px (cible 0,5), coins 94 % et vif/arrondi 94,3 % (cible 95 %). JPEG q50 + flou 1 — segments 98 %,
+      coins 93 %, 0,16 px, vif/arrondi 96 %, rayon 3 %, cercles 0,08 px, ellipses 0,02 px ; extrémités 2,6 px (cible 1 px,
+      non tenue : congés de 130–140° jugés vifs). Fausses détections : 0 par MP sur bruit, bruit JPEG et dégradés ; 1,0 sur
+      bruit agrandi et 1,9 sur texture (taches, cible ≤ 1 non tenue) ; 0,36 en moyenne. Benchmark inchangé (ΔE 0,927,
+      p95 2,935, nœuds identiques). Temps : +75 ms à 2 MP (665 ms au total), ~40 Mo transitoires. Restent pour P5a : table
+      de correspondance des anciens types et test de migration des éditions (≥ 95 %)
 - [ ] P5a / P5b — Critère unique, segmentation, modèle « sur repère », ajustement conjoint
 - [ ] P6a / P6b — Régularisation globale, répétitions ; réparation de topologie
 - [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
