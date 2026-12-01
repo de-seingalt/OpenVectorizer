@@ -428,16 +428,26 @@ impl<'a> Local<'a> {
     fn scalar(&self, f: &Frame, p: &Projection, i: i32, k: i32) -> f32 {
         // The common case, read directly: opaque sRGB bytes, window along the axis, inside
         // the image.
-        if p.space == Space::Srgb && !self.alpha && f.rotated.is_none() {
+        if p.space == Space::Srgb && f.rotated.is_none() {
             let (x, y) = if f.horizontal {
                 (f.cx + i64::from(k), f.cy + i64::from(i))
             } else {
                 (f.cx + i64::from(i), f.cy + i64::from(k))
             };
             if (0..i64::from(self.w)).contains(&x) && (0..i64::from(self.h)).contains(&y) {
-                let b = &self.image.data()[(y as usize * self.w as usize + x as usize) * 4..][..3];
-                return (p.q[0] * f32::from(b[0]) + p.q[1] * f32::from(b[1]) + p.q[2] * f32::from(b[2]))
-                    / 255.0;
+                let b = &self.image.data()[(y as usize * self.w as usize + x as usize) * 4..][..4];
+                if !self.alpha {
+                    return (p.q[0] * f32::from(b[0]) + p.q[1] * f32::from(b[1]) + p.q[2] * f32::from(b[2]))
+                        / 255.0;
+                }
+                // Premultiplied channels and alpha, as `pixel` reads them one by one (same
+                // operations in the same order: the same bits).
+                let a = f32::from(b[3]) / 255.0;
+                let mut v = 0.0;
+                for c in 0..3 {
+                    v += p.q[c] * (f32::from(b[c]) / 255.0 * a);
+                }
+                return v + p.q[3] * a;
             }
         }
         let mut v = 0.0;
@@ -909,6 +919,33 @@ mod tests {
         }
         assert!(inv00 > 0.2 && inv00 < 0.3);
         assert!(solve5(&[[0.0; 5]; 5], &b).is_none());
+    }
+
+    #[test]
+    fn the_direct_reading_of_premultiplied_pixels_is_the_generic_one_bit_for_bit() {
+        let mut rng = crate::num::rng::Pcg32::new(11, 4);
+        let (w, h) = (24u32, 20u32);
+        let data: Vec<u8> = (0..w * h * 4).map(|_| rng.below(256) as u8).collect();
+        let image = RgbaImage::new(w, h, data).expect("valid buffer");
+        let (analysis, _) = crate::analysis::analyze(&image, &mut || 0.0);
+        let config = EdgeConfig::default();
+        let index = PixelIndex::new(h, std::iter::empty());
+        let local = Local::new(&image, &analysis, &config, config.tables.for_sigma0(analysis.sigma0), &index);
+        assert!(local.alpha, "the image must be read with its opacity");
+        let proj = Projection { space: Space::Srgb, q: [0.31, -0.57, 0.12, 0.74], snr: 1.0 };
+        for horizontal in [false, true] {
+            let seed = Seed { px: 9, py: 8, horizontal, nx: 0.8, ny: 0.6, eta: 0.0 };
+            let f = Local::frame(&seed, 0, true);
+            for i in -3..=3 {
+                for k in -6..=6 {
+                    let mut generic = 0.0;
+                    for (c, q) in proj.q.iter().enumerate() {
+                        generic += q * local.sample(&f, Space::Srgb, c, i, k);
+                    }
+                    assert_eq!(local.scalar(&f, &proj, i, k).to_bits(), generic.to_bits(), "({i}, {k})");
+                }
+            }
+        }
     }
 
     #[test]
