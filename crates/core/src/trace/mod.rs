@@ -307,6 +307,10 @@ fn pin_ends(span: &Span, pieces: &mut [Piece], s: &segment::Settings) {
         let end = (k == last && off(span.pts[n - 1])).then_some(span.pts[n - 1]);
         let Some(a) = start.or(end) else { continue };
         let b = if start.is_some() { end } else { None };
+        // Both ends at one point: a piece that closes on itself, nothing to pin.
+        if b.is_some_and(|b| (b - a).len() < 1.0) {
+            continue;
+        }
         let (from, to) = (piece.from, piece.to);
         let pts = &span.pts[from..=to];
         let w: Vec<f64> = span.var[from..=to].iter().map(|v| 1.0 / v).collect();
@@ -511,7 +515,12 @@ fn emit(
                 };
                 let mid = usize::midpoint(piece.from, piece.to);
                 let length: f64 = pts[piece.from..=piece.to].windows(2).map(|w| (w[1] - w[0]).len()).sum();
-                if (a - b).len() < 1e-6 && length > 1.0 {
+                let perimeter = match prim {
+                    Prim::Circle { r, .. } => std::f64::consts::TAU * r,
+                    Prim::Ellipse(e) => std::f64::consts::PI * (e.a + e.b),
+                    Prim::Line { .. } => f64::INFINITY,
+                };
+                if (a - b).len() < 1e-6 && length > 0.5 * perimeter {
                     // A whole loop: two halves, through the quarter points.
                     let m = prim.project(pts[mid]);
                     let q1 = prim.project(pts[usize::midpoint(piece.from, mid)]);
