@@ -46,6 +46,8 @@ export type Result = { output: Output; ms: number };
 export class Engine {
   #worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   #nextId = 1;
+  #nextImageId = 1;
+  #imageIds = new WeakMap<ImageData, number>();
   #busy = false;
   #queued: { req: WorkerRequest; resolve: (r: Result) => void; reject: (e: Error) => void } | null = null;
   #current: { id: number; resolve: (r: Result) => void; reject: (e: Error) => void } | null = null;
@@ -70,8 +72,13 @@ export class Engine {
       this.#queued?.reject(new SupersededError());
       // Copy: the buffer is transferred to the worker.
       const rgba = new Uint8ClampedArray(image.data);
+      let imageId = this.#imageIds.get(image);
+      if (imageId === undefined) {
+        imageId = this.#nextImageId++;
+        this.#imageIds.set(image, imageId);
+      }
       this.#queued = {
-        req: { id: this.#nextId++, rgba, width: image.width, height: image.height, options: { ...options } },
+        req: { id: this.#nextId++, imageId, rgba, width: image.width, height: image.height, options: { ...options } },
         resolve,
         reject,
       };
