@@ -143,6 +143,9 @@ enum Command {
         /// their SVGs instead (§13.6, scripts/golden-wasm.sh).
         #[arg(long)]
         golden: Option<PathBuf>,
+        /// Measure the « artefacts JPEG » case and the clean-up strength (§13.2, M11) instead.
+        #[arg(long)]
+        jpeg_case: bool,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -308,9 +311,11 @@ fn main() -> Result<()> {
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
-        Command::Perf { runs, images, dump, caps, golden, opts } => {
+        Command::Perf { runs, images, dump, caps, golden, jpeg_case, opts } => {
             if let Some(dir) = golden {
                 perfbench::golden(&dir)
+            } else if jpeg_case {
+                perfbench::jpeg_case(&opts.to_options())
             } else if caps {
                 perfbench::caps(runs, &opts.to_options())
             } else {

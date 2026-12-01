@@ -101,6 +101,38 @@ pub(crate) fn golden(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// « Artefacts JPEG » (§13.2) and the strength of the clean-up (M11): the petals saved as JPEG
+/// q50, at Scale 0 and 0.3, for several clean-up strengths: shapes against the PNG's (a parasite
+/// zone is a shape more), and ΔE against the clean scene, as a ratio to the PNG's.
+pub(crate) fn jpeg_case(options: &Options) -> Result<()> {
+    let sc = openvectorizer_core::synth::complaints::petals();
+    let png = sc.image();
+    let jpeg = through_jpeg(&png, 50)?;
+    println!("« Artefacts JPEG » : pétales en JPEG q50 (formes et ΔE rapportés au PNG)");
+    println!(
+        "{:>7} {:>10} {:>11} {:>12} {:>8} {:>9} {:>9}",
+        "échelle", "nettoyage", "formes PNG", "formes JPEG", "ΔE PNG", "ΔE JPEG", "rapport"
+    );
+    for scale in [0.0f32, 0.3] {
+        for denoise in [0.0f32, 0.15, 0.3, 0.5, 0.7, 1.0] {
+            let o = Options { scale, denoise, ..options.clone() };
+            let a = openvectorizer_core::vectorize(&png, &o)?;
+            let b = openvectorizer_core::vectorize(&jpeg, &o)?;
+            let (ma, mb) =
+                (openvectorizer_eval::evaluate(&png, &a.svg)?, openvectorizer_eval::evaluate(&png, &b.svg)?);
+            println!(
+                "{scale:>7.1} {denoise:>10.2} {:>11} {:>12} {:>8.3} {:>9.3} {:>9.2}",
+                a.stats.path_count,
+                b.stats.path_count,
+                ma.delta_e_mean,
+                mb.delta_e_mean,
+                mb.delta_e_mean / ma.delta_e_mean.max(1e-9)
+            );
+        }
+    }
+    Ok(())
+}
+
 /// The reduction above the pixel cap (docs/ALGORITHME.md §12.5, §13.5): large synthetic scenes
 /// (clean, and blurred, noisy and saved as JPEG) vectorized under several caps; ΔE against the
 /// clean scene, nodes, time and memory.

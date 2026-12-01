@@ -246,6 +246,27 @@ pub fn detailed_logo() -> Scene {
     detailed_logo_in(Scene::new(260, 250, [0.97, 0.96, 0.93]), 0.0)
 }
 
+/// « Artefacts JPEG » (§13.2): coloured petals around a disc, to be saved as JPEG q50.
+pub fn petals() -> Scene {
+    let colours = [
+        [0.85, 0.20, 0.25],
+        [0.95, 0.60, 0.10],
+        [0.90, 0.80, 0.15],
+        [0.30, 0.65, 0.30],
+        [0.20, 0.45, 0.80],
+        [0.55, 0.30, 0.70],
+    ];
+    let (cx, cy) = (160.3, 150.4);
+    let mut scene = Scene::new(320, 300, [0.97, 0.96, 0.93]);
+    for (k, &c) in colours.iter().enumerate() {
+        let a = std::f64::consts::TAU * k as f64 / colours.len() as f64;
+        let (s, co) = crate::num::math::sin_cos(a);
+        let center = (cx + 70.0 * co, cy + 70.0 * s);
+        scene = scene.with(Shape::solid(Geom::Ellipse { center, a: 62.0, b: 30.0, angle: a }, c));
+    }
+    scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 38.0 }, [0.35, 0.20, 0.10]))
+}
+
 /// Width of each half of the « adaptation locale » scene.
 pub const HALF: u32 = 260;
 
