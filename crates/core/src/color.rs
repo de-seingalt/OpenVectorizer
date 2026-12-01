@@ -59,9 +59,43 @@ fn encode_thresholds() -> &'static [f32; 255] {
     })
 }
 
-/// 8-bit sRGB code of a linear value (clamped to [0, 1]).
+/// Buckets of the guess table of [`encode_u8`].
+const GUESS_BUCKETS: usize = 1024;
+
+/// The code of the lower end of each bucket of [0, 1], a starting point for [`encode_u8`].
+fn encode_guess() -> &'static [u8; GUESS_BUCKETS] {
+    static G: OnceLock<[u8; GUESS_BUCKETS]> = OnceLock::new();
+    G.get_or_init(|| {
+        let t = encode_thresholds();
+        let mut g = [0; GUESS_BUCKETS];
+        for (k, v) in g.iter_mut().enumerate() {
+            let lower = k as f32 / GUESS_BUCKETS as f32;
+            *v = t.partition_point(|&t| t <= lower) as u8;
+        }
+        g
+    })
+}
+
+/// 8-bit sRGB code of a linear value (clamped to [0, 1]): the number of thresholds ≤ v. A
+/// table gives a code close to it, then a few comparisons find it exactly (the same result as
+/// a binary search over the 255 thresholds).
 pub fn encode_u8(v: f32) -> u8 {
-    encode_thresholds().partition_point(|&t| t <= v) as u8
+    let t = encode_thresholds();
+    if v.is_nan() || v < t[0] {
+        return 0;
+    }
+    if v >= t[254] {
+        return 255;
+    }
+    let k = ((v * GUESS_BUCKETS as f32) as usize).min(GUESS_BUCKETS - 1);
+    let mut code = usize::from(encode_guess()[k]);
+    while code > 0 && t[code - 1] > v {
+        code -= 1;
+    }
+    while code < 255 && t[code] <= v {
+        code += 1;
+    }
+    code as u8
 }
 
 const DELTA: f32 = 6.0 / 29.0;
@@ -108,6 +142,23 @@ mod tests {
         {
             assert_eq!(oklab_to_srgb(srgb_to_oklab(rgb)), rgb);
         }
+    }
+
+    #[test]
+    fn encoding_is_the_count_of_thresholds() {
+        let t = encode_thresholds();
+        let mut v = -0.01f32;
+        while v < 1.01 {
+            assert_eq!(encode_u8(v), t.partition_point(|&t| t <= v) as u8, "{v}");
+            v += 1.3e-5;
+        }
+        for &x in t {
+            for v in [x, f32::from_bits(x.to_bits() - 1), f32::from_bits(x.to_bits() + 1)] {
+                assert_eq!(encode_u8(v), t.partition_point(|&t| t <= v) as u8, "{v}");
+            }
+        }
+        assert_eq!(encode_u8(f32::NAN), 0);
+        assert_eq!(encode_u8(f32::INFINITY), 255);
     }
 
     #[test]
