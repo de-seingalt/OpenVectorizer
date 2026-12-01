@@ -212,14 +212,18 @@ impl Session {
             };
         // Stages A–C on the source image: the noise is measured before any clean-up, and the
         // edges are those of the image as it is (§4.3).
-        let (mut analysis, _) = analysis::analyze_levels(image, false, &mut || 0.0);
+        // The laps inside the stages are listed after the stages, under their stage's name.
+        let mut inner = analysis::Timings::new();
+        let (mut analysis, laps) = analysis::analyze_levels(image, false, clock);
+        inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
         lap("analysis", &mut timings, clock);
         // Thin strokes (Steger) are for the topology repair (§8.2).
         let config = edges::EdgeConfig {
             ridges: options.experimental.repair && analysis.info.pixel_art.is_none(),
             ..edges::EdgeConfig::default()
         };
-        let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
+        let (edges, laps) = edges::detect(image, &analysis, &config, clock);
+        inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
         lap("edges", &mut timings, clock);
         // Stage D: the raster guides.
         let (mut detections, _) =
@@ -273,6 +277,7 @@ impl Session {
             planar::Topology::new(&quantized, Some(cleaned.as_ref().unwrap_or(image)), Some(&assoc), false)
         };
         lap("topology", &mut timings, clock);
+        timings.extend(inner);
         Ok(Session {
             key: SessionKey::of(&options),
             image: image.clone(),
@@ -389,6 +394,22 @@ impl Session {
             guides: corners.guides,
         };
         Ok((output, trace))
+    }
+}
+
+/// Name of the lap `name` inside `stage` (the names are static: one per known pair).
+fn sub_lap(stage: &str, name: &'static str) -> &'static str {
+    match (stage, name) {
+        ("analysis", "classify") => "analysis: classify",
+        ("analysis", "oklab") => "analysis: oklab",
+        ("analysis", "noise") => "analysis: noise",
+        ("analysis", "smooth") => "analysis: smooth",
+        ("analysis", "pyramid") => "analysis: pyramid",
+        ("edges", "tensor") => "edges: tensor",
+        ("edges", "chain") => "edges: chain",
+        ("edges", "points") => "edges: points",
+        ("edges", "ridges") => "edges: ridges",
+        _ => name,
     }
 }
 

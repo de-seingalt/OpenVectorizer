@@ -5,12 +5,14 @@
 //! openvectorizer eval testdata --baseline testdata/baseline.json [--variants clean,jpeg35] [--filter flags]
 //! openvectorizer detect                 # primitive detectors on synthetic ground truth
 //! openvectorizer edges [--compare]      # sub-pixel edge detection on synthetic ground truth
+//! openvectorizer perf [images…]        # time of the whole vectorization on 2 MP scenes
 //! openvectorizer calibrate [--write]    # calibration tables of the edge detection
 //! ```
 
 mod bench;
 mod detectbench;
 mod edgebench;
+mod perfbench;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -122,6 +124,21 @@ enum Command {
     /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
     /// 1× and 4×, with and without the gap filler.
     Seams,
+    /// Time the whole vectorization by stage on 2 MP scenes (clean, noisy, JPEG), best of N
+    /// runs, or on the given image files (docs/ALGORITHME.md §14.2).
+    Perf {
+        /// Runs per image; the fastest is reported.
+        #[arg(long, default_value_t = 3)]
+        runs: u32,
+        /// Only time these image files.
+        images: Vec<PathBuf>,
+        /// Write the scenes as raw RGBA files in this directory instead (for
+        /// `scripts/perf-wasm.mjs`).
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[command(flatten)]
+        opts: OptArgs,
+    },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHME.md §13.1).
     Calibrate {
         /// Write the tables to `crates/core/src/calib/tables.rs` instead of printing them.
@@ -260,6 +277,9 @@ fn main() -> Result<()> {
         Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
+        }
+        Command::Perf { runs, images, dump, opts } => {
+            perfbench::perf(runs, &opts.to_options(), &images, dump.as_deref())
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Migrate { corpus, variants, filter } => bench::migrate(&bench::MigrateArgs {
