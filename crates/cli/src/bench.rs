@@ -162,6 +162,9 @@ pub struct CaseResult {
     #[serde(flatten)]
     pub metrics: Metrics,
     pub ms: f64,
+    /// Stages G to J alone (ms): what a change of Geometry, Scale or Smoothness costs (§14.2).
+    #[serde(default)]
+    pub trace_ms: f64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
@@ -253,6 +256,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             let (result, trace) =
                 vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
             let ms = t.elapsed().as_secs_f64() * 1000.0;
+            let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
             let st = stages.entry(variant.name()).or_default();
             for (name, ms) in &trace.timings {
                 *st.0.entry(name).or_default() += ms;
@@ -272,7 +276,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
                 ms
             );
             categories.entry(src.category.clone()).or_default().push(key.clone());
-            cases.insert(key, CaseResult { metrics, ms });
+            cases.insert(key, CaseResult { metrics, ms, trace_ms });
         }
     }
 
@@ -292,6 +296,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
     let report = Report { overall: Summary::of(cases.values()), by_variant, by_category, cases };
     print_summary(&report);
     print_stages(&stages);
+    print_retrace(&report);
     fs::write(args.out.join("report.json"), serde_json::to_string_pretty(&report)?)?;
     fs::write(args.out.join("index.html"), gallery(&report))?;
     println!("\nOutputs (input / SVG / error heatmap per case): {}", args.out.display());
@@ -384,6 +389,26 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
             );
         }
     }
+}
+
+/// Time of stages G to J per image (a change of Geometry, Scale or Smoothness, §14.2: target
+/// 300 ms), photos left out.
+fn print_retrace(r: &Report) {
+    let mut times: Vec<(f64, &String)> =
+        r.cases.iter().filter(|(k, _)| !k.contains("/photos/")).map(|(k, c)| (c.trace_ms, k)).collect();
+    if times.is_empty() {
+        return;
+    }
+    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize].0;
+    let over = times.iter().filter(|t| t.0 > 300.0).count();
+    println!(
+        "\nStages G–J per image (photos left out): median {:.0} ms, p95 {:.0} ms, max {:.0} ms ({}); {over} over 300 ms",
+        at(0.5),
+        at(0.95),
+        times[times.len() - 1].0,
+        times[times.len() - 1].1
+    );
 }
 
 fn print_summary(r: &Report) {
