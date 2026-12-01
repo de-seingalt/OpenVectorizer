@@ -41,6 +41,9 @@ const MIN_ELLIPSE_TURN: f64 = 2.094;
 const MIN_ELLIPSE_AXIS: f64 = 2.0;
 const MIN_ELLIPSE_RATIO: f64 = 0.2;
 const MAX_ELLIPSE_SIZE: f64 = 2.0;
+/// A robust refit is tried when the dead zone hides more than this share of the least-squares
+/// residual (the drift of §3.5).
+const HIDDEN: f64 = 0.5;
 /// Weight of a point left out of a robust refit (§3.5 η): keeps the solution unique.
 const ETA: f64 = 1e-3;
 /// Reweighting passes of a robust refit (§10.1: at most 3).
@@ -134,6 +137,8 @@ struct Candidate {
     /// Cost before the dead-zone term (F[i] + penalties) and the inflation factor.
     base: f64,
     kappa: f64,
+    /// The exact cost is that of least squares that drift: a robust refit is due if it wins.
+    pending: bool,
 }
 
 impl Span<'_> {
@@ -220,10 +225,14 @@ impl Span<'_> {
         best.map(|(_, m)| m)
     }
 
-    /// Exact cost (without the penalties) of a line or an arc over `i..=j` (§3.5, §10.1): the
-    /// dead-zone loss over `κ`, at least-squares parameters or, when those fail and the dead zone
-    /// could hide it, at robust ones; with at most [`MAX_SERIES`] small details bridged (each
-    /// series costs two breaks `λ_b`). Returns the cost and the model (its parameters may change).
+    /// Exact cost (without the penalties) of a model over `i..=j` (§3.5, §10.1): the dead-zone
+    /// loss over `κ` at least-squares parameters, with at most [`MAX_SERIES`] small details bridged
+    /// (each series costs two breaks `λ_b`). Where least squares fail and the dead zone hides most
+    /// of it (a line that ends on a detail tilts onto it), the line or arc must be refitted
+    /// robustly and costed at those parameters: done if `robust`, else only flagged (the dynamic
+    /// programming does it if the piece wins). Returns the cost, the model (its parameters may
+    /// change) and the flag.
+    #[allow(clippy::too_many_arguments)]
     pub fn exact(
         &self,
         model: &Model,
@@ -232,29 +241,47 @@ impl Span<'_> {
         s: &Settings,
         kappa: f64,
         lambda_b: f64,
-    ) -> (f64, Model) {
+        robust: bool,
+    ) -> (f64, Model, bool) {
         let n = j - i + 1;
         let z = crate::detect::z_sidak(n as f64 / kappa, SIDAK_ALPHA);
         let z2 = z * z;
-        let mut model = *model;
-        if s.robust
-            && matches!(model, Model::Line(_) | Model::Arc(_))
-            && s.tau > 0.0
-            && (i..=j).any(|k| sq(self.distance(&model, k)) > z2 * self.var[k])
-            && let Some(m) = self.robust(&model, i, j, z2)
-        {
-            model = m;
+        let (cost, fails, hidden) = self.evaluate(model, i, j, s, (kappa, lambda_b, z2));
+        let drift =
+            s.robust && matches!(model, Model::Line(_) | Model::Arc(_)) && s.tau > 0.0 && fails && hidden;
+        if !drift {
+            return (cost, *model, false);
         }
+        if !robust {
+            return (cost, *model, true);
+        }
+        match self.robust(model, i, j, z2) {
+            Some(m) => (self.evaluate(&m, i, j, s, (kappa, lambda_b, z2)).0, m, false),
+            None => (cost, *model, false),
+        }
+    }
+
+    /// The cost of [`Span::exact`] at the model's parameters, whether least squares fail (a point
+    /// beyond `z` standard deviations) and whether the dead zone hides most of their residual.
+    fn evaluate(
+        &self,
+        model: &Model,
+        i: usize,
+        j: usize,
+        s: &Settings,
+        (kappa, lambda_b, z2): (f64, f64, f64),
+    ) -> (f64, bool, bool) {
         let tau = s.tau;
-        let mut full = 0.0;
-        let mut bridged = 0.0;
+        let (mut full, mut bridged, mut ols, mut fails) = (0.0, 0.0, 0.0, false);
         // Series of points beyond the tolerance: (first, last, area, length).
         let mut series: Vec<(usize, usize, f64, f64)> = Vec::new();
         for k in i..=j {
-            let d = self.distance(&model, k);
-            let dz = dead_zone(d, tau, self.var[k]);
+            let (d, v) = (self.distance(model, k), self.var[k]);
+            let dz = dead_zone(d, tau, v);
             full += dz;
             bridged += dz.min(z2);
+            ols += sq(d) / v;
+            fails |= sq(d) > z2 * v;
             if dz > z2 && s.beta > 0.0 {
                 let step = if k > i { (self.pts[k] - self.pts[k - 1]).len() } else { 0.0 };
                 match series.last_mut() {
@@ -276,7 +303,7 @@ impl Span<'_> {
                 cost = cost.min(bridged / kappa + 2.0 * lambda_b * series.len() as f64);
             }
         }
-        (cost, model)
+        (cost, fails, full < HIDDEN * ols)
     }
 
     /// Area (px²) that the pieces leave on the wrong side within the perception scale: the
@@ -513,6 +540,7 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                             exact: (s.tau == 0.0).then_some(base + line.cost / kappa),
                             base,
                             kappa,
+                            pending: false,
                         });
                     }
                 }
@@ -530,6 +558,7 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                             exact: (s.tau == 0.0).then_some(base + circle.cost / kappa),
                             base,
                             kappa,
+                            pending: false,
                         });
                     }
                 }
@@ -551,6 +580,7 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                         exact: None,
                         base,
                         kappa,
+                        pending: false,
                     });
                 }
                 for (g, a) in span.guides.iter().enumerate() {
@@ -567,6 +597,7 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                             exact: Some(cost),
                             base,
                             kappa,
+                            pending: false,
                         });
                     }
                 }
@@ -582,6 +613,7 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                     exact: Some(cost),
                     base,
                     kappa,
+                    pending: false,
                 });
             }
         }
@@ -595,19 +627,35 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
         if s.jensen {
             let mut order: Vec<usize> = (0..cands.len()).collect();
             order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
-            for k in order {
-                let c = cands[k];
-                if chosen.is_some_and(|(b, _)| c.lower >= b) {
-                    break;
+            loop {
+                chosen = None;
+                for &k in &order {
+                    let c = cands[k];
+                    if chosen.is_some_and(|(b, _)| c.lower >= b) {
+                        break;
+                    }
+                    let cost = c.exact.unwrap_or_else(|| {
+                        counters.exact += 1;
+                        let (cost, _, pending) =
+                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, false);
+                        cands[k].pending = pending;
+                        c.base + cost
+                    });
+                    cands[k].exact = Some(cost);
+                    consider(cost, k, &mut chosen);
                 }
-                let cost = c.exact.unwrap_or_else(|| {
-                    counters.exact += 1;
-                    let (cost, model) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b);
-                    cands[k].model = model;
-                    c.base + cost
-                });
-                cands[k].exact = Some(cost);
-                consider(cost, k, &mut chosen);
+                // The winner's least squares drift: refit it robustly, and choose again.
+                let Some((_, k)) = chosen.filter(|&(_, k)| cands[k].pending) else { break };
+                let c = cands[k];
+                let (cost, model, _) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true);
+                cands[k] = Candidate {
+                    model,
+                    exact: Some(c.base + cost),
+                    lower: c.lower.min(c.base + cost),
+                    pending: false,
+                    ..c
+                };
+                order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
             }
         } else {
             // §10.1: sort by a cost with the variance inflated by (τ/3)², exact cost for the two
@@ -631,7 +679,8 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                     let c = cands[g];
                     let cost = c.exact.unwrap_or_else(|| {
                         counters.exact += 1;
-                        let (cost, model) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b);
+                        let (cost, model, _) =
+                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true);
                         cands[g].model = model;
                         c.base + cost
                     });
