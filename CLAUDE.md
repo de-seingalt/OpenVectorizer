@@ -22,9 +22,9 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 |---|---|
 | Everything CI checks | `scripts/check.sh` (`--quick` skips e2e) |
 | Engine tests | `cargo test` |
-| Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`) → `target/eval/index.html` |
+| Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`, `--retrace` times a second tracing with the session memo) → `target/eval/index.html` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
-| Tracer variants under measurement | `eval … --experiment tracer=legacy` (also `edge_points=off\|unmeasured\|all`, `finite_kappa`, `jensen`, `on_guide`, `tau_factor=…`) |
+| Tracer variants under measurement | `eval … --experiment tracer=legacy` (also `edge_points=off\|unmeasured\|all`, `finite_kappa`, `jensen`, `on_guide`, `tau_factor=…`, `robust`, `bridge`, `joint`, `ellipses`, `sampson`, `sdm`) |
 | Migration of guide edits (legacy → segmented tracer) | `cargo run --release -p openvectorizer-cli -- migrate` |
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localiser) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |

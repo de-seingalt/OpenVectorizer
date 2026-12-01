@@ -161,7 +161,20 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       0,5 τ_perc enjambée, **mais celle de 2 τ_perc aussi (non réussi)**. Migration : 99,4 % des éditions de l'ancien tracé retrouvées (cible 95 %). Temps : 707 ms au lieu de 663 ms à 2 MP
       (tracé 164 contre 124 ms), étape de tracé du benchmark +34 %.
       Restent pour P5b : pontage, ellipses libres, SDM, ajustement conjoint G1, mémo des portées (R7)
-- [ ] P5b — Ellipses dans la segmentation, pontage, SDM, ajustement conjoint, mémo des portées
+- [x] P5b — Ellipses libres dans la segmentation (Halíř-Flusser par moments de blocs, distance de Sampson : M9
+      adoptée), réajustement robuste des droites et arcs qui dérivent dans la zone morte, pontage, SDM des Béziers,
+      ajustement conjoint par paramétrage (jonctions et coins déplacés là où leurs primitives se rencontrent,
+      primitives réajustées par les extrémités fixes ; pas de LM conjoint ni de complément de Schur), mémo des
+      portées (R7) dans `Session`, cibles G mesurées par `openvectorizer detect`, temps de G–J par image dans `eval`
+      (`--retrace` : second tracé avec le mémo, vérifié au bit près).
+      Mesures : benchmark ΔE 0,8584 (P5a 0,8684, ancien tracé 0,9271), p95 2,761 (2,806), nœuds 1 595 876 :
+      −10,6 % par rapport à P5a mais **encore +10,2 % par rapport à l'ancien tracé (cible non atteinte)** ;
+      images dégradées de plus de 10 % par rapport à l'ancien tracé : 14 au lieu de 28. Batterie : « petit détail »
+      **réussi** (encoche de 2 τ_perc conservée à 1,595 px sur 1,61, côté à 0,01 px ; plus d'inclinaison près d'une
+      encoche de 3 px). Cibles G : 99,5 % net, 94,9 % en JPEG q50 + flou 1 (cibles 90 et 75 %). Relance de G–J :
+      médiane 21 ms, p95 106 ms, mais 2 gravures au-delà de 300 ms (2,0 et 1,4 s, surtout les répétitions et
+      symétries de l'ancien code). Étape de tracé du benchmark 21,3 s (P5a 17,5 s, ancien 13,4 s : non tenu).
+      Restent pour P6a : ajustement conjoint complet (repères partagés, G1, Schur), M7, nœuds, vitesse
 - [ ] P6a / P6b — Régularisation globale, répétitions ; réparation de topologie
 - [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
 - [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire

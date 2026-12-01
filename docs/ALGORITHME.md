@@ -177,7 +177,7 @@ C'est la règle « tricher et préférer la forme la plus simple en laissant de 
 
 Avec Échelle = 0 : τ_perc = 0, β = 0, fidélité pure. Un test vérifie que le nombre de nœuds décroît quand Échelle va de 0 à 1 (tendance : corrélation de rang ≤ −0,9, sans exiger une décroissance stricte à chaque pas).
 
-**Calibré en P5a** : ρ_éch ∈ [0 ; 0,0033] au lieu de [0 ; 0,01] (§10.6 : à la valeur du document, la zone morte coûtait 3,7 % de ΔE sur le benchmark sans réduire le nombre de nœuds). Le budget de couleur est en place (§10.6) ; le pontage et la fusion des petites zones viennent en P5b et P6b.
+**Calibré en P5a** : ρ_éch ∈ [0 ; 0,0033] au lieu de [0 ; 0,01] (§10.6 : à la valeur du document, la zone morte coûtait 3,7 % de ΔE sur le benchmark sans réduire le nombre de nœuds). Le budget de couleur est en place (§10.6) ; le pontage est en place depuis P5b (§10.7, presque inactif à cette valeur de ρ) ; la fusion des petites zones vient en P6b.
 
 ### 3.6 Rôle des NFA
 
@@ -744,6 +744,54 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), choisi par `Exper
 
 **Effet sur l'étape D** (`openvectorizer detect`, rognage des bouts d'arcs de plus de 60°) : inchangé en image nette, floue et à 30 dB ; à 20 dB, extrémités 0,63 px (0,60) et coins 93 % (94 %) ; en JPEG q50 + flou 1, coins trouvés 89 % au lieu de 93 % (cible 85 %) et 12 arcs en trop au lieu de 7 (des arrondis de coins JPEG pris pour des arcs) ; position des coins en JPEG q90 0,078 px au lieu de 0,14. Le cercle coupé de la batterie est regroupé.
 
+
+### 10.7 Réalisé et mesuré en P5b
+
+**Ce qui est fait.**
+- **Planification puis dessin** (`trace::RunPlan`) : chaque frontière est d'abord segmentée (G), puis toutes sont dessinées (H) une fois les jonctions réglées. La vérification et le budget de couleur jugent un premier dessin.
+- **Ajustement conjoint par paramétrage** (§10.5, sous-ensemble) : (1) les jonctions entre frontières vont au point le plus proche, au sens des moindres carrés amortis, des primitives (droites, arcs, ellipses, repères) qui y finissent, à 1,5 px au plus et seulement s'il en est plus proche que la jonction (une jonction du cadre reste sur le cadre ; une jonction où finit une frontière non segmentée ne bouge pas) ; (2) les coins vifs entre deux portées d'une même frontière vont de même où leurs deux primitives se rencontrent, sauf si la frontière s'écarte alors de ses points (pointes fines) ; (3) une droite ou un arc libre qui passe encore à côté d'une extrémité fixe est réajusté **par** ce point (droite : axe principal de la dispersion autour du point ; cercle : Gauss-Newton sur le centre, un ou deux points imposés), si l'écart de coût reste sous le prix du raccord qu'il évite (λ·2 + λ_b) et si la primitive ne bouge pas de plus de max(0,2 px ; τ_perc).
+- **Réajustement robuste et pontage** (§3.5) : une droite ou un arc dont les moindres carrés échouent (un point au-delà de z_S σ) alors que la zone morte en cache plus de la moitié du résidu est réajusté par moindres carrés repondérés sous la perte tronquée **sans** zone morte (η = 10⁻³, 3 passes), depuis l'ajustement et depuis chacune de ses moitiés, et coûté à ces paramètres. C'est la réponse à la dérive de P5a : une droite qui finit sur une encoche ne peut plus s'y incliner. Le réajustement n'est fait que pour le modèle qui gagne sa portée (la portée est alors rechoisie), ce qui le rend presque gratuit. Le pontage (au plus deux séries, aire ≤ (2τ)², longueur ≤ β·L avec β = 10 % × Échelle, 2 λ_b par série) est en place dans le même coût exact.
+- **Ellipses libres** dans la programmation dynamique : Halíř-Flusser à partir des moments de blocs (normalisation par la distance quadratique moyenne au barycentre), résidu au premier ordre (résidu algébrique sur le gradient quadratique moyen) pour le tri, distance de Sampson pour le coût exact (M9, Eberly pour une ellipse aplatie), sur les portées qui tournent d'au moins 120°, avec un rapport des axes ≥ 0,2 et un petit axe ≥ 2 px ; jamais là où le cercle tient déjà sous le surcoût de l'ellipse.
+- **SDM** (Wang-Pottmann-Liu) sur les deux longueurs de poignées d'un Bézier aux tangentes imposées, avant tout découpage.
+- **Mémo des coûts de portée** (R7, `trace::memo`) : rangé dans `Session`, clé = empreinte FNV-1a des points, variances, tangentes, repères offerts et réglages autres que λ ; deux générations (ce que le dernier tracé a utilisé est gardé pour le suivant, le reste est libéré). `eval --retrace` vérifie qu'un second tracé après un changement de Géométrie donne le même SVG, au bit près, qu'un calcul neuf (513 cas sur 513).
+- Mesure des **cibles G** dans `openvectorizer detect` ; temps de G–J par image dans `eval` ; nombre de raccords droits dans le rapport.
+
+**Écarts au document.**
+- **Pas de Levenberg-Marquardt conjoint ni de complément de Schur** : les contraintes sont toutes éliminées par paramétrage (point imposé, point de rencontre), frontière par frontière puis jonction par jonction. Les repères partagés entre frontières ne sont pas réajustés ensemble ; la continuité G1 entre deux primitives voisines n'est pas imposée (un Bézier voisin prend leur tangente, comme en P5a). Ces deux points restent pour P6a, avec la régularisation globale qui en a besoin.
+- **Pontage presque inactif** : avec ρ = 0,0033 (§3.5), (2τ)² est petit et β·L court ; sans pontage, ΔE 0,8585 au lieu de 0,8584 et nœuds identiques à 0,02 % près.
+- **Ellipses libres** : presque neutres sur le benchmark (ΔE 0,8584 contre 0,8599 sans, nœuds −0,2 % ; par rapport à l'ancien tracé, 14 images dégradées au lieu de 17) ; entre les deux variantes, 4 images gagnent et 4 perdent plus de 10 % (guitare de Fluent +0,03, logo Nike flou +0,03, pomme d'Apple +0,01). Gardées pour les ellipses de la batterie et pour P6a.
+- **SDM** : sans effet mesurable (−500 nœuds sur 1,6 M) : les Béziers ne sont pas ce qui coûte des nœuds.
+- **La programmation dynamique n'est plus exacte au sens de M6** : le coût d'un modèle réajusté robustement peut passer sous sa borne de Jensen ; la borne est alors abaissée et la portée rechoisie.
+
+**Mesures** (`openvectorizer eval`, 515 cas ; « pires » = images dégradées de plus de 10 % par rapport à l'**ancien tracé**).
+
+| Variante | ΔE moyen | p95 | nœuds | pires |
+|---|---|---|---|---|
+| Ancien tracé | 0,9271 | 2,935 | 1 448 555 | — |
+| Tracé segmenté P5a | 0,8684 | 2,806 | 1 784 651 (+23,2 %) | 28 |
+| **P5b (défaut)** | **0,8584** | **2,761** | **1 595 876 (+10,2 %)** | **14** |
+| sans ajustement conjoint (`joint=false`) | 0,8588 | 2,766 | 1 783 777 (+23,1 %) | 14 |
+| sans réajustement robuste (`robust=false`) | 0,8647 | 2,783 | 1 593 708 | 27 |
+| sans ellipses libres (`ellipses=false`) | 0,8599 | 2,779 | 1 599 722 | 17 |
+| sans SDM (`sdm=false`) | 0,8584 | 2,761 | 1 596 370 | 14 |
+| sans pontage (`bridge=false`) | 0,8585 | 2,760 | 1 596 134 | 14 |
+| Eberly au lieu de Sampson (`sampson=false`) | 0,8584 | 2,761 | 1 595 919 | 14 |
+
+- **Nœuds** : l'ajustement conjoint retire 188 000 nœuds (−10,5 %) et améliore un peu ΔE (0,8588 → 0,8584) : les raccords droits aux extrémités passent de 151 000 à 61 000. **La cible « pas plus de nœuds que l'ancien tracé » n'est pas atteinte** (+10,2 %). Ce qui reste n'est ni dans les Béziers (SDM et a priori π_Bézier de 1,5 à 0,5 : −3 000 nœuds) ni dans λ (Géométrie 0,5 → 1 : −2 600 nœuds, ΔE 0,872) : ce sont surtout des commandes de droite (armoiries du Royaume-Uni : 13 314 contre 8 532), les petites portées entre ancres voisines (pointes, empattements) et les 77 000 raccords restants, là où la jonction ou l'ancre est à 0,3–0,8 px des primitives qui y finissent sans qu'un point commun les accorde. Imposer les extrémités jusqu'à 0,5 px au lieu de 0,2 retire 44 000 nœuds de plus mais coûte 0,0044 de ΔE et 4 images dégradées : non retenu. Le compromis assumé : à nœuds +10 %, ΔE −7,4 % et p95 −5,9 % par rapport à l'ancien tracé.
+- **Images dégradées** : 14 au lieu de 28. Restent les signatures et logos réduits de moitié (traits de 1–2 px, points de couverture non mesurables), le logo IBM en JPEG (rayures fines), la petite icône synthétique, le logo Ford, la caméra de Phosphor, quatre drapeaux (écarts ≤ 0,06). Aucune ne vient d'un apport de P5b (chacune est mesurée avec chaque variante désactivée) ; elles relèvent de la variance des traits fins et de la réparation de topologie (P6b).
+- **Correction en chemin** : la vérification suivait mal une frontière ouverte qui se referme par une jonction déplacée (elle partait du dernier segment) et la remplaçait par l'ancien tracé (logo Nike réduit : ΔE 0,585 → 0,255).
+- Pièces tracées (toutes variantes) : 222 000 droites, 63 000 arcs, 109 000 Béziers, 6 800 sur repère, 4 000 arcs d'ellipse libres ; 3 200 frontières retracées après la vérification.
+
+**Batterie (§13.2)**, image nette Échelle = 1, τ_perc = 0,81 px :
+- « petit détail » : encoche de 0,5 τ_perc enjambée (0,000 px, côté 0,000) ; **2 τ_perc conservée (1,595 px sur 1,61 ; côté 0,010 px) : réussi** ; 3 px conservée (2,992 px), côté **0,000** px au lieu de 0,6 ;
+- « lignes interrompues » 0,004 / 0,005 px, « ellipse non suivie » 0,066 / 0,057 px : réussis.
+
+**Cibles G** (`openvectorizer detect`, 12 scènes de 256 px par condition : 113 côtés, 70 arcs (cercles et congés), 12 ellipses ; une primitive est retrouvée si au moins 80 % de sa longueur est tracée par une pièce du bon type ; un cercle ou une ellipse entière tracée par l'ajustement de forme entière de l'ancien code compte pour les deux) : net 99,5 %, 30 dB 100 %, 20 dB 98,5 %, flou 1 97,4 %, flou 2 93,8 %, JPEG q90 95,9 %, JPEG q50 94,9 %, **JPEG q50 + flou 1 94,9 %**, JPEG q30 + flou 1 95,4 % : **cibles tenues** (> 90 % net, > 75 % JPEG). Les manques sont des congés de petit rayon tracés en Bézier.
+
+**Temps** (natif, un thread, meilleur de trois ; machine bruitée) :
+- **relance de G–J** (étape de tracé par image, photos exclues) : médiane 21 ms, p95 106 ms ; avec le mémo, après un changement de Géométrie, médiane 18 ms, p95 103 ms. **Cible ≤ 300 ms tenue sauf sur deux gravures** (Alice de Tenniel 2,0 s, rhinocéros de Dürer 1,4 s : 3 000 à 50 000 petites zones ; sur Alice, 0,62 s pour l'unification des répétitions et 0,25 s pour les symétries de l'ancien code, 0,39 s pour les cycles et l'association, 0,53 s pour la segmentation). Le mémo ne gagne que 15 % : la segmentation n'est qu'une partie de G–J ; la construction des cycles et l'association (indépendantes de Géométrie, Échelle et Lissage) pourraient aussi être gardées dans `Session`.
+- étape de tracé du benchmark : 21,3 s, contre 17,5 s en P5a et 13,4 s pour l'ancien tracé (**+22 %, objectif de vitesse non atteint**) ; scène de 2 MP : 711 ms dont 179 ms de tracé (P5a 707 et 164 ms ; ancien 659 et 125 ms).
+
 ---
 
 ## 11. Étape I — Régularisation globale
@@ -1096,7 +1144,9 @@ Le module WASM expose un objet `Analysis` qui conserve les étapes A à F″. Sa
 
 Un changement de Géométrie, Échelle ou Lissage, ou une édition de coin ou de repère, ne relance que G–J. Sans ce cache, l'interaction serait plus lente qu'aujourd'hui. Le cache est conçu dès la phase P5a, pour que P6 ne le casse pas. Le worker libère explicitement l'objet `Analysis` précédent (`free()`) quand l'image change, puisque la mémoire WASM ne se rend pas.
 
-**Réalisé en P5a.** `core::Session` garde les étapes A à F″ (image, analyse, bords, arène de repères avec les jonctions, image nettoyée, palette et carte d'étiquettes) ; `Session::trace` exécute G à J ; `vectorize` est la composition des deux (test : même SVG au bit près qu'un nouveau calcul après un changement de Géométrie, Échelle ou Lissage). Clé : Nettoyage, Détail, aire minimale, nombre de couleurs et édition de palette (ceux que lit la palette) ; l'empilement et le comblement des coutures ne touchent que l'émission, hors clé. Le module WASM expose la classe `Analysis` (`new`, `reusable`, `vectorize`) ; le worker garde la dernière, la réutilise pour la même image (identifiant par `ImageData`) et une clé égale, et appelle `free()` sur l'ancienne avant d'en créer une autre. Le préréglage Photo reste sans cache. L'association (index des points de bord) est refaite à chaque tracé : quelques millisecondes. Le mémo des coûts de portée (R7) viendra s'y ranger en P5b.
+**Réalisé en P5a.** `core::Session` garde les étapes A à F″ (image, analyse, bords, arène de repères avec les jonctions, image nettoyée, palette et carte d'étiquettes) ; `Session::trace` exécute G à J ; `vectorize` est la composition des deux (test : même SVG au bit près qu'un nouveau calcul après un changement de Géométrie, Échelle ou Lissage). Clé : Nettoyage, Détail, aire minimale, nombre de couleurs et édition de palette (ceux que lit la palette) ; l'empilement et le comblement des coutures ne touchent que l'émission, hors clé. Le module WASM expose la classe `Analysis` (`new`, `reusable`, `vectorize`) ; le worker garde la dernière, la réutilise pour la même image (identifiant par `ImageData`) et une clé égale, et appelle `free()` sur l'ancienne avant d'en créer une autre. Le préréglage Photo reste sans cache. L'association (index des points de bord) est refaite à chaque tracé : quelques millisecondes.
+
+**Réalisé en P5b.** Le mémo des coûts de portée (R7, §10.7) est rangé dans `Session` (deux générations, empreinte de chaque portée) ; un second tracé après un changement de Géométrie donne le même SVG au bit près qu'un calcul neuf (`eval --retrace`).
 
 ### 14.7 Robustesse numérique
 
@@ -1193,7 +1243,7 @@ Elles ne changent pas la méthode. Certaines changent les derniers bits d'un cal
 | R3 | Filtres séparables en boucles élément par élément (« axpy décalés »), tampon circulaire de 2r + 1 lignes ; forme symétrique k_j·(x₋ⱼ + x₊ⱼ) | §5.1, §14.4, §14.5 (la bande de 10 Mo devient quelques lignes) | P1 |
 | R4 | Pyramide : flou et moyenne 2×2 en une seule passe au pas de 2 | §2, §5.1 | P1 |
 | R6 | Moments par bloc entre deux nœuds, centrés sur leur barycentre, accumulés par translation : plus aucune différence de grandes sommes | §10.1 (remplace les sommes préfixes par blocs) | P5a (fait, §10.6) |
-| R7 | Mémo des coûts de portée par frontière, conservé entre deux relances de G–J ; les résidus ne dépendent ni de Géométrie ni de Lissage ; invalidation par frontière « sale » | §14.6 | P5a → P5b (cache `Session` fait, mémo non) |
+| R7 | Mémo des coûts de portée par frontière, conservé entre deux relances de G–J ; les résidus ne dépendent ni de Géométrie ni de Lissage ; invalidation par frontière « sale » | §14.6 | P5b (fait, §10.7 : par empreinte de portée plutôt que par frontière « sale ») |
 | R8 | Filtre bilatéral existant : poids par table, intérieur sans test de bornes, tuiles plates sautées, encodage sRGB par table de seuils sans `powf` | §14.2 | P0 |
 | R9 | Tableaux plats (CSR) au lieu de `Vec<Vec<_>>`, points de bord permutés dans l'ordre des chaînes, tampons `Scratch` réutilisés, comptage avant allocation, solveurs à taille fixe, index de lignes pour le chaînage | §14.1 | au fil des phases |
 | R10 | Compilation WASM `+simd128`, `+bulk-memory`, `+nontrapping-fptoint`, `+sign-ext` ; `u32`/`u64` explicites partout où la largeur de `usize` compte ; jamais de tri sur une clé non unique ; cibles natives x86-64 et AArch64 seulement | §14.4 | P0 |
@@ -1241,6 +1291,14 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | M6 | **Adoptée** : programmation dynamique exacte | Même ΔE (0,8684) que le tri à variance gonflée du §10.1, pour 4,34 M évaluations exactes du coût à zone morte au lieu de 14,28 M |
 | R6, R11 | Adoptées | Tests de précision (moments à 3 000 px de l'origine, Pratt contre résidu géométrique) |
 | R7 | Reportée en P5b | Le cache `Session` (§14.6) est en place ; le mémo des portées demande un identifiant stable des frontières |
+
+**Résultats de la phase P5b** (benchmark de 515 cas ; détail au §10.7).
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M9 | **Adoptée** pour les ellipses libres de la segmentation (Eberly gardé pour les ellipses aplaties, b < 0,2 a, et pour le dessin) | ΔE 0,8584 dans les deux cas, nœuds à 0,003 % près ; étape de tracé 21 s au lieu de 25 s |
+| M7 | Non traitée | Le terme d'Occam des repères reste celui de P5a ; à reprendre avec la régularisation (P6a) |
+| R7 | Faite | Mémo dans `Session` ; relance de G–J après un changement de Géométrie : médiane 21 → 18 ms, p95 106 → 103 ms ; identité au bit près vérifiée sur 513 cas |
 
 ---
 
