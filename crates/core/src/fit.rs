@@ -864,6 +864,9 @@ pub(crate) struct SegmentedReport {
     /// Straight joins drawn between pieces that do not meet: at a fixed end of the span, between
     /// two primitives, next to a Bézier.
     pub joins: [u64; 3],
+    /// When asked for: every piece drawn, as (0 line, 1 circular arc, 2 elliptic arc, 3 Bézier;
+    /// its boundary points).
+    pub log: Option<Vec<(u8, Vec<P>)>>,
 }
 
 /// Segment a prepared run (§10): the corners and fillet corners stay the fixed anchors of
