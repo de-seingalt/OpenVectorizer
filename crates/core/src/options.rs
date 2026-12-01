@@ -19,6 +19,32 @@ pub enum Preset {
     Photo,
 }
 
+/// Trade-off between quality and time (docs/ALGORITHME.md §12.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Quality {
+    /// Analysis up to 1 MP; Devernay and partial-area localisation; no free ellipses in the
+    /// tracing; relations between primitives but no repeats nor symmetries.
+    Fast,
+    /// Analysis up to 4 MP; every method.
+    #[default]
+    Balanced,
+    /// Analysis up to 8 MP; every method.
+    Precise,
+}
+
+impl Quality {
+    /// Largest number of pixels analysed in the web version: above, the image is reduced.
+    pub const fn web_cap(self) -> u64 {
+        match self {
+            Quality::Fast => 1 << 20,
+            Quality::Balanced => 4 << 20,
+            Quality::Precise => 8 << 20,
+        }
+    }
+}
+
 /// How color regions are layered in the SVG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +148,12 @@ pub struct Options {
     /// Clean-up of compression artifacts and noise before the colours are analysed (0 = off,
     /// 1 = strongest), edges are kept.
     pub denoise: f32,
+    /// Quality/time trade-off.
+    pub quality: Quality,
+    /// Largest number of pixels analysed; 0 = the cap of the quality mode for the web
+    /// ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
+    /// resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
+    pub max_pixels: u32,
     /// Engine variants under measurement (docs/ALGORITHME.md §16): not a user setting, not sent
     /// to the UI; set by the command-line tools.
     #[serde(skip)]
@@ -297,12 +329,34 @@ impl Default for Options {
             forced_guides: Vec::new(),
             fill_gaps: true,
             denoise: 0.3,
+            quality: Quality::Balanced,
+            max_pixels: 0,
             experimental: Experimental::default(),
         }
     }
 }
 
+/// Smallest pixel cap accepted (256 × 256).
+pub const MIN_PIXEL_CAP: u32 = 1 << 16;
+
 impl Options {
+    /// The cap on the pixels analysed (§12.5).
+    pub fn pixel_cap(&self) -> u64 {
+        if self.max_pixels == 0 { self.quality.web_cap() } else { u64::from(self.max_pixels) }
+    }
+
+    /// The options as the engine applies them: the quality mode turns some methods off.
+    #[must_use]
+    pub fn effective(&self) -> Options {
+        let mut o = self.clone();
+        if o.quality == Quality::Fast {
+            o.experimental.ellipses = false;
+            o.experimental.repeats = false;
+            o.experimental.symmetries = false;
+        }
+        o
+    }
+
     /// # Errors
     /// Returns [`Error::InvalidOption`] for out-of-range values.
     pub fn validated(&self) -> Result<Self, Error> {
@@ -318,6 +372,12 @@ impl Options {
         unit("geometry", self.geometry)?;
         unit("scale", self.scale)?;
         unit("denoise", self.denoise)?;
+        if self.max_pixels != 0 && self.max_pixels < MIN_PIXEL_CAP {
+            return Err(Error::InvalidOption(format!(
+                "maxPixels must be 0 or at least {MIN_PIXEL_CAP}, got {}",
+                self.max_pixels
+            )));
+        }
         if self.min_area_px > 128 {
             return Err(Error::InvalidOption(format!("minAreaPx must be <= 128, got {}", self.min_area_px)));
         }

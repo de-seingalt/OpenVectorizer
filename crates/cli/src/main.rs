@@ -21,7 +21,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use bench::Variant;
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use openvectorizer_core::{CornerMode, Options, Preset, Stacking, vectorize};
+use openvectorizer_core::{CornerMode, Options, Preset, Quality, Stacking, vectorize};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "Convert raster images to clean SVG.")]
@@ -136,6 +136,9 @@ enum Command {
         /// `scripts/perf-wasm.mjs`).
         #[arg(long)]
         dump: Option<PathBuf>,
+        /// Measure the reduction above the pixel cap on large scenes instead (§13.5).
+        #[arg(long)]
+        caps: bool,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -189,6 +192,12 @@ struct OptArgs {
     /// Clean-up of compression artifacts 0..1 (0 = off)
     #[arg(long)]
     denoise: Option<f32>,
+    /// Quality/time trade-off (pixel cap 1, 4 or 8 MP, methods)
+    #[arg(long, value_enum)]
+    quality: Option<QualityArg>,
+    /// Largest number of pixels analysed (0 = the cap of the quality mode)
+    #[arg(long)]
+    max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `tracer=segmented`,
     /// `edge_points`, `finite_kappa`, `jensen`, `on_guide` (docs/ALGORITHME.md §16, §18.2).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
@@ -200,6 +209,13 @@ enum CornerArg {
     Auto,
     Sharp,
     Round,
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug)]
+enum QualityArg {
+    Fast,
+    Balanced,
+    Precise,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -255,6 +271,16 @@ impl OptArgs {
         if let Some(v) = self.denoise {
             o.denoise = v;
         }
+        if let Some(q) = self.quality {
+            o.quality = match q {
+                QualityArg::Fast => Quality::Fast,
+                QualityArg::Balanced => Quality::Balanced,
+                QualityArg::Precise => Quality::Precise,
+            };
+        }
+        if let Some(v) = self.max_pixels {
+            o.max_pixels = v;
+        }
         for spec in &self.experiments {
             if let Err(e) = o.experimental.set(spec) {
                 eprintln!("--experiment {spec}: {e}");
@@ -278,8 +304,12 @@ fn main() -> Result<()> {
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
-        Command::Perf { runs, images, dump, opts } => {
-            perfbench::perf(runs, &opts.to_options(), &images, dump.as_deref())
+        Command::Perf { runs, images, dump, caps, opts } => {
+            if caps {
+                perfbench::caps(runs, &opts.to_options())
+            } else {
+                perfbench::perf(runs, &opts.to_options(), &images, dump.as_deref())
+            }
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Migrate { corpus, variants, filter } => bench::migrate(&bench::MigrateArgs {

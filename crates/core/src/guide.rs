@@ -281,9 +281,49 @@ impl Guides {
     }
 }
 
-/// Points along path data made of absolute `M`, `L`, `A` and `Z` commands (what the guides
-/// draw), every half pixel at most.
-pub fn path_points(d: &str) -> Vec<P> {
+/// Path data of absolute `M`, `L`, `A` and `Z` commands scaled by `kx` along x and `ky` along y
+/// (the radii of the arcs by their geometric mean; the rotation and the flags are kept).
+pub fn scale_path(d: &str, kx: f64, ky: f64) -> String {
+    let kr = (kx * ky).sqrt();
+    let mut out = String::with_capacity(d.len());
+    let mut cmd = 'M';
+    let mut slot = 0usize;
+    for t in tokenize(d) {
+        if t.len() == 1 && t.chars().all(|c| c.is_ascii_alphabetic()) {
+            cmd = t.chars().next().unwrap_or('M');
+            slot = 0;
+            out.push(cmd);
+            continue;
+        }
+        let Ok(v) = t.parse::<f64>() else { return d.to_owned() };
+        // Position of the number within its command's arguments (repeated arguments wrap).
+        let (factor, last) = match cmd {
+            'M' | 'L' => (if slot.is_multiple_of(2) { Some(kx) } else { Some(ky) }, 2),
+            'A' => (
+                match slot % 7 {
+                    0 | 1 => Some(kr),
+                    5 => Some(kx),
+                    6 => Some(ky),
+                    _ => None,
+                },
+                7,
+            ),
+            _ => return d.to_owned(),
+        };
+        if !out.ends_with(cmd) {
+            out.push(' ');
+        }
+        match factor {
+            Some(k) => num(&mut out, v * k),
+            None => out.push_str(&t),
+        }
+        slot = (slot + 1) % last;
+    }
+    out
+}
+
+/// The commands and numbers of path data.
+fn tokenize(d: &str) -> Vec<String> {
     let mut tokens: Vec<String> = Vec::new();
     let mut cur = String::new();
     for ch in d.chars() {
@@ -306,6 +346,13 @@ pub fn path_points(d: &str) -> Vec<P> {
     if !cur.is_empty() {
         tokens.push(cur);
     }
+    tokens
+}
+
+/// Points along path data made of absolute `M`, `L`, `A` and `Z` commands (what the guides
+/// draw), every half pixel at most.
+pub fn path_points(d: &str) -> Vec<P> {
+    let tokens = tokenize(d);
     let mut out = Vec::new();
     let (mut at, mut start) = (P::default(), P::default());
     let mut i = 0;
@@ -430,6 +477,21 @@ mod tests {
             ]
         );
         assert!(guides.found[0].d.starts_with("M16 10.5A5 5 0 0 1 6 10.5"), "{}", guides.found[0].d);
+    }
+
+    #[test]
+    fn paths_scale_with_their_arcs() {
+        let d = format!(
+            "{}{}",
+            segment(P::new(1.0, 2.0), P::new(3.0, 4.0)),
+            ellipse(P::new(10.0, 10.0), 4.0, 2.0, 0.5)
+        );
+        let scaled = scale_path(&d, 2.0, 2.0);
+        let (a, b) = (path_points(&d), path_points(&scaled));
+        assert!(scaled.starts_with("M2 4L6 8M"), "{scaled}");
+        // Same drawing at twice the size (the rotation in degrees kept).
+        let near = |p: P| b.iter().map(|&q| (q - p * 2.0).len()).fold(f64::INFINITY, f64::min);
+        assert!(a.iter().all(|&p| near(p) < 0.6), "{scaled}");
     }
 
     #[test]

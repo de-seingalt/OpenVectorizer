@@ -691,7 +691,7 @@ impl<'a> Local<'a> {
                     best = (v, Localizer::PartialArea);
                 }
             }
-            if clean && total(erf_var, Localizer::ErfFit) < best.0 {
+            if clean && self.config.erf && total(erf_var, Localizer::ErfFit) < best.0 {
                 best.1 = Localizer::ErfFit;
             }
             best.1

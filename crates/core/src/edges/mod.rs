@@ -98,6 +98,8 @@ pub struct EdgeConfig {
     pub tile_skip: bool,
     /// Always use this localiser (calibration and comparisons).
     pub force_localizer: Option<Localizer>,
+    /// Offer the blurred-step fit to the choice of the localiser (off in the Fast mode, §12.5).
+    pub erf: bool,
     /// Detect thin strokes (§5.7).
     pub ridges: bool,
     pub tables: Tables,
@@ -120,6 +122,7 @@ impl Default for EdgeConfig {
             axis_profiles: true,
             tile_skip: true,
             force_localizer: None,
+            erf: true,
             ridges: true,
             tables: Tables::calibrated(),
         }

@@ -59,6 +59,38 @@ fn scenes() -> Result<Vec<(&'static str, RgbaImage)>> {
     ])
 }
 
+/// The reduction above the pixel cap (docs/ALGORITHME.md §12.5, §13.5): large synthetic scenes
+/// (clean, and blurred, noisy and saved as JPEG) vectorized under several caps; ΔE against the
+/// clean scene, nodes, time and memory.
+pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {
+    let caps: [u32; 5] = [1 << 20, 2 << 20, 4 << 20, 8 << 20, u32::MAX];
+    for (seed, (w, h)) in [(11, (3840u32, 2160u32)), (12, (4000, 4000))] {
+        let sc = random_scene(seed, w, h, 160, &ALL_KINDS);
+        let clean = sc.image();
+        let degraded = through_jpeg(&quantize(&noise(&blur(&sc.render(), 0.7), 0.02, seed)), 75)?;
+        let mp = f64::from(w) * f64::from(h) / 1e6;
+        println!("\nScène de {w} × {h} ({mp:.1} MP), 160 formes ; meilleur de {runs}");
+        println!("{:<22} {:>10} {:>8} {:>8} {:>9} {:>9}", "image", "plafond", "ΔE", "p95", "nœuds", "ms");
+        for (name, image) in [("nette", &clean), ("floue, bruitée, JPEG", &degraded)] {
+            for cap in caps {
+                let o = Options { max_pixels: cap, ..options.clone() };
+                let (ms, _, _, _) = best_of(image, &o, runs)?;
+                let out = openvectorizer_core::vectorize(image, &o)?;
+                let m = openvectorizer_eval::evaluate(&clean, &out.svg)?;
+                let label = if cap == u32::MAX { "aucun".to_owned() } else { format!("{} Mi px", cap >> 20) };
+                println!(
+                    "{name:<22} {label:>10} {:>8.3} {:>8.2} {:>9} {:>9.0}",
+                    m.delta_e_mean, m.delta_e_p95, m.nodes, ms
+                );
+            }
+        }
+    }
+    if let Some(b) = peak_rss_mb() {
+        println!("  pic de mémoire résidente : {b:.0} Mo");
+    }
+    Ok(())
+}
+
 pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Option<&Path>) -> Result<()> {
     if let Some(dir) = dump {
         // Raw RGBA of the scenes, for the WASM measurement (scripts/perf-wasm.mjs).

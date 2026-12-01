@@ -3,6 +3,7 @@ import type { Corners } from "./Corners";
 import type { GuideKey } from "./GuideKey";
 import type { PaletteEdit } from "./PaletteEdit";
 import type { Preset } from "./Preset";
+import type { Quality } from "./Quality";
 import type { Stacking } from "./Stacking";
 
 /**
@@ -59,4 +60,14 @@ fillGaps: boolean,
  * Clean-up of compression artifacts and noise before the colours are analysed (0 = off,
  * 1 = strongest), edges are kept.
  */
-denoise: number, };
+denoise: number, 
+/**
+ * Quality/time trade-off.
+ */
+quality: Quality, 
+/**
+ * Largest number of pixels analysed; 0 = the cap of the quality mode for the web
+ * ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
+ * resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
+ */
+maxPixels: number, };

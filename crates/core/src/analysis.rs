@@ -7,7 +7,7 @@
 
 use crate::RgbaImage;
 use crate::raster::Plane;
-use crate::raster::classify::{InputInfo, classify};
+use crate::raster::classify::{InputInfo, SMALL_SIDE, classify};
 use crate::raster::gauss::{Kernel, smooth};
 use crate::raster::noise::NoiseModel;
 use crate::raster::oklab::{alpha_plane, encoded_planes, oklab_planes};
@@ -56,6 +56,29 @@ pub fn analyze_levels(
     };
     let info = classify(image);
     lap("classify", &mut timings, clock);
+    let (analysis, more) = analyze_classified(image, info, pyramids, clock);
+    timings.extend(more);
+    (analysis, timings)
+}
+
+/// [`analyze_levels`] with the classification of the input given: that of the original image
+/// when `image` is its reduction (§4.1: the block grid of a JPEG does not survive it). The
+/// size and the small-image flag are those of `image`.
+pub fn analyze_classified(
+    image: &RgbaImage,
+    mut info: InputInfo,
+    pyramids: bool,
+    clock: &mut dyn FnMut() -> f64,
+) -> (Analysis, Timings) {
+    let mut timings = Vec::new();
+    let mut last = clock();
+    let mut lap = |name: &'static str, timings: &mut Timings, clock: &mut dyn FnMut() -> f64| {
+        let now = clock();
+        timings.push((name, now - last));
+        last = now;
+    };
+    (info.width, info.height) = (image.width(), image.height());
+    info.small = image.width().min(image.height()) < SMALL_SIDE;
     let alpha = info.transparent.then(|| alpha_plane(image));
     let oklab = oklab_planes(image);
     lap("oklab", &mut timings, clock);

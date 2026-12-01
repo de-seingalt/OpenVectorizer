@@ -41,7 +41,7 @@ mod trace;
 pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{
-    CornerEdit, CornerMode, Corners, EdgePoints, Experimental, Options, Preset, Stacking, Tracer,
+    CornerEdit, CornerMode, Corners, EdgePoints, Experimental, Options, Preset, Quality, Stacking, Tracer,
 };
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
@@ -145,11 +145,15 @@ struct SessionKey {
     max_colors: u32,
     palette_edit: Option<PaletteEdit>,
     repair: bool,
+    quality: Quality,
+    pixel_cap: u64,
 }
 
 impl SessionKey {
     fn of(o: &Options) -> Self {
         SessionKey {
+            quality: o.quality,
+            pixel_cap: o.pixel_cap(),
             denoise: o.denoise.to_bits(),
             detail: o.detail.to_bits(),
             min_area_px: o.min_area_px,
@@ -167,7 +171,9 @@ impl SessionKey {
 #[derive(Debug)]
 pub struct Session {
     key: SessionKey,
+    /// The image analysed: the source, or its reduction to the pixel cap (§12.5).
     image: RgbaImage,
+    reduction: Option<Reduction>,
     analysis: analysis::Analysis,
     edges: edges::Edges,
     detections: detect::Detections,
@@ -202,6 +208,17 @@ impl Session {
         if options.preset == Preset::Photo {
             return Err(Error::InvalidOption("the Photo preset has no analysis session".into()));
         }
+        let key = SessionKey::of(&options);
+        // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
+        let reduced = raster::resample::reduced_size(image.width(), image.height(), options.pixel_cap())
+            .map(|(w, h)| (raster::resample::reduce(image, w, h), Reduction::new(image, w, h)));
+        let reduction = reduced.as_ref().map(|r| r.1);
+        let options = match reduction {
+            Some(r) => r.edits_to_reduced(&options.effective()),
+            None => options.effective(),
+        };
+        let source = image;
+        let image = reduced.as_ref().map_or(image, |r| &r.0);
         let mut timings = analysis::Timings::new();
         let mut last = clock();
         let mut lap =
@@ -214,12 +231,13 @@ impl Session {
         // edges are those of the image as it is (§4.3).
         // The laps inside the stages are listed after the stages, under their stage's name.
         let mut inner = analysis::Timings::new();
-        let (mut analysis, laps) = analysis::analyze_levels(image, false, clock);
+        let (mut analysis, laps) = analyse(source, image, reduction.is_some(), clock);
         inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
         lap("analysis", &mut timings, clock);
         // Thin strokes (Steger) are for the topology repair (§8.2).
         let config = edges::EdgeConfig {
             ridges: options.experimental.repair && analysis.info.pixel_art.is_none(),
+            erf: options.quality != Quality::Fast,
             ..edges::EdgeConfig::default()
         };
         let (edges, laps) = edges::detect(image, &analysis, &config, clock);
@@ -279,8 +297,9 @@ impl Session {
         lap("topology", &mut timings, clock);
         timings.extend(inner);
         Ok(Session {
-            key: SessionKey::of(&options),
+            key,
             image: image.clone(),
+            reduction,
             analysis,
             edges,
             detections,
@@ -314,7 +333,11 @@ impl Session {
         cracks: bool,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<(Output, Trace), Error> {
-        let options = options.validated()?;
+        let options = options.validated()?.effective();
+        let options = match self.reduction {
+            Some(r) => r.edits_to_reduced(&options),
+            None => options,
+        };
         let mut trace = Trace { timings: self.timings.clone(), ..Trace::default() };
         trace.edge_points = self.edges.points.len() as u32;
         let start = clock();
@@ -386,14 +409,98 @@ impl Session {
             corners: corners.total,
             sharp_corners: corners.sharp,
         };
-        let output = Output {
+        let mut output = Output {
             svg,
             stats,
             palette: Some(self.quantized.info.clone()),
             corners: corners.list,
             guides: corners.guides,
         };
+        if let Some(r) = self.reduction {
+            r.result_to_source(&mut output);
+        }
         Ok((output, trace))
+    }
+}
+
+/// Stages A–B of `image`, which is `source` or, when `reduced`, its reduction: the
+/// classification is then that of the original (a JPEG's block grid does not survive the
+/// reduction, nor does a pixel-art grid).
+fn analyse(
+    source: &RgbaImage,
+    image: &RgbaImage,
+    reduced: bool,
+    clock: &mut dyn FnMut() -> f64,
+) -> (analysis::Analysis, analysis::Timings) {
+    if reduced {
+        let info = raster::classify::InputInfo { pixel_art: None, ..raster::classify::classify(source) };
+        analysis::analyze_classified(image, info, false, clock)
+    } else {
+        analysis::analyze_levels(image, false, clock)
+    }
+}
+
+/// An image analysed at a reduced size (§12.5): the factors from the reduced image's pixels to
+/// the original's, and the original's size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Reduction {
+    kx: f64,
+    ky: f64,
+    width: u32,
+    height: u32,
+    reduced: (u32, u32),
+}
+
+impl Reduction {
+    fn new(image: &RgbaImage, w: u32, h: u32) -> Self {
+        Reduction {
+            kx: f64::from(image.width()) / f64::from(w),
+            ky: f64::from(image.height()) / f64::from(h),
+            width: image.width(),
+            height: image.height(),
+            reduced: (w, h),
+        }
+    }
+
+    /// The edits of `o`, stored in the original's pixels, in the reduced image's.
+    fn edits_to_reduced(self, o: &Options) -> Options {
+        let mut o = o.clone();
+        let k = (self.kx * self.ky).sqrt();
+        for e in &mut o.corners.edits {
+            e.x = (f64::from(e.x) / self.kx) as f32;
+            e.y = (f64::from(e.y) / self.ky) as f32;
+            e.radius = e.radius.map(|r| (f64::from(r) / k) as f32);
+        }
+        for g in o.disabled_guides.iter_mut().chain(&mut o.forced_guides) {
+            g.x = (f64::from(g.x) / self.kx) as f32;
+            g.y = (f64::from(g.y) / self.ky) as f32;
+        }
+        o
+    }
+
+    /// The result of the reduced image at the original's size: the SVG keeps its coordinates
+    /// under a view box of the reduced size, the corners and guides are scaled.
+    fn result_to_source(self, out: &mut Output) {
+        let (w, h) = self.reduced;
+        let from = format!(r#"width="{w}" height="{h}">"#);
+        let to = format!(r#"width="{}" height="{}" preserveAspectRatio="none">"#, self.width, self.height);
+        out.svg = out.svg.replacen(&from, &to, 1);
+        out.stats.width = self.width;
+        out.stats.height = self.height;
+        out.stats.bytes = out.svg.len() as u32;
+        let (kx, ky) = (self.kx as f32, self.ky as f32);
+        let k = (self.kx * self.ky).sqrt() as f32;
+        for c in &mut out.corners {
+            c.x *= kx;
+            c.y *= ky;
+            c.radius *= k;
+            c.max_radius *= k;
+        }
+        for g in &mut out.guides {
+            g.x *= kx;
+            g.y *= ky;
+            g.d = guide::scale_path(&g.d, self.kx, self.ky);
+        }
     }
 }
 
@@ -489,6 +596,40 @@ mod tests {
             assert_eq!(again.svg, vectorize(&image, &o).expect("vectorize").svg);
         }
         assert!(!session.reusable(&Options { detail: 0.9, ..Options::default() }));
+    }
+
+    #[test]
+    fn above_the_pixel_cap_the_result_is_scaled_back() {
+        // 512 × 512 with a red rectangle; analysed at 256 × 256 (cap 2¹⁶ px).
+        let (w, h) = (512u32, 512u32);
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let inside = (128..384).contains(&x) && (96..288).contains(&y);
+                data.extend_from_slice(if inside { &[220, 20, 20, 255] } else { &[255, 255, 255, 255] });
+            }
+        }
+        let image = RgbaImage::new(w, h, data).expect("valid buffer");
+        let options = Options { max_pixels: 1 << 16, ..Options::default() };
+        let out = vectorize(&image, &options).expect("vectorize");
+        assert!(
+            out.svg.contains(r#"viewBox="0 0 256 256" width="512" height="512" preserveAspectRatio="none""#),
+            "{}",
+            &out.svg[..200]
+        );
+        assert_eq!((out.stats.width, out.stats.height), (512, 512));
+        // The square's corners, in the original's pixels.
+        assert!(out.corners.len() >= 4, "{} corners", out.corners.len());
+        for c in &out.corners {
+            let near = |v: f32, a: f32, b: f32| (v - a).abs() < 1.5 || (v - b).abs() < 1.5;
+            assert!(near(c.x, 128.0, 384.0) && near(c.y, 96.0, 288.0), "corner at ({}, {})", c.x, c.y);
+        }
+        // An edit made at the original's scale reaches its corner.
+        let edit = CornerEdit { x: 384.0, y: 288.0, sharp: false, radius: Some(20.0) };
+        let edited = Options { corners: Corners { edits: vec![edit], ..Corners::default() }, ..options };
+        let out = vectorize(&image, &edited).expect("vectorize");
+        let c = out.corners.iter().find(|c| c.edited).expect("edited corner");
+        assert!(!c.sharp && (c.radius - 20.0).abs() < 1.0, "{c:?}");
     }
 
     #[test]
