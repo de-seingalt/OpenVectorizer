@@ -176,7 +176,7 @@ pub struct AssocReport {
     /// Runs traced a second time after failing the verification, or over their colour budget.
     pub retraced: u64,
     pub over_budget: u64,
-    pub pieces: [u64; 4],
+    pub pieces: [u64; 5],
     /// Straight joins between pieces that do not meet (span ends, two primitives, a Bézier).
     pub joins: [u64; 3],
     /// Raster guides (indices in the arena) that the tracing follows.
@@ -819,6 +819,9 @@ fn segmented_settings<'a>(
             beta: if x.bridge { BRIDGE_SHARE * f64::from(options.scale) } else { 0.0 },
             robust: x.robust,
             joint: x.joint,
+            ellipses: x.ellipses,
+            sampson: x.sampson,
+            sdm: x.sdm,
         },
         models,
         edge_points: x.edge_points,

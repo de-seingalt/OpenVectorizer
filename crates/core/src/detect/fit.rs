@@ -480,6 +480,19 @@ pub fn halir_flusser(points: &[Pt], w: &[f64]) -> Option<Ellipse> {
             }
         }
     }
+    halir_flusser_scatter(s1, s2, s3, s, m).map(|(e, _)| e)
+}
+
+/// Halíř & Flusser from the scatter matrices of the points normalised by `x' = s (x − m)`:
+/// S₁ = Σ w d₁d₁ᵀ, S₂ = Σ w d₁d₂ᵀ, S₃ = Σ w d₂d₂ᵀ with d₁ = (x'², x'y', y'²), d₂ = (x', y', 1).
+/// Returns the ellipse and the conic (a₁, a₂) in normalised coordinates.
+pub fn halir_flusser_scatter(
+    s1: [[f64; 3]; 3],
+    s2: [[f64; 3]; 3],
+    s3: [[f64; 3]; 3],
+    s: f64,
+    m: Pt,
+) -> Option<(Ellipse, [f64; 6])> {
     let s3i = invert(s3)?;
     // T = −S₃⁻¹ S₂ᵀ.
     let mut t = [[0.0; 3]; 3];
@@ -545,7 +558,7 @@ pub fn halir_flusser(points: &[Pt], w: &[f64]) -> Option<Ellipse> {
         -b * mx - 2.0 * c * my + e,
         a * mx * mx + b * mx * my + c * my * my - d * mx - e * my + f,
     ];
-    conic_to_ellipse(k)
+    conic_to_ellipse(k).map(|e| (e, [a1[0], a1[1], a1[2], a2[0], a2[1], a2[2]]))
 }
 
 /// Eberly's root of F(s) = (r0 z0/(s + r0))² + (z1/(s + 1))² − 1 by guaranteed bisection.

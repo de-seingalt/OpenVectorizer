@@ -57,6 +57,36 @@ pub struct CircleFit {
     pub cost: f64,
 }
 
+/// An ellipse fitted to a span (Halíř–Flusser) and Σ w d² to first order (Sampson).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EllipseFit {
+    pub ellipse: crate::detect::fit::Ellipse,
+    pub cost: f64,
+    /// Distances by Sampson's approximation (M9).
+    pub sampson: bool,
+}
+
+/// Below this ratio of its axes, an ellipse is too flat for the Sampson distance (M9).
+const SAMPSON_FLAT: f64 = 0.2;
+
+impl EllipseFit {
+    /// Signed distance of `p` (positive outside): Sampson's first-order distance (M9), or
+    /// Eberly's exact one for a flat ellipse or when [`EllipseFit::sampson`] is off.
+    pub fn distance(&self, p: P) -> f64 {
+        let e = &self.ellipse;
+        if !self.sampson || e.b < SAMPSON_FLAT * e.a {
+            return crate::detect::fit::ellipse_foot(e, (p.x, p.y)).0;
+        }
+        let (s, c) = crate::num::math::sin_cos(e.angle);
+        let (dx, dy) = (p.x - e.c.0, p.y - e.c.1);
+        let (u, v) = (c * dx + s * dy, -s * dx + c * dy);
+        let (a2, b2) = (e.a * e.a, e.b * e.b);
+        let q = u * u / a2 + v * v / b2 - 1.0;
+        let g = 2.0 * (u * u / (a2 * a2) + v * v / (b2 * b2)).sqrt();
+        if g > 0.0 { q / g } else { -e.b }
+    }
+}
+
 /// A line fitted to a span: weighted centroid, unit direction, Σ w d².
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LineFit {
@@ -206,6 +236,55 @@ impl Moments {
     }
 }
 
+impl Moments {
+    /// Halíř–Flusser ellipse (§6.4) from the moments, normalised by the RMS distance to the
+    /// barycentre, and its residual to first order: the algebraic residual over the mean squared
+    /// gradient of the conic (§10.1). `None` when the points are not on an ellipse.
+    pub fn ellipse(&self) -> Option<EllipseFit> {
+        let m = self.centred();
+        let w = m.s[0];
+        if w <= 0.0 {
+            return None;
+        }
+        let rms = ((m.s[index(2, 0)] + m.s[index(0, 2)]) / w).sqrt();
+        if !(rms > 0.0 && rms.is_finite()) {
+            return None;
+        }
+        let sc = std::f64::consts::SQRT_2 / rms;
+        let pow = [1.0, sc, sc * sc, sc * sc * sc, sq(sc * sc)];
+        let n = |p: usize, q: usize| m.s[index(p, q)] * pow[p + q];
+        let s1 = [[n(4, 0), n(3, 1), n(2, 2)], [n(3, 1), n(2, 2), n(1, 3)], [n(2, 2), n(1, 3), n(0, 4)]];
+        let s2 = [[n(3, 0), n(2, 1), n(2, 0)], [n(2, 1), n(1, 2), n(1, 1)], [n(1, 2), n(0, 3), n(0, 2)]];
+        let s3 = [[n(2, 0), n(1, 1), 0.0], [n(1, 1), n(0, 2), 0.0], [0.0, 0.0, w]];
+        let (ellipse, k) =
+            crate::detect::fit::halir_flusser_scatter(s1, s2, s3, sc, (m.origin.x, m.origin.y))?;
+        let [a, b, c, d, e, f] = k;
+        // kᵀ S k with S = [[S₁, S₂], [S₂ᵀ, S₃]].
+        let (k1, k2) = ([a, b, c], [d, e, f]);
+        let mut alg = 0.0;
+        for i in 0..3 {
+            for j in 0..3 {
+                alg += k1[i] * s1[i][j] * k1[j] + 2.0 * k1[i] * s2[i][j] * k2[j] + k2[i] * s3[i][j] * k2[j];
+            }
+        }
+        // Σ w |∇Q|², ∇Q = (2a x + b y + d, b x + 2c y + e), centred (Σ w x = Σ w y = 0).
+        let (sxx, sxy, syy) = (n(2, 0), n(1, 1), n(0, 2));
+        let grad = 4.0 * a * a * sxx
+            + b * b * syy
+            + 4.0 * a * b * sxy
+            + d * d * w
+            + b * b * sxx
+            + 4.0 * c * c * syy
+            + 4.0 * b * c * sxy
+            + e * e * w;
+        if grad <= 0.0 {
+            return None;
+        }
+        let cost = (alg.max(0.0) / (grad / w)) / (sc * sc);
+        cost.is_finite().then_some(EllipseFit { ellipse, cost, sampson: true })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +350,30 @@ mod tests {
         assert!((line.cost - direct).abs() < 1e-6 * direct.max(1e-9), "{} {}", line.cost, direct);
         // Collinear points: no circle, or a huge one.
         assert!(m.pratt().is_none_or(|c| c.r > 1e3));
+    }
+
+    #[test]
+    fn ellipse_from_moments_matches_the_direct_fit() {
+        // A noisy arc of 200° of an ellipse (a = 50, b = 25, 0.4 rad) far from the origin.
+        let mut rng = crate::num::rng::Pcg32::new(5, 2);
+        let e = crate::detect::fit::Ellipse { c: (2000.0, 1200.0), a: 50.0, b: 25.0, angle: 0.4 };
+        let (sa, ca) = sin_cos(e.angle);
+        let mut m = Moments::new(P::new(2010.0, 1190.0));
+        let mut pts = Vec::new();
+        for i in 0..120 {
+            let (s, c) = sin_cos(-1.0 + f64::from(i) * 0.029);
+            let jitter = (rng.next_f64() - 0.5) * 0.1;
+            let (u, v) = ((e.a + jitter) * c, (e.b + jitter) * s);
+            let p = P::new(e.c.0 + ca * u - sa * v, e.c.1 + sa * u + ca * v);
+            pts.push((p.x, p.y));
+            m.add(p, 3.0);
+        }
+        let fit = m.ellipse().expect("ellipse");
+        let direct = crate::detect::fit::halir_flusser(&pts, &vec![3.0; pts.len()]).expect("direct");
+        let f = fit.ellipse;
+        assert!((f.c.0 - direct.c.0).abs() < 0.05 && (f.c.1 - direct.c.1).abs() < 0.05, "{f:?} {direct:?}");
+        assert!((f.a - e.a).abs() < 0.2 && (f.b - e.b).abs() < 0.2, "{f:?}");
+        let geometric = crate::detect::fit::ellipse_cost(&f, &pts, &vec![3.0; pts.len()]);
+        assert!((fit.cost - geometric).abs() < 0.1 * geometric, "{} {}", fit.cost, geometric);
     }
 }

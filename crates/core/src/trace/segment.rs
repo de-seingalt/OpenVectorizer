@@ -11,9 +11,10 @@
 
 use super::attach::{Attached, GuideModel};
 use super::criterion::{
-    DOF_ARC, DOF_BEZIER, DOF_LINE, PRIOR_ARC, PRIOR_BEZIER, PRIOR_LINE, dead_zone, jensen_lower, kappa_finite,
+    DOF_ARC, DOF_BEZIER, DOF_ELLIPSE, DOF_LINE, PRIOR_ARC, PRIOR_BEZIER, PRIOR_ELLIPSE, PRIOR_LINE,
+    dead_zone, jensen_lower, kappa_finite,
 };
-use super::moments::{CircleFit, LineFit, Moments};
+use super::moments::{CircleFit, EllipseFit, LineFit, Moments};
 use crate::fit::{P, bezier, chord_params, generate, reparametrize};
 use crate::num::sq;
 
@@ -30,6 +31,16 @@ const MIN_ARC_POINTS: usize = 4;
 const MIN_ARC_TURN: f64 = 0.436;
 /// Points on each side for the data tangent at a node.
 const TANGENT_REACH: usize = 3;
+/// Fewest points of a free ellipse.
+const MIN_ELLIPSE_POINTS: usize = 12;
+/// A free ellipse only where the span turns this much (radians, §10.1: 120°).
+const MIN_ELLIPSE_TURN: f64 = 2.094;
+/// Smallest minor half-axis (px) of a free ellipse, smallest ratio of its axes (a flatter one
+/// is a line with rounded ends, and the Sampson distance fails on it), and largest major half-axis
+/// in span lengths.
+const MIN_ELLIPSE_AXIS: f64 = 2.0;
+const MIN_ELLIPSE_RATIO: f64 = 0.2;
+const MAX_ELLIPSE_SIZE: f64 = 2.0;
 /// Weight of a point left out of a robust refit (§3.5 η): keeps the solution unique.
 const ETA: f64 = 1e-3;
 /// Reweighting passes of a robust refit (§10.1: at most 3).
@@ -62,6 +73,12 @@ pub(crate) struct Settings {
     pub robust: bool,
     /// Stage H by parametrization (§10.5): ends pinned, junctions and corners moved.
     pub joint: bool,
+    /// Free elliptic arcs in the segmentation (§10.1).
+    pub ellipses: bool,
+    /// Sampson distance to a free ellipse (M9) instead of Eberly's exact one.
+    pub sampson: bool,
+    /// Béziers refined by squared distance minimization before they are split (§10.4).
+    pub sdm: bool,
 }
 
 /// A model of a piece.
@@ -69,6 +86,8 @@ pub(crate) struct Settings {
 pub(crate) enum Model {
     Line(LineFit),
     Arc(CircleFit),
+    /// A free elliptic arc (§10.1).
+    Ellipse(EllipseFit),
     Bezier,
     /// Index in the span's attached guides.
     Guide(usize),
@@ -141,6 +160,7 @@ impl Span<'_> {
         match model {
             Model::Line(l) => (p - l.centroid).dot(P::new(-l.dir.y, l.dir.x)),
             Model::Arc(c) => (p - c.center).len() - c.r,
+            Model::Ellipse(e) => e.distance(p),
             Model::Guide(g) => self.models[self.guides[*g].model].distance(p),
             Model::Bezier => 0.0,
         }
@@ -218,6 +238,7 @@ impl Span<'_> {
         let z2 = z * z;
         let mut model = *model;
         if s.robust
+            && matches!(model, Model::Line(_) | Model::Arc(_))
             && s.tau > 0.0
             && (i..=j).any(|k| sq(self.distance(&model, k)) > z2 * self.var[k])
             && let Some(m) = self.robust(&model, i, j, z2)
@@ -325,6 +346,11 @@ impl Span<'_> {
                 let u = (self.pts[k] - c.center).normalized_or_x();
                 P::new(-u.y, u.x)
             }
+            Model::Ellipse(e) => {
+                let p = self.pts[k];
+                let (_, _, n) = crate::detect::fit::ellipse_foot(&e.ellipse, (p.x, p.y));
+                P::new(-n.1, n.0)
+            }
             Model::Guide(g) => self.models[self.guides[*g].model].tangent(self.pts[k]),
             Model::Bezier => return None,
         };
@@ -417,10 +443,15 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
     let turn_limit = (3.0 * (s.kappa * mean_var / (2.0 * reach * reach)).sqrt()).max(0.05);
     let cos_limit = crate::num::math::cos(turn_limit);
     let tangents: Vec<P> = (0..n).map(|k| span.tangent(k)).collect();
-    // Path length from the start, for the turn of an arc.
+    // Path length from the start, for the turn of an arc, and turn of the path from the start.
     let mut along = vec![0.0; n];
+    let mut turning = vec![0.0; n];
     for k in 1..n {
         along[k] = along[k - 1] + (span.pts[k] - span.pts[k - 1]).len();
+        if k + 1 < n {
+            let (a, b) = (span.pts[k] - span.pts[k - 1], span.pts[k + 1] - span.pts[k]);
+            turning[k + 1] = turning[k] + crate::num::math::atan2(a.x * b.y - a.y * b.x, a.dot(b));
+        }
     }
     // Block moments between consecutive nodes (R6).
     let blocks: Vec<Moments> = nodes
@@ -501,6 +532,26 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                             kappa,
                         });
                     }
+                }
+                // A free ellipse where the span turns enough to fix one (§10.1: 120°).
+                if s.ellipses
+                    && count >= MIN_ELLIPSE_POINTS
+                    && (turning[j] - turning[i]).abs() >= MIN_ELLIPSE_TURN
+                    && let Some(fit) = acc.ellipse()
+                    && fit.ellipse.b > MIN_ELLIPSE_AXIS
+                    && fit.ellipse.b >= MIN_ELLIPSE_RATIO * fit.ellipse.a
+                    && fit.ellipse.a < MAX_ELLIPSE_SIZE * (along[j] - along[i])
+                {
+                    let model = Model::Ellipse(EllipseFit { sampson: s.sampson, ..fit });
+                    let base = base + lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE) + corners(&model);
+                    cands.push(Candidate {
+                        from: i_n,
+                        model,
+                        lower: base + jensen_lower(fit.cost, w, s.tau) / kappa,
+                        exact: None,
+                        base,
+                        kappa,
+                    });
                 }
                 for (g, a) in span.guides.iter().enumerate() {
                     if a.from <= i && j <= a.to {
@@ -627,6 +678,9 @@ mod tests {
             beta: 0.0,
             robust: true,
             joint: true,
+            ellipses: true,
+            sampson: true,
+            sdm: true,
         }
     }
 
@@ -660,6 +714,7 @@ mod tests {
                 .map(|p| match p.model {
                     Model::Line(_) => "line",
                     Model::Arc(_) => "arc",
+                    Model::Ellipse(_) => "ellipse",
                     Model::Bezier => "bezier",
                     Model::Guide(_) => "guide",
                 })
