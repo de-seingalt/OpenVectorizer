@@ -307,7 +307,9 @@ impl Prepared {
         let nearest = |p: P, ks: &mut dyn Iterator<Item = usize>| {
             ks.map(|k| (k, seg_dist(p, k))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, f64::MAX))
         };
-        let mut at = nearest(self.pts[0], &mut (0..m)).0;
+        // An open run starts where its curve starts (even when it closes on itself through a
+        // junction, whose moved position may be nearer to the last segment).
+        let mut at = if self.closed { nearest(self.pts[0], &mut (0..m)).0 } else { 0 };
         let mut worst = 0.0f64;
         for &p in &self.pts {
             // A window of segments around the last match (wrapping on a loop).

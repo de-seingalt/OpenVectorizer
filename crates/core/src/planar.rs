@@ -709,6 +709,15 @@ fn fit_runs(
         let corners = plan.corner_moves(models);
         let mut out = SegmentedReport::default();
         curves[i] = plan.emit(models, ends, &corners, &mut guides, &mut out);
+        // Corners moved onto their primitives must not make the run stray from its points (a
+        // sharp tip): drawn again with the corners in place.
+        let run = &prepared[i];
+        let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
+        if !corners.is_empty() && !run.soft && run.deviation(&styles[i], &curves[i]) > limit {
+            guides.found.clear();
+            out = SegmentedReport::default();
+            curves[i] = plan.emit(models, ends, &[], &mut guides, &mut out);
+        }
         run_guides[i] = std::mem::take(&mut guides.found);
         for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
             *a += b;
