@@ -192,7 +192,23 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       M7 et M8 non traitées.
       Restent pour P6b et après : vitesse de la segmentation sur les gravures, nœuds, tangence et symétries entre
       primitives, répétitions de régions non isolées en `<use>`
-- [ ] P6b — Réparation de topologie, fusion des petites zones
+- [x] P6b — Réparation de topologie F′ (module `repair`, surcouches réversibles sur la carte d'étiquettes, dans `Session`) :
+      traits de Steger reconnectés ou recréés, taches insérées, zones de mélange (échos JPEG, anneaux de flou,
+      anti-crénelage pris pour une couleur) rendues à leurs voisines, acceptées par un critère de couleur qui compare la
+      source au rendu par couverture ; nouveau guide « Trait fin » (désactivable : la surcouche est retirée et la
+      topologie reconstruite) ; fusion des petites zones sous le τ_perc de leur voisine principale dans G–J ; cibles F′
+      dans `openvectorizer detect` ; batterie « petit élément voisin » et « formes fines » en tests.
+      Mesures : benchmark ΔE 0,8057 (P6a 0,8267, −2,5 %), p95 2,598 (2,697), nœuds 1 153 673 (−27,2 % ; **−20,4 % par
+      rapport à l'ancien tracé**, cible atteinte), taille des SVG 25,47 Mo (−23,7 % ; ancien tracé 32,30 Mo) ; images
+      dégradées de plus de 10 % par rapport à l’ancien tracé : 10 (P6a 12), une par rapport à P6a. Batterie « petit
+      élément voisin » réussie (Échelle 0 à 1, net et flou). **Cibles F′ non tenues** : 79,5 % net (cible 100 % ; traits
+      de 0,75 et 1 px encore coupés, points de 2 px perdus), 55,3 % en JPEG q50 + flou 1 (cible 95 % ; traits épais
+      postérisés en plusieurs teintes) ; largeur 0,10 px net (cible 0,2), 1,9 px en JPEG (cible 0,4). Relance de G–J :
+      médiane 17 ms, p95 92 ms ; gravures 0,94 et 0,84 s (**cible de 300 ms non tenue**).
+      Écarts : coupe le long d'une chaîne de bord et fusion des fragments non faites, pas d'entrées de palette dérivées,
+      traits des images transparentes non réparés, critère de couleur sur le rendu par couverture.
+      Restent pour P7 : vitesse de G–J sur les gravures, traits multi-teintes en JPEG, points de 2 px (taches à petite
+      échelle), traits par l'opacité
 - [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
 - [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire
 
