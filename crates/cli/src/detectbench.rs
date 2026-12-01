@@ -222,6 +222,198 @@ fn g_table(scenes: u32, size: u32) -> Result<()> {
     Ok(())
 }
 
+/// A thin-structure scene (§13.1 targets F′, 256 px): six straight strokes of widths 0.75 to 4 px
+/// in a 2 × 3 grid, at random angles, and a row of dots of diameters 2 to 8 px, dark on light.
+fn thin_scene(seed: u64) -> (openvectorizer_core::synth::Scene, Vec<openvectorizer_core::synth::Geom>) {
+    use openvectorizer_core::num::rng::Pcg32;
+    use openvectorizer_core::synth::{Geom, Scene, Shape};
+    let mut rng = Pcg32::new(seed, 41);
+    let ink = [rng.range(0.05, 0.3), rng.range(0.05, 0.3), rng.range(0.05, 0.35)];
+    let paper = [rng.range(0.85, 1.0), rng.range(0.85, 1.0), rng.range(0.8, 0.95)];
+    let mut sc = Scene::new(256, 256, paper);
+    let mut objects = Vec::new();
+    for (k, width) in [0.75, 1.0, 1.5, 2.0, 3.0, 4.0].into_iter().enumerate() {
+        let (cx, cy) = (
+            64.0 + 128.0 * (k % 2) as f64 + rng.range(-3.0, 3.0),
+            36.0 + 64.0 * (k / 2) as f64 + rng.range(-3.0, 3.0),
+        );
+        let a = rng.range(-0.5, 0.5);
+        let (dx, dy) = (45.0 * a.cos(), 45.0 * a.sin());
+        objects.push(Geom::Stroke { from: (cx - dx, cy - dy), to: (cx + dx, cy + dy), width });
+    }
+    for (k, d) in [2.0, 3.0, 4.0, 6.0, 8.0].into_iter().enumerate() {
+        let c = (28.0 + 50.0 * k as f64 + rng.range(-2.0, 2.0), 226.0 + rng.range(-2.0, 2.0));
+        objects.push(Geom::Circle { center: c, r: d / 2.0 });
+    }
+    for g in &objects {
+        sc = sc.with(Shape::solid(g.clone(), ink));
+    }
+    (sc, objects)
+}
+
+/// Targets F′: each thin stroke and dot is one region of its own over its whole length, and the
+/// width of the strokes (between their two flanks, in the middle 60 %) and the diameter of the dots
+/// (from their area) as drawn.
+#[allow(clippy::too_many_lines)] // one table: scenes, matching and the two measures
+fn f_table(scenes: u32) -> Result<()> {
+    use openvectorizer_core::synth::Geom;
+    use openvectorizer_core::synth::complaints::distance_to_outline;
+    use openvectorizer_core::synth::svg::parse;
+    println!("\nCibles F′ (§13.1) : traits de 0,75 à 4 px et points de 2 à 8 px, un objet = une région");
+    println!(
+        "{:<20} {:<10} {:>10} {:>10} {:>12} {:>12} {:>14}",
+        "condition", "F′", "traits", "points", "taux", "largeur RMS", "diamètre RMS"
+    );
+    for c in [CONDITIONS[0], CONDITIONS[10]] {
+        for repair in [false, true] {
+            let mut options = Options::default();
+            options.experimental.repair = repair;
+            let (mut ok, mut total) = ([0u32; 2], [0u32; 2]);
+            let mut found = [0u32; 11];
+            let (mut wsum, mut wn, mut dsum, mut dn) = (0.0, 0u32, 0.0, 0u32);
+            for k in 0..u64::from(scenes) {
+                let (sc, objects) = thin_scene(1 + k);
+                let image = degrade(&sc, c, 1 + k)?;
+                let (out, _) = vectorize_traced(&image, &options, false, &mut || 0.0)?;
+                let doc = parse(&out.svg).ok_or_else(|| anyhow::anyhow!("unreadable SVG"))?;
+                // Paths of the strokes' colour: nearer to it than to the background.
+                let ink = if let openvectorizer_core::synth::Fill::Solid(c) = sc.shapes[0].fill {
+                    c.map(|v| (v * 255.0).round() as i32)
+                } else {
+                    [0; 3]
+                };
+                let paper = sc.background.map(|v| (v * 255.0).round() as i32);
+                let dense = |contours: &Vec<Vec<(f64, f64)>>| -> Vec<Vec<(f64, f64)>> {
+                    contours
+                        .iter()
+                        .map(|c| {
+                            let mut out = Vec::new();
+                            for i in 0..c.len() {
+                                let (a, b) = (c[i], c[(i + 1) % c.len()]);
+                                let n = (2.0 * ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt())
+                                    .ceil()
+                                    .max(1.0) as usize;
+                                for j in 0..n {
+                                    let t = j as f64 / n as f64;
+                                    out.push((a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)));
+                                }
+                            }
+                            out
+                        })
+                        .collect()
+                };
+                let paths: Vec<Vec<Vec<(f64, f64)>>> = doc
+                    .paths
+                    .iter()
+                    .filter(|p| p.stroke.is_none())
+                    .filter(|p| {
+                        let d = |c: [i32; 3]| -> i32 {
+                            (0..3).map(|i| (i32::from(p.color[i]) - c[i]).pow(2)).sum()
+                        };
+                        // Every region but the background (a faint stroke is drawn in a light
+                        // tint of the ink, its rings in others).
+                        d(paper) > d(ink) / 16 && d(paper) > 3 * 3 * 3
+                    })
+                    .map(|p| dense(&p.contours))
+                    .collect();
+                let touches = |g: &Geom, contours: &Vec<Vec<(f64, f64)>>| {
+                    contours.iter().flatten().any(|&q| distance_to_outline(g, q) <= 1.0)
+                };
+                for (o, g) in objects.iter().enumerate() {
+                    let dot = matches!(g, Geom::Circle { .. });
+                    total[usize::from(dot)] += 1;
+                    let mine: Vec<usize> = (0..paths.len()).filter(|&p| touches(g, &paths[p])).collect();
+                    if mine.len() != 1 {
+                        continue;
+                    }
+                    let p = &paths[mine[0]];
+                    if objects.iter().enumerate().any(|(q, h)| q != o && touches(h, p)) {
+                        continue;
+                    }
+                    match *g {
+                        Geom::Stroke { from, to, width } => {
+                            let len = ((to.0 - from.0).powi(2) + (to.1 - from.1).powi(2)).sqrt();
+                            let (ux, uy) = ((to.0 - from.0) / len, (to.1 - from.1) / len);
+                            // Whole length: the projections of the outline leave no gap over 2 px.
+                            let mut along: Vec<f64> = p
+                                .iter()
+                                .flatten()
+                                .map(|q| (q.0 - from.0) * ux + (q.1 - from.1) * uy)
+                                .collect();
+                            along.sort_by(f64::total_cmp);
+                            let whole = along.first().is_some_and(|&a| a < 1.5)
+                                && along.last().is_some_and(|&a| a > len - 1.5)
+                                && along.windows(2).all(|w| w[1] - w[0] <= 2.0);
+                            if !whole {
+                                continue;
+                            }
+                            let (mut pos, mut np, mut neg, mut nn) = (0.0, 0u32, 0.0, 0u32);
+                            for q in p.iter().flatten() {
+                                let t = (q.0 - from.0) * ux + (q.1 - from.1) * uy;
+                                if t < 0.2 * len || t > 0.8 * len {
+                                    continue;
+                                }
+                                let d = -(q.0 - from.0) * uy + (q.1 - from.1) * ux;
+                                if d >= 0.0 {
+                                    pos += d;
+                                    np += 1;
+                                } else {
+                                    neg += d;
+                                    nn += 1;
+                                }
+                            }
+                            if np > 0 && nn > 0 {
+                                let drawn = pos / f64::from(np) - neg / f64::from(nn);
+                                wsum += (drawn - width).powi(2);
+                                wn += 1;
+                            }
+                        }
+                        Geom::Circle { r, .. } => {
+                            let area: f64 = p
+                                .iter()
+                                .map(|c| {
+                                    (0..c.len())
+                                        .map(|i| {
+                                            let (a, b) = (c[i], c[(i + 1) % c.len()]);
+                                            a.0 * b.1 - b.0 * a.1
+                                        })
+                                        .sum::<f64>()
+                                        .abs()
+                                        / 2.0
+                                })
+                                .sum();
+                            let drawn = 2.0 * (area / std::f64::consts::PI).sqrt();
+                            dsum += (drawn - 2.0 * r).powi(2);
+                            dn += 1;
+                        }
+                        _ => {}
+                    }
+                    ok[usize::from(dot)] += 1;
+                    found[o] += 1;
+                }
+            }
+            let all = ok[0] + ok[1];
+            println!(
+                "{:<20} {:<10} {:>10} {:>10} {:>11.1}% {:>9.3} px {:>11.3} px",
+                c.name,
+                if repair { "avec" } else { "sans" },
+                format!("{}/{}", ok[0], total[0]),
+                format!("{}/{}", ok[1], total[1]),
+                100.0 * f64::from(all) / f64::from((total[0] + total[1]).max(1)),
+                (wsum / f64::from(wn.max(1))).sqrt(),
+                (dsum / f64::from(dn.max(1))).sqrt()
+            );
+            println!(
+                "{:<31} par taille : traits 0,75 / 1 / 1,5 / 2 / 3 / 4 px {:?}, points 2 / 3 / 4 / 6 / 8 px {:?}",
+                "",
+                &found[..6],
+                &found[6..]
+            );
+        }
+    }
+    Ok(())
+}
+
 /// An element of a relation scene: a polygon side (kind 0) or a circle (kind 1), its exact
 /// parameters (line: angle; circle: centre and radius) and points along it.
 struct Element {
@@ -542,6 +734,7 @@ pub fn detect_report(
     accuracy_table(scenes, size, &config)?;
     g_table(scenes, size)?;
     i_table(scenes, size)?;
+    f_table(scenes)?;
     false_table(&config)?;
     if timings {
         timing_table(&config)?;

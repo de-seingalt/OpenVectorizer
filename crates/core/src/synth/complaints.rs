@@ -276,6 +276,70 @@ pub fn detailed_logo() -> Scene {
     scene
 }
 
+/// « Petit élément voisin d'une grande forme » (§13.2): the dot of an « i » (radius
+/// [`DOT_R`]) 2 px from a large disc of the same colour.
+pub const DOT: Pt = (183.4, 120.3);
+pub const DOT_R: f64 = 2.5;
+pub fn dot_near_disc() -> Scene {
+    let ink = [0.12, 0.10, 0.14];
+    Scene::new(220, 240, [0.97, 0.96, 0.93])
+        .with(Shape::solid(Geom::Circle { center: (100.2, 120.3), r: DOT.0 - DOT_R - 2.0 - 100.2 }, ink))
+        .with(Shape::solid(Geom::Circle { center: DOT, r: DOT_R }, ink))
+        // The stem of the « i », 4 px below the dot.
+        .with(Shape::solid(
+            Geom::Polygon(vec![(181.4, 126.8), (185.4, 126.8), (185.4, 150.8), (181.4, 150.8)]),
+            ink,
+        ))
+}
+
+/// The filled paths of an SVG all of whose outline lies within `reach` of `c`, and the area they
+/// enclose.
+///
+/// # Panics
+/// If the SVG is not of the engine's form.
+pub fn paths_within(svg: &str, c: Pt, reach: f64) -> (usize, f64) {
+    let doc = parse(svg).expect("the engine's own SVG");
+    let (mut n, mut area) = (0, 0.0);
+    for p in doc.paths.iter().filter(|p| p.stroke.is_none()) {
+        let inside = p
+            .contours
+            .iter()
+            .flatten()
+            .all(|q| crate::num::sq(q.0 - c.0) + crate::num::sq(q.1 - c.1) <= reach * reach);
+        if inside && !p.contours.is_empty() {
+            n += 1;
+            for k in &p.contours {
+                let a: f64 = (0..k.len())
+                    .map(|i| k[i].0 * k[(i + 1) % k.len()].1 - k[(i + 1) % k.len()].0 * k[i].1)
+                    .sum();
+                area += 0.5 * a.abs();
+            }
+        }
+    }
+    (n, area)
+}
+
+/// « Formes fines »: a grey rule of 1 px between white and black, and a white–black edge whose
+/// anti-aliasing passes through the same grey (a blend band, not a rule).
+pub fn rule_and_blend() -> Scene {
+    let grey = [0.5, 0.5, 0.5];
+    Scene::new(160, 120, [1.0; 3])
+        .with(Shape::solid(
+            Geom::Polygon(vec![(80.0, 0.0), (160.0, 0.0), (160.0, 60.0), (80.0, 60.0)]),
+            [0.0; 3],
+        ))
+        .with(Shape::solid(Geom::Polygon(vec![(79.0, 0.0), (80.0, 0.0), (80.0, 60.0), (79.0, 60.0)]), grey))
+        // Below: a black slanted shape on white, and a grey patch that puts grey in the palette.
+        .with(Shape::solid(
+            Geom::Polygon(vec![(70.0, 70.0), (160.0, 70.0), (160.0, 120.0), (85.0, 120.0)]),
+            [0.0; 3],
+        ))
+        .with(Shape::solid(
+            Geom::Polygon(vec![(10.0, 80.0), (40.0, 80.0), (40.0, 110.0), (10.0, 110.0)]),
+            grey,
+        ))
+}
+
 /// Points along the outlines of the filled paths of an SVG written by the engine (Béziers
 /// flattened), every half pixel at most.
 ///
@@ -615,6 +679,57 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_dot_of_an_i_next_to_a_large_disc_is_kept_at_every_scale() {
+        // §13.2 « petit élément voisin »: the dot is one region of its own, of about its area, at
+        // every Scale value, on the clean image and on a blurred noisy one.
+        let truth = std::f64::consts::PI * DOT_R * DOT_R;
+        for (k, image) in images(&dot_near_disc()).iter().enumerate() {
+            for scale in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+                let svg = vectorize(image, &Options { scale, ..Options::default() }).expect("vectorize").svg;
+                let (n, area) = paths_within(&svg, DOT, DOT_R + 1.0);
+                eprintln!("dot, image {k}, Scale {scale}: {n} path(s), area {area:.1} (exact {truth:.1})");
+                assert!(
+                    n == 1 && (area - truth).abs() < 0.35 * truth,
+                    "image {k}, Scale {scale}: {n}, {area:.1}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_grey_rule_is_kept_and_a_grey_blend_band_is_merged() {
+        // §8.2 and §13.2 « formes fines »: the 1 px grey rule between white and black stays; the
+        // grey that the blur of the slanted edge takes on goes to its two neighbours.
+        let sharp = rule_and_blend().image();
+        let blurred = quantize(&degrade::blur(&rule_and_blend().render(), 1.0));
+        let grey_paths = |image: &RgbaImage, repair: bool| {
+            let mut options = Options::default();
+            options.experimental.repair = repair;
+            let svg = vectorize(image, &options).expect("vectorize").svg;
+            let doc = parse(&svg).expect("svg");
+            let near =
+                |q: &Pt, x0: f64, x1: f64, y0: f64, y1: f64| q.0 >= x0 && q.0 <= x1 && q.1 >= y0 && q.1 <= y1;
+            let grey: Vec<&super::super::svg::Path> = doc
+                .paths
+                .iter()
+                .filter(|p| p.stroke.is_none() && p.color.iter().all(|&c| (100..=160).contains(&c)))
+                .collect();
+            let rule =
+                grey.iter().any(|p| p.contours.iter().flatten().all(|q| near(q, 77.0, 82.0, -1.0, 61.0)));
+            let band = grey
+                .iter()
+                .filter(|p| p.contours.iter().flatten().all(|q| near(q, 65.0, 95.0, 68.0, 121.0)))
+                .count();
+            (rule, band)
+        };
+        let (rule, _) = grey_paths(&sharp, true);
+        let (_, band) = grey_paths(&blurred, true);
+        let (_, before) = grey_paths(&blurred, false);
+        eprintln!("grey rule kept {rule}, blend bands {band} (without F′: {before})");
+        assert!(rule && band == 0 && before > 0, "rule {rule}, bands {band} (without F′: {before})");
     }
 
     #[test]
