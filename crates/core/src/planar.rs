@@ -596,7 +596,7 @@ pub fn trace_topology(
         finish_isolated_regular(&mut runs, &taus, &options.experimental);
     }
     lap("trace: isolated shapes", laps, clock);
-    if legacy_regular {
+    if legacy_regular || options.experimental.legacy_regions {
         regularize_regions(cycles, &mut runs, (grid.w as f64, grid.h as f64));
     } else if options.experimental.symmetries {
         symmetrize_regions(cycles, &mut runs, &taus, (grid.w as f64, grid.h as f64));
@@ -1346,15 +1346,30 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimenta
         finish_isolated(runs);
         return;
     }
-    let loops: Vec<Vec<P>> = isolated.iter().map(|(_, _, mids)| mids.clone()).collect();
-    // Variances of the points (a coverage point off any measured edge when unknown).
-    let var_lists: Vec<Vec<f64>> = isolated
-        .iter()
-        .map(|(idx, _, mids)| {
-            let v = &runs.prepared[*idx].var;
-            if v.len() == mids.len() { v.clone() } else { vec![COVERAGE_VAR; mids.len()] }
-        })
-        .collect();
+    // The points to compare: the matched edge point where the coverage is not measured
+    // (transparency, a third colour), as stage G takes them (§9.4); their variances.
+    let mut subst: Vec<Vec<bool>> = Vec::with_capacity(isolated.len());
+    let mut loops: Vec<Vec<P>> = Vec::with_capacity(isolated.len());
+    let mut var_lists: Vec<Vec<f64>> = Vec::with_capacity(isolated.len());
+    for (idx, _, mids) in &isolated {
+        let run = &runs.prepared[*idx];
+        let n = mids.len();
+        let known = run.var.len() == n;
+        let edges = known && run.edge.len() == n && run.edge_var.len() == n && run.measured.len() == n;
+        let take: Vec<bool> =
+            (0..n).map(|i| edges && !run.measured[i] && run.edge_var[i].is_finite()).collect();
+        loops.push((0..n).map(|i| if take[i] { run.edge[i] } else { mids[i] }).collect());
+        var_lists.push(
+            (0..n)
+                .map(|i| match (take[i], known) {
+                    (true, _) => run.edge_var[i],
+                    (false, true) => run.var[i],
+                    (false, false) => COVERAGE_VAR,
+                })
+                .collect(),
+        );
+        subst.push(take);
+    }
     let vars: Vec<&[f64]> = var_lists.iter().map(Vec::as_slice).collect();
     let run_taus: Vec<f64> = isolated.iter().map(|(idx, _, _)| taus[*idx]).collect();
     let (placements, means) = if x.repeats {
@@ -1372,54 +1387,73 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimenta
             runs.copies[idx] = Some(p);
             continue;
         }
-        let (mids, var) = mean.unwrap_or_else(|| (mids, var_lists[k].clone()));
+        let (best, var) = mean.unwrap_or_else(|| (loops[k].clone(), var_lists[k].clone()));
         let found = if x.symmetries {
-            crate::regular::symmetry::symmetrize(&mids, &var, taus[idx], &mut runs.guides)
+            crate::regular::symmetry::symmetrize(&best, &var, taus[idx], &mut runs.guides)
         } else {
             None
         };
-        // A symmetric shape keeps symmetric corners: evenly resampled (§11.1).
-        let (mids, var, symmetry) = match found {
+        // A symmetric shape keeps symmetric corners when resampled evenly (a variant, §11.5).
+        let (best, var, symmetry) = match found {
             Some(sym) if x.even_symmetry => {
                 let (pts, var, kind) = sym.evenly();
                 (pts, var, Some(kind))
             }
             Some(sym) => (sym.pts, sym.var, None),
-            None => (mids, var, None),
+            None => (best, var, None),
         };
-        let mut prepared = prepare(&vertices, &mids, (P::default(), P::default()), true, symmetry);
+        // The boundary points move as the compared points did (edge points with them).
+        let n = mids.len();
+        let same = best.len() == n;
+        let new_mids: Vec<P> =
+            if same { (0..n).map(|i| mids[i] + (best[i] - loops[k][i])).collect() } else { best.clone() };
+        let mut prepared = prepare(&vertices, &new_mids, (P::default(), P::default()), true, symmetry);
+        let old_var = runs.prepared[idx].var.clone();
         prepared.take_status_moved(&mut runs.prepared[idx]);
-        prepared.var = var;
+        if same && prepared.edge_var.len() == n && old_var.len() == n {
+            prepared.var = old_var;
+            for i in 0..n {
+                if subst[k][i] {
+                    prepared.edge_var[i] = var[i];
+                } else {
+                    prepared.var[i] = var[i];
+                }
+            }
+        } else {
+            prepared.var = var;
+        }
         prepared.detect_shape(runs.geometry, runs.relative, &mut runs.guides);
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
         runs.prepared[idx] = prepared;
     }
-    // Whole circles: common centres and equal radii (§11.1).
     if x.relations {
-        let round: Vec<usize> =
-            index.iter().copied().filter(|&i| runs.prepared[i].circle().is_some()).collect();
-        let fallback: Vec<Vec<f64>> = round
-            .iter()
-            .map(|&i| {
-                let r = &runs.prepared[i];
-                if r.var.len() == r.pts().len() { Vec::new() } else { vec![COVERAGE_VAR; r.pts().len()] }
-            })
-            .collect();
-        let items: Vec<(P, f64, &[P], &[f64])> = round
-            .iter()
-            .zip(&fallback)
-            .filter_map(|(&i, f)| {
-                let r = &runs.prepared[i];
-                let (c, radius) = r.circle()?;
-                Some((c, radius, r.pts(), if f.is_empty() { r.var.as_slice() } else { f.as_slice() }))
-            })
-            .collect();
-        let solved =
-            crate::trace::relations::whole_circles(&items, runs.geometry, &mut runs.report.relations);
-        for (&i, s) in round.iter().zip(solved) {
-            if let Some((c, r)) = s {
-                runs.prepared[i].set_circle(c, r);
-            }
+        relate_whole_circles(runs, &index);
+    }
+}
+
+/// Whole circles among the isolated shapes `index`: common centres and equal radii (§11.1).
+fn relate_whole_circles(runs: &mut Runs, index: &[usize]) {
+    let round: Vec<usize> = index.iter().copied().filter(|&i| runs.prepared[i].circle().is_some()).collect();
+    let fallback: Vec<Vec<f64>> = round
+        .iter()
+        .map(|&i| {
+            let r = &runs.prepared[i];
+            if r.var.len() == r.pts().len() { Vec::new() } else { vec![COVERAGE_VAR; r.pts().len()] }
+        })
+        .collect();
+    let items: Vec<(P, f64, &[P], &[f64])> = round
+        .iter()
+        .zip(&fallback)
+        .filter_map(|(&i, f)| {
+            let r = &runs.prepared[i];
+            let (c, radius) = r.circle()?;
+            Some((c, radius, r.pts(), if f.is_empty() { r.var.as_slice() } else { f.as_slice() }))
+        })
+        .collect();
+    let solved = crate::trace::relations::whole_circles(&items, runs.geometry, &mut runs.report.relations);
+    for (&i, s) in round.iter().zip(solved) {
+        if let Some((c, r)) = s {
+            runs.prepared[i].set_circle(c, r);
         }
     }
 }

@@ -192,6 +192,8 @@ pub struct Experimental {
     pub even_symmetry: bool,
     /// Primitives fixed by a relation are not refitted through the fixed ends of their span.
     pub keep_regular: bool,
+    /// Repeats and symmetries of region outlines made of several runs by the legacy code.
+    pub legacy_regions: bool,
 }
 
 impl Default for Experimental {
@@ -215,6 +217,7 @@ impl Default for Experimental {
             symmetries: true,
             even_symmetry: false,
             keep_regular: true,
+            legacy_regions: true,
         }
     }
 }
@@ -262,6 +265,7 @@ impl Experimental {
             "symmetries" => self.symmetries = flag()?,
             "even_symmetry" => self.even_symmetry = flag()?,
             "keep_regular" => self.keep_regular = flag()?,
+            "legacy_regions" => self.legacy_regions = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;
