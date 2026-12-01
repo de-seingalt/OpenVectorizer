@@ -24,8 +24,10 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 | Engine tests | `cargo test` |
 | Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`, `--retrace` times a second tracing with the session memo) → `target/eval/index.html` |
 | Primitives, targets G and I (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- detect` |
+| Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
+| Golden test, native = WASM (§13.6) | `scripts/golden-wasm.sh` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
-| Tracer variants under measurement | `eval … --experiment tracer=legacy` (also `edge_points=off\|unmeasured\|all`, `finite_kappa`, `jensen`, `on_guide`, `tau_factor=…`, `robust`, `bridge`, `joint`, `ellipses`, `sampson`, `sdm`; stage I: `relations`, `symmetries`, `repeats`, `legacy_regions`, `legacy_regular`, `even_symmetry`, `keep_regular`; stage F′: `repair`) |
+| Tracer variants under measurement | `eval … --experiment tracer=legacy` (also `edge_points=off\|unmeasured\|all`, `finite_kappa`, `jensen`, `on_guide`, `tau_factor=…`, `robust`, `bridge`, `joint`, `ellipses`, `sampson`, `sdm`; stage I: `relations`, `symmetries`, `repeats`, `legacy_regions`, `legacy_regular`, `even_symmetry`, `keep_regular`; stage F′: `repair`; local busyness: `busy`) |
 | Migration of guide edits (legacy → segmented tracer) | `cargo run --release -p openvectorizer-cli -- migrate` |
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localiser) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |

@@ -286,7 +286,7 @@ Les seuils haut H et bas L correspondent à p_H = 10⁻⁵ et p_L = 10⁻² par 
 
 (vérifiée par simulation sur 4·10⁵ tirages, dans les tests). Pour C = 1, le tenseur est de rang 1 et λ+ est la trace : e^{−x/2}. Ces deux formes remplacent la table simulée. Pour C = 4 (alpha), il n'y a pas de forme élémentaire : on garde la borne par la trace.
 
-**Échelle du bruit mesurée sur l'image (M2, adopté sous une autre forme).** Le modèle de bruit du §4.3 est mesuré en haute fréquence : il sous-estime un bruit corrélé (image agrandie, texture, JPEG). On mesure donc le bruit dans la statistique elle-même, mais sur la **plus petite** valeur propre λ− = trace − λ+. Un bord, un dégradé ou le pied d'un bord font varier tous les canaux dans une seule direction : ils ajoutent un terme de rang 1 au tenseur et laissent λ− au bruit. Pour C = 3, la même densité jointe donne P(λ−/σ_g² > x) = e^{−x} : λ− suit une loi exponentielle de moyenne 1 (vérifié par simulation). Le facteur d'échelle est la médiane de λ− sur l'image (un pixel sur quatre, zéros exacts exclus), divisée par ln 2 ; il multiplie les deux seuils et les variances de position (§5.6), et ne descend jamais sous 1 (le plancher de bruit est voulu). Les quantiles bas de trace(G), prévus au départ, ne conviennent pas : sur un logo propre, les seuls pixels non nuls sont les pieds des bords, et leurs quantiles ne disent rien du bruit. Mesuré : facteur 1,01 sur du bruit blanc, 31 sur du bruit agrandi ×2, 270 sur une texture ; les faux points passent de 83 000 à 12 700 par MP sur l'ensemble des images sans bord (le reste vient d'un seul cas, ci-dessous). Pour C ≠ 3, le facteur reste à 1.
+**Échelle du bruit mesurée sur l'image (M2, adopté sous une autre forme).** Le modèle de bruit du §4.3 est mesuré en haute fréquence : il sous-estime un bruit corrélé (image agrandie, texture, JPEG). On mesure donc le bruit dans la statistique elle-même, mais sur la **plus petite** valeur propre λ− = trace − λ+. Un bord, un dégradé ou le pied d'un bord font varier tous les canaux dans une seule direction : ils ajoutent un terme de rang 1 au tenseur et laissent λ− au bruit. Pour C = 3, la même densité jointe donne P(λ−/σ_g² > x) = e^{−x} : λ− suit une loi exponentielle de moyenne 1 (vérifié par simulation). Le facteur d'échelle est la médiane de λ− sur l'image (un pixel sur quatre, zéros exacts exclus), divisée par ln 2 ; il multiplie les deux seuils et les variances de position (§5.6), et ne descend jamais sous 1 (le plancher de bruit est voulu). Les quantiles bas de trace(G), prévus au départ, ne conviennent pas : sur un logo propre, les seuls pixels non nuls sont les pieds des bords, et leurs quantiles ne disent rien du bruit. Mesuré : facteur 1,01 sur du bruit blanc, 31 sur du bruit agrandi ×2, 270 sur une texture ; les faux points passent de 83 000 à 12 700 par MP sur l'ensemble des images sans bord (le reste vient d'un seul cas, ci-dessous). Pour C ≠ 3, le facteur reste à 1. **P7** : un facteur local, lu sur λ+ par tuile, s'y ajoute sur les images reconnues comme JPEG (§12.6).
 
 **Plancher perceptif** : un point n'est gardé que si |Δ| ≥ ΔE_min = 0,02 (réglé par Détail). Cela écarte les bords statistiquement réels mais invisibles. Le contraste dépend du flou, connu seulement après le chaînage : on écarte d'abord les points sous ΔE_min/4 en supposant le bord net, puis on applique le plancher avec le flou mesuré (un point écarté coupe sa chaîne).
 
@@ -1008,6 +1008,62 @@ Au-delà de la résolution d'analyse, **tout le pipeline** tourne sur l'image r�
 
 Mémoire de pointe visée : Rapide ≤ 100 Mo, Équilibré ≤ 300 Mo (4 MP), Précis ≤ 500 Mo (8 MP), avec un avertissement dans l'interface pour ce dernier.
 
+### 12.6 Réalisé et mesuré en P7
+
+Mesures de temps : `openvectorizer perf` (quatre scènes de 1920 × 1080 à 60 formes : nette ; floue de 0,7 px et bruitée à 3 % ; JPEG q60 ; floue, bruitée et enregistrée en JPEG q50), meilleur de cinq passes, machine peu chargée ; WASM par `scripts/perf-wasm.mjs` (le moteur compilé pour node, avec et sans `simd128`). P6b remesuré dans les mêmes conditions.
+
+| Scène de 2 MP | P6b natif | P7 natif | P6b WASM SIMD | **P7 WASM SIMD** | P7 WASM scalaire | P7 Rapide, WASM SIMD |
+|---|---|---|---|---|---|---|
+| nette | 767 ms | 577 ms | 957 ms | **717 ms** | 845 ms | 445 ms |
+| floue + bruit 3 % | 1 156 ms | 992 ms | 1 403 ms | **1 117 ms** | 1 331 ms | 589 ms |
+| JPEG q60 | 914 ms | 718 ms | 1 137 ms | **891 ms** | 1 025 ms | 522 ms |
+| bruit + JPEG q50 | 2 768 ms | 1 073 ms | 3 298 ms | **1 196 ms** | 1 411 ms | 670 ms |
+
+**Critère de sortie de P7 (2 MP ≤ 1,2 s en SIMD, Équilibré) : tenu** sur les quatre scènes, de justesse sur la plus bruitée ; l'objectif scalaire (≤ 2,5 s) aussi. Le SIMD de WASM ne gagne que 15 % : les boucles chaudes qui restent lisent des tables (poids du débruitage, couleurs) ou suivent des chaînes. Natif, la scène nette se répartit ainsi : analyse 111 ms (dont bruit 84), bords 69, repères 70, débruitage 29, palette 74, réparation 39, topologie 58, tracé 123. Pic du processus : 212 Mo.
+
+**Optimisations sans changement de résultat** (même SVG au bit près sur les 515 cas, vérifié par comparaison des sorties) :
+- conversions sRGB → Oklab (trois racines cubiques) une fois par couleur distincte : une table à adressage direct de 2¹⁶ entrées indexée par la couleur 8 bits (`num::memo`) ; un succès rend la valeur que la fonction a donnée pour cette couleur, donc les mêmes bits quel que soit l'ordre des pixels. Plans Oklab de l'analyse, histogramme et étiquetage de la palette, débruitage. Même chose pour la couleur de palette la plus proche ;
+- étiquetage des pixels de bord de la palette : les étiquettes des pixels plats voisins par masques de bits (union horizontale puis verticale) au lieu de parcourir la fenêtre 7 × 7 ; moyenne 3 × 3 du masque des pixels plats en sommes entières séparables. Palette : 199 → 74 ms à 2 MP ;
+- débruitage bilatéral (R8) : les décalages de la fenêtre en boucles externes et les pixels d'une suite de tuiles actives en boucle interne ; chaque pixel ajoute ses voisins dans le même ordre (testé contre la boucle pixel par pixel, gardée pour l'alpha variable), sans branche ni dépendance d'un pixel au suivant ; poids nul en fin de table au lieu d'un test. 254 → 205 ms sur la scène bruitée ;
+- encodage sRGB (`encode_u8`) : une table de 1 024 entrées donne un code proche, quelques comparaisons le corrigent (testé sur tous les seuils).
+
+L'analyse par point des photos (§14.2) n'a pas été reprise : les scènes ci-dessus n'en ont que 15 000 à 30 000 points.
+
+**Seuils locaux (§5.4, §12.2 point 1).** Le facteur M2 se lit sur λ−, que du bruit d'une seule direction de couleur laisse à zéro : c'est le cas d'un bruit de luminance enregistré en JPEG, dont les blocs sont de vrais motifs de clarté (P2 : 10⁵ faux points par MP). Le tenseur échantillonne maintenant λ+ un pixel sur quatre par tuile de 32 px ; la médiane de chaque tuile, divisée par la médiane de la loi du modèle, donne un facteur local ; le facteur en un point est le plus grand du facteur global et de l'interpolation bilinéaire des tuiles. Il multiplie les deux seuils, les variances de position et le seuil des crêtes de Steger. Il n'est appliqué qu'aux images reconnues comme JPEG : appliqué partout, il relève aussi les tuiles pleines de pieds de bords (petits textes, hachures). Mesures :
+
+| Variante | benchmark ΔE / p95 / nœuds | faux points par MP, bruit 10 codes + JPEG q50 | scène 2 MP bruit + JPEG |
+|---|---|---|---|
+| sans (P6b) | 0,8057 / 2,598 / 1 153 673 | ~10⁵ | 107 814 points, 2,8 s |
+| quantile 0,25, partout | +0,002 / +0,009 / −3,1 % | — | 50 649 points |
+| quantile 0,5, partout | +0,014 / +0,048 / −7,1 % | — | 30 815 points |
+| quantile 0,25, JPEG seuls | +0,000 / +0,001 / −0,6 % | — | 50 649 points |
+| **quantile 0,5, JPEG seuls (retenu)** | **+0,000 / +0,002 / −2,1 %** | **5 087** | **30 815 points, 1,07 s** |
+
+La précision des bords ne bouge pas (`openvectorizer edges` : net 0,0057 px, JPEG q50 + flou 1 0,119 px, rappel 100 %) ; JPEG q50 : 366 faux points par MP (374 en P2), q30 : 876 (899). Les 5 087 points restants par MP font 967 chaînes par MP, dont 166 d'au moins 8 points : la cible « ≤ 1 repère par MP » porte sur l'étape D. Limite : un JPEG non reconnu (49 %) n'en profite pas.
+
+**Réglage Qualité/temps (§12.5).** `Options` gagne `quality` (Rapide, Équilibré, Précis) et `max_pixels` (0 = plafond du mode pour le web : 1, 4 et 8 Mi px, 2²⁰ pixels par « MP »). Au-delà, l'image est réduite par rééchantillonnage par surfaces (moyenne exacte de l'aire couverte, couleurs prémultipliées), et **tout** le pipeline tourne sur la réduction ; le SVG garde les coordonnées réduites sous un `viewBox` à la taille d'origine (`preserveAspectRatio="none"`), coins et repères sont remis à l'échelle et les éditions converties. Rapide retire en plus l'ajustement erf du choix du localisateur, les ellipses libres de la segmentation, les répétitions et les symétries. Équilibré garde tout. **Écarts** : pas de flou gaussien avant la réduction (la moyenne par surfaces filtre déjà ; non mesuré) ; la classification (JPEG) vient de l'image d'origine mais le **bruit est mesuré sur l'image réduite**, celle qu'on analyse, puisque la réduction le moyenne (le pixel art est ignoré au-delà du plafond) ; Précis ne diffère d'Équilibré que par son plafond (ni LM géométrique ni hyper-renormalisation des ellipses). L'interface propose les trois modes (sauf en Photo), avec une aide par mode ; l'application de bureau double les plafonds (2, 8 et 16 Mi px), sans mesure sur WebKitGTK ; l'interface ne réduit plus elle-même qu'au-delà de 16 MP (limite du moteur). Clé de la session : mode et plafond.
+
+Benchmark (images ≤ 1 MP : seules les méthodes diffèrent) : Équilibré et Précis identiques ; Rapide ΔE +0,001, p95 +0,017, nœuds +1,7 %. Réduction (`openvectorizer perf --caps`, scène aléatoire de 160 formes, natif, ΔE contre la scène nette) :
+
+| Image | plafond 1 Mi px | 2 Mi px | 4 Mi px | 8 Mi px | aucun |
+|---|---|---|---|---|---|
+| 8,3 MP nette : ΔE, temps | 1,10, 0,7 s | 1,09, 1,1 s | 1,14, 2,2 s | 1,43, 3,7 s | 1,43, 3,6 s |
+| 8,3 MP floue, bruitée, JPEG | 1,25, 0,9 s | 1,25, 1,6 s | 1,29, 3,0 s | 1,33, 5,7 s | 1,33, 6,2 s |
+| 16 MP nette | 0,92, 0,7 s | 0,91, 1,2 s | 1,05, 2,3 s | 1,14, 4,3 s | 2,11, 7,2 s |
+| 16 MP floue, bruitée, JPEG | 0,90, 1,1 s | 0,93, 1,7 s | 0,92, 3,1 s | 0,98, 5,8 s | 1,01, 8,2 s |
+
+La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à pleine résolution, la palette de 24 sources au plus et les seuils de taille relatifs (aire minimale d'une couleur au dix-millième de l'image) perdent de petites formes. Les plafonds par défaut sont donc gardés. La mémoire n'a pas été isolée (le pic du processus, 1,9 Go, inclut le rendu de la scène synthétique en f64).
+
+**SIMD et déterminisme (§13.6, §14.4).** Test doré `scripts/golden-wasm.sh` (lancé par `scripts/check.sh`) : cinq petites scènes (nette, bruitée, JPEG, bruit + JPEG, fond transparent) × Logo et Illustration, hachage FNV-1a du SVG ; **identiques** en natif x86-64, en WASM `simd128` et en WASM scalaire (mesuré une fois avec une compilation sans `simd128`). Le WebView de l'application de bureau (WebKitGTK) n'a pas été vérifié.
+
+**Débruitage indexé sur le bruit (M11) : non adopté.** Benchmark selon la force et le rayon du filtre (ΔE nets / JPEG q35 / bruit, nœuds) : rayon 2 et σ_c 0,03 (défaut) 0,788 / 0,743 / 0,793 ; sans débruitage, 0,778 / 0,732 / 0,817 mais nœuds +19,8 % ; σ_c 0,045 : 0,779 / 0,736 / 0,793, nœuds −2,7 % ; rayon 3 : 0,787 / 0,738 / 0,788 pour deux fois le temps. Le bruit du benchmark (±16 codes) est absorbé par la palette : le relever ou l'indexer sur σ_n ne gagne rien, et le JPEG mal reconnu ne le déclencherait pas. Le cas « artefacts JPEG » (pétales en JPEG q50, `perf --jpeg-case`) donne 14 formes comme le PNG à toutes les forces et aux deux valeurs d'Échelle (aucune zone parasite) ; ΔE 0,42 à 0,44 contre 0,03 à 0,06 pour le PNG, **quelle que soit la force** : le critère « ≤ 1,1 × le PNG » n'est pas tenu, mais l'écart vient du décalage de couleur des aplats par la compression, pas des artefacts. Une approximation séparable du filtre bilatéral (1,6 fois plus rapide) donne ΔE +0,003, nœuds +3,4 % : non retenue. Le réglage Nettoyage garde son sens : pas de table de conversion.
+
+**Complexité locale (§12.2 point 3, M10) : mécanisme fait, non activé.** La loi λ·(1 + log(1 + κ_loc)) ne retire pas la géométrie d'un feuillage : même λ × 10 sur la moitié texturée ne fait passer les repères suivis que de 581 à 457 (les a priori de type favorisent alors les droites). Ce qui marche : un coût en plus de 20·λ·κ_loc pour chaque primitive géométrique (droite, arc, ellipse, repère), avec κ_loc = max(0, d / max(0,047 px⁻¹, médiane) − 1), d la densité de points de bord sur une tuile de 32 px et ses voisines, et pas de forme entière (cercle, symétrie, répétition) pour les formes isolées des zones chargées. Cas « adaptation locale » (feuillage de lignes de niveau à côté du badge de « simplification progressive ») : 26 repères suivis côté feuillage contre 57 côté logo (le logo seul : 55) : **réussi**, testé. Mais sur le benchmark, la densité de bords prend aussi les logos rayés (IBM) et les petits lettrages pour de la texture : ΔE +0,035, p95 +0,075 (nœuds −7,2 %). L'interrupteur `busy` reste donc éteint ; il faut un meilleur discriminant que la densité (longueur et courbure des chaînes) : P8.
+
+**Relance de G–J** (`eval --retrace`) : médiane 14 ms, p95 70 ms ; gravures 0,82 s (Alice) et 0,75 s (Dürer) : **cible de 300 ms toujours non tenue**, rien n'a été fait pour elle (la planification y coûte 273 ms malgré le mémo, la vérification 173 ms, les formes isolées 116 ms).
+
+**Restent** : vitesse de G–J sur les gravures ; traits de JPEG postérisés en plusieurs teintes, points de 2 px, traits par l'opacité (cibles F′) ; analyse par point des photos ; ajustements des ellipses propres à Précis.
+
 ---
 
 ## 13. Validation
@@ -1057,7 +1113,7 @@ Graines fixes ; images de 256² au plus pour les tests rapides ; le profil de te
 - **Position, cible nette (< 0,05 px)** : tenue jusqu'à 30 dB. À 20 dB exactement, 0,062 px : c'est le plancher du bruit (0,61/SNR pour Devernay à σ₀ = 1, un peu moins pour l'ajustement erf sur 9 colonnes), que la prédiction donne à 1 % près. La cible est tenue à partir de 22 dB environ ; en dessous, c'est la variance par point, exacte, qui compte pour les étapes G et H.
 - **Position, cible JPEG q50 + flou 1 (< 0,15 px)** : 0,119 px, tenue. Les images JPEG nettes sont à 0,12 px (les échos restants pèsent sur la moyenne) ; à qualité 30, 0,18 px.
 - **Flou (< 15 % ou < 0,1 px ; < 25 % en JPEG)** : 6 %, 2 % et 1 % à σ_b = 0,5 ; 1 ; 2. Sur les bords nets, 0,09 px d'erreur quadratique : sous 0,1 px, de justesse (§5.5). JPEG q50 + flou 1 : 20 %.
-- **Fausses détections** (images de 512 px sans aucun bord, par MP) : bruit blanc de 2 codes, 0 ; de 10 codes, 55 points en 16 chaînes dont 1 d'au moins 8 points ; bruit agrandi ×2, 62 points ; texture (bruit de 20 codes flouté à 1,2 px), 109 points ; dégradé, 0 ; dégradé JPEG q50, 0 ; dégradé JPEG q30, 640 points en 175 chaînes, toutes de moins de 8 points. Ces taux sont ceux que fixent p_H et p_L ; la cible « ≤ 1 par MP » porte sur les repères de l'étape D, que les NFA valideront. **Un cas échoue** : du bruit de 10 codes compressé en JPEG q50 donne 10⁵ points par MP. Ses blocs 8×8 sont de vrais motifs contrastés, et le facteur d'échelle (8) ne suffit pas ; il relève des seuils locaux (P7) ou du Nettoyage.
+- **Fausses détections** (images de 512 px sans aucun bord, par MP) : bruit blanc de 2 codes, 0 ; de 10 codes, 55 points en 16 chaînes dont 1 d'au moins 8 points ; bruit agrandi ×2, 62 points ; texture (bruit de 20 codes flouté à 1,2 px), 109 points ; dégradé, 0 ; dégradé JPEG q50, 0 ; dégradé JPEG q30, 640 points en 175 chaînes, toutes de moins de 8 points. Ces taux sont ceux que fixent p_H et p_L ; la cible « ≤ 1 par MP » porte sur les repères de l'étape D, que les NFA valideront. **Un cas échoue** : du bruit de 10 codes compressé en JPEG q50 donne 10⁵ points par MP. Ses blocs 8×8 sont de vrais motifs contrastés, et le facteur d'échelle (8) ne suffit pas ; il relève des seuils locaux (P7) ou du Nettoyage. **P7** : 5 087 points par MP avec les seuils locaux (§12.6).
 - **Traits fins** : §5.7.
 
 **Mesures de l'étape D (P4)**, par `openvectorizer detect` : les mêmes 12 scènes de 256 px par condition (12 polygones, 12 cercles, 12 ellipses, 12 polygones à coins arrondis de rayon 7 à 14 px ; 113 côtés d'au moins 15 px, 113 coins vifs ou arrondis). Un segment est retrouvé s'il couvre la moitié du côté (à 3° et 1,5 px) ; l'erreur aux extrémités est mesurée au sommet (coin vif) ou au point de contact (congé), donc après le rattachement des segments aux coins. Un coin est trouvé à moins de 3 px + r/2 du sommet.
@@ -1132,6 +1188,8 @@ Ce benchmark est surtout fait de rendus synthétiques. Il ne suffit pas pour les
 
 Test doré : hachage du SVG sur un petit corpus, **identique au bit près** en natif et en WASM (`wasm-pack test --node`), pour les préréglages Logo et Illustration. Le préréglage Photo passe encore par la dépendance VTracer, hors de portée des règles de `core`.
 
+**Réalisé en P7** : `scripts/golden-wasm.sh`, dans `scripts/check.sh`, compare les hachages du SVG de cinq petites scènes (Logo et Illustration) entre le natif et le moteur WASM compilé pour node (sans `wasm-pack`) ; identiques, en `simd128` comme sans (§12.6).
+
 ---
 
 ## 14. Implémentation Rust
@@ -1196,6 +1254,8 @@ Détail de G–J pour une image de 2 MP à N ≈ 10⁵ points de frontière (cas
 L'analyse par point coûte 3 à 5 µs par point (environ 400 lectures de pixels, plus l'ajustement erf quand il est choisi) : c'est dix fois l'estimation de 300 opérations, et le premier poste à optimiser en P7 pour les photos (10⁵ points et plus). L'estimation du bruit (P1) est le poste le plus lourd de l'ensemble.
 
 **Mesuré en P4** (même scène de 2 MP, meilleur de trois passes ; la machine de mesure est bruitée, ±20 %) : étape D 75 ms sur l'image nette (orientations 5, coniques entières 17, segments 1, coins 2, arcs et regroupement 17, taches 33), 48 ms en JPEG q60 ; La vectorisation complète de cette scène prend 665 ms, dont 75 ms pour l'étape D et les jonctions (+12 %). Sur le benchmark de 515 cas, l'étape D (avec les jonctions) prend 1,6 s sur les 11,7 s des rendus nets (14 %). Sur les dessins à hachures (10⁵ à 2·10⁵ points de bord à 0,75 MP), 100 à 300 ms : le regroupement d'arcs y domine. Mémoire : 22 octets par point de bord (poids, orientation, marques, grille) et, pour les taches, deux plans f32 par échelle du niveau 0 (laplacien et plan lissé), soit environ 40 Mo transitoires à 2 MP, libérés avant la postérisation ; pic du processus 148 Mo sur la mesure ci-dessus.
+
+**Mesuré en P7** : 577 ms en natif et **717 ms en WASM SIMD** pour la scène nette, 1,1 à 1,2 s en WASM SIMD pour les scènes bruitées ou JPEG ; détail et optimisations au §12.6.
 
 ### 14.3 Bornes explicites
 
@@ -1411,6 +1471,14 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | M7 | Non traitée | Le terme d'Occam des repères reste celui de P5a ; les relations utilisent λ·q du §11.2 |
 | M8 | Non traitée | Le corpus d'aller-retour (§13.4) n'est pas en place : rien à mesurer ; les a priori restent ceux du §3.3 |
 
+
+**Résultats de la phase P7** (détail au §12.6).
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M10 | **Mécanisme fait, non activé** (`--experiment busy`) | La loi λ_local ne retire pas la géométrie d'un feuillage (λ × 10 : 581 → 457 repères suivis). Un coût de 20·λ·κ_loc par primitive géométrique et pas de forme entière dans les zones chargées réussissent le cas « adaptation locale » (26 contre 57), mais coûtent ΔE +0,035 sur le benchmark (logos rayés et petits lettrages pris pour de la texture) |
+| M11 | **Non adoptée** | Force et rayon du filtre : ±0,01 de ΔE par variante, compromis ΔE / nœuds sans gain ; bruit du benchmark absorbé par la palette ; cas « artefacts JPEG » : aucune zone parasite, ΔE identique à toutes les forces (0,42 contre 0,04 pour le PNG, décalage de couleur des aplats) |
+| R10 (mesure) | Confirmée | Mêmes SVG en natif, WASM `simd128` et WASM scalaire ; le SIMD gagne 15 % |
 ---
 
 ## Annexe A — Glossaire

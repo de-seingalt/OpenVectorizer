@@ -209,7 +209,26 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       traits des images transparentes non réparés, critère de couleur sur le rendu par couverture.
       Restent pour P7 : vitesse de G–J sur les gravures, traits multi-teintes en JPEG, points de 2 px (taches à petite
       échelle), traits par l'opacité
-- [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
+- [x] P7 — Seuils locaux, réglage Qualité/temps, SIMD, débruitage (détail au §12.6 de docs/ALGORITHME.md) :
+      seuils locaux des bords sur les JPEG (médiane de λ+ par tuile de 32 px contre celle du modèle) ; réglage
+      **Qualité/temps** Rapide / Équilibré / Précis dans le moteur et l'interface, plafond de pixels (1, 4, 8 Mi px sur
+      le web, doublés sur le bureau) au-delà duquel tout le pipeline tourne sur l'image réduite par surfaces, SVG remis
+      à l'échelle ; conversions de couleur une fois par couleur, palette et débruitage réécrits aux mêmes bits ; test
+      doré natif = WASM (`scripts/golden-wasm.sh`, dans `check.sh`) ; commande `openvectorizer perf` (scènes de 2 MP,
+      `--caps`, `--jpeg-case`) et `scripts/perf-wasm.mjs`.
+      Mesures (2 MP, meilleur de 5, WASM SIMD) : nette 957 → **717 ms**, floue + bruit 1 403 → 1 117 ms, JPEG
+      1 137 → 891 ms, bruit + JPEG 3 298 → 1 196 ms (**critère ≤ 1,2 s tenu** ; scalaire 845 à 1 411 ms ; Rapide 445
+      à 670 ms ; natif 577 à 1 073 ms). Faux points d'un bruit enregistré en JPEG : ~10⁵ → 5 087 par MP. Benchmark
+      ΔE 0,8061 (P6b 0,8057), p95 2,600 (2,598), nœuds 1 128 959 (−2,1 %), SVG 25,12 Mo (−1,3 %) ; 12 images
+      dégradées de plus de 10 % par rapport à l'ancien tracé (12 aussi pour P6b au même critère). Rapide : ΔE +0,001,
+      nœuds +1,7 %. Mêmes SVG en natif, WASM `simd128` et WASM scalaire (WebKitGTK non vérifié).
+      **Non tenus ou non adoptés** : relance de G–J sur les gravures 0,82 et 0,75 s (cible 300 ms ; médiane 14 ms,
+      p95 70 ms) ; M11 (débruitage indexé sur le bruit) mesurée sans gain, non adoptée ; M10 (complexité locale)
+      réussit le cas « adaptation locale » mais coûte ΔE +0,035 sur le benchmark : éteinte ; cas « artefacts JPEG » :
+      aucune zone parasite, mais ΔE 0,42 contre 0,04 pour le PNG (critère ≤ 1,1 × non tenu, décalage de couleur des
+      aplats) ; Précis sans méthode d'ellipse propre.
+      Restent pour P8 : vitesse de G–J sur les gravures, discriminant de texture pour M10, traits JPEG multi-teintes,
+      points de 2 px, traits par l'opacité, analyse par point des photos
 - [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire
 
 ## M4 — Édition
