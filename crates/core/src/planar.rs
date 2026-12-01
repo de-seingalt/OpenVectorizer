@@ -153,6 +153,10 @@ struct Runs {
     report: AssocReport,
 }
 
+/// A piece drawn by the segmented tracer: its kind and its boundary points (see
+/// [`AssocReport::pieces_log`]).
+pub type LoggedPiece = (u8, Vec<(f64, f64)>);
+
 /// What the association of the boundaries with the edges found (docs/ALGORITHME.md §9), in
 /// crack edges (about one pixel of boundary each) and in runs.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -169,6 +173,10 @@ pub struct AssocReport {
     /// When asked for: every crack edge off the frame, as (x, y) of its boundary point and
     /// whether it is on a real edge (tests and debugging).
     pub cracks: Option<Vec<(f32, f32, bool)>>,
+    /// With the cracks: every piece drawn by the segmented tracer, as (0 line, 1 circular arc,
+    /// 2 elliptic arc, 3 Bézier, 4 whole circle or ellipse of the legacy code; its boundary points,
+    /// (x, y)) — the targets G of §13.1.
+    pub pieces_log: Option<Vec<LoggedPiece>>,
     /// Segmented tracer (phase P5a): spans of the dynamic programming evaluated, exact
     /// dead-zone costs computed, and pieces drawn as lines, arcs, Béziers and on raster guides.
     pub spans: u64,
@@ -627,6 +635,7 @@ fn fit_runs(
     let mut plans: Vec<Option<crate::trace::RunPlan>> = Vec::with_capacity(prepared.len());
     for (i, (run, styles)) in prepared.iter().zip(styles).enumerate() {
         if let Some(curve) = &region_shapes[i] {
+            log_shape(report, run);
             curves.push(curve.clone());
             run_guides.push(Vec::new());
             plans.push(None);
@@ -639,6 +648,7 @@ fn fit_runs(
                 match plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut()) {
                     Ok(plan) => plan,
                     Err(curve) => {
+                        log_shape(report, run);
                         curves.push(curve);
                         run_guides.push(Vec::new());
                         plans.push(None);
@@ -707,7 +717,8 @@ fn fit_runs(
         let ends =
             if plan.open { (junction_at(pts[0]), junction_at(pts[pts.len() - 1])) } else { (None, None) };
         let corners = plan.corner_moves(models);
-        let mut out = SegmentedReport::default();
+        let log = report.cracks.is_some().then(Vec::new);
+        let mut out = SegmentedReport { log: log.clone(), ..SegmentedReport::default() };
         curves[i] = plan.emit(models, ends, &corners, &mut guides, &mut out);
         // Corners moved onto their primitives must not make the run stray from its points (a
         // sharp tip): drawn again with the corners in place.
@@ -715,8 +726,12 @@ fn fit_runs(
         let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
         if !corners.is_empty() && !run.soft && run.deviation(&styles[i], &curves[i]) > limit {
             guides.found.clear();
-            out = SegmentedReport::default();
+            out = SegmentedReport { log, ..SegmentedReport::default() };
             curves[i] = plan.emit(models, ends, &[], &mut guides, &mut out);
+        }
+        if let Some(log) = out.log.take() {
+            let all = report.pieces_log.get_or_insert_with(Vec::new);
+            all.extend(log.into_iter().map(|(k, p)| (k, p.into_iter().map(|q| (q.x, q.y)).collect())));
         }
         run_guides[i] = std::mem::take(&mut guides.found);
         for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
@@ -762,6 +777,14 @@ fn fit_runs(
         run_guides[i].clear();
     }
     (curves, run_guides.into_iter().flatten().collect())
+}
+
+/// In the log of the pieces, a run drawn by a whole circle or ellipse of the legacy code (kind 4).
+fn log_shape(report: &mut AssocReport, run: &Prepared) {
+    if report.cracks.is_some() {
+        let pts = run.pts().iter().map(|p| (p.x, p.y)).collect();
+        report.pieces_log.get_or_insert_with(Vec::new).push((4, pts));
+    }
 }
 
 /// Where the junctions of the segmented runs move (§10.5): to the point where the primitives that

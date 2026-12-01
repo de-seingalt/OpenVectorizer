@@ -222,7 +222,14 @@ impl RunPlan {
         let start = ends.0.unwrap_or(self.start);
         for (k, item) in self.items.iter().enumerate() {
             match item {
-                Item::Arc(c1, c2, e) => segs.push(Seg::Cubic(*c1, *c2, *e)),
+                Item::Arc(c1, c2, e) => {
+                    if let Some(log) = report.log.as_mut() {
+                        let from = segs.last().map_or(start, |s: &Seg| s.end());
+                        let b = [from, *c1, *c2, *e];
+                        log.push((1, (0..=8).map(|t| crate::fit::bezier(&b, f64::from(t) / 8.0)).collect()));
+                    }
+                    segs.push(Seg::Cubic(*c1, *c2, *e));
+                }
                 Item::Span(plan) => {
                     let mut plan = std::borrow::Cow::Borrowed(plan);
                     let m = plan.pts.len();
@@ -498,6 +505,15 @@ fn emit(
         if k > 0 && (a - ends[k - 1]).len() > 1e-9 {
             segs.push(Seg::Line(a));
             report.joins[if prims[k - 1].is_some() && prims[k].is_some() { 1 } else { 2 }] += 1;
+        }
+        if let Some(log) = report.log.as_mut() {
+            let kind = match prims[k] {
+                Some(Prim::Line { .. }) => 0,
+                Some(Prim::Circle { .. }) => 1,
+                Some(Prim::Ellipse(_)) => 2,
+                None => 3,
+            };
+            log.push((kind, pts[piece.from..=piece.to].to_vec()));
         }
         let dir = (pts[piece.to] - pts[piece.from]).normalized_or_x();
         match prims[k] {

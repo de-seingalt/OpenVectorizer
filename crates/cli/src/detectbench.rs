@@ -81,6 +81,147 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
     Ok(())
 }
 
+/// The primitives of a scene with their kind (0 line, 1 circular arc, 2 ellipse) and points along
+/// them, away from their ends (§13.1 targets G).
+fn primitives(sc: &openvectorizer_core::synth::Scene) -> Vec<(u8, Vec<(f64, f64)>)> {
+    use openvectorizer_core::synth::geom::Geom;
+    let along = |a: (f64, f64), b: (f64, f64), margin: f64| -> Vec<(f64, f64)> {
+        let len = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+        let n = (len - 2.0 * margin).floor().max(0.0) as usize;
+        (0..=n)
+            .filter(|_| len > 2.0 * margin)
+            .map(|k| {
+                let t = (margin + k as f64) / len;
+                (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
+            })
+            .collect()
+    };
+    let arc = |c: (f64, f64), r: f64, a0: f64, sweep: f64, rx: f64, angle: f64| -> Vec<(f64, f64)> {
+        // Points every px of an arc of an ellipse (radii r, rx) from parameter a0 over sweep.
+        let n = ((sweep.abs() * r.max(rx)).ceil() as usize).max(2);
+        (0..=n)
+            .map(|k| {
+                let t = a0 + sweep * k as f64 / n as f64;
+                let (u, v) = (rx * t.cos(), r * t.sin());
+                (c.0 + u * angle.cos() - v * angle.sin(), c.1 + u * angle.sin() + v * angle.cos())
+            })
+            .collect()
+    };
+    let mut out = Vec::new();
+    for shape in &sc.shapes {
+        match &shape.geom {
+            Geom::Polygon(v) => {
+                for i in 0..v.len() {
+                    out.push((0, along(v[i], v[(i + 1) % v.len()], 4.0)));
+                }
+            }
+            Geom::Circle { center, r } => {
+                out.push((1, arc(*center, *r, 0.0, std::f64::consts::TAU, *r, 0.0)));
+            }
+            Geom::Ellipse { center, a, b, angle } => {
+                out.push((2, arc(*center, *b, 0.0, std::f64::consts::TAU, *a, *angle)));
+            }
+            Geom::Rounded { vertices: v, radii } => {
+                let n = v.len();
+                // Tangent points of each rounding: (on the incoming edge, on the outgoing one).
+                let mut tangents = Vec::new();
+                for i in 0..n {
+                    let (p, q, r) = (v[(i + n - 1) % n], v[i], v[(i + 1) % n]);
+                    let unit = |a: (f64, f64), b: (f64, f64)| {
+                        let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+                        ((b.0 - a.0) / l, (b.1 - a.1) / l, l)
+                    };
+                    let (u1x, u1y, l1) = unit(q, p);
+                    let (u2x, u2y, l2) = unit(q, r);
+                    let theta = (u1x * u2x + u1y * u2y).clamp(-1.0, 1.0).acos();
+                    let t = (radii[i] / (theta / 2.0).tan()).min(0.5 * l1.min(l2));
+                    let rr = t * (theta / 2.0).tan();
+                    let (a, b) = ((q.0 + u1x * t, q.1 + u1y * t), (q.0 + u2x * t, q.1 + u2y * t));
+                    // Centre on the bisector.
+                    let (bx, by) = (u1x + u2x, u1y + u2y);
+                    let bl = (bx * bx + by * by).sqrt();
+                    let d = rr / (theta / 2.0).sin();
+                    let c = (q.0 + bx / bl * d, q.1 + by / bl * d);
+                    let (s0, s1) = ((a.1 - c.1).atan2(a.0 - c.0), (b.1 - c.1).atan2(b.0 - c.0));
+                    let mut sweep = s1 - s0;
+                    while sweep > std::f64::consts::PI {
+                        sweep -= std::f64::consts::TAU;
+                    }
+                    while sweep < -std::f64::consts::PI {
+                        sweep += std::f64::consts::TAU;
+                    }
+                    // Away from the tangent points by 1 px.
+                    let m = (1.0 / rr).min(0.25 * sweep.abs()) * sweep.signum();
+                    if rr >= 2.0 {
+                        out.push((1, arc(c, rr, s0 + m, sweep - 2.0 * m, rr, 0.0)));
+                    }
+                    tangents.push((a, b));
+                }
+                for i in 0..n {
+                    out.push((0, along(tangents[i].1, tangents[(i + 1) % n].0, 3.0)));
+                }
+            }
+            _ => {}
+        }
+    }
+    out.retain(|(_, p)| !p.is_empty());
+    out
+}
+
+/// Targets G of §13.1: the primitives of the scenes drawn by a piece of the right kind (a line, a
+/// circular arc, an elliptic arc; a whole circle or ellipse of the legacy code counts for both) on
+/// at least 80 % of their length.
+fn g_table(scenes: u32, size: u32) -> Result<()> {
+    println!("\nCibles G (§13.1) : primitives tracées avec le bon type sur au moins 80 % de leur longueur");
+    println!(
+        "{:<20} {:>12} {:>12} {:>12} {:>12} {:>8}",
+        "condition", "droites", "arcs", "ellipses", "total", "taux"
+    );
+    for c in conditions() {
+        let mut found = [0u32; 3];
+        let mut total = [0u32; 3];
+        for k in 0..u64::from(scenes) {
+            let sc = scene(1 + k, size, Content::Shapes, Blend::Srgb);
+            let image = degrade(&sc, c, 1 + k)?;
+            let (_, trace) = vectorize_traced(&image, &Options::default(), true, &mut || 0.0)?;
+            let log = trace.association.pieces_log.unwrap_or_default();
+            for (kind, pts) in primitives(&sc) {
+                let right = pts
+                    .iter()
+                    .filter(|p| {
+                        let mut best = (f64::INFINITY, 255u8);
+                        for (k, q) in &log {
+                            for r in q {
+                                let d = (r.0 - p.0).powi(2) + (r.1 - p.1).powi(2);
+                                if d < best.0 {
+                                    best = (d, *k);
+                                }
+                            }
+                        }
+                        best.0 <= 4.0 && (best.1 == kind || (best.1 == 4 && kind > 0))
+                    })
+                    .count();
+                total[kind as usize] += 1;
+                if right as f64 >= 0.8 * pts.len() as f64 {
+                    found[kind as usize] += 1;
+                }
+            }
+        }
+        let rate = |i: usize| format!("{}/{}", found[i], total[i]);
+        let all: (u32, u32) = (found.iter().sum(), total.iter().sum());
+        println!(
+            "{:<20} {:>12} {:>12} {:>12} {:>12} {:>7.1}%",
+            c.name,
+            rate(0),
+            rate(1),
+            rate(2),
+            format!("{}/{}", all.0, all.1),
+            100.0 * f64::from(all.0) / f64::from(all.1.max(1))
+        );
+    }
+    Ok(())
+}
+
 fn false_table(config: &DetectConfig) -> Result<()> {
     const SIZE: u32 = 512;
     const IMAGES: u32 = 4;
@@ -254,6 +395,7 @@ pub fn detect_report(
     }
     println!("Détecteurs de primitives sur scènes synthétiques ({scenes} scènes de {size} px par condition)");
     accuracy_table(scenes, size, &config)?;
+    g_table(scenes, size)?;
     false_table(&config)?;
     if timings {
         timing_table(&config)?;
