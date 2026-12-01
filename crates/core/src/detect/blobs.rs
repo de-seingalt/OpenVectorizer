@@ -38,16 +38,25 @@ struct Scale {
     /// σ in original pixels and in level pixels.
     sigma: f64,
     s: f64,
-    /// Normalised Laplacian and determinant of the Hessian, at level resolution.
+    /// Normalised Laplacian, and the smoothed plane (its Hessian is read at the extrema only).
     lap: Plane<f32>,
-    hess: Plane<f32>,
+    plane: Plane<f32>,
 }
 
-fn responses(p: &Plane<f32>, s: f64) -> (Plane<f32>, Plane<f32>) {
+/// Determinant of the Hessian of `p` at pixel (x, y), in level pixels⁻⁴.
+fn hessian_det(p: &Plane<f32>, x: u32, y: u32) -> f64 {
+    let g = |dx: i64, dy: i64| f64::from(p.get_mirrored(i64::from(x) + dx, i64::from(y) + dy));
+    let c = g(0, 0);
+    let lxx = g(-1, 0) + g(1, 0) - 2.0 * c;
+    let lyy = g(0, -1) + g(0, 1) - 2.0 * c;
+    let lxy = 0.25 * ((g(1, 1) - g(1, -1)) - (g(-1, 1) - g(-1, -1)));
+    lxx * lyy - lxy * lxy
+}
+
+fn responses(p: &Plane<f32>, s: f64) -> Plane<f32> {
     let (w, h) = (p.width(), p.height());
     let mut lap = Plane::new(w, h, 0.0f32);
-    let mut det = Plane::new(w, h, 0.0f32);
-    let (s2, s4) = ((s * s) as f32, (s * s * s * s) as f32);
+    let s2 = (s * s) as f32;
     let wu = w as usize;
     for y in 0..h {
         let (up, mid, dn) = (
@@ -56,20 +65,14 @@ fn responses(p: &Plane<f32>, s: f64) -> (Plane<f32>, Plane<f32>) {
             p.row(crate::raster::plane::mirror(i64::from(y) + 1, h)),
         );
         let lrow = lap.row_mut(y);
-        let mut drow = vec![0.0f32; wu];
         for x in 0..wu {
             // Half-sample symmetric borders: the neighbour beyond the edge is the edge pixel.
             let (l, r) = (x.saturating_sub(1), (x + 1).min(wu - 1));
             let c = mid[x];
-            let lxx = mid[l] + mid[r] - 2.0 * c;
-            let lyy = up[x] + dn[x] - 2.0 * c;
-            let lxy = 0.25 * ((dn[r] - up[r]) - (dn[l] - up[l]));
-            lrow[x] = s2 * (lxx + lyy);
-            drow[x] = s4 * (lxx * lyy - lxy * lxy);
+            lrow[x] = s2 * ((mid[l] + mid[r] - 2.0 * c) + (up[x] + dn[x] - 2.0 * c));
         }
-        det.row_mut(y).copy_from_slice(&drow);
     }
-    (lap, det)
+    lap
 }
 
 /// Value of a level plane at an SVG position (bilinear between pixel centres).
@@ -105,8 +108,6 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
     let halving_var = Pyramid::new(Plane::new(64, 64, 0.0f32)).variance[1];
     let mut levels: Vec<Plane<f32>> = Vec::new();
     let mut scales: Vec<Scale> = Vec::new();
-    // Current smoothed plane per level and its σ (level px).
-    let mut current: Option<(usize, Plane<f32>, f64)> = None;
     for k in 0..=count {
         let sigma = crate::num::math::pow(2.0, k as f64 / 2.0);
         let level = k / 2;
@@ -128,18 +129,16 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
         let plane = if reuse {
             analysis.smoothed[0].clone()
         } else {
-            let (from, prev_s): (&Plane<f32>, f64) = match &current {
-                Some((l, p, ps)) if *l == level => (p, *ps),
+            let (from, prev_s): (&Plane<f32>, f64) = match scales.last() {
+                Some(sc) if sc.level == level => (&sc.plane, sc.s),
                 _ => (if level == 0 { base } else { &levels[level - 1] }, intrinsic.sqrt()),
             };
             let add = (s * s - prev_s * prev_s).max(0.0).sqrt();
             if add > 0.05 { smooth(from, &Kernel::new(add)) } else { from.clone() }
         };
-        let (lap, hess) = responses(&plane, s);
-        scales.push(Scale { level, sigma, s, lap, hess });
-        current = Some((level, plane, s));
+        let lap = responses(&plane, s);
+        scales.push(Scale { level, sigma, s, lap, plane });
     }
-    drop(current);
     let positions = f64::from(w) * f64::from(h) * scales.len() as f64;
     // Noise of Λ measured on the image itself at each scale (1.4826 × median |Λ| over a sample
     // of the pixels): white noise is the floor, correlated noise and texture raise it, as the
@@ -185,7 +184,8 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
                         }
                     }
                 }
-                if !is_max || f64::from(sc.hess.get(x, y)) <= 0.0 {
+                let det_px = hessian_det(&sc.plane, x, y);
+                if !is_max || det_px <= 0.0 {
                     continue;
                 }
                 let at = ((f64::from(x) + 0.5) * f, (f64::from(y) + 0.5) * f);
@@ -194,10 +194,9 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
                 if below * v.signum() > v.abs() || above * v.signum() >= v.abs() {
                     continue;
                 }
-                // Edge rejection on the Hessian of the smoothed plane: tr²/det < (ρ + 1)²/ρ, ρ = 10.
+                // Edge rejection on the Hessian of the smoothed plane: tr²/det < (ρ + 1)²/ρ, ρ = 4 (round spots only).
                 let lap_px = v / (sc.s * sc.s);
-                let det_px = f64::from(sc.hess.get(x, y)) / (sc.s * sc.s * sc.s * sc.s);
-                if lap_px * lap_px / det_px >= 12.1 {
+                if lap_px * lap_px / det_px >= 6.25 {
                     continue;
                 }
                 // Noise of L at the local colour.
@@ -223,18 +222,27 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
                     let d = centre - sample(base, 0, (at.0 + ring * cs, at.1 + ring * sn));
                     d * h_est.signum() >= 0.5 * h_est.abs()
                 });
-                // Not beside an edge: a dot's own edge points surround it, while the ridges of the
-                // Laplacian along an edge (σ on either side), made blob-like by noise, have their
-                // edge points on one side (resultant of the unit directions near 1).
+                // Not beside an edge nor on a stroke: a dot's own edge points surround it, while
+                // the ridges of the Laplacian along an edge (σ on either side) or a thin stroke,
+                // made blob-like by noise or sampling, have their edge points on one side
+                // (resultant of the unit directions near 1) or along one axis (their axial
+                // tensor has an eigenvalue near 1).
                 let near = ctx.points_near(at, 1.3 * std::f64::consts::SQRT_2 * sc.sigma);
                 let (mut ux, mut uy) = (0.0, 0.0);
+                let (mut txx, mut txy, mut tyy) = (0.0, 0.0, 0.0);
                 for &i in &near {
                     let q = ctx.pos(i as usize);
                     let l = ((q.0 - at.0) * (q.0 - at.0) + (q.1 - at.1) * (q.1 - at.1)).sqrt().max(1e-9);
-                    ux += (q.0 - at.0) / l;
-                    uy += (q.1 - at.1) / l;
+                    let (dx, dy) = ((q.0 - at.0) / l, (q.1 - at.1) / l);
+                    ux += dx;
+                    uy += dy;
+                    txx += dx * dx;
+                    txy += dx * dy;
+                    tyy += dy * dy;
                 }
-                let one_sided = near.len() >= 3 && (ux * ux + uy * uy).sqrt() > 0.5 * near.len() as f64;
+                let m = near.len() as f64;
+                let axial = f64::midpoint(txx, tyy) + (0.25 * (txx - tyy) * (txx - tyy) + txy * txy).sqrt();
+                let one_sided = near.len() >= 3 && ((ux * ux + uy * uy).sqrt() > 0.5 * m || axial > 0.8 * m);
                 if !isolated || one_sided {
                     continue;
                 }

@@ -395,10 +395,15 @@ impl Arena {
                     labels[y * w + x - 1],
                     labels[y * w + x],
                 ];
-                let mut distinct = q.to_vec();
-                distinct.sort_unstable();
-                distinct.dedup();
-                if distinct.len() < 3 {
+                // Number of distinct labels, without allocating (most corners have one).
+                if q[0] == q[1] && q[2] == q[3] {
+                    continue;
+                }
+                let distinct = 1
+                    + usize::from(q[1] != q[0])
+                    + usize::from(q[2] != q[0] && q[2] != q[1])
+                    + usize::from(q[3] != q[0] && q[3] != q[1] && q[3] != q[2]);
+                if distinct < 3 {
                     continue;
                 }
                 let at = (x as f64, y as f64);
@@ -479,7 +484,7 @@ impl Arena {
                 let class = classify(&branches);
                 self.guides.push(RasterGuide {
                     kind: Kind::Junction,
-                    geometry: Geometry::Junction { at: pos, branches, order: distinct.len() as u8, class },
+                    geometry: Geometry::Junction { at: pos, branches, order: distinct as u8, class },
                     params: vec![pos.0, pos.1],
                     cov: cov.to_vec(),
                     scale: 0.0,
