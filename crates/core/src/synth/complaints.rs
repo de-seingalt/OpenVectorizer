@@ -589,9 +589,8 @@ mod tests {
         // a notch of 0.5 τ_perc leaves the shape symmetric (a followed symmetry guide, the outline
         // its own mirror image within 0.15 px) and is not drawn; one of 2 τ_perc is kept. (The
         // symmetric outline is the precision-weighted mean of the points and their images: half
-        // the small notch goes to the other side, where the dead zone of stage G hides it, but
-        // the side through both is 0.1 px off its mirror image, against 0.035 px without the
-        // symmetry.)
+        // the small notch goes to the other side, where the dead zone of stage G hides it; the
+        // side through both stays a few hundredths of a pixel off its mirror image.)
         let scale = 1.0;
         let tau = symmetric_tau(scale);
         assert!(tau > 0.5, "τ = {tau}");
