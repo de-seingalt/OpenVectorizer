@@ -19,10 +19,12 @@ const THICKNESS_SPAN: f64 = 20.0;
 /// Simplicity priors π of the free models, in units of λ (§3.3).
 pub const PRIOR_LINE: f64 = 0.0;
 pub const PRIOR_ARC: f64 = 0.5;
+pub const PRIOR_ELLIPSE: f64 = 1.0;
 pub const PRIOR_BEZIER: f64 = 1.5;
 /// Shape degrees of freedom c(m) of a piece between two breaks (§3.3).
 pub const DOF_LINE: f64 = 2.0;
 pub const DOF_ARC: f64 = 3.0;
+pub const DOF_ELLIPSE: f64 = 5.0;
 pub const DOF_BEZIER: f64 = 6.0;
 
 /// Perception scale of a shape whose bounding box has diagonal `diag` and whose thickness

@@ -18,7 +18,7 @@ pub(crate) mod segment;
 use attach::{Attached, GuideModel, Shape};
 use segment::{Model, Piece, Span};
 
-use crate::fit::{P, Seg, Segmented, SegmentedReport, end_tangent, fit_cubic, intersect};
+use crate::fit::{P, Seg, Segmented, SegmentedReport, end_tangent, fit_cubic_with, intersect};
 use crate::guide::{GuideKind, Guides};
 use crate::num::sq;
 
@@ -198,7 +198,7 @@ impl RunPlan {
                     if self.settings.joint {
                         pin_ends(&span, &mut pieces, &self.settings);
                     }
-                    emit(&span, &pieces, self.tolerance, guides, report, &mut segs);
+                    emit(&span, &pieces, (self.tolerance, self.settings.sdm), guides, report, &mut segs);
                 }
             }
         }
@@ -348,6 +348,7 @@ impl Prim {
         match model {
             Model::Line(l) => Some(Prim::Line { c: l.centroid, t: l.dir }),
             Model::Arc(c) => Some(Prim::Circle { c: c.center, r: c.r }),
+            Model::Ellipse(e) => Some(Prim::Ellipse(e.ellipse)),
             Model::Guide(g) => Some(match span.models[span.guides[*g].model].shape {
                 Shape::Line { c, t } => Prim::Line { c, t },
                 Shape::Circle { c, r } => Prim::Circle { c, r },
@@ -392,7 +393,7 @@ impl Prim {
 fn emit(
     span: &Span,
     pieces: &[Piece],
-    tolerance: f64,
+    (tolerance, sdm): (f64, bool),
     guides: &mut Guides,
     report: &mut SegmentedReport,
     segs: &mut Vec<Seg>,
@@ -462,15 +463,28 @@ fn emit(
                     }
                     Prim::Line { .. } => unreachable!("lines are drawn above"),
                 };
-                let via = prim.project(pts[usize::midpoint(piece.from, piece.to)]);
-                let mut arc = shape.arc_through(a, via, b);
-                // Ends moved past the middle (stage H) would send the arc the long way round.
+                let mid = usize::midpoint(piece.from, piece.to);
                 let length: f64 = pts[piece.from..=piece.to].windows(2).map(|w| (w[1] - w[0]).len()).sum();
-                if polygon_length(&arc) > 1.5 * length + 2.0 {
-                    arc = shape.arc_through(a, prim.project((a + b) * 0.5), b);
+                if (a - b).len() < 1e-6 && length > 1.0 {
+                    // A whole loop: two halves, through the quarter points.
+                    let m = prim.project(pts[mid]);
+                    let q1 = prim.project(pts[usize::midpoint(piece.from, mid)]);
+                    let q3 = prim.project(pts[usize::midpoint(mid, piece.to)]);
+                    segs.extend(shape.arc_through(a, q1, m).segs);
+                    segs.extend(shape.arc_through(m, q3, b).segs);
+                } else {
+                    let mut arc = shape.arc_through(a, prim.project(pts[mid]), b);
+                    // Ends moved past the middle (stage H) would send the arc the long way round.
+                    if polygon_length(&arc) > 1.5 * length + 2.0 {
+                        arc = shape.arc_through(a, prim.project((a + b) * 0.5), b);
+                    }
+                    segs.extend(arc.segs);
                 }
-                segs.extend(arc.segs);
-                report.pieces[if matches!(piece.model, Model::Guide(_)) { 3 } else { 1 }] += 1;
+                report.pieces[match piece.model {
+                    Model::Guide(_) => 3,
+                    Model::Ellipse(_) => 4,
+                    _ => 1,
+                }] += 1;
             }
             None => {
                 // Bézier: tangent to a primitive neighbour that continues smoothly.
@@ -496,7 +510,7 @@ fn emit(
                         .map(|t| -t)
                 }
                 .unwrap_or_else(|| end_tangent(inner.iter().rev().copied()));
-                fit_cubic(&inner, t_start, t_end, tolerance, segs, 0);
+                fit_cubic_with(&inner, t_start, t_end, tolerance, sdm, segs, 0);
                 report.pieces[2] += 1;
             }
         }
@@ -514,7 +528,7 @@ fn emit(
                 guides.add_on_path(GuideKind::Arc, mid, d, true);
             }
             Model::Guide(g) => report.followed.push(span.models[span.guides[g].model].index),
-            Model::Bezier => {}
+            Model::Ellipse(_) | Model::Bezier => {}
         }
     }
     if joined_end {

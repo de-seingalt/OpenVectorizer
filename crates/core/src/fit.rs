@@ -13,6 +13,7 @@ use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::guide::{CANDIDATE_GEOMETRY, GuideKind, Guides};
 use crate::num::math::{acos, atan2, cos, sin, sin_cos, tan};
+use crate::num::sq;
 
 /// Arc tolerance (px) for the geometry setting g: 0 → no arcs; 0.5 → 0.5 px; 1 → 0.8 px.
 pub fn arc_tolerance(g: f64) -> f64 {
@@ -857,7 +858,7 @@ pub(crate) struct SegmentedReport {
     /// Area tolerated under the perception scale (px², §3.5).
     pub tolerated: f64,
     pub counters: crate::trace::segment::Counters,
-    pub pieces: [u64; 4],
+    pub pieces: [u64; 5],
     /// Straight joins drawn between pieces that do not meet: at a fixed end of the span, between
     /// two primitives, next to a Bézier.
     pub joins: [u64; 3],
@@ -1509,6 +1510,11 @@ pub(crate) fn bezier(b: &[P; 4], u: f64) -> P {
 }
 
 pub(crate) fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, depth: u32) {
+    fit_cubic_with(pts, t1, t2, tol, false, out, depth);
+}
+
+/// [`fit_cubic`], refined by squared distance minimization (`sdm`, §10.4) before a split.
+pub(crate) fn fit_cubic_with(pts: &[P], t1: P, t2: P, tol: f64, sdm: bool, out: &mut Vec<Seg>, depth: u32) {
     let n = pts.len();
     let (p0, p3) = (pts[0], pts[n - 1]);
     if n <= 2 {
@@ -1540,6 +1546,14 @@ pub(crate) fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, d
             }
         }
     }
+    if sdm && err < tol * SDM_REACH {
+        squared_distance_minimization(pts, &mut u, &mut bez, t1, t2);
+        (err, split) = max_error(pts, &bez, &u);
+        if err < tol {
+            out.push(Seg::Cubic(bez[1], bez[2], bez[3]));
+            return;
+        }
+    }
     if n <= 3 || depth > 24 {
         out.extend(pts[1..].iter().map(|&p| Seg::Line(p)));
         return;
@@ -1548,8 +1562,92 @@ pub(crate) fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, d
     // Tangent at the split from a wider window: two neighbors alone are too noisy.
     let k = TANGENT_WINDOW.min(split).min(n - 1 - split);
     let tc = (pts[split - k] - pts[split + k]).normalized();
-    fit_cubic(&pts[..=split], t1, tc, tol, out, depth + 1);
-    fit_cubic(&pts[split..], -tc, t2, tol, out, depth + 1);
+    fit_cubic_with(&pts[..=split], t1, tc, tol, sdm, out, depth + 1);
+    fit_cubic_with(&pts[split..], -tc, t2, tol, sdm, out, depth + 1);
+}
+
+/// Squared distance minimization is tried on a cubic up to this many tolerances off.
+const SDM_REACH: f64 = 16.0;
+/// Iterations of the squared distance minimization.
+const SDM_STEPS: usize = 8;
+
+/// Squared distance minimization (W. Wang, H. Pottmann, Y. Liu, "Fitting B-spline curves to point
+/// clouds by curvature-based squared distance minimization", ACM TOG 2006, written from the
+/// paper) of the two handle lengths of a cubic whose end points and end tangents are fixed: each
+/// point's squared distance is approximated to second order at its foot point (the normal
+/// component, plus d/(d − ρ) times the tangential one on the convex side), Levenberg–Marquardt
+/// steps, a Newton reparametrization after each.
+pub(crate) fn squared_distance_minimization(pts: &[P], u: &mut Vec<f64>, bez: &mut [P; 4], t1: P, t2: P) {
+    let (p0, p3) = (bez[0], bez[3]);
+    let seg = (p3 - p0).len();
+    let sum =
+        |b: &[P; 4], u: &[f64]| pts.iter().zip(u).map(|(&p, &t)| sq((bezier(b, t) - p).len())).sum::<f64>();
+    let mut alpha = [(bez[1] - p0).dot(t1), (bez[2] - p3).dot(t2)];
+    let mut f = sum(bez, u);
+    let mut mu = 1e-3;
+    for _ in 0..SDM_STEPS {
+        let b = *bez;
+        let d1 = [(b[1] - b[0]) * 3.0, (b[2] - b[1]) * 3.0, (b[3] - b[2]) * 3.0];
+        let d2 = [(d1[1] - d1[0]) * 2.0, (d1[2] - d1[1]) * 2.0];
+        let (mut jtj, mut jtr) = ([[0.0; 2]; 2], [0.0; 2]);
+        let mut add = |g: [f64; 2], r: f64, w: f64| {
+            for i in 0..2 {
+                jtr[i] += w * g[i] * r;
+                for j in 0..2 {
+                    jtj[i][j] += w * g[i] * g[j];
+                }
+            }
+        };
+        for (&p, &t) in pts.iter().zip(u.iter()) {
+            let v = 1.0 - t;
+            let q1 = d1[0] * (v * v) + d1[1] * (2.0 * v * t) + d1[2] * (t * t);
+            let q2 = d2[0] * v + d2[1] * t;
+            let speed = q1.len();
+            if speed < 1e-12 {
+                continue;
+            }
+            let tan = q1 * (1.0 / speed);
+            let perp = P::new(-tan.y, tan.x);
+            let e = bezier(&b, t) - p;
+            let jb = [t1 * (3.0 * v * v * t), t2 * (3.0 * v * t * t)];
+            add([jb[0].dot(perp), jb[1].dot(perp)], e.dot(perp), 1.0);
+            let curvature = (q1.x * q2.y - q1.y * q2.x) / (speed * speed * speed);
+            if curvature.abs() > 1e-12 {
+                let rho = 1.0 / curvature.abs();
+                let towards = perp * curvature.signum();
+                let d = (p - bezier(&b, t)).dot(towards);
+                if d < 0.0 {
+                    add([jb[0].dot(tan), jb[1].dot(tan)], e.dot(tan), d / (d - rho));
+                }
+            }
+        }
+        let mut m = jtj;
+        for (i, row) in m.iter_mut().enumerate() {
+            row[i] += mu * jtj[i][i].max(1e-12);
+        }
+        let Some(dx) = crate::detect::fit::solve(m, [-jtr[0], -jtr[1]]) else { break };
+        let next = [alpha[0] + dx[0], alpha[1] + dx[1]];
+        if next[0] <= 1e-6 * seg || next[1] <= 1e-6 * seg || next[0] > 3.0 * seg || next[1] > 3.0 * seg {
+            mu *= 10.0;
+            continue;
+        }
+        let nb = [p0, p0 + t1 * next[0], p3 + t2 * next[1], p3];
+        let nu = reparametrize(pts, u, &nb);
+        let nf = sum(&nb, &nu);
+        if nf < f {
+            let small = f - nf <= 1e-9 * f;
+            alpha = next;
+            *bez = nb;
+            *u = nu;
+            f = nf;
+            mu = (mu * 0.3).max(1e-9);
+            if small {
+                break;
+            }
+        } else {
+            mu *= 10.0;
+        }
+    }
 }
 
 pub(crate) fn chord_params(pts: &[P]) -> Vec<f64> {

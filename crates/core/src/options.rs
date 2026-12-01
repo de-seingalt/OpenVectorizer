@@ -175,6 +175,12 @@ pub struct Experimental {
     /// Stage H by parametrization: primitives refitted through the fixed ends of their span,
     /// junctions and corners moved to where their primitives meet (§10.5, P5b).
     pub joint: bool,
+    /// Free elliptic arcs in the segmentation (§10.1, P5b).
+    pub ellipses: bool,
+    /// Sampson distance to the free ellipses of the segmentation (M9), Eberly's otherwise.
+    pub sampson: bool,
+    /// Squared distance minimization of the Béziers of the segmented tracer (§10.4, P5b).
+    pub sdm: bool,
 }
 
 impl Default for Experimental {
@@ -189,6 +195,9 @@ impl Default for Experimental {
             robust: true,
             bridge: true,
             joint: true,
+            ellipses: true,
+            sampson: true,
+            sdm: true,
         }
     }
 }
@@ -227,6 +236,9 @@ impl Experimental {
             "robust" => self.robust = flag()?,
             "bridge" => self.bridge = flag()?,
             "joint" => self.joint = flag()?,
+            "ellipses" => self.ellipses = flag()?,
+            "sampson" => self.sampson = flag()?,
+            "sdm" => self.sdm = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;

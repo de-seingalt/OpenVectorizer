@@ -373,9 +373,9 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
             times.join(", ")
         );
         if a.spans > 0 {
-            let [lines, arcs, beziers, guided] = a.pieces;
+            let [lines, arcs, beziers, guided, ellipses] = a.pieces;
             println!(
-                "          segmentation: {} spans, {} exact dead-zone costs, {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides",
+                "          segmentation: {} spans, {} exact dead-zone costs, {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
                 a.spans, a.exact_costs, a.retraced, a.over_budget
             );
             let [ends, prims, beziers] = a.joins;
