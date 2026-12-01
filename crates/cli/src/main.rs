@@ -104,6 +104,16 @@ enum Command {
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
+    /// Measure the migration of the guide edits from the legacy tracer to the segmented one
+    /// (docs/ALGORITHME.md §7.3): share of the legacy guides found again.
+    Migrate {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
+        variants: Vec<Variant>,
+        #[arg(long)]
+        filter: Option<String>,
+    },
     /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHME.md
     /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
     /// 1× and 4×, with and without the gap filler.
@@ -158,6 +168,10 @@ struct OptArgs {
     /// Clean-up of compression artifacts 0..1 (0 = off)
     #[arg(long)]
     denoise: Option<f32>,
+    /// Engine variant under measurement, `name=value` (repeatable): `tracer=segmented`,
+    /// `edge_points`, `finite_kappa`, `jensen`, `on_guide` (docs/ALGORITHME.md §16, §18.2).
+    #[arg(long = "experiment", value_name = "NAME=VALUE")]
+    experiments: Vec<String>,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -220,6 +234,12 @@ impl OptArgs {
         if let Some(v) = self.denoise {
             o.denoise = v;
         }
+        for spec in &self.experiments {
+            if let Err(e) = o.experimental.set(spec) {
+                eprintln!("--experiment {spec}: {e}");
+                std::process::exit(2);
+            }
+        }
         o
     }
 }
@@ -238,6 +258,11 @@ fn main() -> Result<()> {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
+        Command::Migrate { corpus, variants, filter } => bench::migrate(&bench::MigrateArgs {
+            corpus: &corpus,
+            variants: &variants,
+            filter: filter.as_deref(),
+        }),
         Command::Seams => {
             edgebench::seams();
             Ok(())

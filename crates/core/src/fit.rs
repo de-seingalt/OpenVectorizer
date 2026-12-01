@@ -232,6 +232,15 @@ pub struct Prepared {
     /// Per point, whether it lies on a posterization edge; empty when none does. Those
     /// sub-pieces are traced freely, without lines, arcs or fillets.
     pub poster: Vec<bool>,
+    /// Per point (empty when unknown): variance of the position (px², §3.1), whether the
+    /// coverage was measured, the edge point matched to it (`u32::MAX` if none), that edge
+    /// point's position on the crack axis and its variance (NaN when none, §9.4). Read by the
+    /// segmented tracer.
+    pub var: Vec<f64>,
+    pub measured: Vec<bool>,
+    pub matched: Vec<u32>,
+    pub edge: Vec<P>,
+    pub edge_var: Vec<f64>,
 }
 
 impl Prepared {
@@ -326,6 +335,12 @@ impl Prepared {
         if old.poster.len() == self.pts.len() {
             self.poster = std::mem::take(&mut old.poster);
         }
+        if old.var.len() == self.pts.len() {
+            self.var = std::mem::take(&mut old.var);
+            self.measured = std::mem::take(&mut old.measured);
+            self.matched = std::mem::take(&mut old.matched);
+        }
+        // The points moved (symmetry, repeat): the edge positions no longer apply.
     }
 
     /// Whether point `i` lies on a posterization edge.
@@ -505,7 +520,20 @@ pub fn prepare(
     keep.dedup();
     let keep = merge_close_vertices(&keep, n, closed);
     let corners = find_corners(&pts, &keep, closed);
-    Prepared { pts, closed, corners, frame: Vec::new(), shape: None, soft: false, poster: Vec::new() }
+    Prepared {
+        pts,
+        closed,
+        corners,
+        frame: Vec::new(),
+        shape: None,
+        soft: false,
+        poster: Vec::new(),
+        var: Vec::new(),
+        measured: Vec::new(),
+        matched: Vec::new(),
+        edge: Vec::new(),
+        edge_var: Vec::new(),
+    }
 }
 
 /// A sharp tip a few pixels wide leaves 2 or 3 simplified-polygon vertices a couple of points
@@ -652,22 +680,18 @@ struct Anchor {
     arc: Option<(P, P)>,
 }
 
-/// Fit a prepared run; `styles[i]` says how corner `i` is drawn.
-pub fn fit_prepared(
-    run: &Prepared,
-    styles: &[CornerStyle],
-    params: FitParams,
-    fillets: &mut Fillets,
-    guides: &mut Guides,
-) -> Curve {
-    if let Some(shape) = run.shape.as_ref().filter(|_| !params.plain) {
-        return shape.clone();
-    }
+/// The fixed points of a run's fit: corners (sharp or rounded, with their tangents), the ends of
+/// an open run and the changes of status; and the points hidden behind a fillet corner.
+struct Layout {
+    anchors: Vec<Anchor>,
+    hidden: Vec<bool>,
+    poster: Vec<bool>,
+}
+
+fn layout(run: &Prepared, styles: &[CornerStyle]) -> Layout {
     let n = run.pts.len();
     let poster: Vec<bool> = (0..n).map(|i| run.is_poster(i)).collect();
     let mixed = poster.iter().any(|&p| p) && poster.iter().any(|&p| !p);
-    let base = params;
-    let params = FitParams { plain: params.plain || poster.first() == Some(&true), ..params };
     let mut anchors: Vec<Anchor> = Vec::new();
     let frame = run.frame.iter().map(|c| (c, CornerStyle::Sharp));
     for (corner, style) in run.corners.iter().zip(styles.iter().copied()).chain(frame) {
@@ -683,7 +707,6 @@ pub fn fit_prepared(
             CornerStyle::Arc(_) | CornerStyle::Free => {}
         }
     }
-    let mut pts = run.pts.clone();
     // Points of the roundings that a fillet corner replaces (drawn sharp or with its radius).
     let mut hidden = vec![false; n];
     for (corner, style) in run.corners.iter().zip(styles) {
@@ -697,8 +720,8 @@ pub fn fit_prepared(
         }
     }
     if !run.closed {
-        let first = Anchor { index: 0, p: pts[0], t_in: None, t_out: None, arc: None };
-        let last = Anchor { index: n - 1, p: pts[n - 1], t_in: None, t_out: None, arc: None };
+        let first = Anchor { index: 0, p: run.pts[0], t_in: None, t_out: None, arc: None };
+        let last = Anchor { index: n - 1, p: run.pts[n - 1], t_in: None, t_out: None, arc: None };
         anchors.insert(0, first);
         anchors.push(last);
     }
@@ -707,6 +730,65 @@ pub fn fit_prepared(
     }
     anchors.sort_by_key(|a| a.index);
     anchors.dedup_by_key(|a| a.index);
+    Layout { anchors, hidden, poster }
+}
+
+/// The points of the span from anchor `a` to anchor `b`, smoothed, with the index in the run of
+/// each (`usize::MAX` for the anchors): the hidden points and the data points of the corner
+/// zones are left out. `None` for an empty span.
+fn span_points(pts: &[P], hidden: &[bool], a: &Anchor, b: &Anchor) -> Option<(Vec<P>, Vec<usize>)> {
+    let n = pts.len();
+    let mut span = vec![(a.p, usize::MAX)];
+    let mut i = (a.index + 1) % n;
+    while i != b.index {
+        if !hidden[i] {
+            span.push((pts[i], i));
+        }
+        i = (i + 1) % n;
+    }
+    span.push((b.p, usize::MAX));
+    // Drop the data points of the corner zones: the leading points still behind anchor `a`
+    // and the trailing points already past anchor `b` (only next to the anchors: a curve
+    // that wraps around passes "behind" them again further on).
+    let len = span.len();
+    let mut inner = &span[1..len - 1];
+    if let Some(t) = a.t_out {
+        let k = inner.iter().take_while(|&&(p, _)| (p - a.p).dot(t) <= 0.0).count();
+        inner = &inner[k..];
+    }
+    if let Some(t) = b.t_in {
+        let k = inner.iter().rev().take_while(|&&(p, _)| (b.p - p).dot(t) <= 0.0).count();
+        inner = &inner[..inner.len() - k];
+    }
+    let mut points = vec![a.p];
+    let mut index = vec![usize::MAX];
+    points.extend(inner.iter().map(|q| q.0));
+    index.extend(inner.iter().map(|q| q.1));
+    points.push(b.p);
+    index.push(usize::MAX);
+    smooth(&mut points, false);
+    if points.len() < 3 && (points[0] - points[points.len() - 1]).len() < 1e-9 {
+        return None;
+    }
+    Some((points, index))
+}
+
+/// Fit a prepared run; `styles[i]` says how corner `i` is drawn.
+pub fn fit_prepared(
+    run: &Prepared,
+    styles: &[CornerStyle],
+    params: FitParams,
+    fillets: &mut Fillets,
+    guides: &mut Guides,
+) -> Curve {
+    if let Some(shape) = run.shape.as_ref().filter(|_| !params.plain) {
+        return shape.clone();
+    }
+    let n = run.pts.len();
+    let Layout { anchors, hidden, poster } = layout(run, styles);
+    let base = params;
+    let params = FitParams { plain: params.plain || poster.first() == Some(&true), ..params };
+    let mut pts = run.pts.clone();
     if anchors.is_empty() {
         // Smooth closed loop: one span starting at point 0 with a central tangent.
         smooth(&mut pts, true);
@@ -731,38 +813,116 @@ pub fn fit_prepared(
             segs.push(Seg::Cubic(c1, c2, b.p));
             continue;
         }
-        let mut span = vec![a.p];
-        let mut i = (a.index + 1) % n;
-        while i != b.index {
-            if !hidden[i] {
-                span.push(pts[i]);
-            }
-            i = (i + 1) % n;
-        }
-        span.push(b.p);
-        // Drop the data points of the corner zones: the leading points still behind anchor `a`
-        // and the trailing points already past anchor `b` (only next to the anchors: a curve
-        // that wraps around passes "behind" them again further on).
-        let len = span.len();
-        let mut inner = &span[1..len - 1];
-        if let Some(t) = a.t_out {
-            let k = inner.iter().take_while(|&&p| (p - a.p).dot(t) <= 0.0).count();
-            inner = &inner[k..];
-        }
-        if let Some(t) = b.t_in {
-            let k = inner.iter().rev().take_while(|&&p| (b.p - p).dot(t) <= 0.0).count();
-            inner = &inner[..inner.len() - k];
-        }
-        let inner = inner.to_vec();
-        let mut span = vec![a.p];
-        span.extend(inner);
-        span.push(b.p);
-        smooth(&mut span, false);
-        if span.len() < 3 && (span[0] - span[span.len() - 1]).len() < 1e-9 {
-            continue;
-        }
+        let Some((span, _)) = span_points(&pts, &hidden, &a, &b) else { continue };
         let params = FitParams { plain: base.plain || poster[(a.index + 1) % n], ..base };
         fit_span(&span, a.t_out, b.t_in.map(|t| -t), params, fillets, guides, &mut segs);
+    }
+    Curve { start: anchors[0].p, segs }
+}
+
+/// What the segmented tracer (docs/ALGORITHME.md §10, phase P5a) needs besides a run.
+#[derive(Debug)]
+pub(crate) struct Segmented<'a> {
+    pub settings: crate::trace::segment::Settings,
+    pub models: &'a [crate::trace::attach::GuideModel],
+    /// Boundary points of real edges taken from the matched edge points (§9.4).
+    pub edge_points: crate::EdgePoints,
+    /// Variance of a point of unknown variance (px²).
+    pub default_var: f64,
+    /// Largest variance of a point (px²): the second tracing after a failed verification.
+    pub var_cap: f64,
+}
+
+/// What the segmented tracer found on a run: raster guides followed (indices in the arena) and
+/// counters.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SegmentedReport {
+    pub followed: Vec<usize>,
+    /// Area tolerated under the perception scale (px², §3.5).
+    pub tolerated: f64,
+    pub counters: crate::trace::segment::Counters,
+    pub pieces: [u64; 4],
+}
+
+/// Fit a prepared run with the optimal segmentation (§10): the corners and fillet corners stay
+/// the fixed anchors of [`fit_prepared`]; each span between them is segmented into lines, arcs,
+/// Béziers and pieces on raster guides.
+pub(crate) fn fit_segmented(
+    run: &Prepared,
+    styles: &[CornerStyle],
+    params: FitParams,
+    seg: &Segmented,
+    guides: &mut Guides,
+    report: &mut SegmentedReport,
+) -> Curve {
+    if let Some(shape) = run.shape.as_ref() {
+        return shape.clone();
+    }
+    let n = run.pts.len();
+    let Layout { anchors, hidden, poster } = layout(run, styles);
+    // Boundary points from the matched edge points where asked (§9.4).
+    let mut pts = run.pts.clone();
+    let mut point_var = run.var.clone();
+    if run.edge.len() == n && run.var.len() == n && seg.edge_points != crate::EdgePoints::Off {
+        for i in 0..n {
+            let take = match seg.edge_points {
+                crate::EdgePoints::All => true,
+                crate::EdgePoints::Unmeasured => !run.measured[i],
+                crate::EdgePoints::Off => false,
+            };
+            if take && run.edge_var[i].is_finite() {
+                pts[i] = run.edge[i];
+                point_var[i] = run.edge_var[i];
+            }
+        }
+    }
+    let var = |i: usize| if i < point_var.len() { point_var[i].min(seg.var_cap) } else { seg.default_var };
+    let matched = |i: usize| if i < run.matched.len() { run.matched[i] } else { u32::MAX };
+    let mut fit = |span: &[P],
+                   index: &[usize],
+                   (t1, t2): (Option<P>, Option<P>),
+                   poster: bool,
+                   guides: &mut Guides,
+                   segs: &mut Vec<Seg>| {
+        // Anchors take the variance of their neighbour.
+        let m = span.len();
+        let mut v: Vec<f64> =
+            index.iter().map(|&i| if i == usize::MAX { f64::NAN } else { var(i) }).collect();
+        for k in 0..m {
+            if v[k].is_nan() {
+                let near = if k == 0 { 1.min(m - 1) } else { k - 1 };
+                v[k] = if v[near].is_nan() { seg.default_var } else { v[near] };
+            }
+        }
+        let mt: Vec<u32> =
+            index.iter().map(|&i| if i == usize::MAX { u32::MAX } else { matched(i) }).collect();
+        crate::trace::fit_span(span, &v, &mt, (t1, t2), poster, params.tolerance, seg, guides, report, segs);
+    };
+    if anchors.is_empty() {
+        smooth(&mut pts, true);
+        let lines = enabled_lines(&pts, params.relative, guides, false);
+        let start = lines.iter().max_by_key(|l| l.to - l.from).map_or(0, |l| usize::midpoint(l.from, l.to));
+        pts.rotate_left(start);
+        let mut loop_pts = pts.clone();
+        loop_pts.push(pts[0]);
+        let mut index: Vec<usize> = (0..n).map(|k| (k + start) % n).collect();
+        index.push(start);
+        let t = (pts[1 % n] - pts[n - 1]).normalized();
+        let mut segs = Vec::new();
+        fit(&loop_pts, &index, (Some(t), Some(-t)), poster[0], guides, &mut segs);
+        return Curve { start: pts[0], segs };
+    }
+    let mut segs = Vec::new();
+    let count = if run.closed { anchors.len() } else { anchors.len() - 1 };
+    for k in 0..count {
+        let a = anchors[k];
+        let b = anchors[(k + 1) % anchors.len()];
+        if let Some((c1, c2)) = a.arc {
+            segs.push(Seg::Cubic(c1, c2, b.p));
+            continue;
+        }
+        let Some((span, index)) = span_points(&pts, &hidden, &a, &b) else { continue };
+        fit(&span, &index, (a.t_out, b.t_in.map(|t| -t)), poster[(a.index + 1) % n], guides, &mut segs);
     }
     Curve { start: anchors[0].p, segs }
 }
@@ -839,6 +999,12 @@ fn straight(pts: &[P], rel: f64) -> Option<(P, P, Vec<f64>)> {
 }
 
 /// Maximal straight parts of a span, in order, not overlapping.
+/// Ends of the maximal straight parts of `pts` (candidate breaks of the segmentation: the
+/// tangent points of the roundings between them).
+pub(crate) fn straight_ends(pts: &[P]) -> Vec<usize> {
+    find_lines(pts, 0.0).iter().flat_map(|l| [l.from, l.to]).collect()
+}
+
 fn find_lines(pts: &[P], rel: f64) -> Vec<Line> {
     let n = pts.len();
     let min_pts = 5;
@@ -1276,7 +1442,7 @@ pub fn dist_to_segment(p: P, a: P, b: P) -> f64 {
 
 /// Pixel staircases leave ±0.5 px ripples on the edge midpoints: low-pass them with a few
 /// passes of the [1 2 1]/4 kernel. Open spans keep their end points (corners, junctions).
-fn smooth(pts: &mut [P], closed: bool) {
+pub(crate) fn smooth(pts: &mut [P], closed: bool) {
     let n = pts.len();
     if n < 3 {
         return;
@@ -1294,7 +1460,7 @@ fn smooth(pts: &mut [P], closed: bool) {
 }
 
 /// Unit tangent at the first point of `it`, averaged over the next few points.
-fn end_tangent(mut it: impl Iterator<Item = P>) -> P {
+pub(crate) fn end_tangent(mut it: impl Iterator<Item = P>) -> P {
     let Some(p0) = it.next() else { return P::default() };
     let mut sum = P::default();
     for p in it.take(TANGENT_WINDOW) {
@@ -1303,12 +1469,12 @@ fn end_tangent(mut it: impl Iterator<Item = P>) -> P {
     sum.normalized()
 }
 
-fn bezier(b: &[P; 4], u: f64) -> P {
+pub(crate) fn bezier(b: &[P; 4], u: f64) -> P {
     let v = 1.0 - u;
     b[0] * (v * v * v) + b[1] * (3.0 * v * v * u) + b[2] * (3.0 * v * u * u) + b[3] * (u * u * u)
 }
 
-fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, depth: u32) {
+pub(crate) fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, depth: u32) {
     let n = pts.len();
     let (p0, p3) = (pts[0], pts[n - 1]);
     if n <= 2 {
@@ -1352,7 +1518,7 @@ fn fit_cubic(pts: &[P], t1: P, t2: P, tol: f64, out: &mut Vec<Seg>, depth: u32) 
     fit_cubic(&pts[split..], -tc, t2, tol, out, depth + 1);
 }
 
-fn chord_params(pts: &[P]) -> Vec<f64> {
+pub(crate) fn chord_params(pts: &[P]) -> Vec<f64> {
     let mut u = vec![0.0; pts.len()];
     for i in 1..pts.len() {
         u[i] = u[i - 1] + (pts[i] - pts[i - 1]).len();
@@ -1364,7 +1530,7 @@ fn chord_params(pts: &[P]) -> Vec<f64> {
     u
 }
 
-fn generate(pts: &[P], u: &[f64], t1: P, t2: P) -> [P; 4] {
+pub(crate) fn generate(pts: &[P], u: &[f64], t1: P, t2: P) -> [P; 4] {
     let (p0, p3) = (pts[0], pts[pts.len() - 1]);
     let (mut c00, mut c01, mut c11, mut x0, mut x1) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for (&p, &t) in pts.iter().zip(u) {
@@ -1403,7 +1569,7 @@ fn max_error(pts: &[P], b: &[P; 4], u: &[f64]) -> (f64, usize) {
     best
 }
 
-fn reparametrize(pts: &[P], u: &[f64], b: &[P; 4]) -> Vec<f64> {
+pub(crate) fn reparametrize(pts: &[P], u: &[f64], b: &[P; 4]) -> Vec<f64> {
     let d1 = [(b[1] - b[0]) * 3.0, (b[2] - b[1]) * 3.0, (b[3] - b[2]) * 3.0];
     let d2 = [(d1[1] - d1[0]) * 2.0, (d1[2] - d1[1]) * 2.0];
     pts.iter()

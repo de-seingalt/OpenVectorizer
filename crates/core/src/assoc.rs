@@ -181,6 +181,11 @@ impl<'a> Association<'a> {
         Association { edges, analysis, image, row_start, order, columns }
     }
 
+    /// The edge points being matched.
+    pub fn edges(&self) -> &'a Edges {
+        self.edges
+    }
+
     /// Edge points whose pixel is within `r` pixels of pixel (x, y), in a fixed order.
     fn near(&self, x: i64, y: i64, r: i64, mut f: impl FnMut(u32)) {
         let h = i64::from(self.image.height());

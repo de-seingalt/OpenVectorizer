@@ -240,6 +240,22 @@ fn runs_z(signs: &[bool], kappa: f64) -> f64 {
 /// Fit a conic to `points` (global indices), with the model choice of §6.4. `None` when the
 /// points are better a line, or fail the deviation or runs tests, or turn too little.
 fn fit(ctx: &Ctx, points: &[u32], min_turn: f64) -> Option<Conic> {
+    fit_trimmed(ctx, points, min_turn, TRIM_ROUNDS)
+}
+
+/// Only arcs turning this much (degrees) are trimmed: well determined, the circle cut by other
+/// shapes; shorter pieces near JPEG corners would take the corners' points.
+const MIN_TRIMMED_TURN: f64 = 60.0;
+/// Rounds of end trimming.
+const TRIM_ROUNDS: u32 = 3;
+
+/// Most points trimmed from each end of an arc whose ends stray (the corner where it meets
+/// another edge bends the last points): a tenth of the arc, at least this many.
+const MAX_END_TRIM: usize = 4;
+
+/// [`fit`]; an arc whose only outliers are at its ends is fitted again without them, at most
+/// `rounds` times.
+fn fit_trimmed(ctx: &Ctx, points: &[u32], min_turn: f64, rounds: u32) -> Option<Conic> {
     let pts: Vec<Pt> = points.iter().map(|&i| ctx.pos(i as usize)).collect();
     let w: Vec<f64> = points.iter().map(|&i| ctx.w[i as usize]).collect();
     let kappa = points.iter().map(|&i| ctx.kappa(i as usize)).fold(1.0, f64::max);
@@ -283,7 +299,18 @@ fn fit(ctx: &Ctx, points: &[u32], min_turn: f64) -> Option<Conic> {
         }
     }
     if !within(&model) {
-        return None;
+        if rounds == 0 || cov_angle < MIN_TRIMMED_TURN.to_radians() {
+            return None;
+        }
+        // Outliers only at the ends: trim them and fit again.
+        let out = |k: usize| w[k] * sq(model.foot(pts[k]).0) > z2;
+        let reach = MAX_END_TRIM.min(pts.len() / 4);
+        let lo = (0..reach).rev().find(|&k| out(k)).map_or(0, |k| k + 1);
+        let hi = (pts.len() - reach..pts.len()).find(|&k| out(k)).unwrap_or(pts.len());
+        if hi <= lo || (lo..hi).any(out) || (lo == 0 && hi == pts.len()) {
+            return None;
+        }
+        return fit_trimmed(ctx, &points[lo..hi], min_turn, rounds - 1);
     }
     let signs: Vec<bool> = pts.iter().map(|p| model.foot(*p).0 > 0.0).collect();
     if runs_z(&signs, kappa) < -z_sidak(pts.len() as f64 / kappa, ctx.config.alpha)

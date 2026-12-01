@@ -42,7 +42,7 @@ const fr = {
     'Tolérance en proportion de la taille : les grandes formes un peu imprécises sont reconnues, les petites restent exigeantes.',
   showGuides: 'Afficher les guides',
   showGuidesHint:
-    'Trait plein : suivi par le tracé. Pointillés colorés : candidat (hors tolérance, ou mesuré sur l’image et pas encore utilisé par le tracé), un clic le force. Un clic sur un guide suivi le désactive (gris).',
+    'Trait plein : suivi par le tracé. Pointillés colorés : candidat (hors tolérance, ou mesuré sur l’image et non retenu par le tracé), un clic le force. Un clic sur un guide suivi le désactive (gris).',
   guidesFollowed: 'suivis',
   guidesCandidates: 'candidats',
   guideStatus: { followed: 'suivi', forced: 'forcé', off: 'désactivé', candidate: 'candidat' },
@@ -157,7 +157,7 @@ const en: Messages = {
     'Tolerance in proportion to size: large, slightly imprecise shapes are recognized, small ones stay strict.',
   showGuides: 'Show guides',
   showGuidesHint:
-    'Solid: followed by the tracing. Colored dots: candidate (beyond tolerance, or measured on the image and not used by the tracing yet), a click forces it. A click on a followed guide turns it off (grey).',
+    'Solid: followed by the tracing. Colored dots: candidate (beyond tolerance, or measured on the image and not chosen by the tracing), a click forces it. A click on a followed guide turns it off (grey).',
   guidesFollowed: 'followed',
   guidesCandidates: 'candidates',
   guideStatus: { followed: 'followed', forced: 'forced', off: 'off', candidate: 'candidate' },

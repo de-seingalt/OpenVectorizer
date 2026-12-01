@@ -34,10 +34,13 @@ mod repeat;
 mod shape;
 #[cfg(any(test, feature = "synth"))]
 pub mod synth;
+mod trace;
 
 pub use error::Error;
 pub use image::RgbaImage;
-pub use options::{CornerEdit, CornerMode, Corners, Options, Preset, Stacking};
+pub use options::{
+    CornerEdit, CornerMode, Corners, EdgePoints, Experimental, Options, Preset, Stacking, Tracer,
+};
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
 
@@ -113,71 +116,181 @@ pub fn vectorize_traced(
     clock: &mut dyn FnMut() -> f64,
 ) -> Result<(Output, Trace), Error> {
     let options = options.validated()?;
-    let mut trace = Trace::default();
-    let (svg, palette, corners) = match options.preset {
+    if options.preset == Preset::Photo {
         // Photos keep VTracer's own gradient layering for now.
-        Preset::Photo => (baseline::trace(image, &options)?, None, planar::CornerStats::default()),
-        Preset::Logo | Preset::Illustration => {
-            let mut last = clock();
-            let mut lap = |name: &'static str, trace: &mut Trace, clock: &mut dyn FnMut() -> f64| {
+        let svg = baseline::trace(image, &options)?;
+        let stats = Stats {
+            width: image.width(),
+            height: image.height(),
+            path_count: svg.matches("<path").count() as u32,
+            bytes: svg.len() as u32,
+            corners: 0,
+            sharp_corners: 0,
+        };
+        let output = Output { svg, stats, palette: None, corners: Vec::new(), guides: Vec::new() };
+        return Ok((output, Trace::default()));
+    }
+    let session = Session::new(image, &options, clock)?;
+    session.trace(&options, cracks, clock)
+}
+
+/// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
+#[derive(Debug, Clone, PartialEq)]
+struct SessionKey {
+    denoise: u32,
+    detail: u32,
+    min_area_px: u32,
+    max_colors: u32,
+    palette_edit: Option<PaletteEdit>,
+}
+
+impl SessionKey {
+    fn of(o: &Options) -> Self {
+        SessionKey {
+            denoise: o.denoise.to_bits(),
+            detail: o.detail.to_bits(),
+            min_area_px: o.min_area_px,
+            max_colors: o.max_colors,
+            palette_edit: o.palette_edit.clone(),
+        }
+    }
+}
+
+/// Stages A to F″ of a vectorization (docs/ALGORITHME.md §14.6): raster analysis, edges, raster
+/// guides, clean-up, palette and junctions. Changing Geometry, Scale or Smoothness, or editing a
+/// corner or a guide, only traces again ([`Session::trace`], stages G to J); the other settings
+/// need a new session ([`Session::reusable`]). Logo and Illustration presets only.
+#[derive(Debug)]
+pub struct Session {
+    key: SessionKey,
+    image: RgbaImage,
+    analysis: analysis::Analysis,
+    edges: edges::Edges,
+    detections: detect::Detections,
+    /// The image after the clean-up, when it changed anything.
+    cleaned: Option<RgbaImage>,
+    quantized: palette::Quantized,
+    timings: analysis::Timings,
+}
+
+impl Session {
+    /// Run stages A to F″ on `image`.
+    ///
+    /// # Errors
+    /// Returns [`Error`] for invalid options or the Photo preset.
+    pub fn new(
+        image: &RgbaImage,
+        options: &Options,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<Session, Error> {
+        let options = options.validated()?;
+        if options.preset == Preset::Photo {
+            return Err(Error::InvalidOption("the Photo preset has no analysis session".into()));
+        }
+        let mut timings = analysis::Timings::new();
+        let mut last = clock();
+        let mut lap =
+            |name: &'static str, timings: &mut analysis::Timings, clock: &mut dyn FnMut() -> f64| {
                 let now = clock();
-                trace.timings.push((name, now - last));
+                timings.push((name, now - last));
                 last = now;
             };
-            // Stages A–C on the source image: the noise is measured before any clean-up, and
-            // the edges are those of the image as it is (§4.3).
-            let (mut analysis, _) = analysis::analyze_levels(image, false, &mut || 0.0);
-            lap("analysis", &mut trace, clock);
-            // Thin strokes (Steger) are for the topology repair (§8.2, phase P6b): not yet.
-            let config = edges::EdgeConfig { ridges: false, ..edges::EdgeConfig::default() };
-            let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
-            lap("edges", &mut trace, clock);
-            trace.edge_points = edges.points.len() as u32;
-            // Stage D (phase P4): primitive candidates, shown to the user; the tracing does not
-            // read them yet.
-            let (mut detections, _) =
-                detect::detect(image, &analysis, &edges, &detect::DetectConfig::default(), &mut || 0.0);
-            lap("detect", &mut trace, clock);
-            // The association reads the colours, not the smoothed planes: free them.
-            analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
-            let assoc = assoc::Association::new(image, &analysis, &edges);
-            // Compression artifacts are cleaned for the colours: the palette and the coverage
-            // points are measured on the cleaned image.
-            let cleaned = denoise::denoise(image, options.denoise);
-            let cleaned = cleaned.as_ref().unwrap_or(image);
-            lap("denoise", &mut trace, clock);
-            let quantized = palette::quantize(cleaned, &options);
-            lap("palette", &mut trace, clock);
-            detections.stats.junctions =
-                detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
-            lap("junctions", &mut trace, clock);
-            let (svg, corners, association) = planar::to_svg_with(
-                &quantized,
-                Some(cleaned),
-                Some(&assoc),
-                cracks,
-                &options,
-                &fit_params(&options),
-            );
-            lap("tracing", &mut trace, clock);
-            trace.association = association;
-            let mut corners = corners;
-            let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
-            let raster = detections.arena.export(&edits, &corners.guides, MAX_RASTER_GUIDES);
-            corners.guides.extend(raster);
-            trace.detections = detections.stats;
-            (svg, Some(quantized.info), corners)
-        }
-    };
-    let stats = Stats {
-        width: image.width(),
-        height: image.height(),
-        path_count: svg.matches("<path").count() as u32,
-        bytes: svg.len() as u32,
-        corners: corners.total,
-        sharp_corners: corners.sharp,
-    };
-    Ok((Output { svg, stats, palette, corners: corners.list, guides: corners.guides }, trace))
+        // Stages A–C on the source image: the noise is measured before any clean-up, and the
+        // edges are those of the image as it is (§4.3).
+        let (mut analysis, _) = analysis::analyze_levels(image, false, &mut || 0.0);
+        lap("analysis", &mut timings, clock);
+        // Thin strokes (Steger) are for the topology repair (§8.2, phase P6b): not yet.
+        let config = edges::EdgeConfig { ridges: false, ..edges::EdgeConfig::default() };
+        let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
+        lap("edges", &mut timings, clock);
+        // Stage D: the raster guides.
+        let (mut detections, _) =
+            detect::detect(image, &analysis, &edges, &detect::DetectConfig::default(), &mut || 0.0);
+        lap("detect", &mut timings, clock);
+        // The association reads the colours, not the smoothed planes: free them.
+        analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
+        // Compression artifacts are cleaned for the colours: the palette and the coverage
+        // points are measured on the cleaned image.
+        let cleaned = denoise::denoise(image, options.denoise);
+        lap("denoise", &mut timings, clock);
+        let quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
+        lap("palette", &mut timings, clock);
+        detections.stats.junctions =
+            detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
+        lap("junctions", &mut timings, clock);
+        Ok(Session {
+            key: SessionKey::of(&options),
+            image: image.clone(),
+            analysis,
+            edges,
+            detections,
+            cleaned,
+            quantized,
+            timings,
+        })
+    }
+
+    /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
+    /// Smoothness, corner and guide edits, stacking and the seam filler differ).
+    pub fn reusable(&self, options: &Options) -> bool {
+        options.preset != Preset::Photo && SessionKey::of(options) == self.key
+    }
+
+    /// Stages G to J: trace the boundaries and write the SVG. `options` must be
+    /// [`Session::reusable`] (else the result is that of the session's own settings for
+    /// stages A to F″).
+    ///
+    /// # Errors
+    /// Returns [`Error`] for invalid options.
+    pub fn trace(
+        &self,
+        options: &Options,
+        cracks: bool,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<(Output, Trace), Error> {
+        let options = options.validated()?;
+        let mut trace = Trace { timings: self.timings.clone(), ..Trace::default() };
+        trace.edge_points = self.edges.points.len() as u32;
+        let start = clock();
+        let image = &self.image;
+        let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
+        let cleaned = self.cleaned.as_ref().unwrap_or(image);
+        let (svg, corners, mut association) = planar::to_svg_with(
+            &self.quantized,
+            Some(cleaned),
+            Some(&assoc),
+            Some(&self.detections.arena),
+            cracks,
+            &options,
+            &fit_params(&options),
+        );
+        trace.timings.push(("tracing", clock() - start));
+        let mut corners = corners;
+        let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
+        association.followed.sort_unstable();
+        association.followed.dedup();
+        let raster =
+            self.detections.arena.export(&edits, &corners.guides, &association.followed, MAX_RASTER_GUIDES);
+        corners.guides.extend(raster);
+        trace.association = association;
+        trace.detections = self.detections.stats;
+        let stats = Stats {
+            width: image.width(),
+            height: image.height(),
+            path_count: svg.matches("<path").count() as u32,
+            bytes: svg.len() as u32,
+            corners: corners.total,
+            sharp_corners: corners.sharp,
+        };
+        let output = Output {
+            svg,
+            stats,
+            palette: Some(self.quantized.info.clone()),
+            corners: corners.list,
+            guides: corners.guides,
+        };
+        Ok((output, trace))
+    }
 }
 
 /// Curve fitting settings derived from the user options.
@@ -239,6 +352,23 @@ mod tests {
             let on_square = (19.0..=51.0).contains(&g.x) && (24.0..=56.0).contains(&g.y);
             assert!(on_square, "line guide on a band boundary at ({}, {})", g.x, g.y);
         }
+    }
+
+    #[test]
+    fn a_session_traces_again_like_a_new_vectorization() {
+        // §14.6: stages A–F″ kept, G–J run again with other Geometry / Scale settings.
+        let image = two_color_square();
+        let first = Options::default();
+        let session = Session::new(&image, &first, &mut || 0.0).expect("session");
+        for o in [
+            Options { geometry: 0.9, scale: 0.7, ..Options::default() },
+            Options { smoothness: 0.1, ..Options::default() },
+        ] {
+            assert!(session.reusable(&o));
+            let again = session.trace(&o, false, &mut || 0.0).expect("trace").0;
+            assert_eq!(again.svg, vectorize(&image, &o).expect("vectorize").svg);
+        }
+        assert!(!session.reusable(&Options { detail: 0.9, ..Options::default() }));
     }
 
     #[test]
