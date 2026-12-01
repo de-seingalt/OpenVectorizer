@@ -176,6 +176,106 @@ pub fn notched(depth: f64) -> Scene {
     ))
 }
 
+/// The symmetric trapezoid of [`notched_symmetric`] (about x = [`SYM_AXIS`]): top side from the
+/// first to the second vertex; the notch is on the right half of that side.
+pub const SYM_AXIS: f64 = 130.3;
+pub const SYM_TRAPEZOID: [(f64, f64); 4] = [(60.3, 50.4), (200.3, 50.4), (230.3, 180.4), (30.3, 180.4)];
+pub const SYM_NOTCH_AT: f64 = 165.3;
+
+/// « Petit détail qui casse la symétrie » (§13.2): a sharp symmetric trapezoid with a notch of the
+/// given depth (px) on the right half of its top side.
+pub fn notched_symmetric(depth: f64) -> Scene {
+    let [p0, p1, p2, p3] = SYM_TRAPEZOID;
+    let y0 = p0.1;
+    let (a, b) = (SYM_NOTCH_AT - NOTCH_WIDTH / 2.0, SYM_NOTCH_AT + NOTCH_WIDTH / 2.0);
+    Scene::new(260, 230, [0.97, 0.96, 0.93]).with(Shape::solid(
+        Geom::Polygon(vec![p0, (a, y0), (a, y0 + depth), (b, y0 + depth), (b, y0), p1, p2, p3]),
+        [0.12, 0.10, 0.14],
+    ))
+}
+
+/// Perception scale of the trapezoid of [`notched_symmetric`] for the Scale setting `scale`.
+pub fn symmetric_tau(scale: f32) -> f64 {
+    let q = SYM_TRAPEZOID;
+    let (mut area, mut perimeter) = (0.0, 0.0);
+    for i in 0..4 {
+        let (a, b) = (q[i], q[(i + 1) % 4]);
+        area += 0.5 * (a.0 * b.1 - b.0 * a.1);
+        perimeter += (crate::num::sq(b.0 - a.0) + crate::num::sq(b.1 - a.1)).sqrt();
+    }
+    let (w, h): (f64, f64) = (230.3 - 30.3, 180.4 - 50.4);
+    crate::trace::criterion::tau_perc(f64::from(scale), (w * w + h * h).sqrt(), 2.0 * area.abs() / perimeter)
+}
+
+/// « Symétrie »: the largest distance from the mirror image (about x = [`SYM_AXIS`]) of an output
+/// outline point to the output outline, away from the notch and its mirror; and how far the
+/// output goes into the notch (px below the top side).
+pub fn symmetry_spread(svg: &str) -> (f64, f64) {
+    let pts = outline_points(svg);
+    let y0 = SYM_TRAPEZOID[0].1;
+    let mirror_notch = 2.0 * SYM_AXIS - SYM_NOTCH_AT;
+    let away = |x: f64| (x - SYM_NOTCH_AT).abs() > NOTCH_WIDTH && (x - mirror_notch).abs() > NOTCH_WIDTH;
+    let mut worst: f64 = 0.0;
+    let mut deepest: f64 = 0.0;
+    for &(x, y) in &pts {
+        if (y - y0).abs() <= 3.0 && (x - SYM_NOTCH_AT).abs() <= NOTCH_WIDTH / 2.0 - 1.5 {
+            deepest = deepest.max(y - y0);
+        }
+        // The trapezoid only (the background's frame is not symmetric about the axis).
+        let on_shape = |x: f64, y: f64| {
+            (y0 - 4.0..=SYM_TRAPEZOID[2].1 - 4.0).contains(&y) && (20.0..=240.0).contains(&x)
+        };
+        if !away(x) || !on_shape(x, y) {
+            continue;
+        }
+        let m = (2.0 * SYM_AXIS - x, y);
+        let d = pts
+            .iter()
+            .filter(|q| (y0 - 4.0..=SYM_TRAPEZOID[2].1 + 4.0).contains(&q.1) && (20.0..=240.0).contains(&q.0))
+            .map(|q| crate::num::sq(q.0 - m.0) + crate::num::sq(q.1 - m.1))
+            .fold(f64::MAX, f64::min)
+            .sqrt();
+        worst = worst.max(d);
+    }
+    (worst, deepest)
+}
+
+/// « Simplification progressive » (§13.2): a logo-like scene with details of every size: a
+/// badge whose outline carries notches and bumps from 0.3 to 4 px, holes, small dots.
+pub fn detailed_logo() -> Scene {
+    let mut outline = Vec::new();
+    let (cx, cy, r) = (128.3, 120.2, 90.0);
+    // A dodecagon with a detail of growing size in the middle of each side.
+    let n = 12;
+    for k in 0..n {
+        let a0 = std::f64::consts::TAU * f64::from(k) / f64::from(n);
+        let a1 = std::f64::consts::TAU * f64::from(k + 1) / f64::from(n);
+        let p = (cx + r * crate::num::math::cos(a0), cy + r * crate::num::math::sin(a0));
+        let q = (cx + r * crate::num::math::cos(a1), cy + r * crate::num::math::sin(a1));
+        outline.push(p);
+        let depth = 0.3 + 3.7 * f64::from(k) / f64::from(n - 1) * if k % 2 == 0 { 1.0 } else { -1.0 };
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let len = (dx * dx + dy * dy).sqrt();
+        let (ux, uy) = (dx / len, dy / len);
+        // Inward normal (the polygon turns counter-clockwise in image coordinates' sense).
+        let (nx, ny) = (-uy, ux);
+        let mid = (p.0 + 0.5 * dx, p.1 + 0.5 * dy);
+        let w = 3.0 + f64::from(k) * 0.5;
+        let at = |t: f64, d: f64| (mid.0 + ux * t + nx * d, mid.1 + uy * t + ny * d);
+        outline.extend([at(-w, 0.0), at(-w, depth), at(w, depth), at(w, 0.0)]);
+    }
+    let mut scene = Scene::new(260, 250, [0.97, 0.96, 0.93])
+        .with(Shape::solid(Geom::Polygon(outline), [0.10, 0.25, 0.55]));
+    // Inner marks: a ring, bars and dots of decreasing size.
+    scene = scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 40.0 }, [0.95, 0.80, 0.20]));
+    scene = scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 30.0 }, [0.10, 0.25, 0.55]));
+    for (i, size) in [6.0, 4.0, 3.0, 2.0, 1.5].iter().enumerate() {
+        let x = 70.3 + 25.0 * i as f64;
+        scene = scene.with(Shape::solid(Geom::Circle { center: (x, 190.4), r: *size }, [0.97, 0.96, 0.93]));
+    }
+    scene
+}
+
 /// Points along the outlines of the filled paths of an SVG written by the engine (Béziers
 /// flattened), every half pixel at most.
 ///
@@ -481,5 +581,77 @@ mod tests {
             let ok = side < 0.15 && if kept { drawn > 0.75 * depth } else { drawn < 0.15 };
             assert!(ok, "notch {depth:.2} px: drawn {drawn:.3}, side {side:.3} (legacy {legacy:?})");
         }
+    }
+
+    #[test]
+    fn a_notch_under_the_perception_scale_does_not_break_a_symmetry() {
+        // §13.2 « petit détail qui casse la symétrie », on a sharp symmetric shape at Scale = 1:
+        // a notch of 0.5 τ_perc leaves the shape symmetric (a followed symmetry guide, the outline
+        // its own mirror image within 0.15 px) and is not drawn; one of 2 τ_perc is kept. (The
+        // symmetric outline is the precision-weighted mean of the points and their images: half
+        // the small notch goes to the other side, where the dead zone of stage G hides it, but
+        // the side through both is 0.1 px off its mirror image, against 0.035 px without the
+        // symmetry.)
+        let scale = 1.0;
+        let tau = symmetric_tau(scale);
+        assert!(tau > 0.5, "τ = {tau}");
+        for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, true)] {
+            let image = notched_symmetric(depth).image();
+            let options = Options { scale, ..Options::default() };
+            let out = vectorize(&image, &options).expect("vectorize");
+            let followed = out
+                .guides
+                .iter()
+                .any(|g| g.kind == GuideKind::Symmetry && matches!(g.status, GuideStatus::Followed));
+            let (spread, drawn) = symmetry_spread(&out.svg);
+            eprintln!(
+                "symmetric shape, notch {depth:.2} px (τ {tau:.2}): symmetry {followed}, spread {spread:.3}, notch drawn {drawn:.3}"
+            );
+            if kept {
+                assert!(drawn > 0.75 * depth, "notch {depth:.2} px drawn {drawn:.3}");
+            } else {
+                assert!(
+                    followed && spread < 0.15 && drawn < 0.15,
+                    "symmetry {followed}, spread {spread:.3}, notch {drawn:.3}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn nodes_decrease_as_the_scale_grows() {
+        // §13.2 « simplification progressive »: the number of nodes falls with Scale (Spearman
+        // rank correlation ≤ −0.9 over 0, 0.25, 0.5, 0.75, 1).
+        let image = detailed_logo().image();
+        let nodes: Vec<f64> = [0.0f32, 0.25, 0.5, 0.75, 1.0]
+            .iter()
+            .map(|&scale| {
+                let svg = vectorize(&image, &Options { scale, ..Options::default() }).expect("vectorize").svg;
+                // Path commands, as the benchmark counts them.
+                svg.chars().filter(|c| matches!(c, 'M' | 'L' | 'C' | 'Z')).count() as f64
+            })
+            .collect();
+        // Spearman: ranks of the nodes (ties averaged) against 0..5.
+        let rank = |v: &[f64]| -> Vec<f64> {
+            v.iter()
+                .map(|x| {
+                    let below = v.iter().filter(|y| *y < x).count() as f64;
+                    let equal = v.iter().filter(|y| y.total_cmp(x).is_eq()).count() as f64;
+                    below + (equal - 1.0) / 2.0
+                })
+                .collect()
+        };
+        let r = rank(&nodes);
+        let mean = 2.0;
+        let (mut cov, mut var_r, mut var_s) = (0.0, 0.0, 0.0);
+        for (i, ri) in r.iter().enumerate() {
+            let s = i as f64 - mean;
+            cov += (ri - mean) * s;
+            var_r += (ri - mean) * (ri - mean);
+            var_s += s * s;
+        }
+        let rho = if var_r > 0.0 { cov / (var_r * var_s).sqrt() } else { 0.0 };
+        eprintln!("nodes by Scale: {nodes:?}, Spearman {rho:.2}");
+        assert!(rho <= -0.9, "nodes {nodes:?}, Spearman {rho:.2}");
     }
 }

@@ -242,6 +242,8 @@ pub struct Prepared {
     pub frame: Vec<Corner>,
     /// The exact circle or ellipse this closed boundary follows, if any.
     shape: Option<Curve>,
+    /// The circle or ellipse of `shape`, and whether its curve runs the other way.
+    round: Option<(crate::shape::Ellipse, bool)>,
     /// A boundary that is mostly a posterization edge (a band boundary inside a gradient, not
     /// an edge of the drawing, docs/ALGORITHME.md §9.3): no whole-shape geometry is imposed on
     /// it.
@@ -457,6 +459,20 @@ impl Prepared {
         self.corners.sort_by_key(|c| c.index);
     }
 
+    /// The whole circle this closed boundary follows, if any: centre and radius.
+    pub fn circle(&self) -> Option<(P, f64)> {
+        self.round.filter(|(e, _)| e.a.total_cmp(&e.b).is_eq()).map(|(e, _)| (e.center, e.a))
+    }
+
+    /// Move the whole circle of this boundary (a relation of stage I).
+    pub fn set_circle(&mut self, center: P, r: f64) {
+        if let Some((e, reverse)) = self.round {
+            let e = crate::shape::Ellipse { center, a: r, b: r, ..e };
+            self.round = Some((e, reverse));
+            self.shape = Some(e.curve(reverse));
+        }
+    }
+
     /// Whether the boundary was replaced by a circle or an ellipse.
     pub fn has_shape(&self) -> bool {
         self.shape.is_some()
@@ -475,6 +491,7 @@ impl Prepared {
             && guides.add(ellipse.kind(), ellipse.top(), ellipse.guide(), within)
         {
             self.shape = Some(ellipse.curve(reverse));
+            self.round = Some((ellipse, reverse));
             self.corners.clear();
         }
     }
@@ -563,6 +580,7 @@ pub fn prepare(
         corners,
         frame: Vec::new(),
         shape: None,
+        round: None,
         soft: false,
         poster: Vec::new(),
         var: Vec::new(),
@@ -884,8 +902,11 @@ pub(crate) struct SegmentedReport {
     pub joins: [u64; 3],
     /// When asked for: every piece drawn, as (0 line, 1 circular arc, 2 elliptic arc, 3 Bézier;
     /// its boundary points).
-    pub log: Option<Vec<(u8, Vec<P>)>>,
+    pub log: Option<Vec<LogEntry>>,
 }
+
+/// A piece drawn, in the log: kind, boundary points, parameters (see [`SegmentedReport::log`]).
+pub type LogEntry = (u8, Vec<P>, [f64; 3]);
 
 /// Segment a prepared run (§10): the corners and fillet corners stay the fixed anchors of
 /// [`fit_prepared`]; each span between them is segmented into lines, arcs, Béziers and pieces on

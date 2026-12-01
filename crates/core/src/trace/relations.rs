@@ -34,6 +34,33 @@ const MIN_POINTS: usize = 4;
 /// A point farther than this many standard deviations (beyond τ) from its piece's primitive is
 /// left out of the element's statistics (a bridged detail).
 const INLIER_Z: f64 = 4.0;
+/// Error (px) common to all the points of a primitive: the systematic error of the localisation
+/// (§3.1), correlated along a boundary, which the number of points does not average out. It
+/// bounds the precision of the parameters of the relations (calibration: targets I, P6a).
+const SIGMA_COMMON: f64 = 0.08;
+
+/// The normal matrix of a circle with the common error [`SIGMA_COMMON`] added to the variance of
+/// each of its parameters: (H⁻¹ + σ² I)⁻¹.
+fn capped(h: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    let inverse = |m: [[f64; 3]; 3]| -> Option<[[f64; 3]; 3]> {
+        let mut out = [[0.0; 3]; 3];
+        for col in 0..3 {
+            let mut e = [0.0; 3];
+            e[col] = 1.0;
+            let x = crate::detect::fit::solve(m, e)?;
+            for row in 0..3 {
+                out[row][col] = x[row];
+            }
+        }
+        Some(out)
+    };
+    let Some(mut cov) = inverse(h) else { return h };
+    for (i, row) in cov.iter_mut().enumerate() {
+        row[i] += sq(SIGMA_COMMON);
+    }
+    inverse(cov).unwrap_or(h)
+}
+
 /// Period of the orientations (parallel and orthogonal lines are one class).
 const QUARTER: f64 = std::f64::consts::FRAC_PI_2;
 
@@ -426,8 +453,11 @@ pub(crate) fn regularize(plans: &mut [Option<RunPlan>], models: &mut [GuideModel
             owner,
             c,
             theta,
-            angle_prec: along.max(0.0),
-            offset_prec: s.w,
+            // An error common to all the points (§3.1 σ_sys, but correlated along the boundary)
+            // bounds what many points can tell: the angle to (2√3 σ / L)², the offset to σ².
+            angle_prec: 1.0
+                / (1.0 / along.max(1e-300) + 12.0 * sq(SIGMA_COMMON) / sq((s.hi - s.lo).len().max(1.0))),
+            offset_prec: 1.0 / (1.0 / s.w + sq(SIGMA_COMMON)),
             lo: s.lo,
             hi: s.hi,
             var: s.wv / s.w,
@@ -438,7 +468,7 @@ pub(crate) fn regularize(plans: &mut [Option<RunPlan>], models: &mut [GuideModel
         if s.count < MIN_POINTS || s.w <= 0.0 {
             continue;
         }
-        circles.push(CircleElem { owner, c, r, h, lo: s.lo, hi: s.hi, var: s.wv / s.w });
+        circles.push(CircleElem { owner, c, r, h: capped(h), lo: s.lo, hi: s.hi, var: s.wv / s.w });
     }
     stats.lines = lines.len() as u64;
     stats.arcs = circles.len() as u64;
@@ -565,6 +595,43 @@ fn offsets(lines: &[LineElem], theta: &[Option<f64>], g: f64, stats: &mut Relati
 
 /// Centre and radius of every circle in a class of concentric circles or of equal radii, `None`
 /// for a circle left alone.
+/// Stage I on whole circles (isolated shapes drawn as one circle): `(centre, radius, points,
+/// variances)` of each; the centre and radius of those that join a class of concentric circles
+/// or of equal radii.
+pub(crate) fn whole_circles(
+    circles: &[(P, f64, &[P], &[f64])],
+    g: f64,
+    stats: &mut RelationStats,
+) -> Vec<Option<(P, f64)>> {
+    if g <= 0.0 {
+        return vec![None; circles.len()];
+    }
+    let kappa = super::criterion::kappa_asymptotic(&super::criterion::SMOOTHING_RHO);
+    let elems: Vec<CircleElem> = circles
+        .iter()
+        .enumerate()
+        .map(|(i, &(c, r, pts, var))| {
+            let mut s = Sums::default();
+            let mut h = [[0.0; 3]; 3];
+            for (&p, &v) in pts.iter().zip(var) {
+                let w = 1.0 / (kappa * v);
+                s.add(p, w, v);
+                let u = (p - c).normalized_or_x();
+                let jac = [-u.x, -u.y, -1.0];
+                for a in 0..3 {
+                    for b in 0..3 {
+                        h[a][b] += w * jac[a] * jac[b];
+                    }
+                }
+            }
+            let var = if s.w > 0.0 { s.wv / s.w } else { 0.01 };
+            CircleElem { owner: Owner::Guide(i), c, r, h: capped(h), lo: s.lo, hi: s.hi, var }
+        })
+        .collect();
+    stats.arcs += elems.len() as u64;
+    circles_solved(&elems, g, stats)
+}
+
 #[allow(clippy::too_many_lines)] // concentric classes, then radius classes
 fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> Vec<Option<(P, f64)>> {
     let n = circles.len();

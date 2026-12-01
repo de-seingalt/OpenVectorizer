@@ -45,6 +45,50 @@ fn star_convex(rng: &mut Pcg32, center: (f64, f64), r: f64, n: u32) -> Vec<(f64,
         .collect()
 }
 
+/// A scene for the targets I of §13.1 (stage I): in a 3 × 3 grid, an axis-aligned rectangle,
+/// two rectangles turned by the same random angle and one by another, a random triangle, two
+/// discs of one radius, a ring (two concentric discs) and a disc of a random radius.
+pub fn relation_scene(seed: u64, size: u32) -> Scene {
+    let mut rng = Pcg32::new(seed, 0x0072_656c_6174);
+    let background = color(&mut rng);
+    let mut scene = Scene::new(size, size, background);
+    let cell = f64::from(size) / 3.0;
+    let centre = |k: usize, rng: &mut Pcg32| {
+        let (i, j) = ((k % 3) as f64, (k / 3) as f64);
+        (cell * (i + 0.5) + rng.range(-0.05, 0.05) * cell, cell * (j + 0.5) + rng.range(-0.05, 0.05) * cell)
+    };
+    let rect = |c: (f64, f64), w: f64, h: f64, angle: f64| {
+        let (s, co) = sin_cos(angle);
+        [(-w, -h), (w, -h), (w, h), (-w, h)]
+            .iter()
+            .map(|&(x, y)| (c.0 + x * co - y * s, c.1 + x * s + y * co))
+            .collect::<Vec<_>>()
+    };
+    let turn = rng.range(0.2, 0.6);
+    let other = rng.range(0.8, 1.3);
+    let r1 = rng.range(0.22, 0.3) * cell;
+    for k in 0..9 {
+        let c = centre(k, &mut rng);
+        let fill = contrasting(&mut rng, background);
+        let (w, h) = (rng.range(0.2, 0.3) * cell, rng.range(0.12, 0.2) * cell);
+        let geom = match k {
+            0 => Geom::Polygon(rect(c, w, h, 0.0)),
+            1 | 8 => Geom::Polygon(rect(c, w, h, turn)),
+            2 => Geom::Polygon(star_convex(&mut rng, c, 0.35 * cell, 3)),
+            3 | 4 => Geom::Circle { center: c, r: r1 },
+            5 => Geom::Circle { center: c, r: 0.36 * cell },
+            6 => Geom::Polygon(rect(c, w, h, other)),
+            _ => Geom::Circle { center: c, r: rng.range(0.15, 0.35) * cell },
+        };
+        scene.shapes.push(Shape::solid(geom, fill));
+        if k == 5 {
+            let inner = contrasting(&mut rng, fill);
+            scene.shapes.push(Shape::solid(Geom::Circle { center: c, r: 0.2 * cell }, inner));
+        }
+    }
+    scene
+}
+
 /// A scene of `count` random shapes of the given kinds on a solid background.
 pub fn scene(seed: u64, width: u32, height: u32, count: u32, kinds: &[Kind]) -> Scene {
     let mut rng = Pcg32::new(seed, 0x0073_6365_6e65);
