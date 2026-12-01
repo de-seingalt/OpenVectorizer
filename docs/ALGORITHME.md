@@ -177,6 +177,8 @@ C'est la règle « tricher et préférer la forme la plus simple en laissant de 
 
 Avec Échelle = 0 : τ_perc = 0, β = 0, fidélité pure. Un test vérifie que le nombre de nœuds décroît quand Échelle va de 0 à 1 (tendance : corrélation de rang ≤ −0,9, sans exiger une décroissance stricte à chaque pas).
 
+**Calibré en P5a** : ρ_éch ∈ [0 ; 0,0033] au lieu de [0 ; 0,01] (§10.6 : à la valeur du document, la zone morte coûtait 3,7 % de ΔE sur le benchmark sans réduire le nombre de nœuds). Le budget de couleur est en place (§10.6) ; le pontage et la fusion des petites zones viennent en P5b et P6b.
+
 ### 3.6 Rôle des NFA
 
 Le nombre de fausses alarmes (approche a contrario de Desolneux, Moisan et Morel) répond à la question « cette structure existe-t-elle vraiment dans l'image, ou est-elle due au hasard ? ». Il sert à **retenir** un repère raster (NFA ≤ ε = 1). Il **n'entre pas** dans E :
@@ -498,6 +500,8 @@ Un test vérifie que plus de 95 % des éditions enregistrées sur l'ancien pipel
 
 **Réalisé en P4.** L'arène (`detect::arena`) tient les repères avec géométrie, paramètres et covariance (× κ_c), échelle, −log₁₀ NFA, support (plages de points) et point clé. Fusion par le test du §3.4, avec Σ₁₂ ≈ ½ (W_s/W₁ · Σ₂ + W_s/W₂ · Σ₁) pour des supports partageant un poids W_s (exact pour des moyennes pondérées ; testé : deux coins de supports identiques ne fusionnent pas s'ils diffèrent). L'export vers `guide::Guide` ajoute les types Segment, Coin, Jonction et Tache (les arcs, cercles et ellipses gardent leurs types) ; au plus 1 000 repères, les plus significatifs ; un arc, cercle ou ellipse déjà proposé par l'ancien tracé au même point clé n'est pas répété. Statut : Candidat, ou Désactivé / Forcé si une édition s'y trouve à moins de max(GUIDE_REACH, 3σ du point clé) (première règle de migration) ; un repère forcé est mémorisé mais pas encore suivi. **Reste pour P5a** : la table de correspondance des anciens types (Line → Segment, Arc → Arc ou Coin arrondi) et le test de migration à 95 % sur le benchmark, qui n'ont de sens qu'une fois le tracé branché sur les repères.
 
+**Réalisé en P5a.** Règle de correspondance (`guide::compatible`) : Line → Line, Segment ou Align ; Arc → Arc, Corner (arrondi) ou Circle ; et l'inverse. Une édition s'applique à un repère compatible si sa clé est à moins de GUIDE_REACH de la clé du repère **ou à moins de 1 px de son tracé** (`guide::edit_applies`, sur les chemins des repères) : le tracé segmenté coupe les droites ailleurs que l'ancien, donc leurs milieux bougent, pas leur tracé. Les éditions « désactivé » de type droite ou arc deviennent des interdictions dans la programmation dynamique (une droite ou un arc qui passerait par la clé n'est pas proposé) ; les repères raster suivent la même règle, plus la tolérance de 3σ de leur clé. Mesure (`openvectorizer migrate`, tout le benchmark, 515 cas : chaque repère de l'ancien tracé, suivi ou candidat, tient lieu d'une édition ; tracé segmenté à Géométrie + 0,05) : **99,4 %** des 303 054 éditions retrouvent leur repère (droites 99,8 %, arcs 98,1 %, alignements 98,9 %, cercles 99,3 %, ellipses 99,0 %, symétries 99,7 %, répétitions 100 %) : **cible de 95 % tenue**. La règle « sur le tracé » est indulgente dans les zones denses (une droite voisine à moins de 1 px suffit). Limite connue : une droite désactivée n'est plus proposée par la segmentation, donc plus dessinée en gris ; on la réactive par « Annuler les choix de guides ».
+
 ---
 
 ## 8. Étape F — Topologie
@@ -595,6 +599,8 @@ Sur un bord réel, les points de la frontière sont les points de bord appariés
 
 **Mesuré en P3, non retenu pour l'instant.** Remplacer, sur les bords réels, le point de couverture par l'intersection du bord apparié avec l'axe de la craquelure, dans l'ajusteur actuel : ΔE 0,9261 mais p95 2,964 (contre 2,936) et 62 images dégradées de plus de 10 % (JPEG +4 %, flou −6 %). Seulement là où la couverture n'est pas mesurable : ΔE 0,9101, p95 2,887, mais 14 images à plus de 10 % ; en excluant aussi le JPEG et les zones minces : ΔE 0,9068 (−2,3 %), p95 2,866, encore 10 images à plus de 10 % (pointes, bords transparents des petites icônes ; le logo IBM passe de 0,73 à 0,08). Les points de couverture restent donc la position en P3 ; le statut seul est utilisé. La question revient en P5a, où chaque point aura sa variance dans le critère du §3.
 
+**Mesuré en P5a, avec la variance de chaque point dans le critère** (tracé segmenté du §10.6, benchmark de 515 cas) : points de couverture partout, ΔE 0,8813 ; point de bord apparié partout où il y en a un, 0,8743 ; point de bord **seulement là où la couverture n'est pas mesurable** (transparence, troisième couleur), 0,8684 : **retenu**. Le point de bord y porte sa variance v = var_n + σ_sys² (+ 0,05² d'écart couleur de palette) ; un point de couverture mesuré prend min(variance du point de bord apparié, 0,01) + 0,05² ; un point de couverture non mesurable sans bord apparié, 1/12 (erreur uniforme sur un pixel) ; un point du cadre, 0,02². Le plafond à 0,01 est nécessaire : sur les flancs d'un trait de 1,5 px, les points de bord ont une variance de 0,78 px², qui ôtait tout poids à des points de couverture exacts. Les repères attachés à une frontière sont ceux dont l'écart des points reste sous τ_perc + 3σ + 0,5 px, sur au moins 6 points consécutifs (§10.6).
+
 ---
 
 ## 10. Étapes G et H — Segmentation et ajustement des frontières
@@ -690,6 +696,53 @@ Chaque frontière est réajustée d'un bloc par un Levenberg-Marquardt génériq
 **Pas de seconde segmentation** : G n'est pas relancée après H. Si un repère partagé bouge de plus de τ_max lors de H, les portées concernées sont signalées dans les statistiques ; ce cas sert de test.
 
 La continuité de courbure (G2) n'est pas visée dans la première version.
+
+### 10.6 Réalisé et mesuré en P5a
+
+Module `trace/` (`criterion`, `moments`, `attach`, `segment`), choisi par `Experimental::tracer` (réglage interne, hors interface, `--experiment tracer=legacy|segmented` dans la ligne de commande). Le **tracé segmenté devient le tracé par défaut** de Logo et Illustration ; l'ancien ajusteur reste mesurable (`tracer=legacy`) jusqu'à son retrait en P8.
+
+**Ce qui est fait.**
+- Critère du §3 : variance par point (§9.4), κ_c du lissage des points de couverture (trois passes de [1 2 1]/4, noyau binomial à 7 coefficients : ρ_k = C(12, 6+k)/C(12, 6), κ_∞ = 4096/924 = 4,43) et sa version exacte sur portée finie (M5), zone morte sous τ_perc, λ interpolé de G-AIC à G-MDL par Géométrie (L : diagonale de la frontière, σ̄ : racine de la médiane des variances), λ_b = 2 ln(N_c + 1), δ_coin compté pour moitié à chaque bout d'un morceau dont la tangente diffère de celle des données de plus de 3 écarts-types (au moins 0,05 rad), a priori π du §3.3.
+- Programmation dynamique par portée entre les **ancres** de l'ancien ajusteur (coins vifs ou arrondis décidés par l'outil Coins, extrémités, changements de statut) : les coins, leurs éditions et les congés imposés restent donc ceux de l'interface actuelle. Nœuds : tous les 8 points, les sauts de courbure (variation du virage de plus de 0,04 rad sur 3 points), les bouts des parties droites (`find_lines`) et des repères attachés. Modèles : droite et arc libres en O(1) par moments de blocs centrés (R6) et cercle de Pratt par Newton sur le polynôme caractéristique (R11), arc libre seulement s'il tourne d'au moins 25° (4 points au moins), Bézier linéaire de Schneider aux tangentes des données (une reparamétrisation de Newton) sur 8 intervalles et 96 points au plus, et modèle « sur repère » (§10.2) sur les segments, arcs, cercles et ellipses de l'arène, avec Woodbury en O(c³) sur des sommes préfixes, terme d'Occam min(λc, ln det(I + ΣAᵀ(κV)⁻¹A)), repère non proposé si plus de la moitié de son support est dans le morceau, sa covariance gonflée de 1/(1 − part) sinon. Un repère forcé gagne sur sa portée ; un repère désactivé n'est pas proposé.
+- Tracé : droites ; arcs et arcs de repère en cubiques d'un quart de tour au plus, du côté où passent les points (`Ellipse::arc_through`) ; Schneider complet (Newton, découpage à la tolérance de Détail) pour les Béziers, tangents aux primitives voisines quand le raccord est lisse. Deux primitives se rejoignent à l'intersection de deux droites (à 3 px au plus du nœud), sinon au milieu de leurs projections si elles sont à moins de 0,2 px, sinon par un court segment de raccord ; un arc qui n'atteint pas une extrémité fixe à 0,02 px près y est raccordé par un segment (épingler l'arc déformerait toute une cubique).
+- Vérification (§12.3) : une frontière qui s'écarte des points au-delà de la tolérance est retracée une fois avec λ et τ divisés par deux et les variances plafonnées à 0,01 ; puis, en dernier recours, par l'ancien tracé sans géométrie. Budget de couleur (§3.5) : si l'aire tolérée sous τ_perc (écarts au-delà de 2σ) dépasse 2 % × Échelle de l'aire de la forme, au prorata de la longueur de la frontière, elle est retracée une fois avec τ/2.
+- Étape D : un arc dont seuls les points des bouts sortent de l'écart de Šidák est réajusté sans eux (jusqu'à trois fois, un dixième de l'arc et au moins 4 points par bout) : les arcs qui rencontrent un autre bord à un coin étaient tous rejetés, et le cercle coupé par des bandes de la batterie n'était pas trouvé.
+
+**Écarts au document, imposés par la mesure.**
+- **τ_perc recalibré** : ρ_max = 0,0033 au lieu de 0,01 (Échelle = 1). La zone morte ne réduit pas le nombre de nœuds sur le benchmark (1,680 M à τ = 0, 1,677 M au tiers, 1,680 M à la valeur du document) mais coûte en ΔE : 0,8623 ; 0,8717 ; 0,8939 (mesures intermédiaires, même code). Le tiers est un compromis : la zone morte reste sensible sur les grandes formes et aux réglages Échelle élevés.
+- **Dérive dans la zone morte** : les paramètres sont ceux des moindres carrés (§3.5), mais une droite qui **finit** sur une encoche s'incline pour la prendre dans la zone morte : à 2 τ_perc, l'encoche est encore enjambée (cas « petit détail », ci-dessous) et le côté s'incline de 0,6 px près d'une encoche de 3 px. Le pontage avec réajustement robuste et l'ajustement conjoint (P5b) doivent y répondre ; un test des séries sur les résidus (§6.4) en serait une autre parade.
+- **Raccords** : la jonction aux projections moyennes (§10.1 ne la précise pas) déformait les pointes de traits fins et les droites des drapeaux ; le raccord par segment coûte des nœuds. Seuil de 0,1 px : ΔE 0,887, nœuds +29,5 % ; 0,2 px : 0,895, +16 % ; 0,3 px : 0,9095, +9 % (mesures intermédiaires) ; 0,2 px retenu.
+- **Nœuds** : un nœud tous les 4 points au lieu de 8 ne change pas le résultat (0,8961 contre 0,8939) et coûte du temps.
+- **Points sans variance mesurée** : les variances par point de la couverture ne sont pas tabulées par simulation (§9.1) mais posées (§9.4) ; leur κ_c est celui du lissage, pas celui d'une simulation.
+- **R7** (mémo des coûts de portée entre deux relances) **non fait** : il suppose le cache `Analysis` en place (fait, §14.6) et un identifiant stable des frontières entre deux tracés ; reporté en P5b, avec le critère « relance G–J ≤ 300 ms ».
+- **Pontage, ellipses libres, SDM, ajustement conjoint** : P5b, comme prévu.
+
+**Mesures** (`openvectorizer eval`, 515 cas ; « pire » = image dégradée de plus de 10 %).
+
+| Variante | ΔE moyen | p95 | nœuds | pires / meilleures |
+|---|---|---|---|---|
+| Référence (ancien tracé) | 0,9271 | 2,935 | 1 448 555 | — |
+| **Tracé segmenté (défaut)** | **0,8684** | **2,806** | 1 784 651 (+23,2 %) | 28 / 165 |
+| sans κ_c fini (M5) | 0,8694 | 2,808 | 1 783 855 | 29 / 165 |
+| tri à variance gonflée, deux meilleurs modèles (au lieu de M6) | 0,8684 | 2,805 | 1 785 011 | 28 / 165 |
+| points de couverture partout (§9.4) | 0,8813 | 2,840 | 1 769 858 | 29 / 131 |
+| points de bord partout où appariés | 0,8743 | 2,805 | 1 800 363 | 38 / 159 |
+| sans le modèle « sur repère » | 0,8721 | 2,805 | 1 779 485 | 32 / 154 |
+
+- **M6 adoptée** : la programmation dynamique est exacte (le coût à zone morte n'est calculé que là où la borne de Jensen peut encore battre le meilleur), pour 4,34 M évaluations exactes sur le benchmark contre 14,28 M avec le tri du §10.1, qui donne ici le même ΔE.
+- **M5 adoptée** : κ_c fini, ΔE 0,8684 contre 0,8694.
+- **R6, R11 adoptées** : moments de blocs centrés (test : mêmes sommes à 10⁻⁹ près à 3 000 px de l'origine), Pratt par Newton (coût égal au résidu géométrique à 2 % près sur un arc bruité).
+- **Pire** : les signatures et icônes réduites de moitié (+0,25 à +0,35 de ΔE : traits fins de 1 à 2 px, dont les points de couverture non mesurables pèsent peu), l'avion de Phosphor (petits congés de 1,5 px enjambés), le logo Ford. **Mieux** : icônes et pictogrammes ronds (−0,5 à −1,2 sur les variantes réduites), logos IBM, Volkswagen, Coca-Cola.
+- Pièces tracées (toutes variantes) : 230 000 droites, 70 000 arcs, 109 000 Béziers, 6 900 sur repère ; 3 089 frontières retracées après la vérification, 15 par le budget de couleur ; 8,0 M portées évaluées.
+
+**Batterie (§13.2)**, tests de `synth::complaints` (image nette, puis floue de 0,7 px et bruitée de 2 codes ; ancien tracé entre parenthèses) :
+- « lignes interrompues » (droite coupée par trois disques) : écart à la droite commune 0,004 et 0,004 px (0,003 et 0,005) : **réussi**, avec les deux tracés (l'alignement global de l'ancien code, `align`, s'applique aussi) ;
+- « ellipse non suivie » (disque coupé par trois bandes ; points des arcs à plus de 7 px des bandes, la zone de leurs coins) : 0,100 et 0,043 px (0,352 et 0,252) : **réussi**, de justesse sur l'image nette ; tous les arcs suivent le cercle de l'arène (arc regroupé), qui n'existait pas avant le rognage des bouts d'arcs ;
+- « petit détail » (quadrilatère net sans symétrie, Échelle = 1, τ_perc = 0,81 px ; la symétrisation de l'ancien code effaçait l'encoche d'un rectangle) : encoche de 0,5 τ_perc enjambée (côté à 0,05 px) ; **encoche de 2 τ_perc enjambée aussi : non réussi** (dérive ci-dessus) ; encoche de 3 px conservée (2,99 px), mais le côté s'incline de 0,6 px à son abord.
+
+**Temps** (natif, un thread ; la machine de mesure est bruitée) : scène de 2 MP à 60 formes (`openvectorizer detect`, meilleur de trois), vectorisation complète 707 ms avec le tracé segmenté, dont 164 ms de tracé, contre 663 ms et 124 ms avec l'ancien (+7 % au total). Benchmark (une passe) : étape de tracé 17,7 s sur les 515 cas contre 13,2 s (+34 %). La programmation dynamique n'est pas encore optimisée (moments de blocs translatés à chaque portée ; R7 absent).
+
+**Effet sur l'étape D** (`openvectorizer detect`, rognage des bouts d'arcs de plus de 60°) : inchangé en image nette, floue et à 30 dB ; à 20 dB, extrémités 0,63 px (0,60) et coins 93 % (94 %) ; en JPEG q50 + flou 1, coins trouvés 89 % au lieu de 93 % (cible 85 %) et 12 arcs en trop au lieu de 7 (des arrondis de coins JPEG pris pour des arcs) ; position des coins en JPEG q90 0,078 px au lieu de 0,14. Le cercle coupé de la batterie est regroupé.
 
 ---
 
@@ -1043,6 +1096,8 @@ Le module WASM expose un objet `Analysis` qui conserve les étapes A à F″. Sa
 
 Un changement de Géométrie, Échelle ou Lissage, ou une édition de coin ou de repère, ne relance que G–J. Sans ce cache, l'interaction serait plus lente qu'aujourd'hui. Le cache est conçu dès la phase P5a, pour que P6 ne le casse pas. Le worker libère explicitement l'objet `Analysis` précédent (`free()`) quand l'image change, puisque la mémoire WASM ne se rend pas.
 
+**Réalisé en P5a.** `core::Session` garde les étapes A à F″ (image, analyse, bords, arène de repères avec les jonctions, image nettoyée, palette et carte d'étiquettes) ; `Session::trace` exécute G à J ; `vectorize` est la composition des deux (test : même SVG au bit près qu'un nouveau calcul après un changement de Géométrie, Échelle ou Lissage). Clé : Nettoyage, Détail, aire minimale, nombre de couleurs et édition de palette (ceux que lit la palette) ; l'empilement et le comblement des coutures ne touchent que l'émission, hors clé. Le module WASM expose la classe `Analysis` (`new`, `reusable`, `vectorize`) ; le worker garde la dernière, la réutilise pour la même image (identifiant par `ImageData`) et une clé égale, et appelle `free()` sur l'ancienne avant d'en créer une autre. Le préréglage Photo reste sans cache. L'association (index des points de bord) est refaite à chaque tracé : quelques millisecondes. Le mémo des coûts de portée (R7) viendra s'y ranger en P5b.
+
 ### 14.7 Robustesse numérique
 
 - Normalisation de Hartley avant toute conique ; dénormalisation après.
@@ -1137,12 +1192,12 @@ Elles ne changent pas la méthode. Certaines changent les derniers bits d'un cal
 | R2 | Carte d'activité par tuiles 8×8 (min et max par canal sur les octets source) : une tuile dont la borne λ+ ≤ 2 Σ_c (étendue_c · ‖k′‖₁ · ‖k‖₁)² est sous L est sautée ; le saut est exact. **P2** : réalisé pour les tuiles d'étendue nulle (§5.3) | §5.1 | P2 |
 | R3 | Filtres séparables en boucles élément par élément (« axpy décalés »), tampon circulaire de 2r + 1 lignes ; forme symétrique k_j·(x₋ⱼ + x₊ⱼ) | §5.1, §14.4, §14.5 (la bande de 10 Mo devient quelques lignes) | P1 |
 | R4 | Pyramide : flou et moyenne 2×2 en une seule passe au pas de 2 | §2, §5.1 | P1 |
-| R6 | Moments par bloc entre deux nœuds, centrés sur leur barycentre, accumulés par translation : plus aucune différence de grandes sommes | §10.1 (remplace les sommes préfixes par blocs) | P5a |
-| R7 | Mémo des coûts de portée par frontière, conservé entre deux relances de G–J ; les résidus ne dépendent ni de Géométrie ni de Lissage ; invalidation par frontière « sale » | §14.6 | P5a |
+| R6 | Moments par bloc entre deux nœuds, centrés sur leur barycentre, accumulés par translation : plus aucune différence de grandes sommes | §10.1 (remplace les sommes préfixes par blocs) | P5a (fait, §10.6) |
+| R7 | Mémo des coûts de portée par frontière, conservé entre deux relances de G–J ; les résidus ne dépendent ni de Géométrie ni de Lissage ; invalidation par frontière « sale » | §14.6 | P5a → P5b (cache `Session` fait, mémo non) |
 | R8 | Filtre bilatéral existant : poids par table, intérieur sans test de bornes, tuiles plates sautées, encodage sRGB par table de seuils sans `powf` | §14.2 | P0 |
 | R9 | Tableaux plats (CSR) au lieu de `Vec<Vec<_>>`, points de bord permutés dans l'ordre des chaînes, tampons `Scratch` réutilisés, comptage avant allocation, solveurs à taille fixe, index de lignes pour le chaînage | §14.1 | au fil des phases |
 | R10 | Compilation WASM `+simd128`, `+bulk-memory`, `+nontrapping-fptoint`, `+sign-ext` ; `u32`/`u64` explicites partout où la largeur de `usize` compte ; jamais de tri sur une clé non unique ; cibles natives x86-64 et AArch64 seulement | §14.4 | P0 |
-| R11 | Cercle de Pratt/Taubin par Newton sur le polynôme caractéristique (Chernov) ; seuils χ² et quantiles normaux mis en table une fois | §10.1, §5.4 | P5a, P2 |
+| R11 | Cercle de Pratt/Taubin par Newton sur le polynôme caractéristique (Chernov) ; seuils χ² et quantiles normaux mis en table une fois | §10.1, §5.4 | P5a (fait, §10.6), P2 |
 
 ### 18.2 Alternatives de méthode, à trancher par la mesure
 
@@ -1177,6 +1232,15 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | JPEG sur L seul (§5.5) | **Écartée** : trois canaux | L seul : 0,150 contre 0,119 (JPEG q50 + flou 1) ; 0,159 contre 0,131 (4:2:0 simulé) |
 | R2 | Adoptée (forme exacte simple) | 26 ms contre 30 ms sans saut de tuiles, résultat identique au bit près |
 | Choix du localisateur (§5.5) | Par variance prédite | Devernay seul : 20 dB 0,072 ; flou 1 à 30 dB 0,056 ; JPEG 0,216. Surface partielle seule : net 0,004 ; 30 dB 0,066. Erf seul : net 0,019. Le choix par variance prend le meilleur partout (0,0057 ; 0,023 ; 0,062 ; 0,034 ; 0,119) |
+
+**Résultats de la phase P5a** (benchmark de 515 cas, tracé segmenté ; détail au §10.6).
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M5 | **Adoptée** | ΔE 0,8684 avec κ_c fini, 0,8694 avec la valeur asymptotique ; cas « petit détail » inchangé |
+| M6 | **Adoptée** : programmation dynamique exacte | Même ΔE (0,8684) que le tri à variance gonflée du §10.1, pour 4,34 M évaluations exactes du coût à zone morte au lieu de 14,28 M |
+| R6, R11 | Adoptées | Tests de précision (moments à 3 000 px de l'origine, Pratt contre résidu géométrique) |
+| R7 | Reportée en P5b | Le cache `Session` (§14.6) est en place ; le mémo des portées demande un identifiant stable des frontières |
 
 ---
 
