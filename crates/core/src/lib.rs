@@ -31,6 +31,7 @@ pub mod palette;
 pub mod planar;
 pub mod raster;
 mod regular;
+pub mod repair;
 mod repeat;
 mod shape;
 #[cfg(any(test, feature = "synth"))]
@@ -143,6 +144,7 @@ struct SessionKey {
     min_area_px: u32,
     max_colors: u32,
     palette_edit: Option<PaletteEdit>,
+    repair: bool,
 }
 
 impl SessionKey {
@@ -153,6 +155,7 @@ impl SessionKey {
             min_area_px: o.min_area_px,
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
+            repair: o.experimental.repair,
         }
     }
 }
@@ -171,6 +174,13 @@ pub struct Session {
     /// The image after the clean-up, when it changed anything.
     cleaned: Option<RgbaImage>,
     quantized: palette::Quantized,
+    /// Stage F′: the overlays of the label map, the map before them, and which of them the
+    /// topology holds (§8.2).
+    repair: repair::Repair,
+    base_labels: Vec<u16>,
+    applied: Vec<bool>,
+    /// Small regions that the Scale setting may merge (§3.5), on the repaired map.
+    small: repair::SmallZones,
     timings: analysis::Timings,
     /// Regions, runs and their association with the edges (stages F, F″).
     topology: planar::Topology,
@@ -204,8 +214,11 @@ impl Session {
         // edges are those of the image as it is (§4.3).
         let (mut analysis, _) = analysis::analyze_levels(image, false, &mut || 0.0);
         lap("analysis", &mut timings, clock);
-        // Thin strokes (Steger) are for the topology repair (§8.2, phase P6b): not yet.
-        let config = edges::EdgeConfig { ridges: false, ..edges::EdgeConfig::default() };
+        // Thin strokes (Steger) are for the topology repair (§8.2).
+        let config = edges::EdgeConfig {
+            ridges: options.experimental.repair && analysis.info.pixel_art.is_none(),
+            ..edges::EdgeConfig::default()
+        };
         let (edges, _) = edges::detect(image, &analysis, &config, &mut || 0.0);
         lap("edges", &mut timings, clock);
         // Stage D: the raster guides.
@@ -218,8 +231,39 @@ impl Session {
         // points are measured on the cleaned image.
         let cleaned = denoise::denoise(image, options.denoise);
         lap("denoise", &mut timings, clock);
-        let quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
+        let mut quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
         lap("palette", &mut timings, clock);
+        // Stage F′: the topology repaired by the thin strokes and the blobs (§8.2).
+        let base_labels = quantized.labels.clone();
+        let repair = if options.experimental.repair && analysis.info.pixel_art.is_none() {
+            let source = cleaned.as_ref().unwrap_or(image);
+            repair::repair(
+                source,
+                &mut quantized.labels,
+                &quantized.palette,
+                &edges.ridges,
+                &detections.arena,
+            )
+        } else {
+            repair::Repair::default()
+        };
+        let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
+        let applied: Vec<bool> = repair.overlays.iter().map(|o| !o.disabled(&edits)).collect();
+        if applied.iter().any(|a| !a) {
+            quantized.labels.clone_from(&base_labels);
+            repair.apply(&mut quantized.labels, &edits);
+        }
+        let small = if options.experimental.repair {
+            repair::SmallZones::new(
+                &quantized.labels,
+                quantized.width as usize,
+                &edges.ridges,
+                &detections.arena,
+            )
+        } else {
+            repair::SmallZones::default()
+        };
+        lap("repair", &mut timings, clock);
         detections.stats.junctions =
             detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
         lap("junctions", &mut timings, clock);
@@ -237,6 +281,10 @@ impl Session {
             detections,
             cleaned,
             quantized,
+            repair,
+            base_labels,
+            applied,
+            small,
             timings,
             topology,
             memo: std::cell::RefCell::default(),
@@ -266,17 +314,36 @@ impl Session {
         trace.edge_points = self.edges.points.len() as u32;
         let start = clock();
         let image = &self.image;
+        let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
+        // Overlays of stage F′ turned on or off by the guide edits: the label map and the
+        // topology are built again from the map before the repair (§8.2).
+        let applied: Vec<bool> = self.repair.overlays.iter().map(|o| !o.disabled(&edits)).collect();
+        // Small regions under the perception scale merge with their neighbour (§3.5 point 3): on a
+        // copy of the map, then the topology is built again.
+        let merges = self.small.merges(f64::from(options.scale), options.experimental.tau_factor);
+        let relabelled = (applied != self.applied || !merges.is_empty()).then(|| {
+            let mut q = self.quantized.clone();
+            if applied != self.applied {
+                q.labels.clone_from(&self.base_labels);
+                self.repair.apply(&mut q.labels, &edits);
+            }
+            for &(i, l) in &merges {
+                q.labels[i as usize] = l;
+            }
+            q
+        });
+        let quantized = relabelled.as_ref().unwrap_or(&self.quantized);
         // The crack log is only kept when asked for: build the topology again then.
-        let fresh = (cracks && !self.topology.logs_cracks()).then(|| {
+        let fresh = ((cracks && !self.topology.logs_cracks()) || relabelled.is_some()).then(|| {
             let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
             let cleaned = self.cleaned.as_ref().unwrap_or(image);
-            planar::Topology::new(&self.quantized, Some(cleaned), Some(&assoc), true)
+            planar::Topology::new(quantized, Some(cleaned), Some(&assoc), cracks)
         });
         let topology = fresh.as_ref().unwrap_or(&self.topology);
         let mut laps = Vec::new();
         let (svg, corners, mut association) = planar::trace_topology(
             topology,
-            &self.quantized,
+            quantized,
             Some(&self.detections.arena),
             &options,
             &fit_params(&options),
@@ -288,9 +355,19 @@ impl Session {
         trace.timings.push(("tracing", clock() - start));
         trace.timings.extend(laps);
         let mut corners = corners;
-        let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
+        // The blobs that inserted a region are followed; the joined strokes are guides of their own.
+        for (o, &on) in self.repair.overlays.iter().zip(&applied) {
+            if let (Some(k), true) = (o.guide, on) {
+                association.followed.push(k);
+            }
+            corners.guides.extend(o.guide(&edits));
+        }
         association.followed.sort_unstable();
         association.followed.dedup();
+        let r = self.repair.stats;
+        let small = merges.len() as u64;
+        association.repair =
+            [u64::from(r.strokes), u64::from(r.blobs), u64::from(r.blends), u64::from(r.pixels), small];
         let raster =
             self.detections.arena.export(&edits, &corners.guides, &association.followed, MAX_RASTER_GUIDES);
         corners.guides.extend(raster);

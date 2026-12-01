@@ -197,6 +197,9 @@ pub struct AssocReport {
     pub followed: Vec<usize>,
     /// Relations between primitives accepted by stage I (§11).
     pub relations: crate::trace::relations::RelationStats,
+    /// Stage F′ (§8.2): strokes joined or drawn, blobs inserted, blend bands merged, pixels
+    /// relabelled; and the small regions merged under the perception scale (§3.5).
+    pub repair: [u64; 5],
 }
 
 impl AssocReport {
@@ -217,6 +220,9 @@ impl AssocReport {
             *a += b;
         }
         for (a, b) in self.joins.iter_mut().zip(other.joins) {
+            *a += b;
+        }
+        for (a, b) in self.repair.iter_mut().zip(other.repair) {
             *a += b;
         }
         let (r, o) = (&mut self.relations, &other.relations);

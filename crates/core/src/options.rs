@@ -194,6 +194,8 @@ pub struct Experimental {
     pub keep_regular: bool,
     /// Repeats and symmetries of region outlines made of several runs by the legacy code.
     pub legacy_regions: bool,
+    /// Stage F′: topology repair by the thin strokes and blobs of the raster (§8.2, P6b).
+    pub repair: bool,
 }
 
 impl Default for Experimental {
@@ -218,6 +220,7 @@ impl Default for Experimental {
             even_symmetry: false,
             keep_regular: true,
             legacy_regions: true,
+            repair: true,
         }
     }
 }
@@ -266,6 +269,7 @@ impl Experimental {
             "even_symmetry" => self.even_symmetry = flag()?,
             "keep_regular" => self.keep_regular = flag()?,
             "legacy_regions" => self.legacy_regions = flag()?,
+            "repair" => self.repair = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;
