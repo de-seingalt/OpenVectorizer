@@ -176,7 +176,24 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       médiane 21 ms, p95 106 ms, mais 2 gravures au-delà de 300 ms (2,0 et 1,4 s, surtout les répétitions et
       symétries de l'ancien code). Étape de tracé du benchmark 21,3 s (P5a 17,5 s, ancien 13,4 s : non tenu).
       Restent pour P6a : ajustement conjoint complet (repères partagés, G1, Schur), M7, nœuds, vitesse
-- [ ] P6a / P6b — Régularisation globale, répétitions ; réparation de topologie
+- [x] P6a — Régularisation globale (étape I, `trace::relations`) : parallèles, orthogonales et axes dans une classe
+      d'orientations, colinéaires, centres communs et rayons égaux (cercles entiers compris), repère raster suivi par
+      plusieurs frontières traité comme un seul élément ; critère ΔJ_eff + 2 ln(n_type + 1) < λq, glouton, résolution
+      par classes (union-find), précision bornée par une erreur commune de 0,08 px. Symétries et répétitions des formes
+      isolées recodées (`regular::`, candidats par les moments d'aire, verdict χ² et Šidák sous les variances des points,
+      moyenne pondérée) ; copies tracées une fois et écrites en `<use>` ; topologie gardée dans `Session` ; cibles I
+      dans `openvectorizer detect`, batterie « symétrie » et « simplification progressive ».
+      Mesures : benchmark ΔE 0,8267 (P5b 0,8584, −3,7 %), p95 2,697 (2,761), nœuds 1 584 003 (−0,7 % ; **encore
+      +9,4 % par rapport à l'ancien tracé**), taille des SVG −0,3 % (33,35 Mo) ; images dégradées de plus de 10 % par
+      rapport à l'ancien tracé : 12 (P5b 14). Cibles I : 99,3 % net, 76,4 % en JPEG q50 + flou 1 (cibles 90 et 75 %),
+      1,4 % de relations accidentelles. Batterie : « symétrie » et « simplification progressive » (corrélation de rang
+      −1,0) réussies. Relance de G–J : médiane 21 ms, p95 104 ms ; gravures 1,1 s et 0,9 s (P5b 2,0 et 1,4 s :
+      **cible de 300 ms non tenue**). Écarts : relations au second ordre sans zone morte, symétries jugées sans zone
+      morte, contours de régions à plusieurs frontières encore régularisés par l'ancien code, pas de LM ni de Schur,
+      M7 et M8 non traitées.
+      Restent pour P6b et après : vitesse de la segmentation sur les gravures, nœuds, tangence et symétries entre
+      primitives, répétitions de régions non isolées en `<use>`
+- [ ] P6b — Réparation de topologie, fusion des petites zones
 - [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
 - [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec vectorizer.ai
 

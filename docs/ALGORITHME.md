@@ -836,6 +836,69 @@ Les écarts inférieurs à l'échelle de perception sont gratuits grâce à la z
 
 Les instances d'une forme répétée sont moyennées dans leur repère canonique : le bruit baisse en 1/√k pour k copies. Elles sont émises comme un tracé maître et des `<use>` avec transformation. Un détecteur de réseau (vecteurs de différence les plus fréquents) aligne les positions sur une grille ou un cercle quand le critère l'accepte.
 
+### 11.5 Réalisé et mesuré en P6a
+
+**Ce qui est fait.**
+- **Relations entre primitives** (`trace::relations`), après la segmentation de toutes les frontières (G) et avant leur dessin (H) : orientations (parallèles et orthogonales dans une seule classe modulo π/2, avec deux attracteurs fixes : horizontal-vertical et 45°), puis colinéarité entre droites d'une même direction, puis centres communs (q = 2) et rayons égaux (q = 1, sur ln r, la précision du rayon prise centre fixé pour un cercle déjà concentrique). Éléments : droites et arcs libres des pièces, et chaque repère raster suivi, avec tous ses morceaux, comme **un seul** élément (le « repère partagé » du §11.3). Candidats par voisinage dans la valeur triée (fenêtres 3°, 1,5 px, 4 %, 2 px ; au plus 16 partenaires, §14.3) ; acceptation gloutonne du §11.2, la moins chère d'abord, λ calculé sur la boîte de tous les éléments de la classe et leur variance moyenne ; résolution par élimination (union-find, une valeur par classe, moyenne pondérée par les précisions ; l'autre paramètre suit au premier ordre : le centre d'un arc dont le rayon est imposé, le rayon d'un arc dont le centre l'est). Une pièce fixée par une relation n'est plus réajustée par ses extrémités (P5b) ; une jonction où ne finit qu'une telle droite (avec des Béziers) va dessus. Les cercles entiers des formes isolées (anciens « cercles de forme entière ») entrent dans les mêmes classes. `align.rs` ne tourne plus qu'avec l'ancien tracé.
+- **Symétries** (`regular::symmetry`) et **répétitions** (`regular::repeat`) des formes isolées, à la place de `shape::symmetrize` et `repeat::unify` pour le tracé segmenté. Candidats par les moments d'aire : axes principaux (axes miroirs d'une forme anisotrope ; si l'inertie est isotrope, axes par le point le plus loin et le plus proche du centre, et rotations d'ordre 3 à 8), rotation d'ordre 2 toujours ; axe affiné par section dorée sur l'abscisse où il coupe le contour (couples s₀ ± t). Répétitions : seaux de tailles (aire, périmètre à 5 %), moments normalisés à 10 %, rotation par les axes principaux (ou le point le plus loin), puis plus proches points itérés (Procrustes, puis distance point-droite). Acceptation : les distances de chaque point à l'image de son homologue sont jugées sous la variance des deux points (χ² au plus à 3 écarts-types de son espérance, Šidák point par point), avec arrêt dès que le verdict est certain ; un « détail » (point au-delà de Šidák) est admis s'il représente au plus 10 % des points (symétrie) ou 5 % des points et seulement aux coins (répétition). Chaque point accepté va à la moyenne de lui-même et de ses images pondérée par les précisions ; la variance du point baisse en conséquence (de moitié au plus pour une symétrie : les images d'un même contour ne sont pas indépendantes). Les points comparés sont ceux du tracé G : le point de bord apparié là où la couverture n'est pas mesurable (§9.4) ; les points de bord suivent le déplacement.
+- **`<use>`** (§11.4) : une copie est tracée par la courbe de son maître déplacée (rotation et translation) ; une région dont le seul contour est une telle copie est écrite `<use href="#uN" fill="…" transform="matrix(…)"/>` d'un chemin partagé dans `<defs>`, s'il fait au moins 96 octets. Le maître est tracé sur la moyenne des copies (bruit en 1/√k). Si la vérification rejette la courbe du maître, ses copies gardent leur courbe explicite.
+- **Cache** : `Session` garde aussi la topologie (régions, cycles, frontières avec leurs points, variances, statuts et association) : la relance de G–J ne la reconstruit plus (§14.6). Le rapport d'`eval` donne le temps de chaque partie du tracé et la taille totale des SVG.
+- **Cibles I** dans `openvectorizer detect` (scènes de 9 formes à relations connues : rectangle sur les axes, deux rectangles tournés du même angle, un autre, un triangle quelconque, deux disques de même rayon, un anneau concentrique, un disque quelconque) ; batterie « symétrie » et « simplification progressive » en tests.
+
+**Écarts au document, imposés par la mesure.**
+- **ΔJ_eff au second ordre, sans zone morte**, à partir de la matrice normale de chaque élément (exacte pour l'angle d'une droite, `(λ₊ − λ₋) sin² δ`, et pour son décalage) : c'est le côté prudent (la zone morte ne ferait que rendre les relations moins chères).
+- **Erreur commune** : la précision des paramètres d'un élément est bornée par une erreur de 0,08 px commune à tous ses points (l'erreur systématique du §3.1, corrélée le long d'un bord, que le nombre de points ne moyenne pas) : angle (2√3 σ / L)², décalage σ², chaque paramètre d'un cercle σ². Sans elle, les droites longues et nettes sont si précises que deux côtés parallèles mesurés à 0,002 rad l'un de l'autre ne se rejoignent pas : cibles I 86 % net et 43 % en JPEG q50 + flou 1 ; avec 0,05 px, 99 % et 72 % ; avec 0,08 px, **99 % et 76 %** pour 1,4 % de relations accidentelles, ΔE inchangé à 0,001 près.
+- **Symétries et répétitions jugées sans zone morte** (le §3.5 la voudrait aussi ici) : avec elle, des symétries approchées de logos dessinés à la main (Volkswagen, écart réel 0,25 à 0,75 px) sont imposées, et ΔE moyen passe de 0,830 à 0,857. La règle « un détail sous τ_perc ne casse pas une symétrie » tient quand même (batterie ci-dessous) : la moyenne pondérée réduit le détail de moitié, et la zone morte de G efface le reste.
+- **Pas de rééchantillonnage régulier** du contour symétrique (celui de l'ancien code, qui rend aussi les coins symétriques) : il perd les statistiques par point et coûte en ΔE (variante `even_symmetry`, tableau ci-dessous). Conséquence : sans image (tests sur cartes d'étiquettes), un petit carré au pixel près peut être tracé tourné de 3° par le placement des coins de l'ancien `prepare` ; il est exact avec `even_symmetry`.
+- **Contours de régions à plusieurs frontières** : leurs répétitions et symétries restent celles de l'ancien code (`regularize_regions`, variante `legacy_regions`). La symétrie statistique (`symmetrize_regions`, en place) les accepte trop rarement en JPEG fort : les plumes des armoiries d'Allemagne, des fentes fines que l'ancien code moyenne, passent de ΔE 1,08 à 1,37 en JPEG q35 sans lui. Ce n'est pas le poste coûteux (0,1 s sur les gravures) ; les répétitions de régions non isolées ne sont pas émises en `<use>`.
+- **Pas de Levenberg-Marquardt ni de complément de Schur** pour les relations (§11.3) : l'élimination par classes suffit aux relations de même valeur ; tangence, symétrie entre primitives et longueurs égales ne sont pas faites. La continuité G1 reste celle de P5b.
+- **M7, M8 non traitées** : pas de terme d'Occam unique ; les a priori de type restent des valeurs de goût (le corpus d'aller-retour n'est pas en place).
+
+**Mesures** (`openvectorizer eval`, 515 cas ; « pires » = images dégradées de plus de 10 % par rapport à l'ancien tracé ; taille = somme des SVG).
+
+| Variante | ΔE moyen | p95 | nœuds | taille | pires |
+|---|---|---|---|---|---|
+| Ancien tracé | 0,9271 | 2,935 | 1 448 555 | 32,30 Mo | — |
+| P5b | 0,8584 | 2,761 | 1 595 876 | 33,46 Mo | 14 |
+| **P6a (défaut)** | **0,8267** | **2,697** | **1 584 003** | **33,35 Mo** | **12** |
+| sans relations (`relations=false`) | 0,8334 | 2,737 | 1 581 911 | 33,34 Mo | 11 |
+| sans symétries (`symmetries=false`) | 0,8265 | 2,699 | 1 583 845 | 33,35 Mo | 12 |
+| sans répétitions ni `<use>` (`repeats=false`) | 0,8270 | 2,696 | 1 599 274 | 33,52 Mo | 12 |
+| contours de régions par la symétrie statistique (`legacy_regions=false`) | 0,8260 | 2,698 | 1 583 782 | 33,37 Mo | 16 |
+| ancien code partout (`legacy_regular=true`) | 0,8526 | 2,736 | 1 597 919 | 33,47 Mo | 14 |
+| rééchantillonnage régulier des symétries (`even_symmetry=true`) | 0,8302 | 2,710 | 1 584 173 | 33,37 Mo | 15 |
+| pièces fixées réajustées aux extrémités (`keep_regular=false`) | 0,8270 | 2,697 | 1 582 004 | 33,33 Mo | 12 |
+
+- **Ce qui gagne** : remplacer l'ancien code de symétries et répétitions des formes isolées (0,8526 → 0,8267 ; l'ancien moyennait, à des tolérances fixes, des formes qui ne sont pas des copies) et les relations (0,8334 → 0,8267, p95 2,737 → 2,697). Les symétries statistiques sont presque neutres sur le benchmark (elles servent la batterie) ; les répétitions retirent 1 % des nœuds et 0,5 % de la taille, à ΔE égal. Garder les pièces fixées hors du réajustement par les extrémités ne change rien au benchmark, mais il le faut pour les « lignes interrompues » (sinon la droite commune se redéfait).
+
+- **Images dégradées** (par rapport à l'ancien tracé) : 12 au lieu de 14 ; par rapport à P5b, 7 pires et 91 meilleures. Restent la signature réduite de moitié, la petite icône synthétique (trois variantes), le logo IBM en JPEG q35, la caméra de Phosphor, trois drapeaux à moins de 0,03 ; s'y ajoutent les traits fins synthétiques réduits (+0,15) et le drapeau sud-africain (+0,012) ; sortent le logo Ford (deux variantes), le logo IBM en JPEG q75 et deux drapeaux. Mieux : les pictogrammes symétriques et les drapeaux à étoiles (États-Unis : 741 → 186 nœuds, 11,2 → 7,9 ko, ΔE 0,200 → 0,151).
+- **Nœuds** : −0,7 % seulement par rapport à P5b ; **encore +9,4 % par rapport à l'ancien tracé**. Les relations ne retirent pas de nœuds (une droite régularisée reste une droite) ; les répétitions en retirent là où il y en a (drapeaux, pictogrammes).
+- **Taille du SVG** : 33,35 Mo contre 33,46 Mo (−0,3 %) : **en baisse, mais peu** ; l'ancien tracé, avec moins de nœuds, fait 32,30 Mo.
+- Relations acceptées (toutes variantes) : 6 150 parallèles ou orthogonales, 3 970 sur un axe, 1 800 colinéaires, 4 260 rayons égaux, 960 centres communs, pour 193 000 droites et 61 000 arcs ou cercles : peu de chose, l'essentiel des droites n'a pas de partenaire dans sa fenêtre ou ne le rejoint pas sous le critère.
+
+**Cibles I** (`openvectorizer detect`, 12 scènes de 256 px par condition ; une relation est tenue si les paramètres tracés sont égaux à 10⁻⁷ rad ou 10⁻⁶ px près ; « fausses » : relations tenues entre éléments qui n'en ont pas).
+
+| Condition | Parallèles / orthogonales | Axes | Rayons égaux | Centres communs | Taux | Fausses |
+|---|---|---|---|---|---|---|
+| net | 480/480 | 48/48 | 9/12 | 11/12 | **99,3 %** | 23/1668 |
+| net, 20 dB | 463/473 | 47/48 | 9/12 | 10/12 | 97,1 % | 27/1657 |
+| flou 1 | 473/473 | 48/48 | 6/9 | 9/11 | 99,1 % | 21/1549 |
+| flou 2 | 340/383 | 41/45 | 3/7 | 6/6 | 88,4 % | 13/1145 |
+| JPEG q50 | 427/458 | 48/48 | 7/12 | 9/11 | 92,8 % | 20/1621 |
+| **JPEG q50 + flou 1** | 323/433 | 45/47 | 5/7 | 6/9 | **76,4 %** | 8/1378 |
+| JPEG q30 + flou 1 | 235/413 | 43/48 | 2/6 | 4/7 | 59,9 % | 11/1312 |
+
+Cibles tenues (> 90 % net, > 75 % JPEG q50 + flou 1), la seconde de justesse ; les rayons égaux sont les moins bien tenus (deux disques séparés : leurs rayons mesurés diffèrent souvent de plus que leur précision). Les cibles G restent tenues (99,5 % net, 94,9 % en JPEG q50 + flou 1).
+
+**Batterie (§13.2)** :
+- « symétrie » (trapèze symétrique net, Échelle = 1, τ_perc = 0,79 px) : encoche de 0,5 τ_perc **non tracée**, symétrie suivie, contour son propre miroir à 0,08 px près ; encoche de 2 τ_perc **conservée** (1,69 px tracés pour 1,57) : **réussi** ;
+- « simplification progressive » (badge synthétique à détails de 0,3 à 4 px) : 96, 95, 91, 85, 80 nœuds pour Échelle = 0 ; 0,25 ; 0,5 ; 0,75 ; 1, corrélation de rang −1,0 : **réussi** ;
+- « lignes interrompues » 0,036 / 0,012 px (P5b 0,004 / 0,005 : la droite commune est celle de la relation, l'ancien alignement après coup n'est plus appliqué), « ellipse non suivie » 0,037 / 0,035 px, « petit détail » inchangé : réussis.
+
+**Temps** (natif, un thread, meilleur de trois ; machine bruitée) :
+- **relance de G–J** : médiane 21 ms, p95 104 ms ; avec le mémo après un changement de Géométrie, médiane 17 ms, p95 95 ms. **Gravures : Alice 1,12 s (P5b 2,0 s), rhinocéros de Dürer 0,86 s (1,4 s) ; la cible de 300 ms n'est toujours pas tenue sur elles.** Sur Alice, ce qui reste est la segmentation (0,4 s), le dessin de vérification et le dessin (0,3 s), les coins de l'ancien code (0,1 s) ; les symétries et répétitions des formes isolées ne coûtent plus que 0,1 s (0,87 s avant).
+- étape de tracé du benchmark : 17,9 s, plus 5,5 s de topologie désormais calculée une fois par `Session` (P5b : 21,3 s pour les deux).
+
 ---
 
 ## 12. Seuils, adaptation locale et réglages
@@ -1148,6 +1211,8 @@ Un changement de Géométrie, Échelle ou Lissage, ou une édition de coin ou de
 
 **Réalisé en P5b.** Le mémo des coûts de portée (R7, §10.7) est rangé dans `Session` (deux générations, empreinte de chaque portée) ; un second tracé après un changement de Géométrie donne le même SVG au bit près qu'un calcul neuf (`eval --retrace`).
 
+**Réalisé en P6a.** `Session` garde aussi la topologie (`planar::Topology` : composantes, cycles, frontières avec leurs points, variances, points de bord appariés et statuts) : la construction des cycles et l'association ne sont plus refaites par G–J. Quand le journal des arêtes est demandé (tests, `detect`), la topologie est reconstruite pour ce tracé seulement. Coût : la mémoire des frontières reste allouée tant que la session vit.
+
 ### 14.7 Robustesse numérique
 
 - Normalisation de Hartley avant toute conique ; dénormalisation après.
@@ -1299,6 +1364,13 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | M9 | **Adoptée** pour les ellipses libres de la segmentation (Eberly gardé pour les ellipses aplaties, b < 0,2 a, et pour le dessin) | ΔE 0,8584 dans les deux cas, nœuds à 0,003 % près ; étape de tracé 21 s au lieu de 25 s |
 | M7 | Non traitée | Le terme d'Occam des repères reste celui de P5a ; à reprendre avec la régularisation (P6a) |
 | R7 | Faite | Mémo dans `Session` ; relance de G–J après un changement de Géométrie : médiane 21 → 18 ms, p95 106 → 103 ms ; identité au bit près vérifiée sur 513 cas |
+
+**Résultats de la phase P6a** (détail au §11.5).
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M7 | Non traitée | Le terme d'Occam des repères reste celui de P5a ; les relations utilisent λ·q du §11.2 |
+| M8 | Non traitée | Le corpus d'aller-retour (§13.4) n'est pas en place : rien à mesurer ; les a priori restent ceux du §3.3 |
 
 ---
 
