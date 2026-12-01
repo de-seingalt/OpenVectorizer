@@ -378,6 +378,10 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
                 "          segmentation: {} spans, {} exact dead-zone costs, {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides",
                 a.spans, a.exact_costs, a.retraced, a.over_budget
             );
+            let [ends, prims, beziers] = a.joins;
+            println!(
+                "          straight joins: {ends} at span ends, {prims} between two primitives, {beziers} next to a Bézier"
+            );
         }
     }
 }

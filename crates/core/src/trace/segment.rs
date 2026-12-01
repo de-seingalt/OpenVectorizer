@@ -18,7 +18,7 @@ use crate::fit::{P, bezier, chord_params, generate, reparametrize};
 use crate::num::sq;
 
 /// Points between two regular break candidates (§10.1: one node every 16 points at most).
-const NODE_STEP: usize = 8;
+pub(crate) const NODE_STEP: usize = 8;
 /// Longest span of a line, an arc or a guide (points, §10.1 W).
 const MAX_SPAN: usize = 400;
 /// Longest Bézier (node intervals and points): its cost is O(n).
@@ -30,10 +30,20 @@ const MIN_ARC_POINTS: usize = 4;
 const MIN_ARC_TURN: f64 = 0.436;
 /// Points on each side for the data tangent at a node.
 const TANGENT_REACH: usize = 3;
+/// Weight of a point left out of a robust refit (§3.5 η): keeps the solution unique.
+const ETA: f64 = 1e-3;
+/// Reweighting passes of a robust refit (§10.1: at most 3).
+const ROBUST_PASSES: usize = 3;
+/// Most bridged series on one piece (§10.1).
+const MAX_SERIES: usize = 2;
+/// Risk α of the Šidák-corrected deviation (§3.4).
+const SIDAK_ALPHA: f64 = 1e-2;
+
 /// A forced guide wins over every free model on its points.
 const FORCED_BONUS: f64 = 10.0;
 
 /// Settings of the criterion for one boundary.
+#[allow(clippy::struct_excessive_bools)] // independent switches of the variants under measurement
 #[derive(Debug, Clone)]
 pub(crate) struct Settings {
     pub lambda: f64,
@@ -45,6 +55,13 @@ pub(crate) struct Settings {
     pub jensen: bool,
     /// Lines and arcs turned off by the user, by key: (is a line, key).
     pub bans: Vec<(bool, P)>,
+    /// Longest share of a piece that bridged details may cover (§3.5: β = 10 % × Scale); 0 = no
+    /// bridging.
+    pub beta: f64,
+    /// Refit lines and arcs robustly when least squares drift onto a detail (§3.5).
+    pub robust: bool,
+    /// Stage H by parametrization (§10.5): ends pinned, junctions and corners moved.
+    pub joint: bool,
 }
 
 /// A model of a piece.
@@ -130,8 +147,115 @@ impl Span<'_> {
     }
 
     /// Exact dead-zone cost Σ (|d| − τ)₊²/v of a line or an arc over `i..=j`.
-    fn dead_zone(&self, model: &Model, i: usize, j: usize, tau: f64) -> f64 {
+    pub fn dead_zone(&self, model: &Model, i: usize, j: usize, tau: f64) -> f64 {
         (i..=j).map(|k| dead_zone(self.distance(model, k), tau, self.var[k])).sum()
+    }
+
+    /// A line or an arc over `i..=j` fitted with weights `w` (same kind as `model`).
+    fn refit(&self, model: &Model, i: usize, j: usize, w: &dyn Fn(usize) -> f64) -> Option<Model> {
+        let mut m = Moments::new(self.pts[i]);
+        for (k, &p) in self.pts.iter().enumerate().take(j + 1).skip(i) {
+            m.add(p, w(k));
+        }
+        match model {
+            Model::Line(_) => m.line().map(Model::Line),
+            Model::Arc(_) => m.pratt().map(Model::Arc),
+            _ => None,
+        }
+    }
+
+    /// Σ min(d²/v, z²): the truncated loss without the dead zone, which fixes the parameters of a
+    /// robust refit (§3.5: the dead zone evaluates a model, it does not fix its parameters).
+    fn truncated(&self, model: &Model, i: usize, j: usize, z2: f64) -> f64 {
+        (i..=j).map(|k| (sq(self.distance(model, k)) / self.var[k]).min(z2)).sum()
+    }
+
+    /// The robust refit of a line or an arc over `i..=j` (§3.5, §10.1): reweighted least squares
+    /// under the truncated loss, from the least-squares fit and from the fits of each half (a piece
+    /// that ends on a detail: least squares tilt onto it, where the dead zone would hide it). The
+    /// best of them under the truncated loss, if it is better than least squares.
+    fn robust(&self, model: &Model, i: usize, j: usize, z2: f64) -> Option<Model> {
+        let mid = usize::midpoint(i, j);
+        let unit = |k: usize| 1.0 / self.var[k];
+        let starts = [Some(*model), self.refit(model, i, mid, &unit), self.refit(model, mid, j, &unit)];
+        let ols = self.truncated(model, i, j, z2);
+        let mut best: Option<(f64, Model)> = None;
+        for start in starts.into_iter().flatten() {
+            let mut m = start;
+            for _ in 0..ROBUST_PASSES {
+                let w = |k: usize| {
+                    let v = self.var[k];
+                    if sq(self.distance(&m, k)) / v <= z2 { 1.0 / v } else { ETA / v }
+                };
+                match self.refit(&m, i, j, &w) {
+                    Some(next) => m = next,
+                    None => break,
+                }
+            }
+            let t = self.truncated(&m, i, j, z2);
+            if t < ols && best.is_none_or(|(b, _)| t < b) {
+                best = Some((t, m));
+            }
+        }
+        best.map(|(_, m)| m)
+    }
+
+    /// Exact cost (without the penalties) of a line or an arc over `i..=j` (§3.5, §10.1): the
+    /// dead-zone loss over `κ`, at least-squares parameters or, when those fail and the dead zone
+    /// could hide it, at robust ones; with at most [`MAX_SERIES`] small details bridged (each
+    /// series costs two breaks `λ_b`). Returns the cost and the model (its parameters may change).
+    pub fn exact(
+        &self,
+        model: &Model,
+        i: usize,
+        j: usize,
+        s: &Settings,
+        kappa: f64,
+        lambda_b: f64,
+    ) -> (f64, Model) {
+        let n = j - i + 1;
+        let z = crate::detect::z_sidak(n as f64 / kappa, SIDAK_ALPHA);
+        let z2 = z * z;
+        let mut model = *model;
+        if s.robust
+            && s.tau > 0.0
+            && (i..=j).any(|k| sq(self.distance(&model, k)) > z2 * self.var[k])
+            && let Some(m) = self.robust(&model, i, j, z2)
+        {
+            model = m;
+        }
+        let tau = s.tau;
+        let mut full = 0.0;
+        let mut bridged = 0.0;
+        // Series of points beyond the tolerance: (first, last, area, length).
+        let mut series: Vec<(usize, usize, f64, f64)> = Vec::new();
+        for k in i..=j {
+            let d = self.distance(&model, k);
+            let dz = dead_zone(d, tau, self.var[k]);
+            full += dz;
+            bridged += dz.min(z2);
+            if dz > z2 && s.beta > 0.0 {
+                let step = if k > i { (self.pts[k] - self.pts[k - 1]).len() } else { 0.0 };
+                match series.last_mut() {
+                    Some(last) if last.1 + 1 == k => {
+                        last.1 = k;
+                        last.2 += d.abs() * step;
+                        last.3 += step;
+                    }
+                    _ => series.push((k, k, 0.0, 0.0)),
+                }
+            }
+        }
+        let mut cost = full / kappa;
+        if !series.is_empty() && series.len() <= MAX_SERIES {
+            let length: f64 = (i + 1..=j).map(|k| (self.pts[k] - self.pts[k - 1]).len()).sum();
+            let covered: f64 = series.iter().map(|x| x.3).sum();
+            let small = series.iter().all(|x| x.2 <= sq(2.0 * tau));
+            if small && covered <= s.beta * length {
+                cost = cost.min(bridged / kappa + 2.0 * lambda_b * series.len() as f64);
+            }
+        }
+        (cost, model)
     }
 
     /// Area (px²) that the pieces leave on the wrong side within the perception scale: the
@@ -427,7 +551,9 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                 }
                 let cost = c.exact.unwrap_or_else(|| {
                     counters.exact += 1;
-                    c.base + span.dead_zone(&c.model, nodes[c.from], j, s.tau) / c.kappa
+                    let (cost, model) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b);
+                    cands[k].model = model;
+                    c.base + cost
                 });
                 cands[k].exact = Some(cost);
                 consider(cost, k, &mut chosen);
@@ -454,7 +580,9 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                     let c = cands[g];
                     let cost = c.exact.unwrap_or_else(|| {
                         counters.exact += 1;
-                        c.base + span.dead_zone(&c.model, nodes[c.from], j, s.tau) / c.kappa
+                        let (cost, model) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b);
+                        cands[g].model = model;
+                        c.base + cost
                     });
                     consider(cost, g, &mut chosen);
                 }
@@ -496,6 +624,9 @@ mod tests {
             finite_kappa: true,
             jensen,
             bans: Vec::new(),
+            beta: 0.0,
+            robust: true,
+            joint: true,
         }
     }
 

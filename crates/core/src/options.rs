@@ -152,6 +152,7 @@ pub enum EdgePoints {
 }
 
 /// Engine variants that are measured against each other before one is adopted.
+#[allow(clippy::struct_excessive_bools)] // independent switches, each measured on its own
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Experimental {
     pub tracer: Tracer,
@@ -167,6 +168,13 @@ pub struct Experimental {
     pub on_guide: bool,
     /// Factor on the perception scale `τ_perc` (calibration of the Scale setting, §3.5).
     pub tau_factor: f64,
+    /// Robust refit of lines and arcs that least squares tilt onto a detail (§3.5, P5b).
+    pub robust: bool,
+    /// Bridging of small details (§3.5 point 2, P5b).
+    pub bridge: bool,
+    /// Stage H by parametrization: primitives refitted through the fixed ends of their span,
+    /// junctions and corners moved to where their primitives meet (§10.5, P5b).
+    pub joint: bool,
 }
 
 impl Default for Experimental {
@@ -178,6 +186,9 @@ impl Default for Experimental {
             jensen: true,
             on_guide: true,
             tau_factor: 1.0,
+            robust: true,
+            bridge: true,
+            joint: true,
         }
     }
 }
@@ -213,6 +224,9 @@ impl Experimental {
             "finite_kappa" => self.finite_kappa = flag()?,
             "jensen" => self.jensen = flag()?,
             "on_guide" => self.on_guide = flag()?,
+            "robust" => self.robust = flag()?,
+            "bridge" => self.bridge = flag()?,
+            "joint" => self.joint = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;

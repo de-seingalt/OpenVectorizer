@@ -22,7 +22,7 @@ use crate::RgbaImage;
 use crate::assoc::{Association, Crack, Zones};
 use crate::fit::{
     CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, Segmented, SegmentedReport, arc_tolerance,
-    fit_prepared, fit_segmented, prepare,
+    fit_prepared, plan_segmented, prepare,
 };
 use crate::guide::{CANDIDATE_GEOMETRY, Guide, GuideKind, GuideStatus, Guides};
 use crate::num::sq;
@@ -177,6 +177,8 @@ pub struct AssocReport {
     pub retraced: u64,
     pub over_budget: u64,
     pub pieces: [u64; 4],
+    /// Straight joins between pieces that do not meet (span ends, two primitives, a Bézier).
+    pub joins: [u64; 3],
     /// Raster guides (indices in the arena) that the tracing follows.
     pub followed: Vec<usize>,
 }
@@ -195,6 +197,9 @@ impl AssocReport {
         self.retraced += other.retraced;
         self.over_budget += other.over_budget;
         for (a, b) in self.pieces.iter_mut().zip(other.pieces) {
+            *a += b;
+        }
+        for (a, b) in self.joins.iter_mut().zip(other.joins) {
             *a += b;
         }
     }
@@ -489,6 +494,7 @@ pub fn to_svg_with(
         options,
         *params,
         segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice())),
+        (grid.w as f64, grid.h as f64),
         &mut runs.report,
     );
     corner_stats.guides = std::mem::take(&mut runs.guides.found);
@@ -595,6 +601,7 @@ fn write_svg(
 
 /// Fit every run (or take the shape that replaces it), then refit those with fillets so that
 /// close radii become equal. Returns the curves and the guides of the runs (from their last fit).
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the two tracers, then stage H
 fn fit_runs(
     prepared: &[Prepared],
     styles: &[Vec<CornerStyle>],
@@ -602,6 +609,7 @@ fn fit_runs(
     options: &Options,
     params: FitParams,
     segmented: Option<(&[f64], &[f64], &[crate::trace::attach::GuideModel])>,
+    frame: (f64, f64),
     report: &mut AssocReport,
 ) -> (Vec<Curve>, Vec<Guide>) {
     let mut fillets = Fillets::default();
@@ -609,55 +617,93 @@ fn fit_runs(
     let mut curves: Vec<Curve> = Vec::with_capacity(prepared.len());
     let mut run_guides: Vec<Vec<Guide>> = Vec::with_capacity(prepared.len());
     let mut guides = Guides::new(&options.disabled_guides, &options.forced_guides);
+    let mut plans: Vec<Option<crate::trace::RunPlan>> = Vec::with_capacity(prepared.len());
     for (i, (run, styles)) in prepared.iter().zip(styles).enumerate() {
         if let Some(curve) = &region_shapes[i] {
             curves.push(curve.clone());
             run_guides.push(Vec::new());
+            plans.push(None);
             continue;
         }
         if let Some((taus, budgets, models)) = segmented {
             let mut seg = segmented_settings(run, taus[i], models, options);
             let mut out = SegmentedReport::default();
-            let mut curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+            let mut plan = match plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
+                Ok(plan) => plan,
+                Err(curve) => {
+                    curves.push(curve);
+                    run_guides.push(Vec::new());
+                    plans.push(None);
+                    continue;
+                }
+            };
+            // A first drawing, for the verification (its guides and counts are dropped).
+            let draw = |plan: &crate::trace::RunPlan| {
+                let mut scratch = Guides::new(&options.disabled_guides, &options.forced_guides);
+                let corners = plan.corner_moves(models);
+                plan.emit(models, (None, None), &corners, &mut scratch, &mut SegmentedReport::default())
+            };
             // Colour budget (§3.5): the area tolerated under the perception scale stays within
             // 2 % × Scale of the shapes' area (pro rata of the run's length); beyond, the run is
             // traced again once with τ halved.
             let length = run.pts().len() as f64;
             if seg.settings.tau > 0.0 && out.tolerated > budgets[i] * length {
                 seg.settings.tau /= 2.0;
-                guides.found.clear();
-                out = SegmentedReport::default();
-                curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+                if let Ok(p) = plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
+                    plan = p;
+                }
                 report.over_budget += 1;
             }
             // Verification (§12.3): a fit that strays from the boundary is traced once more with
             // λ and τ halved, every point counting at least as a measured one.
             let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
-            if !run.soft && run.deviation(styles, &curve) > limit {
+            if !run.soft && run.deviation(styles, &draw(&plan)) > limit {
                 seg.settings.lambda = (seg.settings.lambda / 2.0).max(2.0);
                 seg.settings.tau /= 2.0;
                 seg.var_cap = COVERAGE_VAR;
-                guides.found.clear();
-                out.followed.clear();
-                curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+                if let Ok(p) = plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
+                    plan = p;
+                }
                 report.retraced += 1;
             }
-            curves.push(curve);
-            run_guides.push(std::mem::take(&mut guides.found));
             report.spans += out.counters.spans;
             report.exact_costs += out.counters.exact;
-            for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
-                *a += b;
-            }
-            report.followed.extend(out.followed);
+            curves.push(Curve { start: P::default(), segs: Vec::new() });
+            run_guides.push(Vec::new());
+            plans.push(Some(plan));
             continue;
         }
+        plans.push(None);
         let before = fillets.found.len();
         curves.push(fit_prepared(run, styles, params, &mut fillets, &mut guides));
         run_guides.push(std::mem::take(&mut guides.found));
         if fillets.found.len() > before {
             with_fillets.push(i);
         }
+    }
+    // Stage H (§10.5): the junctions move to where the primitives of their runs meet, then every
+    // segmented run is drawn.
+    let moves = match segmented {
+        Some((_, _, models)) if options.experimental.joint => junction_moves(prepared, &plans, models, frame),
+        _ => BTreeMap::new(),
+    };
+    let junction_at = |p: P| moves.get(&(p.x.to_bits(), p.y.to_bits())).copied();
+    for (i, plan) in plans.iter().enumerate() {
+        let (Some(plan), Some((_, _, models))) = (plan, segmented) else { continue };
+        let pts = prepared[i].pts();
+        let ends =
+            if plan.open { (junction_at(pts[0]), junction_at(pts[pts.len() - 1])) } else { (None, None) };
+        let corners = plan.corner_moves(models);
+        let mut out = SegmentedReport::default();
+        curves[i] = plan.emit(models, ends, &corners, &mut guides, &mut out);
+        run_guides[i] = std::mem::take(&mut guides.found);
+        for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
+            *a += b;
+        }
+        for (a, b) in report.joins.iter_mut().zip(out.joins) {
+            *a += b;
+        }
+        report.followed.extend(out.followed);
     }
     fillets.snap = Fillets::clusters(&fillets.found);
     if !fillets.snap.is_empty() {
@@ -685,9 +731,55 @@ fn fit_runs(
         }
         let mut scratch = Guides::default();
         curves[i] = fit_prepared(run, &styles[i], plain, &mut Fillets::default(), &mut scratch);
+        if !run.closed {
+            // Its junctions may have moved with the neighbouring runs (stage H).
+            let pts = run.pts();
+            let (a, b) = (pts[0], pts[pts.len() - 1]);
+            curves[i].set_ends(junction_at(a).unwrap_or(a), junction_at(b).unwrap_or(b));
+        }
         run_guides[i].clear();
     }
     (curves, run_guides.into_iter().flatten().collect())
+}
+
+/// Where the junctions of the segmented runs move (§10.5): to the point where the primitives that
+/// end there meet, keyed by the bits of their position. A junction where a run not segmented
+/// ends (a whole shape, the legacy tracer) stays.
+fn junction_moves(
+    prepared: &[Prepared],
+    plans: &[Option<crate::trace::RunPlan>],
+    models: &[crate::trace::attach::GuideModel],
+    (w, h): (f64, f64),
+) -> BTreeMap<(u64, u64), P> {
+    let key = |p: P| (p.x.to_bits(), p.y.to_bits());
+    let mut at: BTreeMap<(u64, u64), (P, Vec<crate::trace::Prim>, bool)> = BTreeMap::new();
+    for (run, plan) in prepared.iter().zip(plans) {
+        if run.closed {
+            continue;
+        }
+        let pts = run.pts();
+        for (last, p) in [(false, pts[0]), (true, pts[pts.len() - 1])] {
+            let entry = at.entry(key(p)).or_insert_with(|| (p, Vec::new(), false));
+            match plan.as_ref().map(|plan| plan.end_prim(models, last)) {
+                Some(Ok(prim)) => entry.1.extend(prim),
+                _ => entry.2 = true,
+            }
+        }
+    }
+    at.into_iter()
+        .filter(|(_, (_, _, frozen))| !frozen)
+        .filter_map(|(k, (p, prims, _))| {
+            // A junction on the image frame stays on it.
+            let mut x = crate::trace::meet(&prims, p)?;
+            if p.x <= 0.0 || p.x >= w {
+                x.x = p.x;
+            }
+            if p.y <= 0.0 || p.y >= h {
+                x.y = p.y;
+            }
+            Some((k, x))
+        })
+        .collect()
 }
 
 /// Variance (px²) of a boundary point whose coverage could not be measured: the crack itself, a
@@ -724,6 +816,9 @@ fn segmented_settings<'a>(
             finite_kappa: x.finite_kappa,
             jensen: x.jensen,
             bans: Vec::new(),
+            beta: if x.bridge { BRIDGE_SHARE * f64::from(options.scale) } else { 0.0 },
+            robust: x.robust,
+            joint: x.joint,
         },
         models,
         edge_points: x.edge_points,
@@ -731,6 +826,9 @@ fn segmented_settings<'a>(
         var_cap: f64::INFINITY,
     }
 }
+
+/// Longest share of a piece that bridged details may cover, at Scale = 1 (§3.5 β).
+const BRIDGE_SHARE: f64 = 0.1;
 
 /// Share of a shape's area that the tolerated deviations may move, at Scale = 1 (§3.5).
 const COLOUR_BUDGET: f64 = 0.02;
