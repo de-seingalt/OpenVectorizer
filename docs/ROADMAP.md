@@ -120,7 +120,18 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       à 6 % près ou mieux (0,09 px sur un bord net). Fausses détections : 55 points par MP sur un bruit de 10 codes,
       0 sur un dégradé ; échec sur du bruit fort compressé en JPEG (10⁵ points par MP). JPEG reconnus : 51 %, les
       autres gardent leurs échos. Étape C : 88 à 220 ms pour 2 MP en natif ; ~95 Mo au pic avec l'analyse raster
-- [ ] P3 — Bord réel / bord de postérisation dans le pipeline actuel, mesure des coutures
+- [x] P3 — Bord réel / bord de postérisation dans le pipeline actuel (module `assoc`, remplace `soft_edge.rs` et le
+      seuil SOFT_EDGE) : étapes A–C sur l'image source pour Logo et Illustration, appariement des points de bord à
+      chaque frontière (distance, normale, contraste contre les couleurs locales, Mahalanobis à χ²₃ 99 %,
+      programmation dynamique monotone), statut par sous-morceau, aucune géométrie sur les bords de postérisation ;
+      rastériseur SVG de `core` et mesure des coutures (`openvectorizer seams`) ; batterie « dégradés », « coutures »
+      et traits de 3–4 px en tests. Estimation du bruit deux fois plus rapide, aux mêmes bits.
+      Mesures : benchmark ΔE 0,9271 (référence 0,9278), p95 2,935 (2,936), nœuds +0,5 %, aucune image dégradée de
+      plus de 10 % (pire +8,9 %) ; frontières classées bord réel : 88 % (net) à 95 % (dégradées). Dégradés : aucune
+      craquelure de bande classée bord réel, contours à 98,5–99,3 %. Coutures avec le trait de comblement : 0,011 et 0,017
+      (1×), 0,004 et 0,001 (4×), contre 0,07 à 0,09 sans. Positions des points de bord à la place de la couverture :
+      ΔE −2 % mais 10 images dégradées de plus de 10 %, non retenu. Temps : +50 % à 2 MP (925 → 1 420 ms), dont
+      ~110 ms d'étape A et ~340 ms d'étape C
 - [ ] P4 — Détecteurs (segments, coins, arrondis, cercles, ellipses, taches), graphe de repères
 - [ ] P5a / P5b — Critère unique, segmentation, modèle « sur repère », ajustement conjoint
 - [ ] P6a / P6b — Régularisation globale, répétitions ; réparation de topologie
