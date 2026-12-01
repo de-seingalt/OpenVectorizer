@@ -5,7 +5,8 @@
 //! on the global list of points ([`chain`]); the analysis of each point — blur, final position
 //! in the localisation channels, variance ([`local`]); and thin strokes ([`steger`]).
 //!
-//! Not yet used by [`crate::vectorize`]: phase P3 connects it to the boundaries. Measured by
+//! [`crate::vectorize`] runs it on the source image (Logo and Illustration presets, without the
+//! thin strokes) and associates its points with the boundaries ([`crate::assoc`]). Measured by
 //! `openvectorizer edges` and by the tests against synthetic ground truth.
 
 pub mod chain;

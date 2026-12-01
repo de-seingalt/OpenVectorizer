@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::RgbaImage;
+use crate::assoc::{Association, Crack, Zones};
 use crate::fit::{
     CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, arc_tolerance, fit_prepared, prepare,
 };
@@ -26,7 +27,6 @@ use crate::guide::{CANDIDATE_GEOMETRY, Guide, GuideKind, GuideStatus, Guides};
 use crate::num::sq;
 use crate::options::CORNER_EDIT_REACH;
 use crate::palette::{Quantized, TRANSPARENT};
-use crate::soft_edge::EdgeMap;
 use crate::{CornerEdit, CornerMode, Options, Stacking};
 
 /// Component id of transparent pixels and of the outside of the image.
@@ -149,6 +149,37 @@ struct Runs {
     isolated: Vec<Isolated>,
     /// Whether each run touches the image frame.
     border: Vec<bool>,
+    report: AssocReport,
+}
+
+/// What the association of the boundaries with the edges found (docs/ALGORITHME.md §9), in
+/// crack edges (about one pixel of boundary each) and in runs.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AssocReport {
+    /// Crack edges on a real edge and on a posterization edge (off the image frame).
+    pub real: u64,
+    pub posterization: u64,
+    /// Crack edges along the image frame.
+    pub frame: u64,
+    /// Runs of one status, and runs with sub-pieces of both.
+    pub runs_real: u64,
+    pub runs_posterization: u64,
+    pub runs_mixed: u64,
+    /// When asked for: every crack edge off the frame, as (x, y) of its boundary point and
+    /// whether it is on a real edge (tests and debugging).
+    pub cracks: Option<Vec<(f32, f32, bool)>>,
+}
+
+impl AssocReport {
+    /// Add the counts of `other`.
+    pub fn add(&mut self, other: &AssocReport) {
+        self.real += other.real;
+        self.posterization += other.posterization;
+        self.frame += other.frame;
+        self.runs_real += other.runs_real;
+        self.runs_posterization += other.runs_posterization;
+        self.runs_mixed += other.runs_mixed;
+    }
 }
 
 /// Corner candidates of the whole image and how many are sharp.
@@ -359,16 +390,31 @@ fn corner_groups(runs: &[Prepared]) -> Vec<Vec<Option<u32>>> {
         .collect()
 }
 
-/// Trace all regions and write the SVG document.
+/// Trace all regions and write the SVG document. Without an association, every boundary is
+/// taken for a real edge.
 pub fn to_svg(
     q: &Quantized,
     image: Option<&RgbaImage>,
     options: &Options,
     params: &FitParams,
 ) -> (String, CornerStats) {
+    let (svg, corners, _) = to_svg_with(q, image, None, false, options, params);
+    (svg, corners)
+}
+
+/// [`to_svg`] with the association of the boundaries with the edges of the source image;
+/// `log_cracks` records the status of every crack edge in the report.
+pub fn to_svg_with(
+    q: &Quantized,
+    image: Option<&RgbaImage>,
+    assoc: Option<&Association>,
+    log_cracks: bool,
+    options: &Options,
+    params: &FitParams,
+) -> (String, CornerStats, AssocReport) {
     let (comp, comp_labels) = components(q);
     let grid = Grid { w: i64::from(q.width), h: i64::from(q.height), comp: &comp };
-    let edge_point = EdgePoint { q, image, w: grid.w, h: grid.h, edges: image.map(|i| EdgeMap::new(i, q)) };
+    let edge_point = EdgePoint { q, image, w: grid.w, h: grid.h, assoc };
     let mut runs = Runs {
         index: BTreeMap::new(),
         prepared: Vec::new(),
@@ -377,6 +423,7 @@ pub fn to_svg(
         guides: Guides::new(&options.disabled_guides, &options.forced_guides),
         isolated: Vec::new(),
         border: Vec::new(),
+        report: AssocReport { cracks: log_cracks.then(Vec::new), ..AssocReport::default() },
     };
     let mut cycles: Vec<Vec<Cycle>> = (0..comp_labels.len()).map(|_| Vec::new()).collect();
     let mut visited = vec![false; ((grid.w + 1) * (grid.h + 1) * 4) as usize];
@@ -425,7 +472,7 @@ pub fn to_svg(
     });
 
     let svg = write_svg(q, &grid, &cycles, &comp_labels, &curves, options);
-    (svg, corner_stats)
+    (svg, corner_stats, runs.report)
 }
 
 /// Write the SVG document: one path per region, largest outline first.
@@ -581,10 +628,6 @@ const ALIGN_LOOSE: f64 = 1.2;
 /// boundary (its points carry some noise); farther, it is not what the image shows.
 const VERIFY_SLACK: f64 = 0.6;
 
-/// Below this sharpness (see [`EdgeMap::sharpness`]), a boundary is soft: a band boundary
-/// inside a gradient rather than an edge of the drawing.
-const SOFT_EDGE: f64 = 0.45;
-
 /// Region outlines with fewer points (hatching strokes, specks) are not regularized.
 const MIN_REGULARIZED_POINTS: usize = 32;
 
@@ -672,6 +715,7 @@ fn regularize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, size: (f64, f64)) 
                         false,
                         None,
                     );
+                    prepared.take_status(&mut runs.prepared[idx]);
                     prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
                     split_frame_corners(&mut prepared, size);
                     runs.prepared[idx] = prepared;
@@ -700,6 +744,7 @@ fn finish_isolated(runs: &mut Runs) {
             _ => (mids, None),
         };
         let mut prepared = prepare(&vertices, &mids, (P::default(), P::default()), true, symmetry);
+        prepared.take_status(&mut runs.prepared[idx]);
         prepared.detect_shape(runs.geometry, runs.relative, &mut runs.guides);
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
         // A circle or an ellipse shows as such: its symmetry axes would only clutter the view.
@@ -893,26 +938,89 @@ fn lookup_run(
     let count = if closed { n } else { n - 1 };
     let mids: Vec<P> = (0..count).map(|i| edge_point.at(vertices[i], vertices[(i + 1) % n])).collect();
     let ends = (edge_point.junction(grid, vertices[0]), edge_point.junction(grid, vertices[n - 1]));
-    let mut sharp: Vec<f64> =
-        (0..count).filter_map(|i| edge_point.sharpness(vertices[i], vertices[(i + 1) % n])).collect();
-    sharp.sort_by(f64::total_cmp);
-    let sharpness = sharp.get(sharp.len() / 2).copied().unwrap_or(1.0);
     let idx = runs.prepared.len();
     // Boundaries along the image frame keep their straight frame edges as they are; isolated
     // shapes are finished once all of them are known (see `finish_isolated`).
     let on_border = vertices.iter().any(|&(x, y)| x == 0 || y == 0 || x == grid.w || y == grid.h);
-    let soft = sharpness < SOFT_EDGE;
+    // Status of each crack edge (§9.3); without edge points every boundary is a real edge.
+    let real = match edge_point.assoc {
+        Some(assoc) => associate(grid, assoc, &vertices, &mids, closed, &mut runs.report).real,
+        None => vec![true; count],
+    };
+    let real_count = real.iter().filter(|&&r| r).count();
+    // Whole-shape geometry (circles, symmetries, regularization) needs a boundary that is
+    // mostly a real edge; the fit itself follows the status of each sub-piece.
+    let soft = 2 * real_count < count;
     if closed && !on_border && !soft {
         runs.isolated.push((idx, vertices.clone(), mids.clone()));
     }
     let mut prepared = prepare(&vertices, &mids, ends, closed, None);
     prepared.soft = soft;
+    if real_count < count {
+        // Posterization status per boundary point (an open run's ends follow their crack).
+        let mut poster: Vec<bool> = real.iter().map(|&r| !r).collect();
+        if !closed {
+            poster.insert(0, poster[0]);
+            poster.push(poster[count]);
+        }
+        prepared.poster = poster;
+    }
     prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
     split_frame_corners(&mut prepared, (grid.w as f64, grid.h as f64));
     runs.prepared.push(prepared);
     runs.border.push(on_border);
     runs.index.insert(key, idx);
     (idx, reversed)
+}
+
+/// Status of each crack edge of a run (`true`: real edge), from its association with the edge
+/// points (§9.2–9.3); counted in `report`.
+fn associate(
+    grid: &Grid,
+    assoc: &Association,
+    vertices: &[(i64, i64)],
+    mids: &[P],
+    closed: bool,
+    report: &mut AssocReport,
+) -> crate::assoc::RunStatus {
+    let n = vertices.len();
+    let cracks: Vec<Crack> = mids
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let (a, b) = (vertices[i], vertices[(i + 1) % n]);
+            let d = match (b.0 - a.0, b.1 - a.1) {
+                (1, 0) => 0,
+                (0, 1) => 1,
+                (-1, 0) => 2,
+                _ => 3,
+            };
+            let (l, r) = Grid::side_pixels(a.0, a.1, d);
+            Crack { p: (m.x, m.y), a: l, b: r }
+        })
+        .collect();
+    let zones = Zones { w: grid.w, h: grid.h, comp: grid.comp };
+    let status = assoc.run(&zones, &cracks, closed);
+    let inside = |p: (i64, i64)| p.0 >= 0 && p.1 >= 0 && p.0 < grid.w && p.1 < grid.h;
+    let mut counts = [0u64; 2];
+    for (crack, &real) in cracks.iter().zip(&status.real) {
+        if inside(crack.a) && inside(crack.b) {
+            counts[usize::from(real)] += 1;
+            if let Some(log) = report.cracks.as_mut() {
+                log.push((crack.p.0 as f32, crack.p.1 as f32, real));
+            }
+        } else {
+            report.frame += 1;
+        }
+    }
+    report.posterization += counts[0];
+    report.real += counts[1];
+    match counts {
+        [0, _] => report.runs_real += 1,
+        [_, 0] => report.runs_posterization += 1,
+        _ => report.runs_mixed += 1,
+    }
+    status
 }
 
 /// Where a boundary crosses a crack edge. Pixels on both sides are mixes of their two region
@@ -923,8 +1031,8 @@ struct EdgePoint<'a> {
     image: Option<&'a RgbaImage>,
     w: i64,
     h: i64,
-    /// Image gradient, to tell real edges from band boundaries inside gradients.
-    edges: Option<EdgeMap>,
+    /// Edge points of the source image, to tell real edges from posterization edges.
+    assoc: Option<&'a Association<'a>>,
 }
 
 /// Largest sub-pixel shift: keeps neighboring boundaries from crossing.
@@ -953,26 +1061,6 @@ impl EdgePoint<'_> {
             }
         }
         if n == 0.0 { vertex } else { sum * (1.0 / n) }
-    }
-
-    /// Sharpness of the crack edge from vertex `a` to vertex `b` (see [`EdgeMap::sharpness`]).
-    fn sharpness(&self, a: (i64, i64), b: (i64, i64)) -> Option<f64> {
-        let edges = self.edges.as_ref()?;
-        let d = match (b.0 - a.0, b.1 - a.1) {
-            (1, 0) => 0,
-            (0, 1) => 1,
-            (-1, 0) => 2,
-            _ => 3,
-        };
-        let (l, r) = Grid::side_pixels(a.0, a.1, d);
-        let label = |p: (i64, i64)| {
-            if p.0 < 0 || p.1 < 0 || p.0 >= self.w || p.1 >= self.h {
-                TRANSPARENT
-            } else {
-                self.q.labels[(p.1 * self.w + p.0) as usize]
-            }
-        };
-        edges.sharpness(l, r, label(l), label(r))
     }
 
     fn at(&self, a: (i64, i64), b: (i64, i64)) -> P {

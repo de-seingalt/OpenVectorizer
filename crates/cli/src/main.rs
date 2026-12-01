@@ -83,6 +83,10 @@ enum Command {
         #[arg(long)]
         compare: bool,
     },
+    /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHME.md
+    /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
+    /// 1× and 4×, with and without the gap filler.
+    Seams,
     /// Generate the calibration tables of the edge detection (docs/ALGORITHME.md §13.1).
     Calibrate {
         /// Write the tables to `crates/core/src/calib/tables.rs` instead of printing them.
@@ -210,6 +214,10 @@ fn main() -> Result<()> {
         }),
         Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
+        Command::Seams => {
+            edgebench::seams();
+            Ok(())
+        }
         Command::Eval { corpus, out, baseline, max_regression, variants, filter, opts } => {
             bench::run(&bench::EvalArgs {
                 corpus: &corpus,

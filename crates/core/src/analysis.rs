@@ -1,8 +1,9 @@
 //! Stages A and B of the custom algorithm (docs/ALGORITHME.md §4, §5.1): what the image is,
 //! its noise, its Oklab planes smoothed at σ₀, and the pyramid for the large scales.
 //!
-//! Not yet used by [`crate::vectorize`]: the next phases build the edge detection on it. The
-//! benchmark measures it (`openvectorizer analyze`).
+//! [`crate::vectorize`] runs it on the source image for the Logo and Illustration presets
+//! (without the pyramids, which only the later stages read). The benchmark measures it
+//! (`openvectorizer analyze`).
 
 use crate::RgbaImage;
 use crate::raster::Plane;
@@ -36,6 +37,16 @@ pub type Timings = Vec<(&'static str, f64)>;
 /// Analyse `image`. `clock` returns the current time (ms); it is only read, so passing a
 /// constant is fine when timings are not wanted (the engine has no clock of its own).
 pub fn analyze(image: &RgbaImage, clock: &mut dyn FnMut() -> f64) -> (Analysis, Timings) {
+    analyze_levels(image, true, clock)
+}
+
+/// [`analyze`], with or without the pyramids of the large scales (the edge detection at σ₀
+/// does not read them; without, they are empty).
+pub fn analyze_levels(
+    image: &RgbaImage,
+    pyramids: bool,
+    clock: &mut dyn FnMut() -> f64,
+) -> (Analysis, Timings) {
     let mut timings = Vec::new();
     let mut last = clock();
     let mut lap = |name: &'static str, timings: &mut Timings, clock: &mut dyn FnMut() -> f64| {
@@ -56,7 +67,13 @@ pub fn analyze(image: &RgbaImage, clock: &mut dyn FnMut() -> f64) -> (Analysis, 
     let kernel = Kernel::new(sigma0);
     let smoothed = [0, 1, 2].map(|c| smooth(&oklab[c], &kernel));
     lap("smooth", &mut timings, clock);
-    let pyramids = [0, 1, 2].map(|c| Pyramid::new(oklab[c].clone()));
+    let pyramids = [0, 1, 2].map(|c| {
+        if pyramids {
+            Pyramid::new(oklab[c].clone())
+        } else {
+            Pyramid { levels: Vec::new(), variance: Vec::new() }
+        }
+    });
     lap("pyramid", &mut timings, clock);
     (Analysis { info, noise, sigma0, oklab, smoothed, pyramids }, timings)
 }
