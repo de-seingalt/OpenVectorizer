@@ -228,6 +228,9 @@ pub struct Experimental {
     pub legacy_regions: bool,
     /// Stage F′: topology repair by the thin strokes and blobs of the raster (§8.2, P6b).
     pub repair: bool,
+    /// Geometric primitives cost more where the image is busy (§12.2, M10, P7). Off: the edge
+    /// density takes striped logos and small lettering for texture (benchmark ΔE +0.035).
+    pub busy: bool,
 }
 
 impl Default for Experimental {
@@ -253,6 +256,7 @@ impl Default for Experimental {
             keep_regular: true,
             legacy_regions: true,
             repair: true,
+            busy: false,
         }
     }
 }
@@ -302,6 +306,7 @@ impl Experimental {
             "keep_regular" => self.keep_regular = flag()?,
             "legacy_regions" => self.legacy_regions = flag()?,
             "repair" => self.repair = flag()?,
+            "busy" => self.busy = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;

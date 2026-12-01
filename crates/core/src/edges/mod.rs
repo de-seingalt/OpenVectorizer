@@ -9,6 +9,7 @@
 //! thin strokes) and associates its points with the boundaries ([`crate::assoc`]). Measured by
 //! `openvectorizer edges` and by the tests against synthetic ground truth.
 
+pub mod busy;
 pub mod chain;
 pub mod local;
 pub mod steger;

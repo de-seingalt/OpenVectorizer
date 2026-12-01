@@ -62,6 +62,9 @@ const FORCED_BONUS: f64 = 10.0;
 #[derive(Debug, Clone)]
 pub(crate) struct Settings {
     pub lambda: f64,
+    /// Extra description cost of a geometric primitive (line, arc, ellipse, guide) where the
+    /// image is busy (§12.2 point 3, M10), in χ² units.
+    pub busy: f64,
     pub tau: f64,
     /// Correlation of neighbouring points, from lag 0.
     pub rho: Vec<f64>,
@@ -567,7 +570,7 @@ pub(crate) fn segment(
                 if let Some(line) = acc.line() {
                     let model = Model::Line(line);
                     if !banned(&model) {
-                        let base = base + lambda * (DOF_LINE + PRIOR_LINE) + corners(&model);
+                        let base = base + lambda * (DOF_LINE + PRIOR_LINE) + corners(&model) + s.busy;
                         cands.push(Candidate {
                             from: i_n,
                             model,
@@ -589,7 +592,7 @@ pub(crate) fn segment(
                     if !banned(&model) {
                         circle_fits = circle.cost / kappa
                             < lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE - DOF_ARC - PRIOR_ARC);
-                        let base = base + lambda * (DOF_ARC + PRIOR_ARC) + corners(&model);
+                        let base = base + lambda * (DOF_ARC + PRIOR_ARC) + corners(&model) + s.busy;
                         cands.push(Candidate {
                             from: i_n,
                             model,
@@ -612,7 +615,7 @@ pub(crate) fn segment(
                     && fit.ellipse.a < MAX_ELLIPSE_SIZE * (along[j] - along[i])
                 {
                     let model = Model::Ellipse(EllipseFit { sampson: s.sampson, ..fit });
-                    let base = base + lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE) + corners(&model);
+                    let base = base + lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE) + corners(&model) + s.busy;
                     cands.push(Candidate {
                         from: i_n,
                         model,
@@ -626,7 +629,7 @@ pub(crate) fn segment(
                 for (g, a) in span.guides.iter().enumerate() {
                     if a.from <= i && j <= a.to {
                         let model = Model::Guide(g);
-                        let mut cost = base + a.cost(i, j, kappa, lambda) + corners(&model);
+                        let mut cost = base + a.cost(i, j, kappa, lambda) + corners(&model) + s.busy;
                         if a.forced {
                             cost -= FORCED_BONUS * count as f64;
                         }
@@ -772,6 +775,7 @@ mod tests {
     fn settings(lambda: f64, tau: f64, jensen: bool) -> Settings {
         Settings {
             lambda,
+            busy: 0.0,
             tau,
             rho: SMOOTHING_RHO.to_vec(),
             kappa: kappa_asymptotic(&SMOOTHING_RHO),

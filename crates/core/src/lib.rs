@@ -190,6 +190,8 @@ pub struct Session {
     timings: analysis::Timings,
     /// Regions, runs and their association with the edges (stages F, F″).
     topology: planar::Topology,
+    /// How busy each part of the image is (§12.2, M10).
+    busy: edges::busy::Busy,
     /// Costs of the spans of the last tracing (R7), for the next one.
     memo: std::cell::RefCell<trace::memo::Memo>,
 }
@@ -241,6 +243,7 @@ impl Session {
             ..edges::EdgeConfig::default()
         };
         let (edges, laps) = edges::detect(image, &analysis, &config, clock);
+        let busy = edges::busy::Busy::new(&edges.points, image.width(), image.height());
         inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
         lap("edges", &mut timings, clock);
         // Stage D: the raster guides.
@@ -311,6 +314,7 @@ impl Session {
             small,
             timings,
             topology,
+            busy,
             memo: std::cell::RefCell::default(),
         })
     }
@@ -373,6 +377,7 @@ impl Session {
             topology,
             quantized,
             Some(&self.detections.arena),
+            options.experimental.busy.then_some(&self.busy),
             &options,
             &fit_params(&options),
             Some(&mut self.memo.borrow_mut()),

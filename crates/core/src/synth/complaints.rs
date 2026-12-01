@@ -243,8 +243,74 @@ pub fn symmetry_spread(svg: &str) -> (f64, f64) {
 /// « Simplification progressive » (§13.2): a logo-like scene with details of every size: a
 /// badge whose outline carries notches and bumps from 0.3 to 4 px, holes, small dots.
 pub fn detailed_logo() -> Scene {
+    detailed_logo_in(Scene::new(260, 250, [0.97, 0.96, 0.93]), 0.0)
+}
+
+/// Width of each half of the « adaptation locale » scene.
+pub const HALF: u32 = 260;
+
+/// « Adaptation locale » (§13.2): foliage in the left half — the level sets of a smooth random
+/// field in three greens, irregular shapes without straight lines nor circles — and the
+/// [`detailed_logo`] in the right half (moved by [`HALF`] px).
+pub fn texture_and_logo() -> RgbaImage {
+    let scene = detailed_logo_in(Scene::new(2 * HALF, 250, [0.97, 0.96, 0.93]), f64::from(HALF));
+    let mut planes = scene.render();
+    let mut rng = crate::num::rng::Pcg32::new(41, 7);
+    // Sum of random bumps of 3 to 9 px.
+    let bumps: Vec<(f64, f64, f64, f64)> = (0..700)
+        .map(|_| {
+            let (x, y) = (rng.range(-10.0, f64::from(HALF) + 10.0), rng.range(-10.0, 260.0));
+            let s = rng.range(3.0, 9.0);
+            (x, y, s, rng.range(-1.0, 1.0))
+        })
+        .collect();
+    let field = |x: f64, y: f64| {
+        bumps
+            .iter()
+            .filter(|b| (x - b.0).abs() < 3.0 * b.2 && (y - b.1).abs() < 3.0 * b.2)
+            .map(|&(bx, by, s, a)| {
+                a * crate::num::math::exp(-((x - bx) * (x - bx) + (y - by) * (y - by)) / (2.0 * s * s))
+            })
+            .sum::<f64>()
+    };
+    let greens = [[0.97, 0.96, 0.93], [0.35, 0.55, 0.20], [0.20, 0.42, 0.15], [0.10, 0.25, 0.08]];
+    let level = |v: f64| match v {
+        v if v < -0.25 => 0,
+        v if v < 0.1 => 1,
+        v if v < 0.45 => 2,
+        _ => 3,
+    };
+    // 4 × 4 samples per pixel: anti-aliased level sets.
+    for y in 0..scene.height {
+        for x in 0..HALF {
+            let mut c = [0.0; 3];
+            for k in 0..16 {
+                let (sx, sy) = (
+                    f64::from(x) + (f64::from(k % 4) + 0.5) / 4.0,
+                    f64::from(y) + (f64::from(k / 4) + 0.5) / 4.0,
+                );
+                let g = greens[level(field(sx, sy))];
+                for i in 0..3 {
+                    c[i] += g[i] / 16.0;
+                }
+            }
+            for i in 0..3 {
+                planes[i].set(x, y, c[i]);
+            }
+        }
+    }
+    crate::synth::quantize(&planes)
+}
+
+/// The [`texture_and_logo`] scene without its texture.
+pub fn logo_right() -> RgbaImage {
+    detailed_logo_in(Scene::new(2 * HALF, 250, [0.97, 0.96, 0.93]), f64::from(HALF)).image()
+}
+
+/// The badge of [`detailed_logo`] painted over `scene`, moved by `dx` px.
+fn detailed_logo_in(scene: Scene, dx: f64) -> Scene {
     let mut outline = Vec::new();
-    let (cx, cy, r) = (128.3, 120.2, 90.0);
+    let (cx, cy, r) = (128.3 + dx, 120.2, 90.0);
     // A dodecagon with a detail of growing size in the middle of each side.
     let n = 12;
     for k in 0..n {
@@ -264,13 +330,12 @@ pub fn detailed_logo() -> Scene {
         let at = |t: f64, d: f64| (mid.0 + ux * t + nx * d, mid.1 + uy * t + ny * d);
         outline.extend([at(-w, 0.0), at(-w, depth), at(w, depth), at(w, 0.0)]);
     }
-    let mut scene = Scene::new(260, 250, [0.97, 0.96, 0.93])
-        .with(Shape::solid(Geom::Polygon(outline), [0.10, 0.25, 0.55]));
+    let mut scene = scene.with(Shape::solid(Geom::Polygon(outline), [0.10, 0.25, 0.55]));
     // Inner marks: a ring, bars and dots of decreasing size.
     scene = scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 40.0 }, [0.95, 0.80, 0.20]));
     scene = scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 30.0 }, [0.10, 0.25, 0.55]));
     for (i, size) in [6.0, 4.0, 3.0, 2.0, 1.5].iter().enumerate() {
-        let x = 70.3 + 25.0 * i as f64;
+        let x = 70.3 + dx + 25.0 * i as f64;
         scene = scene.with(Shape::solid(Geom::Circle { center: (x, 190.4), r: *size }, [0.97, 0.96, 0.93]));
     }
     scene
@@ -730,6 +795,34 @@ mod tests {
         let (_, before) = grey_paths(&blurred, false);
         eprintln!("grey rule kept {rule}, blend bands {band} (without F′: {before})");
         assert!(rule && band == 0 && before > 0, "rule {rule}, bands {band} (without F′: {before})");
+    }
+
+    /// Followed guides left and right of [`HALF`].
+    fn followed_by_half(out: &crate::Output) -> (usize, usize) {
+        let followed = out.guides.iter().filter(|g| {
+            matches!(g.status, crate::guide::GuideStatus::Followed | crate::guide::GuideStatus::Forced)
+        });
+        let left = followed.clone().filter(|g| g.x < HALF as f32).count();
+        (left, followed.count() - left)
+    }
+
+    #[test]
+    fn busy_parts_of_the_image_get_less_geometry() {
+        // « Adaptation locale » (§13.2), with the local complexity of §12.2 (M10, off by default):
+        // the followed guides per unit area on the foliage side are at most half those on the
+        // logo side, whose result stays that of the logo alone (within 10 %).
+        let mut options = Options::default();
+        options.experimental.busy = true;
+        let both = crate::vectorize(&texture_and_logo(), &options).expect("vectorize");
+        let alone = crate::vectorize(&logo_right(), &options).expect("vectorize");
+        let (left, right) = followed_by_half(&both);
+        let (_, right_alone) = followed_by_half(&alone);
+        assert!(2 * left <= right, "foliage {left}, logo {right}");
+        assert!(right.abs_diff(right_alone) * 10 <= right_alone, "logo {right}, alone {right_alone}");
+        // Without it, the foliage is drawn with lines, arcs and ellipses.
+        let plain = crate::vectorize(&texture_and_logo(), &Options::default()).expect("vectorize");
+        let (left_plain, _) = followed_by_half(&plain);
+        assert!(left_plain > 10 * left.max(1), "{left_plain} against {left}");
     }
 
     #[test]

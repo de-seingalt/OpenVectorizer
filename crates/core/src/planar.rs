@@ -551,7 +551,7 @@ pub fn to_svg_with(
     memo: Option<&mut crate::trace::memo::Memo>,
 ) -> (String, CornerStats, AssocReport) {
     let topology = Topology::new(q, image, assoc, log_cracks);
-    trace_topology(&topology, q, raster, options, params, memo, &mut Vec::new(), &mut || 0.0)
+    trace_topology(&topology, q, raster, None, options, params, memo, &mut Vec::new(), &mut || 0.0)
 }
 
 /// Stages G to J on a [`Topology`] of `q`: fit the runs, regularize, write the SVG. The time of
@@ -561,6 +561,7 @@ pub fn trace_topology(
     topology: &Topology,
     q: &Quantized,
     raster: Option<&crate::detect::Arena>,
+    busy: Option<&crate::edges::busy::Busy>,
     options: &Options,
     params: &FitParams,
     memo: Option<&mut crate::trace::memo::Memo>,
@@ -596,6 +597,22 @@ pub fn trace_topology(
     let legacy_regular =
         options.experimental.legacy_regular || options.experimental.tracer == crate::Tracer::Legacy;
     let (taus, budgets) = perception_scales(cycles, &runs.prepared, f64::from(options.scale));
+    // Isolated shapes where the image is busy get no whole-shape geometry (§12.2, M10).
+    if let Some(b) = busy.filter(|b| b.any()) {
+        let (busy_shapes, calm): (Vec<Isolated>, Vec<Isolated>) =
+            std::mem::take(&mut runs.isolated).into_iter().partition(|(_, _, mids)| {
+                let k = mids.iter().map(|p| b.at(p.x, p.y)).sum::<f64>() / mids.len().max(1) as f64;
+                k > 0.0
+            });
+        if !busy_shapes.is_empty() {
+            let geometry = runs.geometry;
+            runs.isolated = busy_shapes;
+            runs.geometry = 0.0;
+            finish_isolated(&mut runs);
+            runs.geometry = geometry;
+        }
+        runs.isolated = calm;
+    }
     if legacy_regular {
         finish_isolated(&mut runs);
     } else {
@@ -627,7 +644,7 @@ pub fn trace_topology(
         &runs.copies,
         options,
         *params,
-        segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice())),
+        segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice(), busy)),
         (grid.w as f64, grid.h as f64),
         memo,
         &mut runs.report,
@@ -819,6 +836,11 @@ fn repeated_regions(
     (defs, uses)
 }
 
+/// What the segmented tracer reads for every run: perception scales, colour budgets, raster
+/// guides and the local busyness.
+type SegmentedInputs<'a> =
+    (&'a [f64], &'a [f64], &'a [crate::trace::attach::GuideModel], Option<&'a crate::edges::busy::Busy>);
+
 /// Fit every run (or take the shape that replaces it), then refit those with fillets so that
 /// close radii become equal. Returns the curves and the guides of the runs (from their last fit).
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the two tracers, then stage H
@@ -829,7 +851,7 @@ fn fit_runs(
     copies: &[Option<crate::regular::repeat::Placement>],
     options: &Options,
     params: FitParams,
-    segmented: Option<(&[f64], &[f64], &[crate::trace::attach::GuideModel])>,
+    segmented: Option<SegmentedInputs>,
     frame: (f64, f64),
     mut memo: Option<&mut crate::trace::memo::Memo>,
     report: &mut AssocReport,
@@ -859,9 +881,15 @@ fn fit_runs(
             plans.push(None);
             continue;
         }
-        if let Some((taus, budgets, models)) = segmented {
+        if let Some((taus, budgets, models, busy)) = segmented {
             let t0 = clock();
             let mut seg = segmented_settings(run, taus[i], models, options);
+            // Where the image is busy, a geometric primitive costs more (§12.2, M10).
+            if let Some(b) = busy.filter(|b| b.any()) {
+                let pts = run.pts();
+                let k = pts.iter().map(|p| b.at(p.x, p.y)).sum::<f64>() / pts.len().max(1) as f64;
+                seg.settings.busy = BUSY_COST * k * seg.settings.lambda;
+            }
             let mut out = SegmentedReport::default();
             let mut plan =
                 match plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut()) {
@@ -929,7 +957,7 @@ fn fit_runs(
     // Stage I (§11): relations between the primitives of the whole image.
     let relations = options.experimental.relations && segmented.is_some();
     let mut regular_models = match segmented {
-        Some((_, _, models)) if relations => models.to_vec(),
+        Some((_, _, models, _)) if relations => models.to_vec(),
         _ => Vec::new(),
     };
     if relations {
@@ -941,7 +969,8 @@ fn fit_runs(
             }
         }
     }
-    let segmented = segmented.map(|(t, b, m)| (t, b, if relations { regular_models.as_slice() } else { m }));
+    let segmented =
+        segmented.map(|(t, b, m, _)| (t, b, if relations { regular_models.as_slice() } else { m }));
     // Stage H (§10.5): the junctions move to where the primitives of their runs meet, then every
     // segmented run is drawn.
     let moves = match segmented {
@@ -1152,6 +1181,7 @@ fn segmented_settings<'a>(
     Segmented {
         settings: crate::trace::segment::Settings {
             lambda: lambda(f64::from(options.geometry), 2.0 * run.size(), median.sqrt()),
+            busy: 0.0,
             tau: tau * x.tau_factor,
             rho: SMOOTHING_RHO.to_vec(),
             kappa: kappa_asymptotic(&SMOOTHING_RHO),
@@ -1171,6 +1201,10 @@ fn segmented_settings<'a>(
         var_cap: f64::INFINITY,
     }
 }
+
+/// Extra cost of a geometric primitive per unit of local busyness `κ_loc`, in units of λ (§12.2,
+/// M10; calibration on the « adaptation locale » scene of §13.2).
+const BUSY_COST: f64 = 20.0;
 
 /// Longest share of a piece that bridged details may cover, at Scale = 1 (§3.5 β).
 const BRIDGE_SHARE: f64 = 0.1;
