@@ -68,6 +68,12 @@ impl LevelFunction {
         }
     }
 
+    /// The measured classes, (centre, σ), in increasing order of centre (a class covers a
+    /// range of values, so its mean lies in it).
+    fn knots(&self) -> Vec<(f64, f64)> {
+        self.centers.iter().zip(&self.sigmas).filter(|(c, _)| !c.is_nan()).map(|(&c, &s)| (c, s)).collect()
+    }
+
     /// Noise of the encoded value `c`, times the local `factor`, with the floor.
     pub fn sigma_encoded(&self, c: f64, factor: f64) -> f64 {
         (self.model(c) * factor).max(self.floor)
@@ -165,30 +171,73 @@ impl NoiseModel {
     }
 }
 
-/// Immerkær response at interior pixel (x, y).
-#[inline]
-fn immerkaer(p: &Plane<f32>, x: u32, y: u32) -> f32 {
-    let (up, mid, down) = (p.row(y - 1), p.row(y), p.row(y + 1));
-    let (a, b, c) = (x as usize - 1, x as usize, x as usize + 1);
-    (up[a] - 2.0 * up[b] + up[c]) - 2.0 * (mid[a] - 2.0 * mid[b] + mid[c])
-        + (down[a] - 2.0 * down[b] + down[c])
-}
-
-#[inline]
-fn local_mean(p: &Plane<f32>, x: u32, y: u32) -> f32 {
-    let mut s = 0.0;
-    for yy in y - 1..=y + 1 {
-        let row = p.row(yy);
-        s += row[x as usize - 1] + row[x as usize] + row[x as usize + 1];
+/// [`LevelFunction::model`] on its [`LevelFunction::knots`]: the same choice of neighbours and
+/// the same arithmetic, found by binary search.
+fn interpolate(knots: &[(f64, f64)], v: f64) -> f64 {
+    let k = knots.partition_point(|&(c, _)| c <= v);
+    match (k.checked_sub(1).map(|i| knots[i]), knots.get(k)) {
+        (Some((c0, s0)), Some(&(c1, s1))) => s0 + (s1 - s0) * (v - c0) / (c1 - c0),
+        (Some((_, s)), None) | (None, Some(&(_, s))) => s,
+        (None, None) => 0.0,
     }
-    s / 9.0
 }
 
-/// Whether the 3×3 neighbourhood touches the ends of the range, where noise is clipped (a white
-/// background at 255 has no noise to measure, whatever the noise of the image).
-#[inline]
-fn clipped(p: &Plane<f32>, x: u32, y: u32) -> bool {
-    (y - 1..=y + 1).any(|yy| p.row(yy)[x as usize - 1..=x as usize + 1].iter().any(|&v| v <= 0.0 || v >= 1.0))
+/// Per interior pixel of one row: the Immerkær response, the 3×3 mean, and whether the 3×3
+/// neighbourhood touches the ends of the range, where noise is clipped (a white background at
+/// 255 has no noise to measure, whatever the noise of the image). Computed element-wise along
+/// the rows, with the operations of the pixel-by-pixel definition in the same order; the
+/// horizontal parts of the three source rows are kept for the next row (rows are walked
+/// downwards).
+/// One source row: its index, second difference along x, 3-sum, and clipping.
+type RowCache = (Option<u32>, Vec<f32>, Vec<f32>, Vec<bool>);
+
+#[derive(Debug, Default)]
+struct RowStats {
+    response: Vec<f32>,
+    mean: Vec<f32>,
+    clipped: Vec<bool>,
+    /// Source rows by `y % 3`: their index, second difference along x, 3-sum, and clipping.
+    cache: [RowCache; 3],
+}
+
+impl RowStats {
+    fn compute(&mut self, p: &Plane<f32>, y: u32) {
+        let w = p.width() as usize;
+        for yy in y - 1..=y + 1 {
+            let (tag, d2, s3, c3) = &mut self.cache[(yy % 3) as usize];
+            if *tag == Some(yy) && d2.len() == w {
+                continue;
+            }
+            *tag = Some(yy);
+            let row = p.row(yy);
+            for buf in [&mut *d2, &mut *s3] {
+                buf.clear();
+                buf.resize(w, 0.0);
+            }
+            c3.clear();
+            c3.resize(w, false);
+            let (l, m, r) = (&row[..w - 2], &row[1..w - 1], &row[2..]);
+            for (((o, &a), &b), &c) in d2[1..w - 1].iter_mut().zip(l).zip(m).zip(r) {
+                *o = a - 2.0 * b + c;
+            }
+            for (((o, &a), &b), &c) in s3[1..w - 1].iter_mut().zip(l).zip(m).zip(r) {
+                *o = a + b + c;
+            }
+            let hit = |v: f32| v <= 0.0 || v >= 1.0;
+            for (((o, &a), &b), &c) in c3[1..w - 1].iter_mut().zip(l).zip(m).zip(r) {
+                *o = hit(a) || hit(b) || hit(c);
+            }
+        }
+        let [u, m, d] = [y - 1, y, y + 1].map(|yy| &self.cache[(yy % 3) as usize]);
+        // Immerkær: (u[a] − 2u[b] + u[c]) − 2(m[a] − 2m[b] + m[c]) + (d[a] − 2d[b] + d[c]).
+        self.response.clear();
+        self.response.extend(u.1.iter().zip(&m.1).zip(&d.1).map(|((&u, &m), &d)| u - 2.0 * m + d));
+        // Mean: ((0 + u3) + m3) + d3, then / 9.
+        self.mean.clear();
+        self.mean.extend(u.2.iter().zip(&m.2).zip(&d.2).map(|((&u, &m), &d)| (u + m + d) / 9.0));
+        self.clipped.clear();
+        self.clipped.extend(u.3.iter().zip(&m.3).zip(&d.3).map(|((&u, &m), &d)| u || m || d));
+    }
 }
 
 /// Interior pixels whose summed absolute central differences are at most their median: the
@@ -201,12 +250,15 @@ fn flat_mask(planes: &[&Plane<f32>]) -> Plane<bool> {
     }
     let mut grad = Plane::new(w, h, f32::INFINITY);
     for y in 1..h - 1 {
-        for x in 1..w - 1 {
-            let mut g = 0.0;
-            for p in planes {
-                g += (p.get(x + 1, y) - p.get(x - 1, y)).abs() + (p.get(x, y + 1) - p.get(x, y - 1)).abs();
+        let out = &mut grad.row_mut(y)[1..w as usize - 1];
+        out.fill(0.0);
+        // Plane by plane, element-wise: the same sums in the same order as pixel by pixel.
+        for p in planes {
+            let (up, mid, down) = (p.row(y - 1), p.row(y), p.row(y + 1));
+            for (i, g) in out.iter_mut().enumerate() {
+                let x = i + 1;
+                *g += (mid[x + 1] - mid[x - 1]).abs() + (down[x] - up[x]).abs();
             }
-            grad.set(x, y, g);
         }
     }
     let mut values: Vec<f32> = grad.data().iter().copied().filter(|v| v.is_finite()).collect();
@@ -231,14 +283,17 @@ fn fit_level(p: &Plane<f32>, flat: &Plane<bool>, mut lf: LevelFunction) -> Level
     // Per class: histogram of |r| in code units (an integer for 8-bit input), sum of values.
     let mut by_class: Vec<(Vec<u32>, f64)> = vec![(vec![0; RESPONSE_BINS], 0.0); CLASSES];
     if w >= 3 && h >= 3 {
+        let mut row = RowStats::default();
         for y in 1..h - 1 {
-            for x in 1..w - 1 {
-                if !flat.get(x, y) || clipped(p, x, y) {
+            row.compute(p, y);
+            let flat = flat.row(y);
+            for x in 1..w as usize - 1 {
+                if !flat[x] || row.clipped[x] {
                     continue;
                 }
-                let m = local_mean(p, x, y);
+                let m = row.mean[x];
                 let class = ((m * CLASSES as f32) as usize).min(CLASSES - 1);
-                let r = (immerkaer(p, x, y).abs() * 255.0).round() as usize;
+                let r = (row.response[x].abs() * 255.0).round() as usize;
                 by_class[class].0[r.min(RESPONSE_BINS - 1)] += 1;
                 by_class[class].1 += f64::from(m);
             }
@@ -300,33 +355,145 @@ fn tile_factors(
     let (w, h) = (encoded[0].width(), encoded[0].height());
     let (tw, th) = (w.div_ceil(TILE), h.div_ceil(TILE));
     let mut factors = vec![1.0f32; (tw * th) as usize];
-    let mut ratios = Vec::new();
+    let knots: Vec<Vec<(f64, f64)>> = channels.iter().map(LevelFunction::knots).collect();
+    // One band of tiles at a time, row by row; within a tile the samples are gathered in the
+    // same order as pixel by pixel (row, column, channel), so the medians are the same.
+    let mut ratios: Vec<Vec<f32>> = vec![Vec::new(); tw as usize];
+    let mut rows = [RowStats::default(), RowStats::default(), RowStats::default()];
     for ty in 0..th {
-        for tx in 0..tw {
-            ratios.clear();
-            let (x0, y0) = ((tx * TILE).max(1), (ty * TILE).max(1));
-            let (x1, y1) = (((tx + 1) * TILE).min(w - 1), ((ty + 1) * TILE).min(h - 1));
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    if !flat.get(x, y) {
+        let (y0, y1) = ((ty * TILE).max(1), ((ty + 1) * TILE).min(h - 1));
+        for r in &mut ratios {
+            r.clear();
+        }
+        for y in y0..y1 {
+            for (stats, p) in rows.iter_mut().zip(encoded) {
+                stats.compute(p, y);
+            }
+            let flat = flat.row(y);
+            for (tx, tile) in ratios.iter_mut().enumerate() {
+                let tx = tx as u32;
+                let (x0, x1) = ((tx * TILE).max(1), ((tx + 1) * TILE).min(w - 1));
+                for x in x0 as usize..x1 as usize {
+                    if !flat[x] {
                         continue;
                     }
-                    for (p, lf) in encoded.iter().zip(channels) {
-                        if clipped(p, x, y) {
+                    for (stats, knots) in rows.iter().zip(&knots) {
+                        if stats.clipped[x] {
                             continue;
                         }
-                        let model = lf.model(f64::from(local_mean(p, x, y)));
+                        let model = interpolate(knots, f64::from(stats.mean[x]));
                         if model > 0.0 {
-                            ratios.push((f64::from(immerkaer(p, x, y).abs()) * MAD_TO_SIGMA / model) as f32);
+                            tile.push((f64::from(stats.response[x].abs()) * MAD_TO_SIGMA / model) as f32);
                         }
                     }
                 }
             }
-            if ratios.len() >= MIN_TILE_SAMPLES {
-                let f = order_statistic(&mut ratios, 0.5);
-                factors[(ty * tw + tx) as usize] = f.clamp(FACTOR_RANGE.0, FACTOR_RANGE.1);
+        }
+        for (tx, tile) in ratios.iter_mut().enumerate() {
+            if tile.len() >= MIN_TILE_SAMPLES {
+                let f = order_statistic(tile, 0.5);
+                factors[(ty * tw) as usize + tx] = f.clamp(FACTOR_RANGE.0, FACTOR_RANGE.1);
             }
         }
     }
     (tw, th, factors)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::num::rng::Pcg32;
+
+    /// The pixel-by-pixel definitions that [`RowStats`] computes row-wise.
+    fn immerkaer(p: &Plane<f32>, x: u32, y: u32) -> f32 {
+        let (up, mid, down) = (p.row(y - 1), p.row(y), p.row(y + 1));
+        let (a, b, c) = (x as usize - 1, x as usize, x as usize + 1);
+        (up[a] - 2.0 * up[b] + up[c]) - 2.0 * (mid[a] - 2.0 * mid[b] + mid[c])
+            + (down[a] - 2.0 * down[b] + down[c])
+    }
+
+    fn local_mean(p: &Plane<f32>, x: u32, y: u32) -> f32 {
+        let mut s = 0.0;
+        for yy in y - 1..=y + 1 {
+            let row = p.row(yy);
+            s += row[x as usize - 1] + row[x as usize] + row[x as usize + 1];
+        }
+        s / 9.0
+    }
+
+    fn clipped(p: &Plane<f32>, x: u32, y: u32) -> bool {
+        (y - 1..=y + 1)
+            .any(|yy| p.row(yy)[x as usize - 1..=x as usize + 1].iter().any(|&v| v <= 0.0 || v >= 1.0))
+    }
+
+    /// A plane of 8-bit codes / 255 with flat areas, clipped areas and noise.
+    fn plane(rng: &mut Pcg32, w: u32, h: u32) -> Plane<f32> {
+        let mut p = Plane::new(w, h, 0.0f32);
+        for y in 0..h {
+            for x in 0..w {
+                let base = match (x / 7 + y / 5) % 4 {
+                    0 => 0.0,
+                    1 => 255.0,
+                    _ => 40.0 + f64::from(x),
+                };
+                let code = (base + rng.range(-6.0, 6.0)).round().clamp(0.0, 255.0);
+                p.set(x, y, (code / 255.0) as f32);
+            }
+        }
+        p
+    }
+
+    #[test]
+    fn row_statistics_are_the_pixel_definitions_bit_for_bit() {
+        let mut rng = Pcg32::new(7, 1);
+        let p = plane(&mut rng, 61, 23);
+        let mut stats = RowStats::default();
+        for y in 1..22 {
+            stats.compute(&p, y);
+            for x in 1..60 {
+                assert_eq!(stats.response[x as usize].to_bits(), immerkaer(&p, x, y).to_bits(), "({x}, {y})");
+                assert_eq!(stats.mean[x as usize].to_bits(), local_mean(&p, x, y).to_bits(), "({x}, {y})");
+                assert_eq!(stats.clipped[x as usize], clipped(&p, x, y), "({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
+    fn interpolation_on_knots_is_the_level_function() {
+        let mut rng = Pcg32::new(3, 2);
+        let planes = [0, 1, 2].map(|_| plane(&mut rng, 140, 90));
+        let model = NoiseModel::estimate(&planes, None, false);
+        for lf in &model.channels {
+            let knots = lf.knots();
+            assert!(knots.len() >= 2);
+            for k in 0..=1000 {
+                let v = f64::from(k) / 1000.0;
+                assert_eq!(interpolate(&knots, v).to_bits(), lf.model(v).to_bits(), "{v}");
+            }
+        }
+    }
+
+    #[test]
+    fn flat_mask_is_the_pixel_definition() {
+        let mut rng = Pcg32::new(5, 3);
+        let planes = [0, 1, 2].map(|_| plane(&mut rng, 50, 40));
+        let refs: Vec<&Plane<f32>> = planes.iter().collect();
+        let mask = flat_mask(&refs);
+        let mut grad = Vec::new();
+        for y in 1..39 {
+            for x in 1..49 {
+                let mut g = 0.0f32;
+                for p in &planes {
+                    g +=
+                        (p.get(x + 1, y) - p.get(x - 1, y)).abs() + (p.get(x, y + 1) - p.get(x, y - 1)).abs();
+                }
+                grad.push((x, y, g));
+            }
+        }
+        let mut values: Vec<f32> = grad.iter().map(|g| g.2).collect();
+        let median = order_statistic(&mut values, 0.5);
+        for (x, y, g) in grad {
+            assert_eq!(mask.get(x, y), g <= median, "({x}, {y})");
+        }
+    }
 }
