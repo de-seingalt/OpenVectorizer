@@ -579,12 +579,16 @@ pub(crate) fn segment(
                         });
                     }
                 }
+                // An ellipse cannot beat a circle that already fits within its extra penalty.
+                let mut circle_fits = false;
                 if count >= MIN_ARC_POINTS
                     && let Some(circle) = acc.pratt()
                     && (along[j] - along[i]) / circle.r >= MIN_ARC_TURN
                 {
                     let model = Model::Arc(circle);
                     if !banned(&model) {
+                        circle_fits = circle.cost / kappa
+                            < lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE - DOF_ARC - PRIOR_ARC);
                         let base = base + lambda * (DOF_ARC + PRIOR_ARC) + corners(&model);
                         cands.push(Candidate {
                             from: i_n,
@@ -599,6 +603,7 @@ pub(crate) fn segment(
                 }
                 // A free ellipse where the span turns enough to fix one (§10.1: 120°).
                 if s.ellipses
+                    && !circle_fits
                     && count >= MIN_ELLIPSE_POINTS
                     && (turning[j] - turning[i]).abs() >= MIN_ELLIPSE_TURN
                     && let Some(fit) = acc.ellipse()
