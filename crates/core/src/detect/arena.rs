@@ -371,11 +371,17 @@ impl Arena {
     ) -> u32 {
         const REACH: f64 = 5.0;
         let w = width as usize;
-        // Edge points by cell, with their chain.
-        let mut grid: std::collections::BTreeMap<(i64, i64), Vec<usize>> = std::collections::BTreeMap::new();
+        // Edge points by cell.
+        let gw = (f64::from(width) / CELL).ceil() as i64 + 1;
+        let gh = (f64::from(height) / CELL).ceil() as i64 + 1;
+        let mut grid: Vec<Vec<u32>> = vec![Vec::new(); (gw * gh) as usize];
         for i in 0..edges.points.len() {
             let e = (edges.points.x[i], edges.points.y[i]);
-            grid.entry(((e.0 / CELL).floor() as i64, (e.1 / CELL).floor() as i64)).or_default().push(i);
+            let (x, y) = (
+                ((e.0 / CELL).floor() as i64).clamp(0, gw - 1),
+                ((e.1 / CELL).floor() as i64).clamp(0, gh - 1),
+            );
+            grid[(y * gw + x) as usize].push(i as u32);
         }
         let segments: Vec<(Pt, Pt, Pt, Vec<f64>)> = self
             .guides
@@ -411,14 +417,13 @@ impl Arena {
                 // Real edges meet there: points of at least two chains within reach (the
                 // junctions of gradient bands have none).
                 let mut chains: Vec<u32> = Vec::new();
-                for gy in cy - 1..=cy + 1 {
-                    for gx in cx - 1..=cx + 1 {
-                        if let Some(v) = grid.get(&(gx, gy)) {
-                            for &i in v {
-                                let e = (edges.points.x[i], edges.points.y[i]);
-                                if sq(e.0 - at.0) + sq(e.1 - at.1) <= REACH * REACH {
-                                    chains.push(edges.points.chain[i]);
-                                }
+                for gy in (cy - 1).max(0)..=(cy + 1).min(gh - 1) {
+                    for gx in (cx - 1).max(0)..=(cx + 1).min(gw - 1) {
+                        for &i in &grid[(gy * gw + gx) as usize] {
+                            let i = i as usize;
+                            let e = (edges.points.x[i], edges.points.y[i]);
+                            if sq(e.0 - at.0) + sq(e.1 - at.1) <= REACH * REACH {
+                                chains.push(edges.points.chain[i]);
                             }
                         }
                     }
@@ -426,7 +431,13 @@ impl Arena {
                 chains.sort_unstable();
                 chains.dedup();
                 let near = chains.len();
-                if near < 2 || found.iter().any(|f| sq(f.0 - at.0) + sq(f.1 - at.1) < 4.0) {
+                // Junctions are found in raster order: a close one is among the last rows.
+                let close = found
+                    .iter()
+                    .rev()
+                    .take_while(|f| f.1 >= at.1 - 2.0)
+                    .any(|f| sq(f.0 - at.0) + sq(f.1 - at.1) < 4.0);
+                if near < 2 || close {
                     continue;
                 }
                 found.push(at);

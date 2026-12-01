@@ -441,6 +441,25 @@ Laplacien normalisé t(L_xx + L_yy) et déterminant de la hessienne t²(L_xx L_y
 
 Les trames (points réguliers à une même échelle) et MSER/MSCR viendront plus tard.
 
+### 6.6 Réalisé et mesuré en P4
+
+Module `detect/` (`openvectorizer detect` pour les mesures). Branché dans `vectorize` après l'étape C : les repères sont exportés comme **candidats**, le tracé ne les lit pas encore. λ est partout le λ_MDL du §3.3 (L : étendue de la primitive, σ̄ : médiane de √v de ses points), ce qui préfère le modèle simple.
+
+**Ordre.** (1) Coniques entières d'abord : chaque morceau de chaîne non expliqué est ajusté (cercle, ellipse) et, s'il est significatif, réclame ses points ; sans cela, sur un JPEG, la croissance tolérante coupait les cercles et les ellipses en cordes (q50 flou 1 : 1 ellipse sur 8 retrouvée au lieu de 8). (2) Segments sur les points restants. (3) Coins. (4) Arcs sur ce qui reste (congés exclus), puis regroupement de tous les arcs. (5) Un segment posé sur une conique trouvée est absorbé (test « sur repère » 0 paramètre contre droite libre, 2 λ). (6) Taches. (7) Jonctions après la postérisation.
+
+**Écarts au document, imposés par la mesure.**
+- **Croissance des segments** : le point suivant est comparé à la droite courante avec la variance v_i **plus celle de la droite à son abscisse** (le sablier κ(1/W + s²/Σws²)). Sans ce terme, une droite courte extrapolée sur un bord bruité s'arrête bien avant sa fin (20 dB : extrémités à 3,1 px RMS ; 0,6 px avec ce terme et les corrections suivantes). Les bouts que la droite finale n'explique pas sont rognés.
+- **Orientation canonique** : sur un bord faible et bruité, la normale d'un fragment de chaîne peut se retourner avec son contraste (orientation tirée de a ou b). Chaque segment est orienté par sa paire de couleurs (contraste moyen sur un axe fixe), et le décompte a contrario prend l'orientation de chaque morceau de chaîne. Sans cela, les fragments d'un même côté ne fusionnaient pas (30 dB : extrémités à 2,9 px RMS au lieu de 0,54).
+- **Fusion** : test de Mahalanobis sur (θ, ρ) puis test du trou NFA, sans test point par point de la droite réunie (il refusait des fusions justes). Après la fusion, chaque segment passe le test droite contre arc (Δk = 1) : sur un JPEG, la tolérance (σ_sys de 0,16 px) laisse pousser des cordes de 15 à 20 px sur les cercles.
+- **Vif ou arrondi** : modèle du lieu observé tabulé par `calibrate` (table `corner_locus` en (φ, r/s), φ de 30° à 150°, médiane de 9 coins par case, s mesuré sur les points). Le lieu d'un coin vif flou n'est pas exactement un arc : son écart RMS au modèle (`corner_sigma`, 0,31 s à 30°, 0,08 s à 90°, 0,01 s à 150°) est ajouté à la variance des points de la zone, comme σ_sys pour un bord droit. Sans lui, des coins vifs nets étaient déclarés arrondis (r ≈ 1 px) : vif/arrondi juste à 84 % au lieu de 100 %. La zone est l'ensemble des points de bord à portée du sommet **dans le secteur** des deux branches (à 1,5 px près) : les échos JPEG au-delà du sommet tiraient le rayon vers 0. Un coin vif extrême (> 150°) n'est pas tabulé (le rayon y est indéterminé).
+- **Förstner** : seulement aux paires d'extrémités de chaînes proches dont l'une porte déjà une primitive (le cas « branche trop courte ») ; sur du bruit compressé en JPEG, les paires quelconques donnaient 1 750 faux coins par MP.
+- **Cercles et ellipses** : comme prévu (Hyper, LM de Chernov au jacobien analytique, Halíř–Flusser, raffinement d'Eberly). Le test des séries ne rejette un modèle que si le résidu dépasse aussi le bruit (sinon les biais systématiques d'une image nette le feraient rejeter partout). Regroupement : candidats par grilles des centres et des extrémités (≤ 16 par arc, ≤ 10⁶ tests), filtre rapide (médiane des écarts de quelques points de l'un au modèle de l'autre ≤ max(3 px, 0,35 r)), ajustement conjoint, Δk = k₁ + k₂ − k. Un cercle est « entier » au-delà de 300° couverts.
+- **Taches** : échelles σ = 2^{k/2} sur le niveau ⌊k/2⌋ (1 ou √2 pixel du niveau), rayon ≥ 2 px. Le bruit de Λ est mesuré sur l'image (1,4826 × médiane de |Λ|) en plus du modèle blanc. Trois tests ajoutés : tache isolée (l'anneau à 2r diffère du centre d'au moins la moitié du contraste, dans les 8 directions) ; pas d'arête d'un seul côté ni le long d'un axe (crêtes du laplacien le long d'un bord ou d'un trait fin) ; rapport tr²/det < 6,25 (ρ = 4, taches rondes seulement : avec ρ = 10, 40 fausses taches sur les traits fins d'une scène de 2 MP) ; en JPEG, tache sous le quart du contraste d'un bord voisin = écho.
+- **Jonctions topologiques** : coins de pixels où 3 ou 4 étiquettes se rencontrent, gardés s'il y a des points d'au moins deux chaînes à 5 px (les jonctions de bandes de dégradé n'en ont pas), position par intersection pondérée des branches (segments finissant ou passant là), type L/T/Y/flèche/X.
+- **Multi-échelle** : les bords n'existent qu'au niveau 0 (P2), la fusion du §7.2 sert donc aux doublons (coins, cercles, taches de deux niveaux).
+
+**Mesures** : §13.1. **Temps** : §14.2.
+
 ---
 
 ## 7. Étape E — Le graphe de repères
@@ -476,6 +495,8 @@ Les éditions sont mémorisées par type et position, comme aujourd'hui (GUIDE_R
 - correspondance des anciens types vers les nouveaux (Line → Segment, Arc → Arc ou Coin arrondi, etc.).
 
 Un test vérifie que plus de 95 % des éditions enregistrées sur l'ancien pipeline s'appliquent encore, sur tout le benchmark et avec un réglage légèrement modifié.
+
+**Réalisé en P4.** L'arène (`detect::arena`) tient les repères avec géométrie, paramètres et covariance (× κ_c), échelle, −log₁₀ NFA, support (plages de points) et point clé. Fusion par le test du §3.4, avec Σ₁₂ ≈ ½ (W_s/W₁ · Σ₂ + W_s/W₂ · Σ₁) pour des supports partageant un poids W_s (exact pour des moyennes pondérées ; testé : deux coins de supports identiques ne fusionnent pas s'ils diffèrent). L'export vers `guide::Guide` ajoute les types Segment, Coin, Jonction et Tache (les arcs, cercles et ellipses gardent leurs types) ; au plus 1 000 repères, les plus significatifs ; un arc, cercle ou ellipse déjà proposé par l'ancien tracé au même point clé n'est pas répété. Statut : Candidat, ou Désactivé / Forcé si une édition s'y trouve à moins de max(GUIDE_REACH, 3σ du point clé) (première règle de migration) ; un repère forcé est mémorisé mais pas encore suivi. **Reste pour P5a** : la table de correspondance des anciens types (Line → Segment, Arc → Arc ou Coin arrondi) et le test de migration à 95 % sur le benchmark, qui n'ont de sens qu'une fois le tracé branché sur les repères.
 
 ---
 
@@ -836,6 +857,25 @@ Graines fixes ; images de 256² au plus pour les tests rapides ; le profil de te
 - **Fausses détections** (images de 512 px sans aucun bord, par MP) : bruit blanc de 2 codes, 0 ; de 10 codes, 55 points en 16 chaînes dont 1 d'au moins 8 points ; bruit agrandi ×2, 62 points ; texture (bruit de 20 codes flouté à 1,2 px), 109 points ; dégradé, 0 ; dégradé JPEG q50, 0 ; dégradé JPEG q30, 640 points en 175 chaînes, toutes de moins de 8 points. Ces taux sont ceux que fixent p_H et p_L ; la cible « ≤ 1 par MP » porte sur les repères de l'étape D, que les NFA valideront. **Un cas échoue** : du bruit de 10 codes compressé en JPEG q50 donne 10⁵ points par MP. Ses blocs 8×8 sont de vrais motifs contrastés, et le facteur d'échelle (8) ne suffit pas ; il relève des seuils locaux (P7) ou du Nettoyage.
 - **Traits fins** : §5.7.
 
+**Mesures de l'étape D (P4)**, par `openvectorizer detect` : les mêmes 12 scènes de 256 px par condition (12 polygones, 12 cercles, 12 ellipses, 12 polygones à coins arrondis de rayon 7 à 14 px ; 113 côtés d'au moins 15 px, 113 coins vifs ou arrondis). Un segment est retrouvé s'il couvre la moitié du côté (à 3° et 1,5 px) ; l'erreur aux extrémités est mesurée au sommet (coin vif) ou au point de contact (congé), donc après le rattachement des segments aux coins. Un coin est trouvé à moins de 3 px + r/2 du sommet.
+
+| Condition | Segments : rappel, extrémités RMS | Coins : trouvés, position, vif/arrondi juste, erreur de rayon | Cercles : centre, rayon | Ellipses : trouvées, centre, axes, angle |
+|---|---|---|---|---|
+| net | 100 %, 0,016 px | 100 %, 0,006 px, 100 %, 0,3 % | 0,001 px, 0,00 % | 12/12, 0,001 px, 0,00 %, 0,00° |
+| net, 30 dB | 99 %, 0,54 px | 97 %, 0,024 px, 100 %, 0,8 % | 0,005 px, 0,00 % | 12/12, 0,004 px, 0,01 %, 0,02° |
+| net, 20 dB | 98 %, **0,60 px** | **94 %**, 0,072 px, **94,3 %**, 2,2 % | 0,011 px (11/12) | 10/12, 0,013 px, 0,02 %, 0,05° |
+| flou 1 | 100 %, 0,026 px | 100 %, 0,010 px, 100 %, 0,4 % | 0,001 px | 12/12, 0,001 px, 0,01 %, 0,00° |
+| flou 2 | 99 %, 0,55 px | 98 %, 0,031 px, 100 %, 0,9 % | 0,003 px | 12/12, 0,003 px, 0,02 %, 0,01° |
+| JPEG q90 | 98 %, 1,8 px | 97 %, 0,14 px, 95,5 %, 2,1 % | 0,007 px | 12/12, 0,007 px, 0,02 %, 0,03° |
+| JPEG q50 | 98 %, 2,8 px | 94 %, 0,18 px, 95,3 %, 3,8 % | 0,025 px | 11/12, 0,25 px, 0,17 %, 0,09° |
+| JPEG q50, flou 1 | 98 %, **2,6 px** | 93 %, 0,16 px, 96,2 %, 3,3 % | 0,082 px, 0,06 % | 11/12, 0,022 px, 0,05 %, 0,09° |
+| JPEG q30, flou 1 | 97 %, 3,8 px | 94 %, 0,29 px, 96,2 %, 5,8 % | 0,12 px | 8/12, 0,054 px, 0,09 %, 0,17° |
+
+- **Cibles nettes (SNR ≥ 20 dB)** : tenues sans bruit, avec flou, et à 30 dB (sauf les extrémités à 30 dB, 0,54 px pour 0,5). À 20 dB exactement, trois manques : extrémités 0,60 px (cible 0,5), coins trouvés 94 % et vif/arrondi 94,3 % (cible 95 %). Ce sont surtout les coins aigus de la scène de plus faible contraste (le SNR est celui du bord le plus faible) et quelques coins vifs vus arrondis (r ≈ 2 px) : le modèle du lieu est calibré sans bruit.
+- **Cibles JPEG q50 + flou 1** : tout est tenu (segments 98 % > 85 %, coins 93 % > 85 %, position 0,16 < 0,5 px, vif/arrondi 96 % > 85 %, rayon 3 % < 20 %, cercles et ellipses très en dessous des seuils) **sauf les extrémités** : 2,6 px RMS pour une cible de 1 px. L'erreur vient de quelques congés de 130 à 140° jugés vifs (leur flèche, 0,6 à 0,8 px, est sous le bruit JPEG de 0,16 px × κ_c) : le segment s'arrête alors au sommet virtuel, à 3 ou 4 px du point de contact, et un petit nombre de segments à moitié trouvés pèse sur la moyenne quadratique.
+- **En trop** (sur 12 scènes) : 0 en net et flou ; à 20 dB, 3 segments, 1 arc, 1 tache ; en JPEG q50 + flou 1, 10 segments, 3 coins, 7 arcs (morceaux d'arrondis ou de bords d'échos).
+- **Fausses détections** (images de 512 px sans structure, repères par MP) : bruit blanc de 2 et 10 codes, bruit JPEG q50, dégradé et dégradés JPEG q50 et q30 : **0**. Bruit agrandi ×2 : 1,0 (une tache). Texture : **1,9** (des taches) : la cible ≤ 1 n'est pas tenue sur la texture. Moyenne sur les huit types : 0,36 par MP. Aucun segment, coin ou arc faux.
+
 ### 13.2 Batterie de cas « défauts signalés »
 
 Un générateur par défaut signalé lors des tests, avec un critère réussi/échoué, exécuté à chaque phase :
@@ -951,6 +991,8 @@ Détail de G–J pour une image de 2 MP à N ≈ 10⁵ points de frontière (cas
 | **C au total** | **88 ms** | **223 ms** | **142 ms** |
 
 L'analyse par point coûte 3 à 5 µs par point (environ 400 lectures de pixels, plus l'ajustement erf quand il est choisi) : c'est dix fois l'estimation de 300 opérations, et le premier poste à optimiser en P7 pour les photos (10⁵ points et plus). L'estimation du bruit (P1) est le poste le plus lourd de l'ensemble.
+
+**Mesuré en P4** (même scène de 2 MP, meilleur de trois passes ; la machine de mesure est bruitée, ±20 %) : étape D 75 ms sur l'image nette (orientations 5, coniques entières 17, segments 1, coins 2, arcs et regroupement 17, taches 33), 48 ms en JPEG q60 ; La vectorisation complète de cette scène prend 665 ms, dont 75 ms pour l'étape D et les jonctions (+12 %). Sur le benchmark de 515 cas, l'étape D (avec les jonctions) prend 2,0 s sur les 13 s des rendus nets. Sur les dessins à hachures (10⁵ à 2·10⁵ points de bord à 0,75 MP), 100 à 300 ms : le regroupement d'arcs y domine. Mémoire : 22 octets par point de bord (poids, orientation, marques, grille) et, pour les taches, deux plans f32 par échelle du niveau 0 (laplacien et plan lissé), soit environ 40 Mo transitoires à 2 MP, libérés avant la postérisation ; pic du processus 148 Mo sur la mesure ci-dessus.
 
 ### 14.3 Bornes explicites
 
