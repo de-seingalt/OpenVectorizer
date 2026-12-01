@@ -14,6 +14,7 @@ pub(crate) mod criterion;
 pub mod memo;
 pub(crate) mod moments;
 pub(crate) mod pin;
+pub mod relations;
 pub(crate) mod segment;
 
 use attach::{Attached, GuideModel, Shape};
@@ -69,6 +70,8 @@ pub(crate) struct SpanPlan {
     poster: bool,
     attached: Vec<Attached>,
     pieces: Vec<Piece>,
+    /// Pieces whose primitive stage I fixed (a relation): not refitted through their ends.
+    regular: Vec<bool>,
 }
 
 /// A run segmented: its spans between the fixed anchors, and the fillet arcs drawn between two
@@ -142,7 +145,7 @@ pub(crate) fn plan_span(
         None => segment::segment(&span, settings, &mut report.counters, &mut memo::SpanCosts::default()),
     };
     report.tolerated += span.tolerated_area(&pieces, settings.tau);
-    SpanPlan { pts, var, t1, t2, poster, attached, pieces }
+    SpanPlan { pts, var, t1, t2, poster, attached, pieces, regular: Vec::new() }
 }
 
 /// What the exact costs of a span depend on (R7): its points, variances, end tangents and status,
@@ -249,7 +252,7 @@ impl RunPlan {
                     let span = plan.span(models);
                     let mut pieces = plan.pieces.clone();
                     if self.settings.joint {
-                        pin_ends(&span, &mut pieces, &self.settings);
+                        pin_ends(&span, &mut pieces, &plan.regular, &self.settings);
                     }
                     emit(&span, &pieces, (self.tolerance, self.settings.sdm), guides, report, &mut segs);
                 }
@@ -265,6 +268,28 @@ impl RunPlan {
         match item {
             Some(Item::Span(plan)) => Ok(plan.end_prim(models, last)),
             _ => Err(()),
+        }
+    }
+
+    /// Forget which pieces stage I fixed (a variant under measurement).
+    pub fn forget_regular(&mut self) {
+        for item in &mut self.items {
+            if let Item::Span(span) = item {
+                span.regular.clear();
+            }
+        }
+    }
+
+    /// Whether the piece at the start (`last = false`) or the end of an open run has a primitive
+    /// fixed by stage I.
+    pub fn end_regular(&self, last: bool) -> bool {
+        let item = if last { self.items.last() } else { self.items.first() };
+        match item {
+            Some(Item::Span(plan)) if !plan.pieces.is_empty() => {
+                let k = if last { plan.pieces.len() - 1 } else { 0 };
+                plan.regular.get(k).copied().unwrap_or(false)
+            }
+            _ => false,
         }
     }
 
@@ -298,11 +323,14 @@ impl RunPlan {
 /// The joint fit at the fixed ends of a span (§10.5): a line or a free arc that passes beside a
 /// fixed end is refitted through it when that costs less than the straight join it saves (a line
 /// piece and a break, §3.3).
-fn pin_ends(span: &Span, pieces: &mut [Piece], s: &segment::Settings) {
+fn pin_ends(span: &Span, pieces: &mut [Piece], regular: &[bool], s: &segment::Settings) {
     let n = span.pts.len();
     let last = pieces.len() - 1;
     let lambda_b = criterion::break_cost(n / segment::NODE_STEP);
     for k in if last == 0 { vec![0] } else { vec![0, last] } {
+        if regular.get(k).copied().unwrap_or(false) {
+            continue;
+        }
         let piece = pieces[k];
         let Some(prim) = Prim::of(span, &piece.model) else { continue };
         let gap = match prim {
@@ -357,7 +385,7 @@ fn polygon_length(c: &crate::fit::Curve) -> f64 {
 /// not fix (two collinear lines through a junction), it stays where it is.
 const MEET_DAMPING: f64 = 0.01;
 /// Farthest (px) a junction or a corner moves to where its primitives meet.
-const MAX_MEET_SHIFT: f64 = 1.5;
+pub(crate) const MAX_MEET_SHIFT: f64 = 1.5;
 
 /// Where primitives that end near `at` meet (§10.5): the point nearest to all of them in the
 /// least-squares sense (damped Gauss–Newton on the distances, from `at`), if it is within
@@ -415,7 +443,7 @@ impl Prim {
         }
     }
 
-    fn project(&self, p: P) -> P {
+    pub(crate) fn project(&self, p: P) -> P {
         match *self {
             Prim::Line { c, t } => c + t * (p - c).dot(t),
             Prim::Circle { c, r } => c + (p - c).normalized_or_x() * r,

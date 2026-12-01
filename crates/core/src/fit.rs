@@ -362,6 +362,24 @@ impl Prepared {
         // The points moved (symmetry, repeat): the edge positions no longer apply.
     }
 
+    /// [`Prepared::take_status`] for a boundary whose points moved a little, one for one (a
+    /// symmetry, the mean of a repeat): the matched edge points move with them.
+    pub fn take_status_moved(&mut self, old: &mut Prepared) {
+        let n = self.pts.len();
+        let keep_edges = old.edge.len() == n && old.edge_var.len() == n && old.pts.len() == n;
+        let (edge, edge_var) = if keep_edges {
+            let edge = (0..n).map(|i| old.edge[i] + (self.pts[i] - old.pts[i])).collect();
+            (edge, std::mem::take(&mut old.edge_var))
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        self.take_status(old);
+        if keep_edges && self.var.len() == n {
+            self.edge = edge;
+            self.edge_var = edge_var;
+        }
+    }
+
     /// Whether point `i` lies on a posterization edge.
     fn is_poster(&self, i: usize) -> bool {
         self.soft && self.poster.is_empty() || self.poster.get(i).copied().unwrap_or(false)

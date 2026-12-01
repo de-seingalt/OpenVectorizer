@@ -425,6 +425,18 @@ impl Loop {
     pub fn length(&self) -> f64 {
         self.cum[self.pts.len()]
     }
+    /// Arc length of point `i`.
+    pub fn position(&self, i: usize) -> f64 {
+        self.cum[i]
+    }
+    /// Segment and parameter on it at arc length `s` (any real; wraps around).
+    pub fn locate(&self, s: f64) -> (usize, f64) {
+        let n = self.pts.len();
+        let s = s.rem_euclid(self.length());
+        let i = self.cum.partition_point(|&c| c <= s).clamp(1, n) - 1;
+        let seg = self.cum[i + 1] - self.cum[i];
+        (i, if seg > 1e-12 { (s - self.cum[i]) / seg } else { 0.0 })
+    }
     /// Point at arc length `s` (any real; wraps around).
     pub fn at(&self, s: f64) -> P {
         let n = self.pts.len();
