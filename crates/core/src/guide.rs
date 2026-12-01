@@ -30,6 +30,14 @@ pub enum GuideKind {
     Repeat,
     /// A line shared by straight segments of the whole image, even far apart (key: its middle).
     Align,
+    /// A straight segment measured on the raster edges (key: its middle).
+    Segment,
+    /// A corner measured on the raster edges, sharp or rounded (key: its vertex).
+    Corner,
+    /// A point where three or more zones meet (key: its position).
+    Junction,
+    /// A small round spot (key: its centre).
+    Blob,
 }
 
 /// A guide turned off by the user.
@@ -104,6 +112,23 @@ impl Guides {
         listed(&self.forced, kind, key)
     }
 
+    /// Status of a raster guide (P4: never followed by the tracing) of `kind` at `key`, whose key
+    /// is known to `sigma` px: the edits are found within max(`GUIDE_REACH`, 3σ) (§7.3).
+    pub fn status_of(&self, kind: GuideKind, key: P, sigma: f64) -> GuideStatus {
+        let reach = GUIDE_REACH.max(3.0 * sigma);
+        let hit = |keys: &[GuideKey]| {
+            keys.iter()
+                .any(|k| k.kind == kind && (P::new(f64::from(k.x), f64::from(k.y)) - key).len() <= reach)
+        };
+        if hit(&self.disabled) {
+            GuideStatus::Off
+        } else if hit(&self.forced) {
+            GuideStatus::Forced
+        } else {
+            GuideStatus::Candidate
+        }
+    }
+
     /// Record a guide found within the setting's tolerance (`within`) or only as a candidate;
     /// returns whether the tracing follows it.
     pub fn add(&mut self, kind: GuideKind, key: P, d: String, within: bool) -> bool {
@@ -140,6 +165,22 @@ pub fn segment(a: P, b: P) -> String {
     d.push('L');
     pt(&mut d, b);
     d
+}
+
+/// Append a straight line to `p` to path data `d`.
+pub fn line_to(d: &mut String, p: P) {
+    d.push('L');
+    pt(d, p);
+}
+
+/// Append an arc of radius `r` to `b` (less than 180°) to path data `d`.
+pub fn arc_to(d: &mut String, b: P, r: f64, sweep: bool) {
+    d.push('A');
+    num(d, r);
+    d.push(' ');
+    num(d, r);
+    let _ = write!(d, " 0 0 {} ", u8::from(sweep));
+    pt(d, b);
 }
 
 /// Path data of a closed polygon.

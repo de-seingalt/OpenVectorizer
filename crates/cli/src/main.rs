@@ -3,11 +3,13 @@
 //! ```text
 //! openvectorizer convert logo.png -o logo.svg --preset logo --detail 0.7
 //! openvectorizer eval testdata --baseline testdata/baseline.json [--variants clean,jpeg35] [--filter flags]
+//! openvectorizer detect                 # primitive detectors on synthetic ground truth
 //! openvectorizer edges [--compare]      # sub-pixel edge detection on synthetic ground truth
 //! openvectorizer calibrate [--write]    # calibration tables of the edge detection
 //! ```
 
 mod bench;
+mod detectbench;
 mod edgebench;
 
 use std::fs;
@@ -82,6 +84,25 @@ enum Command {
         /// calibrated for it.
         #[arg(long)]
         compare: bool,
+    },
+    /// Measure the primitive detectors of the custom algorithm (segments, corners, circles,
+    /// ellipses, blobs) on synthetic scenes with an exact ground truth, their false detections
+    /// on images without structure, and their time (docs/ALGORITHME.md §6, §13.1).
+    Detect {
+        /// Scenes per condition.
+        #[arg(long, default_value_t = 12)]
+        scenes: u32,
+        /// Side of the scenes (px).
+        #[arg(long, default_value_t = 256)]
+        size: u32,
+        /// Skip the timings on a 2 MP image.
+        #[arg(long)]
+        no_timings: bool,
+        /// Only list what the detectors miss under the condition of this row (0-based).
+        #[arg(long)]
+        dump: Option<usize>,
+        /// Only time stage D on these image files.
+        images: Vec<PathBuf>,
     },
     /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHME.md
     /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
@@ -213,6 +234,9 @@ fn main() -> Result<()> {
             filter: filter.as_deref(),
         }),
         Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
+        Command::Detect { scenes, size, no_timings, dump, images } => {
+            detectbench::detect_report(scenes, size, !no_timings, dump, &images)
+        }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Seams => {
             edgebench::seams();

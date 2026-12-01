@@ -14,7 +14,29 @@ publications seules :
 - le détecteur de lignes de C. Steger (PAMI, 1998) ; le greffon ImageJ, sous GPL, n'a pas été lu.
 
 `crates/core/src/num/special.rs` (erf, loi normale) est écrit pour ce projet à partir des
-développements classiques (série entière et fraction continue).
+développements classiques (série entière et fraction continue). On y ajoute (P4) : ln Γ par
+l'approximation de Lanczos (g = 7, neuf coefficients publiés par P. Godfrey, valeurs numériques
+du domaine public), la queue binomiale par récurrence, le quantile normal par l'approximation
+rationnelle de P. J. Acklam (2003, coefficients publiés) affinée par deux pas de Halley, et le
+quantile du χ² de Wilson et Hilferty (1931).
+
+Le module `crates/core/src/detect/` (phase P4) n'intègre aucun code tiers. Il implémente, depuis
+les publications :
+
+- la validation a contrario des segments (A. Desolneux, L. Moisan, J.-M. Morel ; LSD de
+  R. Grompone von Gioi et al., IPOL 2012 : le code de référence, sous AGPL, n'a pas été lu) et la
+  croissance le long des chaînes d'EDLines (C. Akinlar & C. Topal, 2011) ;
+- l'opérateur de Förstner (W. Förstner & E. Gülch, 1987) ;
+- l'ajustement de cercle *Hyper* (K. Al-Sharadqah & N. Chernov, 2009) avec le polynôme
+  caractéristique et la méthode de Newton du livre de N. Chernov (*Circular and Linear
+  Regression*, 2010), le paramétrage de N. Chernov & C. Lesort (2005) ;
+- l'ajustement direct d'ellipse de R. Halíř & J. Flusser (1998) ;
+- la distance point–ellipse de D. Eberly (« Distance from a Point to an Ellipse, an Ellipsoid,
+  or a Hyperellipsoid », Geometric Tools ; licence Boost) : l'algorithme est réécrit d'après le
+  document, sans copie de code ;
+- le regroupement d'arcs d'après M. Fornaciari, A. Prati & R. Cucchiara (2014) ; le code des
+  auteurs, sans licence, n'a pas été lu ;
+- les taches par le laplacien normalisé et le déterminant de la hessienne (T. Lindeberg, 1998).
 
 ## libm (Rust) — `crates/core/src/num/math/`
 
