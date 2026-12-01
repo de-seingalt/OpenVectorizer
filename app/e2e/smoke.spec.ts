@@ -78,11 +78,19 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   const handle = page.locator('[data-corner-handle]');
   const hb = await handle.boundingBox();
   if (!hb) throw new Error('no radius handle');
+  // Direction from the handle to the apex (image px; the view scales both alike).
+  const label = (await page.locator('[data-corner][aria-pressed="true"]').getAttribute('aria-label')) ?? '';
+  const apex = label.match(/\((-?\d+), (-?\d+)\)/);
+  if (!apex) throw new Error(`no apex in "${label}"`);
+  const hx = Number(await handle.getAttribute('cx'));
+  const hy = Number(await handle.getAttribute('cy'));
+  const len = Math.hypot(Number(apex[1]) - hx, Number(apex[2]) - hy) || 1;
+  const [ux, uy] = [(Number(apex[1]) - hx) / len, (Number(apex[2]) - hy) / len];
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
   await page.mouse.down();
   for (let k = 1; k <= 5; k++) {
-    // Toward and past the apex (bottom right).
-    await page.mouse.move(hb.x + hb.width / 2 + 12 * k, hb.y + hb.height / 2 + 12 * k);
+    // Toward and past the apex.
+    await page.mouse.move(hb.x + hb.width / 2 + 17 * k * ux, hb.y + hb.height / 2 + 17 * k * uy);
   }
   await page.mouse.up();
   await expect(panel.getByRole('radio', { name: 'Vif' })).toBeChecked();

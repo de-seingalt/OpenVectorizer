@@ -30,6 +30,7 @@ mod options;
 pub mod palette;
 pub mod planar;
 pub mod raster;
+mod regular;
 mod repeat;
 mod shape;
 #[cfg(any(test, feature = "synth"))]
@@ -171,6 +172,8 @@ pub struct Session {
     cleaned: Option<RgbaImage>,
     quantized: palette::Quantized,
     timings: analysis::Timings,
+    /// Regions, runs and their association with the edges (stages F, F″).
+    topology: planar::Topology,
     /// Costs of the spans of the last tracing (R7), for the next one.
     memo: std::cell::RefCell<trace::memo::Memo>,
 }
@@ -220,6 +223,12 @@ impl Session {
         detections.stats.junctions =
             detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
         lap("junctions", &mut timings, clock);
+        // Stages F and F″: regions, runs and their association with the edges.
+        let topology = {
+            let assoc = assoc::Association::new(image, &analysis, &edges);
+            planar::Topology::new(&quantized, Some(cleaned.as_ref().unwrap_or(image)), Some(&assoc), false)
+        };
+        lap("topology", &mut timings, clock);
         Ok(Session {
             key: SessionKey::of(&options),
             image: image.clone(),
@@ -229,6 +238,7 @@ impl Session {
             cleaned,
             quantized,
             timings,
+            topology,
             memo: std::cell::RefCell::default(),
         })
     }
@@ -256,20 +266,27 @@ impl Session {
         trace.edge_points = self.edges.points.len() as u32;
         let start = clock();
         let image = &self.image;
-        let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
-        let cleaned = self.cleaned.as_ref().unwrap_or(image);
-        let (svg, corners, mut association) = planar::to_svg_with(
+        // The crack log is only kept when asked for: build the topology again then.
+        let fresh = (cracks && !self.topology.logs_cracks()).then(|| {
+            let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
+            let cleaned = self.cleaned.as_ref().unwrap_or(image);
+            planar::Topology::new(&self.quantized, Some(cleaned), Some(&assoc), true)
+        });
+        let topology = fresh.as_ref().unwrap_or(&self.topology);
+        let mut laps = Vec::new();
+        let (svg, corners, mut association) = planar::trace_topology(
+            topology,
             &self.quantized,
-            Some(cleaned),
-            Some(&assoc),
             Some(&self.detections.arena),
-            cracks,
             &options,
             &fit_params(&options),
             Some(&mut self.memo.borrow_mut()),
+            &mut laps,
+            clock,
         );
         self.memo.borrow_mut().rotate();
         trace.timings.push(("tracing", clock() - start));
+        trace.timings.extend(laps);
         let mut corners = corners;
         let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
         association.followed.sort_unstable();

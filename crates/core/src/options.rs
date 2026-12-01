@@ -181,6 +181,17 @@ pub struct Experimental {
     pub sampson: bool,
     /// Squared distance minimization of the Béziers of the segmented tracer (§10.4, P5b).
     pub sdm: bool,
+    /// Repeats and symmetries of the legacy fitter on the boundary points, before stage G.
+    pub legacy_regular: bool,
+    /// Stage I: relations between the primitives of the whole image (§11, P6a).
+    pub relations: bool,
+    /// Stage I on whole outlines: repeated shapes drawn once (`<use>`), symmetries (§11, P6a).
+    pub repeats: bool,
+    pub symmetries: bool,
+    /// A symmetric isolated shape is resampled evenly so that its corners are symmetric too.
+    pub even_symmetry: bool,
+    /// Primitives fixed by a relation are not refitted through the fixed ends of their span.
+    pub keep_regular: bool,
 }
 
 impl Default for Experimental {
@@ -198,6 +209,12 @@ impl Default for Experimental {
             ellipses: true,
             sampson: true,
             sdm: true,
+            legacy_regular: false,
+            relations: true,
+            repeats: true,
+            symmetries: true,
+            even_symmetry: false,
+            keep_regular: true,
         }
     }
 }
@@ -239,6 +256,12 @@ impl Experimental {
             "ellipses" => self.ellipses = flag()?,
             "sampson" => self.sampson = flag()?,
             "sdm" => self.sdm = flag()?,
+            "legacy_regular" => self.legacy_regular = flag()?,
+            "relations" => self.relations = flag()?,
+            "repeats" => self.repeats = flag()?,
+            "symmetries" => self.symmetries = flag()?,
+            "even_symmetry" => self.even_symmetry = flag()?,
+            "keep_regular" => self.keep_regular = flag()?,
             "tau_factor" => {
                 self.tau_factor =
                     value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;

@@ -45,13 +45,41 @@ pub fn parse(svg: &str) -> Option<Document> {
     let size: Vec<f64> = view.split_whitespace().filter_map(|v| v.parse().ok()).collect();
     let (width, height) = (*size.get(2)? as u32, *size.get(3)? as u32);
     let mut paths = Vec::new();
-    for element in svg.split("<path").skip(1) {
-        let element = &element[..element.find("/>")?];
-        let (color, stroke) = match attribute(element, "stroke") {
-            Some(c) => (hex(c)?, Some(attribute(element, "stroke-width")?.parse().ok()?)),
-            None => (hex(attribute(element, "fill")?)?, None),
-        };
-        paths.push(Path { color, stroke, contours: path_data(attribute(element, "d")?)? });
+    // Shared outlines (`<defs>`, drawn by `<use>` with a fill and a transform).
+    let mut shared: Vec<(&str, Vec<Vec<Pt>>)> = Vec::new();
+    for element in svg.split('<').skip(1) {
+        if let Some(rest) = element.strip_prefix("path") {
+            let element = &rest[..rest.find("/>")?];
+            if let Some(id) = attribute(element, "id") {
+                shared.push((id, path_data(attribute(element, "d")?)?));
+                continue;
+            }
+            let (color, stroke) = match attribute(element, "stroke") {
+                Some(c) => (hex(c)?, Some(attribute(element, "stroke-width")?.parse().ok()?)),
+                None => (hex(attribute(element, "fill")?)?, None),
+            };
+            paths.push(Path { color, stroke, contours: path_data(attribute(element, "d")?)? });
+        } else if let Some(rest) = element.strip_prefix("use") {
+            let element = &rest[..rest.find("/>")?];
+            let id = attribute(element, "href")?.strip_prefix('#')?;
+            let contours = &shared.iter().find(|(k, _)| *k == id)?.1;
+            let m: Vec<f64> = match attribute(element, "transform") {
+                Some(t) => t
+                    .strip_prefix("matrix(")?
+                    .strip_suffix(')')?
+                    .split_whitespace()
+                    .map(|v| v.parse().ok())
+                    .collect::<Option<Vec<f64>>>()?,
+                None => vec![1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            };
+            let moved = contours
+                .iter()
+                .map(|c| {
+                    c.iter().map(|&(x, y)| (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])).collect()
+                })
+                .collect();
+            paths.push(Path { color: hex(attribute(element, "fill")?)?, stroke: None, contours: moved });
+        }
     }
     Some(Document { width, height, paths })
 }

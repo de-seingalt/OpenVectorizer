@@ -176,6 +176,9 @@ pub struct Summary {
     pub mean_delta_e: f64,
     pub mean_p95: f64,
     pub total_nodes: u64,
+    /// Total size of the SVG documents (bytes).
+    #[serde(default)]
+    pub total_bytes: u64,
 }
 
 impl Summary {
@@ -186,6 +189,7 @@ impl Summary {
             s.mean_delta_e += r.metrics.delta_e_mean;
             s.mean_p95 += r.metrics.delta_e_p95;
             s.total_nodes += u64::from(r.metrics.nodes);
+            s.total_bytes += u64::from(r.metrics.bytes);
         }
         if s.cases > 0 {
             s.mean_delta_e /= s.cases as f64;
@@ -394,6 +398,11 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
                 "          segmentation: {} spans, {} exact costs ({} from the memo), {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
                 a.spans, a.exact_costs, a.memo_hits, a.retraced, a.over_budget
             );
+            let r = &a.relations;
+            println!(
+                "          relations (stage I): {} lines, {} arcs; {} parallel or orthogonal, {} on an axis, {} collinear, {} equal radii, {} concentric",
+                r.lines, r.arcs, r.parallel, r.axis, r.collinear, r.radius, r.concentric
+            );
             let [ends, prims, beziers] = a.joins;
             println!(
                 "          straight joins: {ends} at span ends, {prims} between two primitives, {beziers} next to a Bézier"
@@ -463,11 +472,15 @@ fn print_summary(r: &Report) {
 fn compare(report: &Report, base: &Report, max_regression: f64) -> Result<()> {
     let d = report.overall.mean_delta_e - base.overall.mean_delta_e;
     let nodes = report.overall.total_nodes as f64 / base.overall.total_nodes.max(1) as f64 - 1.0;
+    // Older baselines have no size: summed from their cases.
+    let base_bytes: u64 = base.cases.values().map(|c| u64::from(c.metrics.bytes)).sum();
+    let bytes = report.overall.total_bytes as f64 / base_bytes.max(1) as f64 - 1.0;
     println!(
-        "\nvs baseline: ΔE {:+.3}  p95 {:+.3}  nodes {:+.1}%",
+        "\nvs baseline: ΔE {:+.3}  p95 {:+.3}  nodes {:+.1}%  SVG size {:+.1}%",
         d,
         report.overall.mean_p95 - base.overall.mean_p95,
-        nodes * 100.0
+        nodes * 100.0,
+        bytes * 100.0
     );
     let mut changes: Vec<(f64, &String)> = report
         .cases
