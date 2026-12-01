@@ -209,7 +209,7 @@ fn exported_guides_follow_the_edits_within_their_uncertainty() {
         &[GuideKey { kind: GuideKind::Segment, x: seg.key.0 as f32 + 1.0, y: seg.key.1 as f32 }],
         &[GuideKey { kind: GuideKind::Corner, x: corner.key.0 as f32, y: corner.key.1 as f32 - 1.5 }],
     );
-    let out = d.arena.export(&edits, &[], 1000);
+    let out = d.arena.export(&edits, &[], &[], 1000);
     assert_eq!(out.len(), d.arena.guides.len());
     let status = |k: GuideKind, x: f64, y: f64| {
         out.iter()

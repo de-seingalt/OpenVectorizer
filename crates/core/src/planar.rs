@@ -21,7 +21,8 @@ use ts_rs::TS;
 use crate::RgbaImage;
 use crate::assoc::{Association, Crack, Zones};
 use crate::fit::{
-    CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, arc_tolerance, fit_prepared, prepare,
+    CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, Segmented, SegmentedReport, arc_tolerance,
+    fit_prepared, fit_segmented, prepare,
 };
 use crate::guide::{CANDIDATE_GEOMETRY, Guide, GuideKind, GuideStatus, Guides};
 use crate::num::sq;
@@ -168,6 +169,16 @@ pub struct AssocReport {
     /// When asked for: every crack edge off the frame, as (x, y) of its boundary point and
     /// whether it is on a real edge (tests and debugging).
     pub cracks: Option<Vec<(f32, f32, bool)>>,
+    /// Segmented tracer (phase P5a): spans of the dynamic programming evaluated, exact
+    /// dead-zone costs computed, and pieces drawn as lines, arcs, Béziers and on raster guides.
+    pub spans: u64,
+    pub exact_costs: u64,
+    /// Runs traced a second time after failing the verification, or over their colour budget.
+    pub retraced: u64,
+    pub over_budget: u64,
+    pub pieces: [u64; 4],
+    /// Raster guides (indices in the arena) that the tracing follows.
+    pub followed: Vec<usize>,
 }
 
 impl AssocReport {
@@ -179,6 +190,13 @@ impl AssocReport {
         self.runs_real += other.runs_real;
         self.runs_posterization += other.runs_posterization;
         self.runs_mixed += other.runs_mixed;
+        self.spans += other.spans;
+        self.exact_costs += other.exact_costs;
+        self.retraced += other.retraced;
+        self.over_budget += other.over_budget;
+        for (a, b) in self.pieces.iter_mut().zip(other.pieces) {
+            *a += b;
+        }
     }
 }
 
@@ -398,16 +416,18 @@ pub fn to_svg(
     options: &Options,
     params: &FitParams,
 ) -> (String, CornerStats) {
-    let (svg, corners, _) = to_svg_with(q, image, None, false, options, params);
+    let (svg, corners, _) = to_svg_with(q, image, None, None, false, options, params);
     (svg, corners)
 }
 
-/// [`to_svg`] with the association of the boundaries with the edges of the source image;
-/// `log_cracks` records the status of every crack edge in the report.
+/// [`to_svg`] with the association of the boundaries with the edges of the source image and the
+/// raster guides of stage D (followed by the segmented tracer); `log_cracks` records the status
+/// of every crack edge in the report.
 pub fn to_svg_with(
     q: &Quantized,
     image: Option<&RgbaImage>,
     assoc: Option<&Association>,
+    raster: Option<&crate::detect::Arena>,
     log_cracks: bool,
     options: &Options,
     params: &FitParams,
@@ -453,7 +473,24 @@ pub fn to_svg_with(
     // Circles and ellipses on whole region outlines made of several runs.
     let region_shapes = region_shapes(&cycles, &mut runs);
     let (styles, mut corner_stats) = decide_corners(&runs.prepared, options);
-    let (mut curves, run_guides) = fit_runs(&runs.prepared, &styles, &region_shapes, options, *params);
+    let segmented = (options.experimental.tracer == crate::Tracer::Segmented).then(|| {
+        let (taus, budgets) = perception_scales(&cycles, &runs.prepared, f64::from(options.scale));
+        let edits = Guides::new(&options.disabled_guides, &options.forced_guides);
+        let models = match raster {
+            Some(arena) if options.experimental.on_guide => crate::trace::attach::models(arena, &edits),
+            _ => Vec::new(),
+        };
+        (taus, budgets, models)
+    });
+    let (mut curves, run_guides) = fit_runs(
+        &runs.prepared,
+        &styles,
+        &region_shapes,
+        options,
+        *params,
+        segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice())),
+        &mut runs.report,
+    );
     corner_stats.guides = std::mem::take(&mut runs.guides.found);
     corner_stats.guides.extend(run_guides);
     // Long lines of the drawing: segments on one line, even far apart, are put exactly on it.
@@ -467,8 +504,12 @@ pub fn to_svg_with(
         f32::from(u16::try_from(q.width).unwrap_or(u16::MAX)),
         f32::from(u16::try_from(q.height).unwrap_or(u16::MAX)),
     );
+    let (fw, fh) = (f64::from(w), f64::from(h));
+    let near_frame = |p: &P| p.x.min(p.y).min(fw - p.x).min(fh - p.y) <= 1.0;
     corner_stats.guides.retain(|g| {
-        g.kind != GuideKind::Line || (g.x > 0.01 && g.y > 0.01 && g.x < w - 0.01 && g.y < h - 0.01)
+        g.kind != GuideKind::Line
+            || ((g.x > 0.01 && g.y > 0.01 && g.x < w - 0.01 && g.y < h - 0.01)
+                && !crate::guide::path_points(&g.d).iter().all(near_frame))
     });
 
     let svg = write_svg(q, &grid, &cycles, &comp_labels, &curves, options);
@@ -560,6 +601,8 @@ fn fit_runs(
     region_shapes: &[Option<Curve>],
     options: &Options,
     params: FitParams,
+    segmented: Option<(&[f64], &[f64], &[crate::trace::attach::GuideModel])>,
+    report: &mut AssocReport,
 ) -> (Vec<Curve>, Vec<Guide>) {
     let mut fillets = Fillets::default();
     let mut with_fillets = Vec::new();
@@ -570,6 +613,43 @@ fn fit_runs(
         if let Some(curve) = &region_shapes[i] {
             curves.push(curve.clone());
             run_guides.push(Vec::new());
+            continue;
+        }
+        if let Some((taus, budgets, models)) = segmented {
+            let mut seg = segmented_settings(run, taus[i], models, options);
+            let mut out = SegmentedReport::default();
+            let mut curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+            // Colour budget (§3.5): the area tolerated under the perception scale stays within
+            // 2 % × Scale of the shapes' area (pro rata of the run's length); beyond, the run is
+            // traced again once with τ halved.
+            let length = run.pts().len() as f64;
+            if seg.settings.tau > 0.0 && out.tolerated > budgets[i] * length {
+                seg.settings.tau /= 2.0;
+                guides.found.clear();
+                out = SegmentedReport::default();
+                curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+                report.over_budget += 1;
+            }
+            // Verification (§12.3): a fit that strays from the boundary is traced once more with
+            // λ and τ halved, every point counting at least as a measured one.
+            let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
+            if !run.soft && run.deviation(styles, &curve) > limit {
+                seg.settings.lambda = (seg.settings.lambda / 2.0).max(2.0);
+                seg.settings.tau /= 2.0;
+                seg.var_cap = COVERAGE_VAR;
+                guides.found.clear();
+                out.followed.clear();
+                curve = fit_segmented(run, styles, params, &seg, &mut guides, &mut out);
+                report.retraced += 1;
+            }
+            curves.push(curve);
+            run_guides.push(std::mem::take(&mut guides.found));
+            report.spans += out.counters.spans;
+            report.exact_costs += out.counters.exact;
+            for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
+                *a += b;
+            }
+            report.followed.extend(out.followed);
             continue;
         }
         let before = fillets.found.len();
@@ -608,6 +688,98 @@ fn fit_runs(
         run_guides[i].clear();
     }
     (curves, run_guides.into_iter().flatten().collect())
+}
+
+/// Variance (px²) of a boundary point whose coverage could not be measured: the crack itself, a
+/// uniform error over a pixel.
+const UNMEASURED_VAR: f64 = 1.0 / 12.0;
+/// Variance (px²) of a coverage point off any measured edge (posterization edge).
+const COVERAGE_VAR: f64 = 0.01;
+/// Variance (px²) of a point on the image frame (exact).
+const FRAME_VAR: f64 = 0.02 * 0.02;
+/// Systematic error (px) of a coverage point on a measured edge, added to the edge point's
+/// variance (the palette colours are not exactly those of the two sides).
+const COVERAGE_SYS: f64 = 0.05;
+
+/// The settings of the segmented tracer for one run (§3.3): λ from the Geometry setting between
+/// G-AIC and G-MDL, with L the diagonal of the run's bounding box and σ̄ the median standard
+/// deviation of its points; τ the perception scale of the shapes on both sides.
+fn segmented_settings<'a>(
+    run: &Prepared,
+    tau: f64,
+    models: &'a [crate::trace::attach::GuideModel],
+    options: &Options,
+) -> Segmented<'a> {
+    use crate::trace::criterion::{SMOOTHING_RHO, kappa_asymptotic, lambda};
+    let mut var: Vec<f64> = if run.var.is_empty() { vec![COVERAGE_VAR] } else { run.var.clone() };
+    var.sort_by(f64::total_cmp);
+    let median = var[var.len() / 2];
+    let x = &options.experimental;
+    Segmented {
+        settings: crate::trace::segment::Settings {
+            lambda: lambda(f64::from(options.geometry), 2.0 * run.size(), median.sqrt()),
+            tau: tau * x.tau_factor,
+            rho: SMOOTHING_RHO.to_vec(),
+            kappa: kappa_asymptotic(&SMOOTHING_RHO),
+            finite_kappa: x.finite_kappa,
+            jensen: x.jensen,
+            bans: Vec::new(),
+        },
+        models,
+        edge_points: x.edge_points,
+        default_var: COVERAGE_VAR,
+        var_cap: f64::INFINITY,
+    }
+}
+
+/// Share of a shape's area that the tolerated deviations may move, at Scale = 1 (§3.5).
+const COLOUR_BUDGET: f64 = 0.02;
+
+/// Perception scale `τ_perc` of every run (§3.5): each region gets
+/// `min(ρ · min(diagonal, 20 × thickness), τ_abs)`, thickness = 2 × area / perimeter; a run takes
+/// the smaller value of the regions on its two sides. Also the colour budget of each run, in px²
+/// per unit of length: 2 % × Scale of the region's area over its perimeter.
+fn perception_scales(cycles: &[Vec<Cycle>], prepared: &[Prepared], scale: f64) -> (Vec<f64>, Vec<f64>) {
+    let mut taus = vec![f64::INFINITY; prepared.len()];
+    let mut budgets = vec![f64::INFINITY; prepared.len()];
+    for region in cycles {
+        let (mut lo, mut hi) = (P::new(f64::MAX, f64::MAX), P::new(f64::MIN, f64::MIN));
+        let (mut area, mut perimeter) = (0.0, 0.0);
+        for cycle in region {
+            area -= cycle.area;
+            for &(idx, _) in &cycle.runs {
+                let pts = prepared[idx].pts();
+                perimeter += pts.len() as f64;
+                if cycle.area < 0.0 {
+                    for p in pts {
+                        lo = P::new(lo.x.min(p.x), lo.y.min(p.y));
+                        hi = P::new(hi.x.max(p.x), hi.y.max(p.y));
+                    }
+                }
+            }
+        }
+        if perimeter <= 0.0 {
+            continue;
+        }
+        let diag = if hi.x >= lo.x { (hi - lo).len() } else { 0.0 };
+        let tau = crate::trace::criterion::tau_perc(scale, diag, 2.0 * area.max(0.0) / perimeter);
+        let budget = COLOUR_BUDGET * scale * area.max(0.0) / perimeter;
+        for cycle in region {
+            for &(idx, _) in &cycle.runs {
+                taus[idx] = taus[idx].min(tau);
+                budgets[idx] = budgets[idx].min(budget);
+            }
+        }
+    }
+    for (t, b) in taus.iter_mut().zip(&mut budgets) {
+        if !t.is_finite() {
+            *t = 0.0;
+        }
+        if !b.is_finite() {
+            *b = 0.0;
+        }
+    }
+    (taus, budgets)
 }
 
 /// Corners on the image frame are not shape corners: always sharp, never counted. A rounding
@@ -903,6 +1075,65 @@ fn trace_cycle(
     Cycle { runs: out, area: area / 2.0, outside_pixel: outside }
 }
 
+/// Per crack of a run: variance of its boundary point (§3.1), the position of the matched edge
+/// point on the crack axis and that point's variance (NaN when none, §9.4).
+fn point_statistics(
+    grid: &Grid,
+    edge_point: &EdgePoint,
+    vertices: &[(i64, i64)],
+    measured: &[(P, bool)],
+    status: &crate::assoc::RunStatus,
+) -> (Vec<f64>, Vec<P>, Vec<f64>) {
+    let n = vertices.len();
+    let count = measured.len();
+    let mut var = Vec::with_capacity(count);
+    let mut edge = Vec::with_capacity(count);
+    let mut edge_var = Vec::with_capacity(count);
+    let inside = |p: (i64, i64)| p.0 >= 0 && p.1 >= 0 && p.0 < grid.w && p.1 < grid.h;
+    for (i, &(p, ok)) in measured.iter().enumerate() {
+        let q = status.matched[i];
+        let (a, b) = (vertices[i], vertices[(i + 1) % n]);
+        let d = match (b.0 - a.0, b.1 - a.1) {
+            (1, 0) => 0,
+            (0, 1) => 1,
+            (-1, 0) => 2,
+            _ => 3,
+        };
+        let (l, r) = Grid::side_pixels(a.0, a.1, d);
+        if !inside(l) || !inside(r) {
+            // The image frame: exact.
+            var.push(FRAME_VAR);
+            edge.push(p);
+            edge_var.push(f64::NAN);
+            continue;
+        }
+        let (v, e, ev) = match (edge_point.assoc, q) {
+            (Some(assoc), q) if q != crate::assoc::NONE => {
+                let points = &assoc.edges().points;
+                let ev = points.variance(q as usize) + sq(COVERAGE_SYS);
+                let crack_mid = P::new((a.0 + b.0) as f64 * 0.5, (a.1 + b.1) as f64 * 0.5);
+                let axis = P::new(-((b.1 - a.1) as f64), (b.0 - a.0) as f64);
+                let qp = P::new(points.x[q as usize], points.y[q as usize]);
+                let qn = P::new(f64::from(points.nx[q as usize]), f64::from(points.ny[q as usize]));
+                let along = axis.dot(qn);
+                let s = if along.abs() < 0.3 { f64::NAN } else { (qp - crack_mid).dot(qn) / along };
+                let (e, ev) =
+                    if s.abs() <= MAX_EDGE_SHIFT { (crack_mid + axis * s, ev) } else { (p, f64::NAN) };
+                // A measured coverage point: the edge point's noise (capped: the flanks of a thin
+                // stroke are poorly localised by the edge detector, not by the coverage) and
+                // the coverage's own systematic error.
+                let v = points.variance(q as usize).min(COVERAGE_VAR) + sq(COVERAGE_SYS);
+                (if ok { v } else { UNMEASURED_VAR }, e, ev)
+            }
+            _ => (if ok { COVERAGE_VAR } else { UNMEASURED_VAR }, p, f64::NAN),
+        };
+        var.push(v);
+        edge.push(e);
+        edge_var.push(ev);
+    }
+    (var, edge, edge_var)
+}
+
 /// Find or fit the run made of `edges` (as traversed); returns (run index, reversed?).
 fn lookup_run(
     grid: &Grid,
@@ -936,17 +1167,21 @@ fn lookup_run(
     }
     let n = vertices.len();
     let count = if closed { n } else { n - 1 };
-    let mids: Vec<P> = (0..count).map(|i| edge_point.at(vertices[i], vertices[(i + 1) % n])).collect();
+    let measured: Vec<(P, bool)> =
+        (0..count).map(|i| edge_point.at_measured(vertices[i], vertices[(i + 1) % n])).collect();
+    let mids: Vec<P> = measured.iter().map(|m| m.0).collect();
     let ends = (edge_point.junction(grid, vertices[0]), edge_point.junction(grid, vertices[n - 1]));
     let idx = runs.prepared.len();
     // Boundaries along the image frame keep their straight frame edges as they are; isolated
     // shapes are finished once all of them are known (see `finish_isolated`).
     let on_border = vertices.iter().any(|&(x, y)| x == 0 || y == 0 || x == grid.w || y == grid.h);
     // Status of each crack edge (§9.3); without edge points every boundary is a real edge.
-    let real = match edge_point.assoc {
-        Some(assoc) => associate(grid, assoc, &vertices, &mids, closed, &mut runs.report).real,
-        None => vec![true; count],
+    let status = match edge_point.assoc {
+        Some(assoc) => associate(grid, assoc, &vertices, &mids, closed, &mut runs.report),
+        None => crate::assoc::RunStatus { matched: vec![crate::assoc::NONE; count], real: vec![true; count] },
     };
+    let (mut var, mut edge, mut edge_var) = point_statistics(grid, edge_point, &vertices, &measured, &status);
+    let real = status.real;
     let real_count = real.iter().filter(|&&r| r).count();
     // Whole-shape geometry (circles, symmetries, regularization) needs a boundary that is
     // mostly a real edge; the fit itself follows the status of each sub-piece.
@@ -956,6 +1191,28 @@ fn lookup_run(
     }
     let mut prepared = prepare(&vertices, &mids, ends, closed, None);
     prepared.soft = soft;
+    let mut matched = status.matched;
+    if !closed {
+        // The end junctions take the values of their crack.
+        var.insert(0, var[0]);
+        var.push(var[count]);
+        matched.insert(0, crate::assoc::NONE);
+        matched.push(crate::assoc::NONE);
+        edge.insert(0, prepared.pts()[0]);
+        edge.push(prepared.pts()[count + 1]);
+        edge_var.insert(0, f64::NAN);
+        edge_var.push(f64::NAN);
+    }
+    let mut measured_flags: Vec<bool> = measured.iter().map(|m| m.1).collect();
+    if !closed {
+        measured_flags.insert(0, true);
+        measured_flags.push(true);
+    }
+    prepared.var = var;
+    prepared.measured = measured_flags;
+    prepared.matched = matched;
+    prepared.edge = edge;
+    prepared.edge_var = edge_var;
     if real_count < count {
         // Posterization status per boundary point (an open run's ends follow their crack).
         let mut poster: Vec<bool> = real.iter().map(|&r| !r).collect();
@@ -1037,6 +1294,9 @@ struct EdgePoint<'a> {
 
 /// Largest sub-pixel shift: keeps neighboring boundaries from crossing.
 const MAX_SHIFT: f64 = 0.45;
+/// Largest shift (px) of a matched edge point along the crack axis for it to stand for the
+/// boundary point (§9.4).
+const MAX_EDGE_SHIFT: f64 = 0.75;
 /// Largest distance of a pixel color from the segment between its two region colors, relative
 /// to the segment length, for its coverage to be trusted.
 const OFF_SEGMENT: f64 = 0.25;
@@ -1064,6 +1324,11 @@ impl EdgePoint<'_> {
     }
 
     fn at(&self, a: (i64, i64), b: (i64, i64)) -> P {
+        self.at_measured(a, b).0
+    }
+
+    /// [`EdgePoint::at`], and whether the coverage could be measured.
+    fn at_measured(&self, a: (i64, i64), b: (i64, i64)) -> (P, bool) {
         let mid = P::new((a.0 + b.0) as f64 * 0.5, (a.1 + b.1) as f64 * 0.5);
         let d = match (b.0 - a.0, b.1 - a.1) {
             (1, 0) => 0,
@@ -1073,8 +1338,8 @@ impl EdgePoint<'_> {
         };
         let (l, r) = Grid::side_pixels(a.0, a.1, d);
         match self.shift(l, r) {
-            Some(e) => mid + P::new((r.0 - l.0) as f64, (r.1 - l.1) as f64) * e,
-            None => mid,
+            Some(e) => (mid + P::new((r.0 - l.0) as f64, (r.1 - l.1) as f64) * e, true),
+            None => (mid, false),
         }
     }
 

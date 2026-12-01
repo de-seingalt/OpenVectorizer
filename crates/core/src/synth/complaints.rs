@@ -1,5 +1,6 @@
-//! Scenes of the complaint suite (docs/ALGORITHME.md §13.2) that phase P3 answers: gradients
-//! and seams. Shared by the tests and by `openvectorizer seams`.
+//! Scenes of the complaint suite (docs/ALGORITHME.md §13.2): gradients and seams (phase P3);
+//! interrupted lines, circles cut by bands and small details (phase P5a). Shared by the tests
+//! and by `openvectorizer seams` / `openvectorizer complaints`.
 
 use super::svg::{Document, Seams, parse, seams};
 use super::{Fill, Geom, Pt, Scene, Shape};
@@ -97,6 +98,160 @@ pub fn measure_seams(image: &RgbaImage, options: &Options, scale: u32) -> (Seams
     let drawn = svg(options.clone());
     let bare = svg(Options { fill_gaps: false, ..options.clone() });
     (seams(&drawn, &cutout, scale), seams(&bare, &cutout, scale))
+}
+
+/// Slope and intercept of the line of [`interrupted_line`]: y = 62.3 + 0.1483 x.
+pub const CUT_LINE: (f64, f64) = (35.6 / 240.0, 62.3);
+/// Centres (on the line) and radius of the discs that cut it.
+pub const CUT_DISCS: [f64; 3] = [60.4, 120.2, 180.7];
+pub const CUT_DISC_R: f64 = 11.0;
+
+/// « Lignes interrompues » (§13.2): a dark half-plane under a slanted line, cut by three red
+/// discs sitting on it. The four pieces of the line must be one shared line.
+pub fn interrupted_line() -> Scene {
+    let (a, b) = CUT_LINE;
+    let y = |x: f64| b + a * x;
+    let mut scene = Scene::new(240, 160, [0.97, 0.96, 0.93]).with(Shape::solid(
+        Geom::Polygon(vec![(0.0, y(0.0)), (240.0, y(240.0)), (240.0, 160.0), (0.0, 160.0)]),
+        [0.10, 0.16, 0.38],
+    ));
+    for &x in &CUT_DISCS {
+        scene =
+            scene.with(Shape::solid(Geom::Circle { center: (x, y(x)), r: CUT_DISC_R }, [0.85, 0.15, 0.12]));
+    }
+    scene
+}
+
+/// Centre and radius of the disc of [`cut_circle`], and the x ranges of its bands.
+pub const CUT_CIRCLE: ((f64, f64), f64) = ((120.3, 100.4), 70.2);
+pub const CUT_BANDS: [(f64, f64); 3] = [(78.0, 87.0), (115.5, 124.5), (153.0, 162.0)];
+
+/// « Ellipse non suivie » (§13.2): an orange disc cut by three vertical bands of the
+/// background colour. All the arcs between the bands must follow one circle.
+pub fn cut_circle() -> Scene {
+    let ((cx, cy), r) = CUT_CIRCLE;
+    let background = [0.97, 0.96, 0.93];
+    let mut scene = Scene::new(240, 200, background)
+        .with(Shape::solid(Geom::Circle { center: (cx, cy), r }, [0.95, 0.55, 0.10]));
+    for &(x0, x1) in &CUT_BANDS {
+        scene = scene.with(Shape::solid(
+            Geom::Polygon(vec![(x0, 0.0), (x1, 0.0), (x1, 200.0), (x0, 200.0)]),
+            background,
+        ));
+    }
+    scene
+}
+
+/// The quadrilateral of [`notched`] (no symmetry: the symmetrization of the legacy fitter would
+/// average the notch away), its top side from the first to the second vertex, and the notch's
+/// centre and width on that side.
+pub const NOTCH_QUAD: [(f64, f64); 4] = [(30.4, 40.3), (230.6, 40.3), (219.1, 180.2), (47.7, 166.4)];
+pub const NOTCH_AT: f64 = 120.3;
+pub const NOTCH_WIDTH: f64 = 10.0;
+
+/// Perception scale of the notched shape for the Scale setting `scale` (§3.5; the background
+/// around it has a larger one).
+pub fn notch_tau(scale: f32) -> f64 {
+    let q = NOTCH_QUAD;
+    let mut area = 0.0;
+    let mut perimeter = 0.0;
+    for i in 0..4 {
+        let (a, b) = (q[i], q[(i + 1) % 4]);
+        area += 0.5 * (a.0 * b.1 - b.0 * a.1);
+        perimeter += (crate::num::sq(b.0 - a.0) + crate::num::sq(b.1 - a.1)).sqrt();
+    }
+    let (w, h): (f64, f64) = (230.6 - 30.4, 180.2 - 40.3);
+    crate::trace::criterion::tau_perc(f64::from(scale), (w * w + h * h).sqrt(), 2.0 * area.abs() / perimeter)
+}
+
+/// « Petit détail » (§13.2): a sharp dark quadrilateral with a notch of the given depth (px) in
+/// the middle of its top side.
+pub fn notched(depth: f64) -> Scene {
+    let [p0, p1, p2, p3] = NOTCH_QUAD;
+    let y0 = p0.1;
+    let (a, b) = (NOTCH_AT - NOTCH_WIDTH / 2.0, NOTCH_AT + NOTCH_WIDTH / 2.0);
+    Scene::new(260, 220, [0.97, 0.96, 0.93]).with(Shape::solid(
+        Geom::Polygon(vec![p0, (a, y0), (a, y0 + depth), (b, y0 + depth), (b, y0), p1, p2, p3]),
+        [0.12, 0.10, 0.14],
+    ))
+}
+
+/// Points along the outlines of the filled paths of an SVG written by the engine (Béziers
+/// flattened), every half pixel at most.
+///
+/// # Panics
+/// If the SVG is not of the engine's form.
+pub fn outline_points(svg: &str) -> Vec<Pt> {
+    let doc = parse(svg).expect("the engine's own SVG");
+    let mut out = Vec::new();
+    for c in doc.paths.iter().filter(|p| p.stroke.is_none()).flat_map(|p| &p.contours) {
+        for (i, &a) in c.iter().enumerate() {
+            let b = c[(i + 1) % c.len()];
+            let len = (crate::num::sq(b.0 - a.0) + crate::num::sq(b.1 - a.1)).sqrt();
+            let k = (2.0 * len).ceil().max(1.0) as usize;
+            for j in 0..k {
+                let t = j as f64 / k as f64;
+                out.push((a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)));
+            }
+        }
+    }
+    out
+}
+
+/// « Lignes interrompues »: of the output outlines within 0.6 px of the line, away from the
+/// discs and the frame, the largest distance to their common least-squares line, and how many
+/// points there are.
+pub fn interrupted_line_spread(svg: &str) -> (f64, usize) {
+    let (a, b) = CUT_LINE;
+    let n = (1.0 + a * a).sqrt();
+    let near: Vec<crate::fit::P> = outline_points(svg)
+        .into_iter()
+        .filter(|&(x, y)| ((y - b - a * x) / n).abs() <= 0.6 && (4.0..=236.0).contains(&x))
+        .filter(|&(x, _)| CUT_DISCS.iter().all(|&c| (x - c).abs() > CUT_DISC_R + 3.0))
+        .map(|(x, y)| crate::fit::P::new(x, y))
+        .collect();
+    let Some((c, t)) = crate::fit::fit_line(&near) else { return (f64::INFINITY, 0) };
+    let normal = crate::fit::P::new(-t.y, t.x);
+    (near.iter().map(|&p| (p - c).dot(normal).abs()).fold(0.0, f64::max), near.len())
+}
+
+/// Distance (px) from the band edges within which the arcs meet the bands (the corners there).
+const CORNER_ZONE: f64 = 7.0;
+
+/// « Ellipse non suivie »: of the output outlines within 0.8 px of the circle, at least
+/// [`CORNER_ZONE`] from the bands, the largest distance to their common least-squares circle, and how many
+/// points there are.
+pub fn cut_circle_spread(svg: &str) -> (f64, usize) {
+    let ((cx, cy), r) = CUT_CIRCLE;
+    let near: Vec<crate::fit::P> = outline_points(svg)
+        .into_iter()
+        .filter(|&(x, y)| ((crate::num::sq(x - cx) + crate::num::sq(y - cy)).sqrt() - r).abs() <= 0.8)
+        .filter(|&(x, _)| CUT_BANDS.iter().all(|&(x0, x1)| x < x0 - CORNER_ZONE || x > x1 + CORNER_ZONE))
+        .map(|(x, y)| crate::fit::P::new(x, y))
+        .collect();
+    let Some((c, rr)) = crate::shape::fit_circle(&near) else { return (f64::INFINITY, 0) };
+    (near.iter().map(|&p| ((p - c).len() - rr).abs()).fold(0.0, f64::max), near.len())
+}
+
+/// « Petit détail »: how far the output goes into the notch (px below the top side, at the
+/// notch's middle), and the largest distance of the output vertices along the top side to that
+/// side, away from the notch and the corners.
+pub fn notch_depth(svg: &str) -> (f64, f64) {
+    let [(x0, y0), (x1, _), _, _] = NOTCH_QUAD;
+    let verts = outline_points(svg);
+    let mut deepest: f64 = 0.0;
+    let mut side: f64 = 0.0;
+    for &(x, y) in &verts {
+        if (y - y0).abs() > 3.0 || x < x0 + 3.0 || x > x1 - 3.0 {
+            continue;
+        }
+        if (x - NOTCH_AT).abs() <= NOTCH_WIDTH / 2.0 - 1.5 {
+            deepest = deepest.max(y - y0);
+        } else if (x - NOTCH_AT).abs() > NOTCH_WIDTH / 2.0 + 3.0 {
+            side = side.max((y - y0).abs());
+        }
+    }
+    (deepest, side)
 }
 
 /// Distance from `p` to the outline of `geom`.
@@ -268,6 +423,63 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// The vectorization of `image` with the segmented tracer (phase P5a) or the legacy one.
+    fn traced(image: &RgbaImage, segmented: bool, scale: f32) -> String {
+        let mut options = Options { scale, ..Options::default() };
+        options.experimental.tracer =
+            if segmented { crate::Tracer::Segmented } else { crate::Tracer::Legacy };
+        vectorize(image, &options).expect("vectorize").svg
+    }
+
+    #[test]
+    fn the_pieces_of_an_interrupted_line_share_one_line() {
+        // §13.2 « lignes interrompues »: one shared line (spread < 0.1 px).
+        for (k, image) in images(&interrupted_line()).iter().enumerate() {
+            let legacy = interrupted_line_spread(&traced(image, false, 0.3));
+            let (spread, count) = interrupted_line_spread(&traced(image, true, 0.3));
+            eprintln!("interrupted line, image {k}: {spread:.3} px ({count}), legacy {legacy:?}");
+            assert!(
+                count >= 8 && spread < 0.1,
+                "image {k}: spread {spread:.3} px over {count} vertices (legacy {legacy:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn the_arcs_of_a_cut_circle_follow_one_circle() {
+        // §13.2 « ellipse non suivie »: one circle shared by all the pieces (0.1 px).
+        for (k, image) in images(&cut_circle()).iter().enumerate() {
+            let legacy = cut_circle_spread(&traced(image, false, 0.3));
+            let (spread, count) = cut_circle_spread(&traced(image, true, 0.3));
+            eprintln!("cut circle, image {k}: {spread:.3} px ({count}), legacy {legacy:?}");
+            assert!(
+                count >= 16 && spread < 0.1,
+                "image {k}: spread {spread:.3} px over {count} vertices (legacy {legacy:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn a_notch_under_the_perception_scale_is_bridged_and_a_deeper_one_kept() {
+        // §13.2 « petit détail », on a sharp shape: 0.5 τ_perc is not drawn. Measured in P5a:
+        // at 2 τ_perc the notch is still bridged (a line that ends at the notch tilts to take it
+        // within the dead zone, at the least-squares parameters); the robust and joint fits of
+        // P5b are expected to keep it. A notch of 3 px is kept.
+        let scale = 1.0;
+        let tau = notch_tau(scale);
+        assert!(tau > 0.5, "τ = {tau}");
+        for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, false), (3.0, true)] {
+            let image = notched(depth).image();
+            let legacy = notch_depth(&traced(&image, false, scale));
+            let (drawn, side) = notch_depth(&traced(&image, true, scale));
+            eprintln!(
+                "notch {depth:.2} px (τ {tau:.2}): drawn {drawn:.3}, side {side:.3}, legacy {legacy:?}"
+            );
+            let ok = if kept { drawn > 0.75 * depth } else { drawn < 0.15 && side < 0.15 };
+            assert!(ok, "notch {depth:.2} px: drawn {drawn:.3}, side {side:.3} (legacy {legacy:?})");
         }
     }
 }

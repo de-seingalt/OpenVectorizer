@@ -625,7 +625,7 @@ pub fn ellipse_foot(e: &Ellipse, p: Pt) -> (f64, Pt, Pt) {
 }
 
 /// Gradient of the signed distance with respect to (cx, cy, a, b, angle), at the foot point.
-fn ellipse_gradient(e: &Ellipse, foot: Pt, n: Pt) -> [f64; 5] {
+pub(crate) fn ellipse_gradient(e: &Ellipse, foot: Pt, n: Pt) -> [f64; 5] {
     let (s, c) = sin_cos(e.angle);
     let (cphi, sphi) = (foot.0 / e.a, foot.1 / e.b);
     // ∂q/∂β for the foot point at fixed parameter φ; ∂d/∂β = −nᵀ ∂q/∂β.

@@ -109,6 +109,21 @@ impl Ellipse {
         } else {
             backward
         };
+        self.sweep_curve(from, to, t0, sweep)
+    }
+
+    /// The part of the ellipse from `from` to `to` that passes by `via` (points near it).
+    pub fn arc_through(&self, from: P, via: P, to: P) -> Curve {
+        let tau = std::f64::consts::TAU;
+        let (t0, t1, tm) = (self.param(from), self.param(to), self.param(via));
+        let up = (t1 - t0).rem_euclid(tau);
+        let sweep = if (tm - t0).rem_euclid(tau) <= up { up } else { up - tau };
+        self.sweep_curve(from, to, t0, sweep)
+    }
+
+    /// Cubics of at most a quarter turn from parameter `t0` over `sweep`, pinned on `from` and
+    /// `to`.
+    fn sweep_curve(&self, from: P, to: P, t0: f64, sweep: f64) -> Curve {
         let pieces = (sweep.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0);
         let step = sweep / pieces;
         let k = 4.0 / 3.0 * tan(step / 4.0);

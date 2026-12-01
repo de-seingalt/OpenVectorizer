@@ -516,7 +516,13 @@ impl Arena {
     /// of an old one of the same kind is not repeated. Statuses follow the edits in `edits`
     /// (§7.3: a key is found again within max(`GUIDE_REACH`, 3σ of the guide)); the tracing does
     /// not follow raster guides yet, so a forced one is recorded but only shown as forced.
-    pub fn export(&self, edits: &guide::Guides, old: &[guide::Guide], max: usize) -> Vec<guide::Guide> {
+    pub fn export(
+        &self,
+        edits: &guide::Guides,
+        old: &[guide::Guide],
+        followed: &[usize],
+        max: usize,
+    ) -> Vec<guide::Guide> {
         let mut order: Vec<usize> = (0..self.guides.len()).collect();
         order.sort_by(|&a, &b| {
             self.guides[b].significance.total_cmp(&self.guides[a].significance).then(a.cmp(&b))
@@ -538,8 +544,14 @@ impl Arena {
             {
                 continue;
             }
-            let status = edits.status_of(kind, key, g.key_sigma);
-            out.push(guide::Guide { kind, x: g.key.0 as f32, y: g.key.1 as f32, status, d: path(g) });
+            let d = path(g);
+            let status = match edits.status_on_path(kind, key, g.key_sigma, &d) {
+                guide::GuideStatus::Candidate if followed.binary_search(&k).is_ok() => {
+                    guide::GuideStatus::Followed
+                }
+                s => s,
+            };
+            out.push(guide::Guide { kind, x: g.key.0 as f32, y: g.key.1 as f32, status, d });
         }
         out
     }
@@ -634,7 +646,7 @@ fn classify(branches: &[f64]) -> JunctionClass {
     }
 }
 
-fn dto_kind(k: Kind) -> GuideKind {
+pub(crate) fn dto_kind(k: Kind) -> GuideKind {
     match k {
         Kind::Segment => GuideKind::Segment,
         Kind::Corner => GuideKind::Corner,
@@ -647,7 +659,7 @@ fn dto_kind(k: Kind) -> GuideKind {
 }
 
 /// SVG path drawing a raster guide.
-fn path(g: &RasterGuide) -> String {
+pub(crate) fn path(g: &RasterGuide) -> String {
     use crate::fit::P;
     let p = |q: Pt| P::new(q.0, q.1);
     match &g.geometry {

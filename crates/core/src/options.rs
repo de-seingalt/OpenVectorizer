@@ -122,6 +122,105 @@ pub struct Options {
     /// Clean-up of compression artifacts and noise before the colours are analysed (0 = off,
     /// 1 = strongest), edges are kept.
     pub denoise: f32,
+    /// Engine variants under measurement (docs/ALGORITHME.md §16): not a user setting, not sent
+    /// to the UI; set by the command-line tools.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub experimental: Experimental,
+}
+
+/// Which tracer draws the boundaries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tracer {
+    /// The fitter of the first milestones (`fit.rs`): corners, lines, fillets, cubics.
+    Legacy,
+    /// The optimal segmentation of phase P5a (`trace`, docs/ALGORITHME.md §3, §10).
+    #[default]
+    Segmented,
+}
+
+/// Which boundary points the segmented tracer takes from the matched edge points (§9.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EdgePoints {
+    /// Always the coverage points.
+    Off,
+    /// The edge point where the coverage cannot be measured (transparency, a third colour).
+    #[default]
+    Unmeasured,
+    /// The edge point wherever one is matched.
+    All,
+}
+
+/// Engine variants that are measured against each other before one is adopted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Experimental {
+    pub tracer: Tracer,
+    /// Where the boundary points of real edges come from the matched edge points instead of
+    /// the coverage (§9.4).
+    pub edge_points: EdgePoints,
+    /// `κ_c` of a span from its own length (M5) instead of the asymptotic value.
+    pub finite_kappa: bool,
+    /// Exact dynamic programming with the Jensen bounds (M6); otherwise the two best models of
+    /// the inflated-variance sort get the exact dead-zone cost (§10.1).
+    pub jensen: bool,
+    /// Offer the raster guides to the segmentation (the "on guide" model, §10.2).
+    pub on_guide: bool,
+    /// Factor on the perception scale `τ_perc` (calibration of the Scale setting, §3.5).
+    pub tau_factor: f64,
+}
+
+impl Default for Experimental {
+    fn default() -> Self {
+        Self {
+            tracer: Tracer::Segmented,
+            edge_points: EdgePoints::Unmeasured,
+            finite_kappa: true,
+            jensen: true,
+            on_guide: true,
+            tau_factor: 1.0,
+        }
+    }
+}
+
+impl Experimental {
+    /// Set one variant from `name=value` (command-line tools).
+    ///
+    /// # Errors
+    /// Returns a message for an unknown name or value.
+    pub fn set(&mut self, spec: &str) -> Result<(), String> {
+        let (name, value) = spec.split_once('=').unwrap_or((spec, "true"));
+        let flag = || match value {
+            "true" | "1" | "on" => Ok(true),
+            "false" | "0" | "off" => Ok(false),
+            _ => Err(format!("{name}: expected true or false, got {value}")),
+        };
+        match name {
+            "tracer" => {
+                self.tracer = match value {
+                    "legacy" => Tracer::Legacy,
+                    "segmented" => Tracer::Segmented,
+                    _ => return Err(format!("tracer: expected legacy or segmented, got {value}")),
+                };
+            }
+            "edge_points" => {
+                self.edge_points = match value {
+                    "off" | "false" => EdgePoints::Off,
+                    "unmeasured" => EdgePoints::Unmeasured,
+                    "all" | "true" => EdgePoints::All,
+                    _ => return Err(format!("edge_points: expected off, unmeasured or all, got {value}")),
+                };
+            }
+            "finite_kappa" => self.finite_kappa = flag()?,
+            "jensen" => self.jensen = flag()?,
+            "on_guide" => self.on_guide = flag()?,
+            "tau_factor" => {
+                self.tau_factor =
+                    value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;
+            }
+            _ => return Err(format!("unknown variant {name}")),
+        }
+        Ok(())
+    }
 }
 
 impl Default for Options {
@@ -141,6 +240,7 @@ impl Default for Options {
             forced_guides: Vec::new(),
             fill_gaps: true,
             denoise: 0.3,
+            experimental: Experimental::default(),
         }
     }
 }
