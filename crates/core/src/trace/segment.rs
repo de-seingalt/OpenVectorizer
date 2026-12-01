@@ -14,6 +14,7 @@ use super::criterion::{
     DOF_ARC, DOF_BEZIER, DOF_ELLIPSE, DOF_LINE, PRIOR_ARC, PRIOR_BEZIER, PRIOR_ELLIPSE, PRIOR_LINE,
     dead_zone, jensen_lower, kappa_finite,
 };
+use super::memo::{KIND_ARC, KIND_BEZIER, KIND_ELLIPSE, KIND_LINE, KIND_ROBUST, SpanCosts};
 use super::moments::{CircleFit, EllipseFit, LineFit, Moments};
 use crate::fit::{P, bezier, chord_params, generate, reparametrize};
 use crate::num::sq;
@@ -109,6 +110,8 @@ pub(crate) struct Piece {
 pub(crate) struct Counters {
     pub spans: u64,
     pub exact: u64,
+    /// Exact costs found in the memo of the session (R7).
+    pub memo_hits: u64,
 }
 
 /// One span to segment: boundary points (smoothed) with their variance, fixed end tangents
@@ -397,6 +400,33 @@ pub(crate) fn key_of(model: &Model, a: P, b: P, mid: P) -> Option<(bool, P)> {
     }
 }
 
+/// A cost from the memo, or computed and kept.
+fn recall(
+    memo: &mut SpanCosts,
+    key: (u32, u32, u8),
+    counters: &mut Counters,
+    compute: impl FnOnce() -> super::memo::Entry,
+) -> super::memo::Entry {
+    if let Some(e) = memo.entries.get(&key) {
+        counters.memo_hits += 1;
+        return *e;
+    }
+    counters.exact += 1;
+    let e = compute();
+    memo.entries.insert(key, e);
+    e
+}
+
+/// Kind of a line, an arc or an ellipse in the memo.
+fn kind(model: &Model) -> u8 {
+    match model {
+        Model::Line(_) => KIND_LINE,
+        Model::Arc(_) => KIND_ARC,
+        Model::Ellipse(_) => KIND_ELLIPSE,
+        _ => KIND_BEZIER,
+    }
+}
+
 /// Smallest jump of the turn (radians over [`TANGENT_REACH`] points) that makes a node.
 const CURVATURE_JUMP: f64 = 0.04;
 
@@ -454,7 +484,12 @@ fn nodes(span: &Span) -> Vec<usize> {
 
 /// Segment `span`: the pieces of least total cost.
 #[allow(clippy::too_many_lines)]
-pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec<Piece> {
+pub(crate) fn segment(
+    span: &Span,
+    s: &Settings,
+    counters: &mut Counters,
+    memo: &mut SpanCosts,
+) -> Vec<Piece> {
     let n = span.pts.len();
     if n <= 2 {
         return vec![Piece { from: 0, to: n.saturating_sub(1), model: Model::Bezier }];
@@ -603,8 +638,16 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                 }
             }
             if jn - i_n <= MAX_BEZIER_NODES && count <= MAX_BEZIER_POINTS {
-                let (_, dz) = span.bezier(i, j, s.tau);
-                counters.exact += 1;
+                let key = (i_n as u32, jn as u32, KIND_BEZIER);
+                let dz = if let Some(e) = memo.entries.get(&key) {
+                    counters.memo_hits += 1;
+                    e.0
+                } else {
+                    counters.exact += 1;
+                    let dz = span.bezier(i, j, s.tau).1;
+                    memo.entries.insert(key, (dz, Model::Bezier, false));
+                    dz
+                };
                 let cost = base + lambda * (DOF_BEZIER + PRIOR_BEZIER) + dz / kappa;
                 cands.push(Candidate {
                     from: i_n,
@@ -634,20 +677,26 @@ pub(crate) fn segment(span: &Span, s: &Settings, counters: &mut Counters) -> Vec
                     if chosen.is_some_and(|(b, _)| c.lower >= b) {
                         break;
                     }
-                    let cost = c.exact.unwrap_or_else(|| {
-                        counters.exact += 1;
-                        let (cost, _, pending) =
-                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, false);
+                    let cost = if let Some(x) = c.exact {
+                        x
+                    } else {
+                        let key = (c.from as u32, jn as u32, kind(&c.model));
+                        let (cost, _, pending) = recall(memo, key, counters, || {
+                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, false)
+                        });
                         cands[k].pending = pending;
                         c.base + cost
-                    });
+                    };
                     cands[k].exact = Some(cost);
                     consider(cost, k, &mut chosen);
                 }
                 // The winner's least squares drift: refit it robustly, and choose again.
                 let Some((_, k)) = chosen.filter(|&(_, k)| cands[k].pending) else { break };
                 let c = cands[k];
-                let (cost, model, _) = span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true);
+                let key = (c.from as u32, jn as u32, kind(&c.model) | KIND_ROBUST);
+                let (cost, model, _) = recall(memo, key, counters, || {
+                    span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true)
+                });
                 cands[k] = Candidate {
                     model,
                     exact: Some(c.base + cost),
@@ -738,7 +787,7 @@ mod tests {
         let span =
             Span { pts, var: &var, t1: None, t2: None, poster: false, guides: &[], models: &[], breaks: &[] };
         let mut c = Counters::default();
-        (segment(&span, s, &mut c), c)
+        (segment(&span, s, &mut c, &mut SpanCosts::default()), c)
     }
 
     #[test]

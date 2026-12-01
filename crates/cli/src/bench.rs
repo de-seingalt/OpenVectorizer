@@ -16,7 +16,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use openvectorizer_core::{AssocReport, Options, RgbaImage, vectorize_traced};
+use openvectorizer_core::{AssocReport, Options, Preset, RgbaImage, Session, vectorize, vectorize_traced};
 use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
@@ -165,6 +165,9 @@ pub struct CaseResult {
     /// Stages G to J alone (ms): what a change of Geometry, Scale or Smoothness costs (§14.2).
     #[serde(default)]
     pub trace_ms: f64,
+    /// With `--retrace`: the whole of a second tracing after a change of Geometry (ms).
+    #[serde(default)]
+    pub retrace_ms: f64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
@@ -209,6 +212,9 @@ pub struct EvalArgs<'a> {
     pub variants: &'a [Variant],
     pub filter: Option<&'a str>,
     pub options: &'a Options,
+    /// Also time a second tracing after a change of Geometry, with the memo of the session (R7),
+    /// and check it against a fresh vectorization.
+    pub retrace: bool,
 }
 
 pub fn run(args: &EvalArgs) -> Result<()> {
@@ -276,7 +282,9 @@ pub fn run(args: &EvalArgs) -> Result<()> {
                 ms
             );
             categories.entry(src.category.clone()).or_default().push(key.clone());
-            cases.insert(key, CaseResult { metrics, ms, trace_ms });
+            let retrace_ms =
+                if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
+            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms });
         }
     }
 
@@ -296,7 +304,10 @@ pub fn run(args: &EvalArgs) -> Result<()> {
     let report = Report { overall: Summary::of(cases.values()), by_variant, by_category, cases };
     print_summary(&report);
     print_stages(&stages);
-    print_retrace(&report);
+    print_retrace(&report, |c| c.trace_ms, "Stages G–J per image");
+    if args.retrace {
+        print_retrace(&report, |c| c.retrace_ms, "Second tracing after a change of Geometry (memo R7)");
+    }
     fs::write(args.out.join("report.json"), serde_json::to_string_pretty(&report)?)?;
     fs::write(args.out.join("index.html"), gallery(&report))?;
     println!("\nOutputs (input / SVG / error heatmap per case): {}", args.out.display());
@@ -380,8 +391,8 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
         if a.spans > 0 {
             let [lines, arcs, beziers, guided, ellipses] = a.pieces;
             println!(
-                "          segmentation: {} spans, {} exact dead-zone costs, {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
-                a.spans, a.exact_costs, a.retraced, a.over_budget
+                "          segmentation: {} spans, {} exact costs ({} from the memo), {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
+                a.spans, a.exact_costs, a.memo_hits, a.retraced, a.over_budget
             );
             let [ends, prims, beziers] = a.joins;
             println!(
@@ -391,11 +402,30 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
     }
 }
 
+/// Trace `input` once, then again after a change of Geometry, in the same session (R7): the time of
+/// the second tracing (ms), checked bit for bit against a fresh vectorization.
+fn retrace(input: &RgbaImage, options: &Options) -> Result<f64> {
+    if options.preset == Preset::Photo {
+        return Ok(0.0);
+    }
+    let session = Session::new(input, options, &mut || 0.0)?;
+    session.trace(options, false, &mut || 0.0)?;
+    let g = options.geometry;
+    let other = Options { geometry: if g > 0.5 { g - 0.25 } else { g + 0.25 }, ..options.clone() };
+    let t = Instant::now();
+    let (again, _) = session.trace(&other, false, &mut || 0.0)?;
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    if again.svg != vectorize(input, &other)?.svg {
+        bail!("the memo of the session changed the output");
+    }
+    Ok(ms)
+}
+
 /// Time of stages G to J per image (a change of Geometry, Scale or Smoothness, §14.2: target
 /// 300 ms), photos left out.
-fn print_retrace(r: &Report) {
+fn print_retrace(r: &Report, time: impl Fn(&CaseResult) -> f64, what: &str) {
     let mut times: Vec<(f64, &String)> =
-        r.cases.iter().filter(|(k, _)| !k.contains("/photos/")).map(|(k, c)| (c.trace_ms, k)).collect();
+        r.cases.iter().filter(|(k, _)| !k.contains("/photos/")).map(|(k, c)| (time(c), k)).collect();
     if times.is_empty() {
         return;
     }
@@ -403,7 +433,7 @@ fn print_retrace(r: &Report) {
     let at = |q: f64| times[((times.len() - 1) as f64 * q).round() as usize].0;
     let over = times.iter().filter(|t| t.0 > 300.0).count();
     println!(
-        "\nStages G–J per image (photos left out): median {:.0} ms, p95 {:.0} ms, max {:.0} ms ({}); {over} over 300 ms",
+        "\n{what} (photos left out): median {:.0} ms, p95 {:.0} ms, max {:.0} ms ({}); {over} over 300 ms",
         at(0.5),
         at(0.95),
         times[times.len() - 1].0,

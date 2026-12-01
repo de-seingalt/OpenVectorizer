@@ -171,6 +171,8 @@ pub struct Session {
     cleaned: Option<RgbaImage>,
     quantized: palette::Quantized,
     timings: analysis::Timings,
+    /// Costs of the spans of the last tracing (R7), for the next one.
+    memo: std::cell::RefCell<trace::memo::Memo>,
 }
 
 impl Session {
@@ -227,6 +229,7 @@ impl Session {
             cleaned,
             quantized,
             timings,
+            memo: std::cell::RefCell::default(),
         })
     }
 
@@ -263,7 +266,9 @@ impl Session {
             cracks,
             &options,
             &fit_params(&options),
+            Some(&mut self.memo.borrow_mut()),
         );
+        self.memo.borrow_mut().rotate();
         trace.timings.push(("tracing", clock() - start));
         let mut corners = corners;
         let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
