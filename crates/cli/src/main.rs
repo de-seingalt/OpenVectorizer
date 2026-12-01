@@ -139,6 +139,10 @@ enum Command {
         /// Measure the reduction above the pixel cap on large scenes instead (§13.5).
         #[arg(long)]
         caps: bool,
+        /// Write the small scenes of the golden test in this directory and print the hashes of
+        /// their SVGs instead (§13.6, scripts/golden-wasm.sh).
+        #[arg(long)]
+        golden: Option<PathBuf>,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -304,8 +308,10 @@ fn main() -> Result<()> {
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
-        Command::Perf { runs, images, dump, caps, opts } => {
-            if caps {
+        Command::Perf { runs, images, dump, caps, golden, opts } => {
+            if let Some(dir) = golden {
+                perfbench::golden(&dir)
+            } else if caps {
                 perfbench::caps(runs, &opts.to_options())
             } else {
                 perfbench::perf(runs, &opts.to_options(), &images, dump.as_deref())

@@ -59,6 +59,48 @@ fn scenes() -> Result<Vec<(&'static str, RgbaImage)>> {
     ])
 }
 
+/// FNV-1a hash of a text (the golden test of §13.6; the same function as scripts/perf-wasm.mjs).
+fn fnv1a(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+/// Small scenes of the golden test: clean, blurred and noisy, JPEG, noisy JPEG, transparent.
+fn golden_scenes() -> Result<Vec<RgbaImage>> {
+    let sc = random_scene(21, 400, 300, 12, &ALL_KINDS);
+    let clean = sc.image();
+    let noisy = quantize(&noise(&blur(&sc.render(), 0.7), 0.03, 3));
+    let jpeg = through_jpeg(&clean, 60)?;
+    let noisy_jpeg = through_jpeg(&noisy, 50)?;
+    // Transparent background: the clean scene with its background colour cut out.
+    let bg = [clean.data()[0], clean.data()[1], clean.data()[2]];
+    let mut cut = clean.data().to_vec();
+    for p in cut.as_chunks_mut::<4>().0 {
+        if p[..3] == bg {
+            p[3] = 0;
+        }
+    }
+    let transparent = RgbaImage::new(clean.width(), clean.height(), cut)?;
+    Ok(vec![clean, noisy, jpeg, noisy_jpeg, transparent])
+}
+
+/// The golden test of §13.6: writes the small scenes as raw RGBA in `dir` and prints the hash of
+/// the SVG of each for the Logo and Illustration presets (scripts/golden-wasm.sh compares them
+/// with the WASM build's).
+pub(crate) fn golden(dir: &Path) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    for (k, image) in golden_scenes()?.iter().enumerate() {
+        let name = format!("golden{k}-{}x{}.rgba", image.width(), image.height());
+        std::fs::write(dir.join(&name), image.data())?;
+        for preset in [openvectorizer_core::Preset::Logo, openvectorizer_core::Preset::Illustration] {
+            let o = Options { preset, ..Options::default() };
+            let svg = openvectorizer_core::vectorize(image, &o)?.svg;
+            let p = if preset == openvectorizer_core::Preset::Logo { "logo" } else { "illustration" };
+            println!("{name} {p} {:016x}", fnv1a(&svg));
+        }
+    }
+    Ok(())
+}
+
 /// The reduction above the pixel cap (docs/ALGORITHME.md §12.5, §13.5): large synthetic scenes
 /// (clean, and blurred, noisy and saved as JPEG) vectorized under several caps; ΔE against the
 /// clean scene, nodes, time and memory.

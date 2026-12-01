@@ -13,6 +13,7 @@ step "TS types up to date";  git diff --exit-code -- app/src/lib/engine/generate
   || { echo "Generated TS types changed: commit them."; exit 1; }
 step "Quality benchmark";    cargo run --quiet --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json
 step "WASM build";           scripts/build-wasm.sh
+step "Golden test (native = WASM)"; scripts/golden-wasm.sh
 cd app
 step "App: types";           pnpm --silent check
 step "App: lint";            pnpm --silent lint

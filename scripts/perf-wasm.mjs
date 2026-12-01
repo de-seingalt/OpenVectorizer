@@ -7,8 +7,8 @@
 //     --target nodejs --out-dir target/wasm-node
 //   node scripts/perf-wasm.mjs target/perf-scenes [runs] [options-json]
 //
-// With `--hash`, prints the FNV-1a hash of each SVG instead of timing (compare with
-// `openvectorizer perf --hash`).
+// With `--hash`, prints the FNV-1a hash of the SVG of each image for the Logo and Illustration
+// presets instead of timing (the golden test, scripts/golden-wasm.sh).
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -35,8 +35,10 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.rgba')).sort()) {
   const [, w, h] = /(\d+)x(\d+)\.rgba$/.exec(file);
   const rgba = readFileSync(join(dir, file));
   if (hash) {
-    const out = engine.vectorize(rgba, Number(w), Number(h), options);
-    console.log(`${file} ${fnv1a(out.svg)}`);
+    for (const preset of ['logo', 'illustration']) {
+      const out = engine.vectorize(rgba, Number(w), Number(h), { ...options, preset });
+      console.log(`${file} ${preset} ${fnv1a(out.svg)}`);
+    }
     continue;
   }
   let best = Infinity;
@@ -45,6 +47,5 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.rgba')).sort()) {
     engine.vectorize(rgba, Number(w), Number(h), options);
     best = Math.min(best, performance.now() - start);
   }
-  const mem = engine.memory ? engine.memory.buffer.byteLength : 0;
-  console.log(`${file}: ${best.toFixed(0)} ms (best of ${runs})${mem ? `, WASM memory ${(mem / 1e6).toFixed(0)} MB` : ''}`);
+  console.log(`${file}: ${best.toFixed(0)} ms (best of ${runs})`);
 }
