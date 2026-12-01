@@ -5,6 +5,7 @@
 use super::Plane;
 use crate::RgbaImage;
 use crate::num::math::cbrt;
+use crate::num::memo::ColorMemo;
 use std::sync::OnceLock;
 
 pub const M1: [[f64; 3]; 3] = [
@@ -59,20 +60,6 @@ pub fn linear_lut() -> &'static [f32; 256] {
     })
 }
 
-/// R, G, B planes in linear light, in [0, 1].
-///
-/// # Panics
-/// Never: the planes have the image's size.
-pub fn linear_planes(image: &RgbaImage) -> [Plane<f32>; 3] {
-    let lut = linear_lut();
-    let (w, h) = (image.width(), image.height());
-    let px = image.data().as_chunks::<4>().0;
-    [0, 1, 2].map(|c| {
-        Plane::from_vec(w, h, px.iter().map(|p| lut[p[c] as usize]).collect())
-            .expect("the planes have the image's size")
-    })
-}
-
 /// R, G, B planes of the encoded values (codes / 255).
 ///
 /// # Panics
@@ -122,18 +109,22 @@ pub fn jacobian(rgb: [f64; 3]) -> [[f64; 3]; 3] {
     j
 }
 
-/// L, a, b planes from linear planes.
+/// L, a, b planes of the colours of `image` (alpha ignored), from the linear values of its
+/// codes; each distinct colour is converted once ([`ColorMemo`]).
 ///
 /// # Panics
-/// If the three planes differ in size.
-pub fn oklab_planes(linear: &[Plane<f32>; 3]) -> [Plane<f32>; 3] {
-    let (w, h) = (linear[0].width(), linear[0].height());
+/// Never: the planes have the image's size.
+pub fn oklab_planes(image: &RgbaImage) -> [Plane<f32>; 3] {
+    let (w, h) = (image.width(), image.height());
+    let lut = linear_lut();
     let n = w as usize * h as usize;
     let mut out = [Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n)];
-    for i in 0..n {
-        let lab = to_oklab([0, 1, 2].map(|c| f64::from(linear[c].data()[i])));
+    let mut memo = ColorMemo::<[f32; 3]>::new();
+    for p in image.data().as_chunks::<4>().0 {
+        let lab = memo
+            .get([p[0], p[1], p[2]], |c| to_oklab(c.map(|v| f64::from(lut[v as usize]))).map(|v| v as f32));
         for (o, v) in out.iter_mut().zip(lab) {
-            o.push(v as f32);
+            o.push(v);
         }
     }
     out.map(|v| Plane::from_vec(w, h, v).expect("the planes have the image's size"))

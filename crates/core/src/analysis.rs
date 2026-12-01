@@ -10,7 +10,7 @@ use crate::raster::Plane;
 use crate::raster::classify::{InputInfo, classify};
 use crate::raster::gauss::{Kernel, smooth};
 use crate::raster::noise::NoiseModel;
-use crate::raster::oklab::{alpha_plane, encoded_planes, linear_planes, oklab_planes};
+use crate::raster::oklab::{alpha_plane, encoded_planes, oklab_planes};
 use crate::raster::pyramid::Pyramid;
 
 /// Detection scale σ₀ (px) for ordinary and for small images (§4.1, §5.1).
@@ -56,11 +56,9 @@ pub fn analyze_levels(
     };
     let info = classify(image);
     lap("classify", &mut timings, clock);
-    let linear = linear_planes(image);
     let alpha = info.transparent.then(|| alpha_plane(image));
-    let oklab = oklab_planes(&linear);
+    let oklab = oklab_planes(image);
     lap("oklab", &mut timings, clock);
-    drop(linear);
     let noise = NoiseModel::estimate(&encoded_planes(image), alpha.as_ref(), info.jpeg);
     lap("noise", &mut timings, clock);
     let sigma0 = if info.small { SIGMA0_SMALL } else { SIGMA0 };

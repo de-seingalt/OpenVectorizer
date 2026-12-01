@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::color::{Lab, oklab_to_srgb, srgb_to_oklab};
+use crate::num::memo::ColorMemo;
 use crate::num::sq;
 use crate::{Error, Options, RgbaImage};
 
@@ -165,8 +166,9 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
     let rgba = image.data();
     let opaque: Vec<bool> = rgba.as_chunks::<4>().0.iter().map(|p| p[3] >= 128).collect();
     let flat = flat_mask(rgba, &opaque, w, h);
+    let labs = oklab_pixels(rgba, &opaque);
 
-    let points = histogram(rgba, &opaque, &flat);
+    let points = histogram(rgba, &labs, &opaque, &flat);
     let detail = options.detail;
     let k0 = 8 + (detail * 40.0).round() as usize;
     let merge_threshold = (12.0 - 8.0 * detail) / 100.0;
@@ -207,7 +209,7 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
     let (group_of, group_centers) = groups;
 
     let source_centers: Vec<Lab> = sources.iter().map(|c| c.center).collect();
-    let mut labels = assign(rgba, &opaque, &flat, w, h, &source_centers);
+    let mut labels = assign(rgba, &labs, &opaque, &flat, (w, h), &source_centers);
     for l in &mut labels {
         if *l != TRANSPARENT {
             *l = group_of[*l as usize] as u16;
@@ -349,27 +351,43 @@ fn rgb_at(rgba: &[u8], i: usize) -> [u8; 3] {
 
 /// A pixel is flat when its 3×3-blurred color barely differs from its 4 neighbors'.
 fn flat_mask(rgba: &[u8], opaque: &[bool], w: usize, h: usize) -> Vec<bool> {
+    // The 3×3 sums of the opaque pixels (colour and count), as a horizontal then a vertical sum
+    // of exact integers: the same mean as summing the window directly.
+    let mut rows = vec![[0u32; 4]; w * h];
+    for y in 0..h {
+        let row = &mut rows[y * w..(y + 1) * w];
+        for (x, out) in row.iter_mut().enumerate() {
+            let mut s = [0u32; 4];
+            for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                let j = y * w + xx;
+                if opaque[j] {
+                    let c = rgb_at(rgba, j);
+                    s[0] += u32::from(c[0]);
+                    s[1] += u32::from(c[1]);
+                    s[2] += u32::from(c[2]);
+                    s[3] += 1;
+                }
+            }
+            *out = s;
+        }
+    }
     let mut blurred = vec![[0u8; 3]; w * h];
     for y in 0..h {
         for x in 0..w {
-            let (mut sum, mut n) = ([0u32; 3], 0u32);
+            let mut s = [0u32; 4];
             for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-                for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
-                    let j = yy * w + xx;
-                    if opaque[j] {
-                        let c = rgb_at(rgba, j);
-                        for k in 0..3 {
-                            sum[k] += u32::from(c[k]);
-                        }
-                        n += 1;
-                    }
+                let r = rows[yy * w + x];
+                for k in 0..4 {
+                    s[k] += r[k];
                 }
             }
+            let n = s[3];
             if n > 0 {
-                blurred[y * w + x] = sum.map(|s| ((s + n / 2) / n) as u8);
+                blurred[y * w + x] = [0, 1, 2].map(|k| ((s[k] + n / 2) / n) as u8);
             }
         }
     }
+    drop(rows);
     let diff = |a: [u8; 3], b: [u8; 3]| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap_or(0);
     let mut flat = vec![false; w * h];
     for y in 0..h {
@@ -405,8 +423,19 @@ fn flat_mask(rgba: &[u8], opaque: &[bool], w: usize, h: usize) -> Vec<bool> {
     flat
 }
 
+/// Oklab colour of each opaque pixel (the default elsewhere), each distinct colour converted once.
+pub(crate) fn oklab_pixels(rgba: &[u8], opaque: &[bool]) -> Vec<Lab> {
+    let mut memo = ColorMemo::new();
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
+        .zip(opaque)
+        .map(|(p, &o)| if o { memo.get([p[0], p[1], p[2]], srgb_to_oklab) } else { Lab::default() })
+        .collect()
+}
+
 /// 15-bit color histogram; each non-empty bin becomes a weighted point at its mean Oklab color.
-fn histogram(rgba: &[u8], opaque: &[bool], flat: &[bool]) -> Vec<Cluster> {
+fn histogram(rgba: &[u8], labs: &[Lab], opaque: &[bool], flat: &[bool]) -> Vec<Cluster> {
     let mut bins = vec![Cluster::default(); 1 << 15];
     for (i, &o) in opaque.iter().enumerate() {
         if !o {
@@ -415,7 +444,7 @@ fn histogram(rgba: &[u8], opaque: &[bool], flat: &[bool]) -> Vec<Cluster> {
         let c = rgb_at(rgba, i);
         let key = (usize::from(c[0] >> 3) << 10) | (usize::from(c[1] >> 3) << 5) | usize::from(c[2] >> 3);
         let bin = &mut bins[key];
-        bin.center = bin.center.add(srgb_to_oklab(c));
+        bin.center = bin.center.add(labs[i]);
         bin.pixels += 1;
         if flat[i] {
             bin.flat += 1;
@@ -570,19 +599,92 @@ fn is_blend(a: Lab, b: Lab, c: Lab) -> bool {
     off2 < tolerance * tolerance
 }
 
-fn assign(rgba: &[u8], opaque: &[bool], flat: &[bool], w: usize, h: usize, centers: &[Lab]) -> Vec<u16> {
+fn assign(
+    rgba: &[u8],
+    labs: &[Lab],
+    opaque: &[bool],
+    flat: &[bool],
+    (w, h): (usize, usize),
+    centers: &[Lab],
+) -> Vec<u16> {
     let mut labels = vec![TRANSPARENT; w * h];
     if centers.is_empty() {
         return labels;
     }
-    let labs: Vec<Lab> =
-        (0..w * h).map(|i| if opaque[i] { srgb_to_oklab(rgb_at(rgba, i)) } else { Lab::default() }).collect();
+    // The nearest palette colour depends on the pixel's colour only: once per colour.
+    let mut memo = ColorMemo::<(usize, f32)>::new();
+    let mut nearest_of = |i: usize| memo.get(rgb_at(rgba, i), |_| nearest(centers.iter().copied(), labs[i]));
     for i in 0..w * h {
         if opaque[i] && flat[i] {
-            labels[i] = nearest(centers.iter().copied(), labs[i]).0 as u16;
+            labels[i] = nearest_of(i).0 as u16;
         }
     }
-    let flat_labels = labels.clone();
+    if centers.len() > 32 {
+        assign_edges_scan(&mut labels, labs, opaque, flat, (w, h), centers);
+        return labels;
+    }
+    // The flat labels present within EDGE_RADIUS of each pixel, as bit masks: a horizontal then
+    // a vertical union over the window.
+    let r = EDGE_RADIUS as usize;
+    let bit = |l: u16| if l == TRANSPARENT { 0 } else { 1u32 << l };
+    let mut across = vec![0u32; w * h];
+    for y in 0..h {
+        let row = &labels[y * w..(y + 1) * w];
+        for x in 0..w {
+            let mut m = 0;
+            for &l in &row[x.saturating_sub(r)..=(x + r).min(w - 1)] {
+                m |= bit(l);
+            }
+            across[y * w + x] = m;
+        }
+    }
+    for y in 0..h {
+        let (y0, y1) = (y.saturating_sub(r), (y + r).min(h - 1));
+        for x in 0..w {
+            let i = y * w + x;
+            if !opaque[i] || flat[i] {
+                continue;
+            }
+            let mut present = 0;
+            for yy in y0..=y1 {
+                present |= across[yy * w + x];
+            }
+            let c = labs[i];
+            let (global, dg) = nearest_of(i);
+            // The nearest of the colours present nearby (the lowest label on a tie).
+            let mut local: Option<(u16, f32)> = None;
+            while present != 0 {
+                let l = present.trailing_zeros() as u16;
+                present &= present - 1;
+                let d = centers[l as usize].dist2(c);
+                if local.is_none_or(|(_, best)| d < best) {
+                    local = Some((l, d));
+                }
+            }
+            labels[i] = edge_label(local, global, dg);
+        }
+    }
+    labels
+}
+
+/// Prefer a color present nearby, unless a palette color is much closer (thin lines).
+fn edge_label(local: Option<(u16, f32)>, global: usize, dg: f32) -> u16 {
+    match local {
+        Some((l, dl)) if dg >= 0.25 * dl => l,
+        _ => global as u16,
+    }
+}
+
+/// The edge pixels of [`assign`] by scanning the window of each (more labels than mask bits).
+fn assign_edges_scan(
+    labels: &mut [u16],
+    labs: &[Lab],
+    opaque: &[bool],
+    flat: &[bool],
+    (w, h): (usize, usize),
+    centers: &[Lab],
+) {
+    let flat_labels = labels.to_vec();
     for y in 0..h {
         for x in 0..w {
             let i = y * w + x;
@@ -597,20 +699,16 @@ fn assign(rgba: &[u8], opaque: &[bool], flat: &[bool], w: usize, h: usize, cente
                     let l = flat_labels[yy as usize * w + xx as usize];
                     if l != TRANSPARENT {
                         let d = centers[l as usize].dist2(c);
-                        if local.is_none_or(|(_, best)| d < best) {
+                        if local.is_none_or(|(best_l, best)| d.total_cmp(&best).then(l.cmp(&best_l)).is_lt())
+                        {
                             local = Some((l, d));
                         }
                     }
                 }
             }
-            // Prefer a color present nearby, unless a palette color is much closer (thin lines).
-            labels[i] = match local {
-                Some((l, dl)) if dg >= 0.25 * dl => l,
-                _ => global as u16,
-            };
+            labels[i] = edge_label(local, global, dg);
         }
     }
-    labels
 }
 
 /// Merge 4-connected components smaller than `min_area` into the neighbor label they touch most.

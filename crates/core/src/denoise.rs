@@ -6,6 +6,7 @@
 use crate::RgbaImage;
 use crate::color::{Lab, oklab_to_srgb, srgb_to_oklab};
 use crate::num::math::exp;
+use crate::num::memo::ColorMemo;
 
 /// Neighbours whose opacity differs more than this are ignored (transparency edges stay).
 const ALPHA_SLACK: i32 = 64;
@@ -25,7 +26,9 @@ pub fn denoise(image: &RgbaImage, strength: f32) -> Option<RgbaImage> {
     }
     let (w, h) = (image.width() as usize, image.height() as usize);
     let data = image.data();
-    let lab: Vec<Lab> = data.as_chunks::<4>().0.iter().map(|p| srgb_to_oklab([p[0], p[1], p[2]])).collect();
+    let mut memo = ColorMemo::new();
+    let lab: Vec<Lab> =
+        data.as_chunks::<4>().0.iter().map(|p| memo.get([p[0], p[1], p[2]], srgb_to_oklab)).collect();
     // Radius 1..=3 px; colour scale from 0.015 (only near-identical tints mix) to 0.065.
     let radius = 1 + (strength * 2.0).round() as usize;
     let sigma_c = 0.015 + 0.05 * strength;

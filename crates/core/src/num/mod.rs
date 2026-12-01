@@ -5,6 +5,7 @@
 //! differ in the last bit between platforms (§14.4).
 
 pub mod math;
+pub mod memo;
 pub mod order;
 pub mod rng;
 pub mod special;
