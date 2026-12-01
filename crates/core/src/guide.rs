@@ -38,6 +38,8 @@ pub enum GuideKind {
     Junction,
     /// A small round spot (key: its centre).
     Blob,
+    /// A thin stroke whose broken region was joined (stage F′; key: its middle).
+    Stroke,
 }
 
 /// A guide turned off by the user.

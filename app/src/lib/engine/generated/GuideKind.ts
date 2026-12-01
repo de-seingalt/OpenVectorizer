@@ -3,4 +3,4 @@
 /**
  * What a guide is.
  */
-export type GuideKind = "line" | "arc" | "circle" | "ellipse" | "symmetry" | "repeat" | "align" | "segment" | "corner" | "junction" | "blob";
+export type GuideKind = "line" | "arc" | "circle" | "ellipse" | "symmetry" | "repeat" | "align" | "segment" | "corner" | "junction" | "blob" | "stroke";

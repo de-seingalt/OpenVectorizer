@@ -403,6 +403,10 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
                 "          relations (stage I): {} lines, {} arcs; {} parallel or orthogonal, {} on an axis, {} collinear, {} equal radii, {} concentric",
                 r.lines, r.arcs, r.parallel, r.axis, r.collinear, r.radius, r.concentric
             );
+            let [strokes, blobs, blends, pixels, small] = a.repair;
+            println!(
+                "          topology repair (stage F′): {strokes} strokes, {blobs} blobs, {blends} blend bands, {pixels} pixels; {small} pixels of small regions merged (Scale)"
+            );
             let [ends, prims, beziers] = a.joins;
             println!(
                 "          straight joins: {ends} at span ends, {prims} between two primitives, {beziers} next to a Bézier"

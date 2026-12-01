@@ -55,6 +55,7 @@
     corner: '#65a30d',
     junction: '#db2777',
     blob: '#ca8a04',
+    stroke: '#9333ea',
   };
 
   /** Path of a corner drawn as its two sides near the apex, joined by its arc when rounded. */
