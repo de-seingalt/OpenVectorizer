@@ -874,6 +874,7 @@ pub(crate) fn plan_segmented(
     seg: &Segmented,
     guides: &mut Guides,
     report: &mut SegmentedReport,
+    mut memo: Option<&mut crate::trace::memo::Memo>,
 ) -> Result<crate::trace::RunPlan, Curve> {
     use crate::trace::{Item, RunPlan, plan_span, run_settings};
     if let Some(shape) = run.shape.as_ref() {
@@ -913,7 +914,7 @@ pub(crate) fn plan_segmented(
         }
         let mt: Vec<u32> =
             index.iter().map(|&i| if i == usize::MAX { u32::MAX } else { matched(i) }).collect();
-        plan_span(span, v, &mt, (t1, t2), poster, seg, &settings, report)
+        plan_span(span, v, &mt, (t1, t2), poster, seg, &settings, report, memo.as_deref_mut())
     };
     if anchors.is_empty() {
         smooth(&mut pts, true);

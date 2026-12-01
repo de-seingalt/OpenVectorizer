@@ -11,6 +11,7 @@
 
 pub(crate) mod attach;
 pub(crate) mod criterion;
+pub mod memo;
 pub(crate) mod moments;
 pub(crate) mod pin;
 pub(crate) mod segment;
@@ -120,6 +121,7 @@ pub(crate) fn plan_span(
     seg: &Segmented,
     settings: &segment::Settings,
     report: &mut SegmentedReport,
+    memo: Option<&mut memo::Memo>,
 ) -> SpanPlan {
     let attached = if poster || seg.models.is_empty() {
         Vec::new()
@@ -129,9 +131,53 @@ pub(crate) fn plan_span(
     let breaks = if poster { Vec::new() } else { crate::fit::straight_ends(&pts) };
     let span =
         Span { pts: &pts, var: &var, t1, t2, poster, guides: &attached, models: seg.models, breaks: &breaks };
-    let pieces = segment::segment(&span, settings, &mut report.counters);
+    let pieces = match memo {
+        Some(memo) => {
+            let key = span_key(&span, settings);
+            let mut costs = memo.take(key);
+            let pieces = segment::segment(&span, settings, &mut report.counters, &mut costs);
+            memo.put(key, costs);
+            pieces
+        }
+        None => segment::segment(&span, settings, &mut report.counters, &mut memo::SpanCosts::default()),
+    };
     report.tolerated += span.tolerated_area(&pieces, settings.tau);
     SpanPlan { pts, var, t1, t2, poster, attached, pieces }
+}
+
+/// What the exact costs of a span depend on (R7): its points, variances, end tangents and status,
+/// the guides offered on it (they make nodes), and the settings other than λ.
+fn span_key(span: &Span, s: &segment::Settings) -> (u64, u32) {
+    let mut h = memo::Fnv::new();
+    for (p, v) in span.pts.iter().zip(span.var) {
+        h.f64(p.x);
+        h.f64(p.y);
+        h.f64(*v);
+    }
+    for t in [span.t1, span.t2] {
+        let t = t.unwrap_or(P::new(f64::NAN, f64::NAN));
+        h.f64(t.x);
+        h.f64(t.y);
+    }
+    for g in span.guides {
+        h.word(g.model as u64);
+        h.word(g.from as u64);
+        h.word(g.to as u64);
+    }
+    h.word(u64::from(span.poster));
+    for v in [s.tau, s.beta, s.kappa] {
+        h.f64(v);
+    }
+    for r in &s.rho {
+        h.f64(*r);
+    }
+    h.word(
+        u64::from(s.finite_kappa)
+            | u64::from(s.robust) << 1
+            | u64::from(s.ellipses) << 2
+            | u64::from(s.sampson) << 3,
+    );
+    (h.finish(), span.pts.len() as u32)
 }
 
 impl SpanPlan {

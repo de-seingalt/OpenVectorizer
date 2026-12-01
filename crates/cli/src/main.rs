@@ -59,6 +59,10 @@ enum Command {
         /// Only run sources whose path contains this text (e.g. `flags`, `fr.svg`).
         #[arg(long)]
         filter: Option<String>,
+        /// Also time a second tracing after a change of Geometry (the memo of the session, R7),
+        /// checked against a fresh vectorization.
+        #[arg(long)]
+        retrace: bool,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -267,7 +271,7 @@ fn main() -> Result<()> {
             edgebench::seams();
             Ok(())
         }
-        Command::Eval { corpus, out, baseline, max_regression, variants, filter, opts } => {
+        Command::Eval { corpus, out, baseline, max_regression, variants, filter, retrace, opts } => {
             bench::run(&bench::EvalArgs {
                 corpus: &corpus,
                 out: &out,
@@ -276,6 +280,7 @@ fn main() -> Result<()> {
                 variants: &variants,
                 filter: filter.as_deref(),
                 options: &opts.to_options(),
+                retrace,
             })
         }
     }

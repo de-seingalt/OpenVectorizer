@@ -173,6 +173,8 @@ pub struct AssocReport {
     /// dead-zone costs computed, and pieces drawn as lines, arcs, Béziers and on raster guides.
     pub spans: u64,
     pub exact_costs: u64,
+    /// Exact costs found in the memo of the session instead (R7).
+    pub memo_hits: u64,
     /// Runs traced a second time after failing the verification, or over their colour budget.
     pub retraced: u64,
     pub over_budget: u64,
@@ -194,6 +196,7 @@ impl AssocReport {
         self.runs_mixed += other.runs_mixed;
         self.spans += other.spans;
         self.exact_costs += other.exact_costs;
+        self.memo_hits += other.memo_hits;
         self.retraced += other.retraced;
         self.over_budget += other.over_budget;
         for (a, b) in self.pieces.iter_mut().zip(other.pieces) {
@@ -421,13 +424,14 @@ pub fn to_svg(
     options: &Options,
     params: &FitParams,
 ) -> (String, CornerStats) {
-    let (svg, corners, _) = to_svg_with(q, image, None, None, false, options, params);
+    let (svg, corners, _) = to_svg_with(q, image, None, None, false, options, params, None);
     (svg, corners)
 }
 
 /// [`to_svg`] with the association of the boundaries with the edges of the source image and the
 /// raster guides of stage D (followed by the segmented tracer); `log_cracks` records the status
 /// of every crack edge in the report.
+#[allow(clippy::too_many_arguments)] // the cached stages of a session, each optional
 pub fn to_svg_with(
     q: &Quantized,
     image: Option<&RgbaImage>,
@@ -436,6 +440,7 @@ pub fn to_svg_with(
     log_cracks: bool,
     options: &Options,
     params: &FitParams,
+    memo: Option<&mut crate::trace::memo::Memo>,
 ) -> (String, CornerStats, AssocReport) {
     let (comp, comp_labels) = components(q);
     let grid = Grid { w: i64::from(q.width), h: i64::from(q.height), comp: &comp };
@@ -495,6 +500,7 @@ pub fn to_svg_with(
         *params,
         segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice())),
         (grid.w as f64, grid.h as f64),
+        memo,
         &mut runs.report,
     );
     corner_stats.guides = std::mem::take(&mut runs.guides.found);
@@ -610,6 +616,7 @@ fn fit_runs(
     params: FitParams,
     segmented: Option<(&[f64], &[f64], &[crate::trace::attach::GuideModel])>,
     frame: (f64, f64),
+    mut memo: Option<&mut crate::trace::memo::Memo>,
     report: &mut AssocReport,
 ) -> (Vec<Curve>, Vec<Guide>) {
     let mut fillets = Fillets::default();
@@ -628,15 +635,16 @@ fn fit_runs(
         if let Some((taus, budgets, models)) = segmented {
             let mut seg = segmented_settings(run, taus[i], models, options);
             let mut out = SegmentedReport::default();
-            let mut plan = match plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
-                Ok(plan) => plan,
-                Err(curve) => {
-                    curves.push(curve);
-                    run_guides.push(Vec::new());
-                    plans.push(None);
-                    continue;
-                }
-            };
+            let mut plan =
+                match plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut()) {
+                    Ok(plan) => plan,
+                    Err(curve) => {
+                        curves.push(curve);
+                        run_guides.push(Vec::new());
+                        plans.push(None);
+                        continue;
+                    }
+                };
             // A first drawing, for the verification (its guides and counts are dropped).
             let draw = |plan: &crate::trace::RunPlan| {
                 let mut scratch = Guides::new(&options.disabled_guides, &options.forced_guides);
@@ -649,7 +657,9 @@ fn fit_runs(
             let length = run.pts().len() as f64;
             if seg.settings.tau > 0.0 && out.tolerated > budgets[i] * length {
                 seg.settings.tau /= 2.0;
-                if let Ok(p) = plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
+                if let Ok(p) =
+                    plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
+                {
                     plan = p;
                 }
                 report.over_budget += 1;
@@ -661,13 +671,16 @@ fn fit_runs(
                 seg.settings.lambda = (seg.settings.lambda / 2.0).max(2.0);
                 seg.settings.tau /= 2.0;
                 seg.var_cap = COVERAGE_VAR;
-                if let Ok(p) = plan_segmented(run, styles, params, &seg, &mut guides, &mut out) {
+                if let Ok(p) =
+                    plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
+                {
                     plan = p;
                 }
                 report.retraced += 1;
             }
             report.spans += out.counters.spans;
             report.exact_costs += out.counters.exact;
+            report.memo_hits += out.counters.memo_hits;
             curves.push(Curve { start: P::default(), segs: Vec::new() });
             run_guides.push(Vec::new());
             plans.push(Some(plan));
