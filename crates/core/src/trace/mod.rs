@@ -229,7 +229,11 @@ impl RunPlan {
                     if let Some(log) = report.log.as_mut() {
                         let from = segs.last().map_or(start, |s: &Seg| s.end());
                         let b = [from, *c1, *c2, *e];
-                        log.push((1, (0..=8).map(|t| crate::fit::bezier(&b, f64::from(t) / 8.0)).collect()));
+                        log.push((
+                            1,
+                            (0..=8).map(|t| crate::fit::bezier(&b, f64::from(t) / 8.0)).collect(),
+                            [f64::NAN; 3],
+                        ));
                     }
                     segs.push(Seg::Cubic(*c1, *c2, *e));
                 }
@@ -535,13 +539,14 @@ fn emit(
             report.joins[if prims[k - 1].is_some() && prims[k].is_some() { 1 } else { 2 }] += 1;
         }
         if let Some(log) = report.log.as_mut() {
-            let kind = match prims[k] {
-                Some(Prim::Line { .. }) => 0,
-                Some(Prim::Circle { .. }) => 1,
-                Some(Prim::Ellipse(_)) => 2,
-                None => 3,
+            // Kind and parameters: a line's point and direction angle, a circle's centre and radius.
+            let (kind, params) = match prims[k] {
+                Some(Prim::Line { c, t }) => (0, [c.x, c.y, crate::num::math::atan2(t.y, t.x)]),
+                Some(Prim::Circle { c, r }) => (1, [c.x, c.y, r]),
+                Some(Prim::Ellipse(e)) => (2, [e.c.0, e.c.1, e.a]),
+                None => (3, [f64::NAN; 3]),
             };
-            log.push((kind, pts[piece.from..=piece.to].to_vec()));
+            log.push((kind, pts[piece.from..=piece.to].to_vec(), params));
         }
         let dir = (pts[piece.to] - pts[piece.from]).normalized_or_x();
         match prims[k] {

@@ -156,9 +156,10 @@ struct Runs {
     copies: Vec<Option<crate::regular::repeat::Placement>>,
 }
 
-/// A piece drawn by the segmented tracer: its kind and its boundary points (see
+/// A piece drawn by the segmented tracer: its kind, its boundary points and its parameters (a
+/// line's point and direction angle, a circle's centre and radius; NaN otherwise; see
 /// [`AssocReport::pieces_log`]).
-pub type LoggedPiece = (u8, Vec<(f64, f64)>);
+pub type LoggedPiece = (u8, Vec<(f64, f64)>, [f64; 3]);
 
 /// What the association of the boundaries with the edges found (docs/ALGORITHME.md §9), in
 /// crack edges (about one pixel of boundary each) and in runs.
@@ -963,7 +964,7 @@ fn fit_runs(
         }
         if let Some(log) = out.log.take() {
             let all = report.pieces_log.get_or_insert_with(Vec::new);
-            all.extend(log.into_iter().map(|(k, p)| (k, p.into_iter().map(|q| (q.x, q.y)).collect())));
+            all.extend(log.into_iter().map(|(k, p, x)| (k, p.into_iter().map(|q| (q.x, q.y)).collect(), x)));
         }
         run_guides[i] = std::mem::take(&mut guides.found);
         for (a, b) in report.pieces.iter_mut().zip(out.pieces) {
@@ -991,6 +992,15 @@ fn fit_runs(
             let m = &curves[p.master];
             curves[i] =
                 Curve { start: p.apply(m.start), segs: m.segs.iter().map(|s| move_seg(*s, &p)).collect() };
+            if report.cracks.is_some() {
+                // The copy of a whole circle is that circle, moved.
+                let params = prepared[p.master].circle().map_or([f64::NAN; 3], |(c, r)| {
+                    let c = p.apply(c);
+                    [c.x, c.y, r]
+                });
+                let pts = prepared[i].pts().iter().map(|q| (q.x, q.y)).collect();
+                report.pieces_log.get_or_insert_with(Vec::new).push((4, pts, params));
+            }
         }
     }
     // Check every geometric fit against the measured boundary: one that strays from it (a
@@ -1045,7 +1055,8 @@ fn move_seg(s: Seg, p: &crate::regular::repeat::Placement) -> Seg {
 fn log_shape(report: &mut AssocReport, run: &Prepared) {
     if report.cracks.is_some() {
         let pts = run.pts().iter().map(|p| (p.x, p.y)).collect();
-        report.pieces_log.get_or_insert_with(Vec::new).push((4, pts));
+        let params = run.circle().map_or([f64::NAN; 3], |(c, r)| [c.x, c.y, r]);
+        report.pieces_log.get_or_insert_with(Vec::new).push((4, pts, params));
     }
 }
 
@@ -1382,6 +1393,34 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimenta
         prepared.detect_shape(runs.geometry, runs.relative, &mut runs.guides);
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
         runs.prepared[idx] = prepared;
+    }
+    // Whole circles: common centres and equal radii (§11.1).
+    if x.relations {
+        let round: Vec<usize> =
+            index.iter().copied().filter(|&i| runs.prepared[i].circle().is_some()).collect();
+        let fallback: Vec<Vec<f64>> = round
+            .iter()
+            .map(|&i| {
+                let r = &runs.prepared[i];
+                if r.var.len() == r.pts().len() { Vec::new() } else { vec![COVERAGE_VAR; r.pts().len()] }
+            })
+            .collect();
+        let items: Vec<(P, f64, &[P], &[f64])> = round
+            .iter()
+            .zip(&fallback)
+            .filter_map(|(&i, f)| {
+                let r = &runs.prepared[i];
+                let (c, radius) = r.circle()?;
+                Some((c, radius, r.pts(), if f.is_empty() { r.var.as_slice() } else { f.as_slice() }))
+            })
+            .collect();
+        let solved =
+            crate::trace::relations::whole_circles(&items, runs.geometry, &mut runs.report.relations);
+        for (&i, s) in round.iter().zip(solved) {
+            if let Some((c, r)) = s {
+                runs.prepared[i].set_circle(c, r);
+            }
+        }
     }
 }
 

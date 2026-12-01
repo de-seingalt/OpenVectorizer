@@ -190,7 +190,7 @@ fn g_table(scenes: u32, size: u32) -> Result<()> {
                     .iter()
                     .filter(|p| {
                         let mut best = (f64::INFINITY, 255u8);
-                        for (k, q) in &log {
+                        for (k, q, _) in &log {
                             for r in q {
                                 let d = (r.0 - p.0).powi(2) + (r.1 - p.1).powi(2);
                                 if d < best.0 {
@@ -217,6 +217,151 @@ fn g_table(scenes: u32, size: u32) -> Result<()> {
             rate(2),
             format!("{}/{}", all.0, all.1),
             100.0 * f64::from(all.0) / f64::from(all.1.max(1))
+        );
+    }
+    Ok(())
+}
+
+/// An element of a relation scene: a polygon side (kind 0) or a circle (kind 1), its exact
+/// parameters (line: angle; circle: centre and radius) and points along it.
+struct Element {
+    kind: u8,
+    exact: [f64; 3],
+    pts: Vec<(f64, f64)>,
+}
+
+fn elements(sc: &openvectorizer_core::synth::Scene) -> Vec<Element> {
+    use openvectorizer_core::synth::geom::Geom;
+    let mut out = Vec::new();
+    for shape in &sc.shapes {
+        match &shape.geom {
+            Geom::Polygon(v) => {
+                for i in 0..v.len() {
+                    let (a, b) = (v[i], v[(i + 1) % v.len()]);
+                    let len = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+                    let n = (len - 8.0).floor().max(0.0) as usize;
+                    let pts = (0..=n)
+                        .map(|k| {
+                            let t = (4.0 + k as f64) / len;
+                            (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
+                        })
+                        .collect();
+                    out.push(Element { kind: 0, exact: [0.0, 0.0, (b.1 - a.1).atan2(b.0 - a.0)], pts });
+                }
+            }
+            Geom::Circle { center, r } => {
+                let n = (std::f64::consts::TAU * r).ceil() as usize;
+                let pts = (0..n)
+                    .map(|k| {
+                        let t = std::f64::consts::TAU * k as f64 / n as f64;
+                        (center.0 + r * t.cos(), center.1 + r * t.sin())
+                    })
+                    .collect();
+                out.push(Element { kind: 1, exact: [center.0, center.1, *r], pts });
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Targets I of §13.1 (stage I): on scenes with known relations (parallel and orthogonal sides,
+/// sides on the axes, equal radii, concentric circles), the share of the true relations that the
+/// output holds exactly, and the relations it holds between elements that have none.
+fn i_table(scenes: u32, size: u32) -> Result<()> {
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let modq = |a: f64| {
+        let m = a.rem_euclid(quarter);
+        m.min(quarter - m)
+    };
+    println!("\nCibles I (§13.1) : relations tenues exactement par le tracé (vraies / fausses)");
+    println!(
+        "{:<20} {:>12} {:>12} {:>12} {:>12} {:>9} {:>12} {:>12}",
+        "condition", "parallèles", "axes", "rayons", "centres", "taux", "fausses", "trouvés"
+    );
+    for c in conditions() {
+        // (true relations held, true relations), per type; false relations held, pairs without.
+        let mut held = [0u32; 4];
+        let mut total = [0u32; 4];
+        let (mut false_held, mut false_total) = (0u32, 0u32);
+        let (mut found, mut all) = (0u32, 0u32);
+        for k in 0..u64::from(scenes) {
+            let sc = openvectorizer_core::synth::random::relation_scene(100 + k, size);
+            let image = degrade(&sc, c, 100 + k)?;
+            let (_, trace) = vectorize_traced(&image, &Options::default(), true, &mut || 0.0)?;
+            let log = trace.association.pieces_log.unwrap_or_default();
+            // Each element: the parameters of the piece of the right kind that draws most of it.
+            let mut drawn: Vec<(u8, [f64; 3], [f64; 3])> = Vec::new();
+            for e in elements(&sc) {
+                all += 1;
+                let mut votes = vec![0usize; log.len()];
+                for p in &e.pts {
+                    let mut best = (f64::INFINITY, usize::MAX);
+                    for (i, (_, q, _)) in log.iter().enumerate() {
+                        for r in q {
+                            let d = (r.0 - p.0).powi(2) + (r.1 - p.1).powi(2);
+                            if d < best.0 {
+                                best = (d, i);
+                            }
+                        }
+                    }
+                    let kind = log[best.1].0;
+                    if best.0 <= 4.0 && (kind == e.kind || (e.kind == 1 && kind == 4)) {
+                        votes[best.1] += 1;
+                    }
+                }
+                let Some((i, &v)) = votes.iter().enumerate().max_by_key(|x| (*x.1, std::cmp::Reverse(x.0)))
+                else {
+                    continue;
+                };
+                if v as f64 >= 0.5 * e.pts.len() as f64 {
+                    found += 1;
+                    drawn.push((e.kind, e.exact, log[i].2));
+                }
+            }
+            for (a, x) in drawn.iter().enumerate() {
+                if x.0 == 0 {
+                    // On an axis (horizontal, vertical).
+                    if modq(x.1[2]) < 1e-9 {
+                        total[1] += 1;
+                        held[1] += u32::from(modq(x.2[2]) < 1e-7);
+                    }
+                }
+                for y in &drawn[a + 1..] {
+                    if x.0 != y.0 {
+                        continue;
+                    }
+                    let (truth, out, kind) = if x.0 == 0 {
+                        (modq(x.1[2] - y.1[2]) < 1e-9, modq(x.2[2] - y.2[2]) < 1e-7, 0)
+                    } else {
+                        let same_r = (x.1[2] - y.1[2]).abs() < 1e-9;
+                        let same_c = (x.1[0] - y.1[0]).abs() < 1e-9 && (x.1[1] - y.1[1]).abs() < 1e-9;
+                        let out_r = (x.2[2] - y.2[2]).abs() < 1e-6;
+                        let out_c = (x.2[0] - y.2[0]).abs() < 1e-6 && (x.2[1] - y.2[1]).abs() < 1e-6;
+                        if same_c { (true, out_c, 3) } else { (same_r, out_r, 2) }
+                    };
+                    if truth {
+                        total[kind] += 1;
+                        held[kind] += u32::from(out);
+                    } else {
+                        false_total += 1;
+                        false_held += u32::from(out);
+                    }
+                }
+            }
+        }
+        let rate = |i: usize| format!("{}/{}", held[i], total[i]);
+        let (h, t): (u32, u32) = (held.iter().sum(), total.iter().sum());
+        println!(
+            "{:<20} {:>12} {:>12} {:>12} {:>12} {:>8.1}% {:>12} {:>12}",
+            c.name,
+            rate(0),
+            rate(1),
+            rate(2),
+            rate(3),
+            100.0 * f64::from(h) / f64::from(t.max(1)),
+            format!("{false_held}/{false_total}"),
+            format!("{found}/{all}")
         );
     }
     Ok(())
@@ -396,6 +541,7 @@ pub fn detect_report(
     println!("Détecteurs de primitives sur scènes synthétiques ({scenes} scènes de {size} px par condition)");
     accuracy_table(scenes, size, &config)?;
     g_table(scenes, size)?;
+    i_table(scenes, size)?;
     false_table(&config)?;
     if timings {
         timing_table(&config)?;

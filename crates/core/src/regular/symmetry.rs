@@ -255,7 +255,9 @@ pub fn symmetrize(pts: &[P], var: &[f64], tau: f64, guides: &mut Guides) -> Opti
         if ok {
             for i in (0..n).filter(|&i| !detail_any[i]) {
                 out[i] = sum[i] * (1.0 / weight[i]);
-                out_var[i] = 1.0 / weight[i];
+                // Images of one outline are not independent (the same pixels
+                // round them alike): the variance drops by half at most.
+                out_var[i] = (1.0 / weight[i]).max(var[i] / 2.0);
             }
             order = k;
             break;
