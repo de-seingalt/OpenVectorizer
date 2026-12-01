@@ -147,7 +147,21 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       bruit agrandi et 1,9 sur texture (taches, cible ≤ 1 non tenue) ; 0,36 en moyenne. Benchmark inchangé (ΔE 0,927,
       p95 2,935, nœuds identiques). Temps : +75 ms à 2 MP (665 ms au total), ~40 Mo transitoires. Restent pour P5a : table
       de correspondance des anciens types et test de migration des éditions (≥ 95 %)
-- [ ] P5a / P5b — Critère unique, segmentation, modèle « sur repère », ajustement conjoint
+- [x] P5a — Critère unique et segmentation optimale (module `trace`, **tracé par défaut** de Logo et Illustration ;
+      l'ancien reste mesurable par `--experiment tracer=legacy`) : variance par point (point de bord là où la couverture
+      n'est pas mesurable), κ_c exact sur portée finie (M5), zone morte sous τ_perc (ρ recalibré à 0,0033), λ entre G-AIC et
+      G-MDL, programmation dynamique exacte par bornes de Jensen (M6) sur droites, arcs (moments de blocs centrés, Pratt
+      par Newton), Béziers (Schneider) et modèle « sur repère » (segments, arcs, cercles et ellipses de l'arène, terme
+      d'Occam, support hors morceau), vérification et budget de couleur, repères suivis marqués « suivi » dans
+      l'interface, migration des éditions (Line → Segment, Arc → Arc ou coin arrondi, par la clé ou le tracé du repère,
+      `openvectorizer migrate`), cache `Session` / `Analysis` des étapes A–F″ dans le worker (libéré par `free()`).
+      Mesures : benchmark ΔE 0,8684 (référence 0,9271, −6,3 %), p95 2,806 (2,935), nœuds +23 %, 28 images dégradées de
+      plus de 10 % ; M6 : 4,3 M évaluations exactes au lieu de 14,3 M pour le même résultat. Batterie : « lignes
+      interrompues » 0,004 px, « ellipse non suivie » 0,100 / 0,043 px (réussis) ; « petit détail » : encoche de
+      0,5 τ_perc enjambée, **mais celle de 2 τ_perc aussi (non réussi)**. Migration : 99,4 % des éditions de l'ancien tracé retrouvées (cible 95 %). Temps : 707 ms au lieu de 663 ms à 2 MP
+      (tracé 164 contre 124 ms), étape de tracé du benchmark +34 %.
+      Restent pour P5b : pontage, ellipses libres, SDM, ajustement conjoint G1, mémo des portées (R7)
+- [ ] P5b — Ellipses dans la segmentation, pontage, SDM, ajustement conjoint, mémo des portées
 - [ ] P6a / P6b — Régularisation globale, répétitions ; réparation de topologie
 - [ ] P7 — Seuils locaux, réglage Qualité/temps, optimisations
 - [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire
