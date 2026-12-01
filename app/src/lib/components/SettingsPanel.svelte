@@ -15,6 +15,7 @@
     type Options,
     type Palette,
     type Preset,
+    type Quality,
     type Stats,
   } from '$lib/engine';
   import PaletteEditor from './PaletteEditor.svelte';
@@ -80,6 +81,12 @@
     { value: 'illustration', label: t.presetIllustration },
     { value: 'photo', label: t.presetPhoto },
   ];
+  const qualities: { value: Quality; label: string; hint: string }[] = [
+    { value: 'fast', label: t.qualityFast, hint: t.qualityFastHint },
+    { value: 'balanced', label: t.qualityBalanced, hint: t.qualityBalancedHint },
+    { value: 'precise', label: t.qualityPrecise, hint: t.qualityPreciseHint },
+  ];
+  const qualityHint = $derived(qualities.find((q) => q.value === options.quality)?.hint ?? '');
   const pct = (v: number) => `${Math.round(v * 100)} %`;
 </script>
 
@@ -100,6 +107,27 @@
       {/each}
     </ToggleGroup.Root>
   </section>
+
+  {#if options.preset !== 'photo'}
+    <section class="flex flex-col gap-2" aria-labelledby="quality-label">
+      <span id="quality-label" class="text-sm leading-none font-medium">{t.quality}</span>
+      <ToggleGroup.Root
+        type="single"
+        variant="outline"
+        class="w-full"
+        aria-labelledby="quality-label"
+        value={options.quality}
+        onValueChange={(v) => {
+          if (v) options.quality = v as Quality;
+        }}
+      >
+        {#each qualities as q (q.value)}
+          <ToggleGroup.Item value={q.value} class="flex-1">{q.label}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
+      <p class="text-xs text-muted-foreground">{qualityHint}</p>
+    </section>
+  {/if}
 
   <section class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between">

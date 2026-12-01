@@ -1,7 +1,19 @@
 // Platform adapter: the only place that knows whether we run in Tauri or a plain browser.
+import type { Quality } from './engine';
 import { ACCEPTED_TYPES } from './image';
 
 export const isTauri = (): boolean => '__TAURI_INTERNALS__' in globalThis;
+
+/**
+ * Largest number of pixels the engine analyses for a quality mode (docs/ALGORITHME.md §12.5):
+ * 0 keeps the engine's web caps (1, 4 and 8 Mi px); the desktop app, with more memory and
+ * computing power, doubles them.
+ */
+export function analysisCap(quality: Quality): number {
+  if (!isTauri()) return 0;
+  const MI = 1 << 20;
+  return { fast: 2 * MI, balanced: 8 * MI, precise: 16 * MI }[quality];
+}
 
 const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg'];
 

@@ -125,6 +125,15 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('button', { name: /Annuler les choix de guides/ }).click();
   await geometry.press('End');
 
+  // Quality/time: the Fast mode vectorizes again, with its own hint; back to Balanced.
+  const fast = page.getByRole('radio', { name: 'Rapide' });
+  await fast.click();
+  await expect(fast).toBeChecked();
+  await expect(page.getByText(/Analyse jusqu’à 1 MP/)).toBeVisible();
+  await expect(page.locator('footer')).toContainText('formes');
+  await page.getByRole('radio', { name: 'Équilibré' }).click();
+  await expect(page.getByText(/Analyse jusqu’à 4 MP/)).toBeVisible();
+
   // Changing an option triggers a new vectorization.
   await page.getByRole('radio', { name: 'Photo' }).click();
   await expect(page.locator('footer')).toContainText('formes');

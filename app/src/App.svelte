@@ -31,7 +31,7 @@
   } from '$lib/engine';
   import { t } from '$lib/i18n';
   import { ACCEPTED_TYPES, baseName, loadImage, type LoadedImage } from '$lib/image';
-  import { pickImage, saveText } from '$lib/platform';
+  import { analysisCap, pickImage, saveText } from '$lib/platform';
 
   const engine = new Engine();
 
@@ -93,7 +93,7 @@
     const timer = setTimeout(async () => {
       working = true;
       try {
-        const res = await engine.vectorize(img.pixels, opts);
+        const res = await engine.vectorize(img.pixels, { ...opts, maxPixels: analysisCap(opts.quality) });
         svg = res.output.svg;
         stats = res.output.stats;
         palette = res.output.palette;

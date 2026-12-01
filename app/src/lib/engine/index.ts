@@ -15,6 +15,7 @@ export type { Palette } from './generated/Palette';
 export type { PaletteEdit } from './generated/PaletteEdit';
 export type { Output } from './generated/Output';
 export type { Preset } from './generated/Preset';
+export type { Quality } from './generated/Quality';
 export type { Stacking } from './generated/Stacking';
 export type { Stats } from './generated/Stats';
 
@@ -34,6 +35,8 @@ export const DEFAULT_OPTIONS: Options = {
   forcedGuides: [],
   fillGaps: true,
   denoise: 0.3,
+  quality: 'balanced',
+  maxPixels: 0,
 };
 
 export type Result = { output: Output; ms: number };

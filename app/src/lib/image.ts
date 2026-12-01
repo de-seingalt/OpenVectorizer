@@ -1,7 +1,10 @@
 // Decoding of user images into RGBA pixels, using the browser's own decoders.
 
-/** Images above this are downscaled before vectorization (same order as un outil propriétaire). */
-export const MAX_PIXELS = 4_000_000;
+/**
+ * Images above this are downscaled when loaded (memory of the browser tab; the engine's own limit). The engine reduces
+ * them further to the cap of the Quality/time mode (1, 4 or 8 Mi px on the web).
+ */
+export const MAX_PIXELS = 16_000_000;
 
 export const ACCEPTED_TYPES = [
   'image/png',
