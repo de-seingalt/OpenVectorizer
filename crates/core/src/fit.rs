@@ -99,6 +99,22 @@ pub struct Curve {
 }
 
 impl Curve {
+    /// Move the ends of an open curve (a junction moved by stage H), carrying the neighbouring
+    /// control points along.
+    pub fn set_ends(&mut self, start: P, end: P) {
+        let d = start - self.start;
+        self.start = start;
+        if let Some(Seg::Cubic(c1, _, _)) = self.segs.first_mut() {
+            *c1 = *c1 + d;
+        }
+        if let Some(last) = self.segs.last_mut() {
+            *last = match *last {
+                Seg::Line(_) => Seg::Line(end),
+                Seg::Cubic(c1, c2, e) => Seg::Cubic(c1, c2 + (end - e), end),
+            };
+        }
+    }
+
     pub fn reversed(&self) -> Curve {
         let mut starts = vec![self.start];
         starts.extend(self.segs.iter().map(|s| s.end()));
@@ -842,21 +858,25 @@ pub(crate) struct SegmentedReport {
     pub tolerated: f64,
     pub counters: crate::trace::segment::Counters,
     pub pieces: [u64; 4],
+    /// Straight joins drawn between pieces that do not meet: at a fixed end of the span, between
+    /// two primitives, next to a Bézier.
+    pub joins: [u64; 3],
 }
 
-/// Fit a prepared run with the optimal segmentation (§10): the corners and fillet corners stay
-/// the fixed anchors of [`fit_prepared`]; each span between them is segmented into lines, arcs,
-/// Béziers and pieces on raster guides.
-pub(crate) fn fit_segmented(
+/// Segment a prepared run (§10): the corners and fillet corners stay the fixed anchors of
+/// [`fit_prepared`]; each span between them is segmented into lines, arcs, Béziers and pieces on
+/// raster guides. A run that follows a whole shape is that shape's curve (`Err`).
+pub(crate) fn plan_segmented(
     run: &Prepared,
     styles: &[CornerStyle],
     params: FitParams,
     seg: &Segmented,
     guides: &mut Guides,
     report: &mut SegmentedReport,
-) -> Curve {
+) -> Result<crate::trace::RunPlan, Curve> {
+    use crate::trace::{Item, RunPlan, plan_span, run_settings};
     if let Some(shape) = run.shape.as_ref() {
-        return shape.clone();
+        return Err(shape.clone());
     }
     let n = run.pts.len();
     let Layout { anchors, hidden, poster } = layout(run, styles);
@@ -876,14 +896,10 @@ pub(crate) fn fit_segmented(
             }
         }
     }
+    let settings = run_settings(seg, guides);
     let var = |i: usize| if i < point_var.len() { point_var[i].min(seg.var_cap) } else { seg.default_var };
     let matched = |i: usize| if i < run.matched.len() { run.matched[i] } else { u32::MAX };
-    let mut fit = |span: &[P],
-                   index: &[usize],
-                   (t1, t2): (Option<P>, Option<P>),
-                   poster: bool,
-                   guides: &mut Guides,
-                   segs: &mut Vec<Seg>| {
+    let mut plan = |span: Vec<P>, index: &[usize], (t1, t2): (Option<P>, Option<P>), poster: bool| {
         // Anchors take the variance of their neighbour.
         let m = span.len();
         let mut v: Vec<f64> =
@@ -896,7 +912,7 @@ pub(crate) fn fit_segmented(
         }
         let mt: Vec<u32> =
             index.iter().map(|&i| if i == usize::MAX { u32::MAX } else { matched(i) }).collect();
-        crate::trace::fit_span(span, &v, &mt, (t1, t2), poster, params.tolerance, seg, guides, report, segs);
+        plan_span(span, v, &mt, (t1, t2), poster, seg, &settings, report)
     };
     if anchors.is_empty() {
         smooth(&mut pts, true);
@@ -908,23 +924,41 @@ pub(crate) fn fit_segmented(
         let mut index: Vec<usize> = (0..n).map(|k| (k + start) % n).collect();
         index.push(start);
         let t = (pts[1 % n] - pts[n - 1]).normalized();
-        let mut segs = Vec::new();
-        fit(&loop_pts, &index, (Some(t), Some(-t)), poster[0], guides, &mut segs);
-        return Curve { start: pts[0], segs };
+        let item = Item::Span(plan(loop_pts, &index, (Some(t), Some(-t)), poster[0]));
+        return Ok(RunPlan {
+            start: pts[0],
+            items: vec![item],
+            settings: settings.clone(),
+            tolerance: params.tolerance,
+            open: false,
+            sharp: vec![false],
+        });
     }
-    let mut segs = Vec::new();
+    let mut items = Vec::new();
+    let mut sharp = Vec::new();
     let count = if run.closed { anchors.len() } else { anchors.len() - 1 };
+    let is_sharp =
+        |x: &Anchor| x.arc.is_none() && x.t_in.is_some() && run.corners.iter().any(|c| c.index == x.index);
     for k in 0..count {
         let a = anchors[k];
         let b = anchors[(k + 1) % anchors.len()];
         if let Some((c1, c2)) = a.arc {
-            segs.push(Seg::Cubic(c1, c2, b.p));
+            items.push(Item::Arc(c1, c2, b.p));
+            sharp.push(false);
             continue;
         }
         let Some((span, index)) = span_points(&pts, &hidden, &a, &b) else { continue };
-        fit(&span, &index, (a.t_out, b.t_in.map(|t| -t)), poster[(a.index + 1) % n], guides, &mut segs);
+        items.push(Item::Span(plan(span, &index, (a.t_out, b.t_in.map(|t| -t)), poster[(a.index + 1) % n])));
+        sharp.push(is_sharp(&b));
     }
-    Curve { start: anchors[0].p, segs }
+    Ok(RunPlan {
+        start: anchors[0].p,
+        items,
+        settings: settings.clone(),
+        tolerance: params.tolerance,
+        open: !run.closed,
+        sharp,
+    })
 }
 
 /// A smooth break wherever the status of the boundary changes (real edge or posterization

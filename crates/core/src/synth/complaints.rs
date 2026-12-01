@@ -464,21 +464,21 @@ mod tests {
 
     #[test]
     fn a_notch_under_the_perception_scale_is_bridged_and_a_deeper_one_kept() {
-        // §13.2 « petit détail », on a sharp shape: 0.5 τ_perc is not drawn. Measured in P5a:
-        // at 2 τ_perc the notch is still bridged (a line that ends at the notch tilts to take it
-        // within the dead zone, at the least-squares parameters); the robust and joint fits of
-        // P5b are expected to keep it. A notch of 3 px is kept.
+        // §13.2 « petit détail », on a sharp shape: 0.5 τ_perc is not drawn, 2 τ_perc is kept, and
+        // so is a notch of 3 px, without tilting the side next to it. In P5a the 2 τ_perc notch was
+        // bridged (a line that ended at the notch tilted to take it within the dead zone, at its
+        // least-squares parameters); the robust refit of P5b keeps it.
         let scale = 1.0;
         let tau = notch_tau(scale);
         assert!(tau > 0.5, "τ = {tau}");
-        for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, false), (3.0, true)] {
+        for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, true), (3.0, true)] {
             let image = notched(depth).image();
             let legacy = notch_depth(&traced(&image, false, scale));
             let (drawn, side) = notch_depth(&traced(&image, true, scale));
             eprintln!(
                 "notch {depth:.2} px (τ {tau:.2}): drawn {drawn:.3}, side {side:.3}, legacy {legacy:?}"
             );
-            let ok = if kept { drawn > 0.75 * depth } else { drawn < 0.15 && side < 0.15 };
+            let ok = side < 0.15 && if kept { drawn > 0.75 * depth } else { drawn < 0.15 };
             assert!(ok, "notch {depth:.2} px: drawn {drawn:.3}, side {side:.3} (legacy {legacy:?})");
         }
     }

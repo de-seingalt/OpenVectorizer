@@ -1,14 +1,18 @@
-//! Stage G of docs/ALGORITHME.md (phase P5a): the optimal segmentation of each boundary under
-//! the single criterion of §3. Selected by `Experimental::tracer`; the legacy fitter (`fit`)
-//! stays the default until this one measures better (§16).
+//! Stages G and H of docs/ALGORITHME.md (phases P5a, P5b): the optimal segmentation of each
+//! boundary under the single criterion of §3, then its drawing. Selected by
+//! `Experimental::tracer` (the default for Logo and Illustration; the legacy fitter `fit` stays
+//! measurable until its removal, §16).
 //!
-//! [`fit_span`] segments one span between the fixed anchors of a run (corners, ends, changes of
-//! status) and draws it: lines, circular arcs (cubics), arcs of raster guides, and Béziers
-//! (Schneider's fit with Newton reparametrization, tangent to the neighbouring primitives).
+//! [`plan_span`] segments one span between the fixed anchors of a run (corners, ends, changes of
+//! status). Once every run is planned, the junctions and corners move to where their primitives
+//! meet ([`meet`], §10.5) and [`RunPlan::emit`] draws each run: lines, circular and elliptic arcs
+//! (cubics), arcs of raster guides, and Béziers (Schneider's fit, tangent to the neighbouring
+//! primitives), the primitives that end beside a fixed point refitted through it.
 
 pub(crate) mod attach;
 pub(crate) mod criterion;
 pub(crate) mod moments;
+pub(crate) mod pin;
 pub(crate) mod segment;
 
 use attach::{Attached, GuideModel, Shape};
@@ -16,6 +20,7 @@ use segment::{Model, Piece, Span};
 
 use crate::fit::{P, Seg, Segmented, SegmentedReport, end_tangent, fit_cubic, intersect};
 use crate::guide::{GuideKind, Guides};
+use crate::num::sq;
 
 /// Gate (px) beyond the perception scale and 3σ of a point within which a guide is offered.
 const GUIDE_GATE: f64 = 0.5;
@@ -25,6 +30,9 @@ const MAX_APEX_SHIFT: f64 = 3.0;
 /// Two primitives whose projections of a break point are this close (px) meet halfway; farther
 /// apart, a straight join links them.
 const MAX_JOIN_GAP: f64 = 0.2;
+/// A primitive refitted through a fixed end may move this much (px) at most, or by the perception
+/// scale.
+const PIN_SHIFT: f64 = 0.2;
 /// The same at a fixed end of the span, for an arc.
 const MAX_CURVE_END_GAP: f64 = 0.02;
 
@@ -50,29 +58,44 @@ fn attachments(models: &[GuideModel], pts: &[P], var: &[f64], matched: &[u32], t
     out
 }
 
-/// Segment and draw one span: `pts` with their variances `var` and matched edge points, end
-/// tangents `(t1, t2)` (forward at the start, backward at the end), `poster` for a
-/// posterization edge; `tolerance` is the largest error of a drawn Bézier.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn fit_span(
-    pts: &[P],
-    var: &[f64],
-    matched: &[u32],
-    (t1, t2): (Option<P>, Option<P>),
+/// One span segmented (stage G), to be drawn once the ends of its run are settled (stage H).
+#[derive(Debug, Clone)]
+pub(crate) struct SpanPlan {
+    pub pts: Vec<P>,
+    var: Vec<f64>,
+    t1: Option<P>,
+    t2: Option<P>,
     poster: bool,
-    tolerance: f64,
-    seg: &Segmented,
-    guides: &mut Guides,
-    report: &mut SegmentedReport,
-    segs: &mut Vec<Seg>,
-) {
-    let attached = if poster || seg.models.is_empty() {
-        Vec::new()
-    } else {
-        attachments(seg.models, pts, var, matched, seg.settings.tau)
-    };
+    attached: Vec<Attached>,
+    pieces: Vec<Piece>,
+}
+
+/// A run segmented: its spans between the fixed anchors, and the fillet arcs drawn between two
+/// anchors.
+#[derive(Debug, Clone)]
+pub(crate) enum Item {
+    Span(SpanPlan),
+    /// A cubic (two control points and its end).
+    Arc(P, P, P),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct RunPlan {
+    pub start: P,
+    pub items: Vec<Item>,
+    pub settings: segment::Settings,
+    pub tolerance: f64,
+    /// An open run: its first and last points are junctions shared with other runs.
+    pub open: bool,
+    /// Whether the anchor at the end of item k is a sharp corner (the last one: the start of a
+    /// closed run).
+    pub sharp: Vec<bool>,
+}
+
+/// The settings of a run with the lines and arcs the user turned off (with the edits of the
+/// legacy tracer, §7.3).
+pub(crate) fn run_settings(seg: &Segmented, guides: &Guides) -> segment::Settings {
     let mut settings = seg.settings.clone();
-    // Lines and arcs the user turned off (with the edits of the legacy tracer, §7.3).
     for e in &guides.disabled {
         let key = P::new(f64::from(e.x), f64::from(e.y));
         if crate::guide::compatible(e.kind, GuideKind::Line) {
@@ -82,16 +105,239 @@ pub(crate) fn fit_span(
             settings.bans.push((false, key));
         }
     }
-    let breaks = if poster { Vec::new() } else { crate::fit::straight_ends(pts) };
-    let span = Span { pts, var, t1, t2, poster, guides: &attached, models: seg.models, breaks: &breaks };
-    let pieces = segment::segment(&span, &settings, &mut report.counters);
+    settings
+}
+
+/// Segment one span: `pts` with their variances `var` and matched edge points, end tangents
+/// `(t1, t2)` (forward at the start, backward at the end), `poster` for a posterization edge.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn plan_span(
+    pts: Vec<P>,
+    var: Vec<f64>,
+    matched: &[u32],
+    (t1, t2): (Option<P>, Option<P>),
+    poster: bool,
+    seg: &Segmented,
+    settings: &segment::Settings,
+    report: &mut SegmentedReport,
+) -> SpanPlan {
+    let attached = if poster || seg.models.is_empty() {
+        Vec::new()
+    } else {
+        attachments(seg.models, &pts, &var, matched, settings.tau)
+    };
+    let breaks = if poster { Vec::new() } else { crate::fit::straight_ends(&pts) };
+    let span =
+        Span { pts: &pts, var: &var, t1, t2, poster, guides: &attached, models: seg.models, breaks: &breaks };
+    let pieces = segment::segment(&span, settings, &mut report.counters);
     report.tolerated += span.tolerated_area(&pieces, settings.tau);
-    emit(&span, &pieces, tolerance, guides, report, segs);
+    SpanPlan { pts, var, t1, t2, poster, attached, pieces }
+}
+
+impl SpanPlan {
+    fn span<'a>(&'a self, models: &'a [GuideModel]) -> Span<'a> {
+        Span {
+            pts: &self.pts,
+            var: &self.var,
+            t1: self.t1,
+            t2: self.t2,
+            poster: self.poster,
+            guides: &self.attached,
+            models,
+            breaks: &[],
+        }
+    }
+
+    /// The primitive of the first (`last = false`) or last piece, if it is one.
+    pub fn end_prim(&self, models: &[GuideModel], last: bool) -> Option<Prim> {
+        let piece = if last { self.pieces.last()? } else { self.pieces.first()? };
+        Prim::of(&self.span(models), &piece.model)
+    }
+}
+
+impl RunPlan {
+    /// Draw the run (stage H): `ends` moves its end junctions, `corners` the anchors between two
+    /// spans (by item index of the span that ends there).
+    pub fn emit(
+        &self,
+        models: &[GuideModel],
+        ends: (Option<P>, Option<P>),
+        corners: &[(usize, P)],
+        guides: &mut Guides,
+        report: &mut SegmentedReport,
+    ) -> crate::fit::Curve {
+        let mut segs = Vec::new();
+        let last = self.items.len().saturating_sub(1);
+        let wrap = if self.open { None } else { corners.iter().find(|c| c.0 == last).map(|c| c.1) };
+        let ends = (ends.0.or(wrap), ends.1.or(wrap));
+        let spans_at_ends = matches!(self.items.first(), Some(Item::Span(_)))
+            && matches!(self.items.last(), Some(Item::Span(_)));
+        let ends = if spans_at_ends { ends } else { (None, None) };
+        let start = ends.0.unwrap_or(self.start);
+        for (k, item) in self.items.iter().enumerate() {
+            match item {
+                Item::Arc(c1, c2, e) => segs.push(Seg::Cubic(*c1, *c2, *e)),
+                Item::Span(plan) => {
+                    let mut plan = std::borrow::Cow::Borrowed(plan);
+                    let m = plan.pts.len();
+                    let moved_start = if k == 0 {
+                        Some(start).filter(|p| *p != plan.pts[0])
+                    } else {
+                        corners.iter().find(|c| c.0 + 1 == k).map(|c| c.1)
+                    };
+                    let moved_end =
+                        if k == last { ends.1 } else { corners.iter().find(|c| c.0 == k).map(|c| c.1) };
+                    if let Some(p) = moved_start {
+                        plan.to_mut().pts[0] = p;
+                    }
+                    if let Some(p) = moved_end {
+                        plan.to_mut().pts[m - 1] = p;
+                    }
+                    let span = plan.span(models);
+                    let mut pieces = plan.pieces.clone();
+                    if self.settings.joint {
+                        pin_ends(&span, &mut pieces, &self.settings);
+                    }
+                    emit(&span, &pieces, self.tolerance, guides, report, &mut segs);
+                }
+            }
+        }
+        crate::fit::Curve { start, segs }
+    }
+
+    /// The primitive at the start (`last = false`) or the end of an open run, if it is one;
+    /// `Err` when the run does not end with a span (a fillet arc).
+    pub fn end_prim(&self, models: &[GuideModel], last: bool) -> Result<Option<Prim>, ()> {
+        let item = if last { self.items.last() } else { self.items.first() };
+        match item {
+            Some(Item::Span(plan)) => Ok(plan.end_prim(models, last)),
+            _ => Err(()),
+        }
+    }
+
+    /// The anchors between two spans that are sharp corners met by two primitives: where they
+    /// meet (§10.5), by item index of the span that ends there.
+    pub fn corner_moves(&self, models: &[GuideModel]) -> Vec<(usize, P)> {
+        let mut out = Vec::new();
+        if !self.settings.joint {
+            return out;
+        }
+        let count = self.items.len();
+        let last = if self.open || count < 2 { count.saturating_sub(1) } else { count };
+        for k in 0..last {
+            let (Item::Span(a), Item::Span(b)) = (&self.items[k], &self.items[(k + 1) % count]) else {
+                continue;
+            };
+            if !self.sharp.get(k).copied().unwrap_or(false) {
+                continue;
+            }
+            let at = a.pts[a.pts.len() - 1];
+            let prims: Vec<Prim> =
+                [a.end_prim(models, true), b.end_prim(models, false)].into_iter().flatten().collect();
+            if let Some(x) = meet(&prims, at) {
+                out.push((k, x));
+            }
+        }
+        out
+    }
+}
+
+/// The joint fit at the fixed ends of a span (§10.5): a line or a free arc that passes beside a
+/// fixed end is refitted through it when that costs less than the straight join it saves (a line
+/// piece and a break, §3.3).
+fn pin_ends(span: &Span, pieces: &mut [Piece], s: &segment::Settings) {
+    let n = span.pts.len();
+    let last = pieces.len() - 1;
+    let lambda_b = criterion::break_cost(n / segment::NODE_STEP);
+    for k in if last == 0 { vec![0] } else { vec![0, last] } {
+        let piece = pieces[k];
+        let Some(prim) = Prim::of(span, &piece.model) else { continue };
+        let gap = match prim {
+            Prim::Line { .. } => MAX_JOIN_GAP,
+            _ => MAX_CURVE_END_GAP,
+        };
+        let off = |p: P| (prim.project(p) - p).len() > gap;
+        let start = (k == 0 && off(span.pts[0])).then_some(span.pts[0]);
+        let end = (k == last && off(span.pts[n - 1])).then_some(span.pts[n - 1]);
+        let Some(a) = start.or(end) else { continue };
+        let b = if start.is_some() { end } else { None };
+        let (from, to) = (piece.from, piece.to);
+        let pts = &span.pts[from..=to];
+        let w: Vec<f64> = span.var[from..=to].iter().map(|v| 1.0 / v).collect();
+        let pinned = match piece.model {
+            Model::Line(_) => pin::line_through(pts, &w, a, b).map(Model::Line),
+            Model::Arc(c) => pin::circle_through(pts, &w, c, a, b).map(Model::Arc),
+            _ => None,
+        };
+        let Some(model) = pinned else { continue };
+        let kappa = if s.finite_kappa { criterion::kappa_finite(&s.rho, to - from + 1) } else { s.kappa };
+        let before = span.dead_zone(&piece.model, from, to, s.tau) / kappa;
+        let after = span.dead_zone(&model, from, to, s.tau) / kappa;
+        let shift = (from..=to)
+            .map(|q| (span.distance(&model, q) - span.distance(&piece.model, q)).abs())
+            .fold(0.0, f64::max);
+        if after - before <= s.lambda * criterion::DOF_LINE + lambda_b && shift <= PIN_SHIFT.max(s.tau) {
+            pieces[k].model = model;
+        }
+    }
+}
+
+/// Length of the control polygon of a curve (a bound on its length).
+fn polygon_length(c: &crate::fit::Curve) -> f64 {
+    let mut from = c.start;
+    let mut sum = 0.0;
+    for s in &c.segs {
+        sum += match *s {
+            Seg::Line(e) => (e - from).len(),
+            Seg::Cubic(c1, c2, e) => (c1 - from).len() + (c2 - c1).len() + (e - c2).len(),
+        };
+        from = s.end();
+    }
+    sum
+}
+
+/// Damping of the meeting point (in units of Σ n nᵀ): along a direction that the primitives do
+/// not fix (two collinear lines through a junction), it stays where it is.
+const MEET_DAMPING: f64 = 0.01;
+/// Farthest (px) a junction or a corner moves to where its primitives meet.
+const MAX_MEET_SHIFT: f64 = 1.5;
+
+/// Where primitives that end near `at` meet (§10.5): the point nearest to all of them in the
+/// least-squares sense (damped Gauss–Newton on the distances, from `at`), if it is within
+/// [`MAX_MEET_SHIFT`] of `at` and nearer to them than `at`.
+pub(crate) fn meet(prims: &[Prim], at: P) -> Option<P> {
+    if prims.len() < 2 {
+        return None;
+    }
+    let sum = |x: P| prims.iter().map(|p| sq((p.project(x) - x).len())).sum::<f64>();
+    let mut x = at;
+    for _ in 0..4 {
+        let (mut a, mut b) = ([[0.0; 2]; 2], [0.0; 2]);
+        for p in prims {
+            let f = p.project(x);
+            let t = p.tangent(f, P::new(1.0, 0.0));
+            let n = P::new(-t.y, t.x);
+            let d = (x - f).dot(n);
+            let nv = [n.x, n.y];
+            for i in 0..2 {
+                b[i] -= nv[i] * d;
+                for j in 0..2 {
+                    a[i][j] += nv[i] * nv[j];
+                }
+            }
+        }
+        for (i, row) in a.iter_mut().enumerate() {
+            row[i] += MEET_DAMPING * prims.len() as f64;
+        }
+        let dx = crate::detect::fit::solve(a, b)?;
+        x = P::new(x.x + dx[0], x.y + dx[1]);
+    }
+    ((x - at).len() <= MAX_MEET_SHIFT && sum(x) < sum(at)).then_some(x)
 }
 
 /// The primitive of a piece, if it is one (not a Bézier).
-#[derive(Clone, Copy)]
-enum Prim {
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Prim {
     Line { c: P, t: P },
     Circle { c: P, r: f64 },
     Ellipse(crate::detect::fit::Ellipse),
@@ -169,6 +415,7 @@ fn emit(
     let mut starts = vec![if (first - pts[0]).len() <= gap_at(0) { pts[0] } else { first }];
     if (starts[0] - pts[0]).len() > 0.0 {
         segs.push(Seg::Line(starts[0]));
+        report.joins[0] += 1;
     }
     let mut ends = Vec::with_capacity(pieces.len());
     for k in 1..pieces.len() {
@@ -199,6 +446,7 @@ fn emit(
         let (a, b) = (starts[k], ends[k]);
         if k > 0 && (a - ends[k - 1]).len() > 1e-9 {
             segs.push(Seg::Line(a));
+            report.joins[if prims[k - 1].is_some() && prims[k].is_some() { 1 } else { 2 }] += 1;
         }
         let dir = (pts[piece.to] - pts[piece.from]).normalized_or_x();
         match prims[k] {
@@ -215,7 +463,13 @@ fn emit(
                     Prim::Line { .. } => unreachable!("lines are drawn above"),
                 };
                 let via = prim.project(pts[usize::midpoint(piece.from, piece.to)]);
-                segs.extend(shape.arc_through(a, via, b).segs);
+                let mut arc = shape.arc_through(a, via, b);
+                // Ends moved past the middle (stage H) would send the arc the long way round.
+                let length: f64 = pts[piece.from..=piece.to].windows(2).map(|w| (w[1] - w[0]).len()).sum();
+                if polygon_length(&arc) > 1.5 * length + 2.0 {
+                    arc = shape.arc_through(a, prim.project((a + b) * 0.5), b);
+                }
+                segs.extend(arc.segs);
                 report.pieces[if matches!(piece.model, Model::Guide(_)) { 3 } else { 1 }] += 1;
             }
             None => {
@@ -265,5 +519,6 @@ fn emit(
     }
     if joined_end {
         segs.push(Seg::Line(pts[n - 1]));
+        report.joins[0] += 1;
     }
 }
