@@ -53,7 +53,7 @@ export const DEFAULT_OPTIONS: Options = {
   forcedGuides: [],
   fillGaps: true,
   denoise: null,
-  preprocessing: { jpeg: null, noiseScale: null, pixelArt: true },
+  preprocessing: { jpeg: null, noiseScale: null, pixelArt: true, pixelGrid: null, pixelMerge: null },
   detection: {
     edges: { input: { image: 'original', blur: 0 }, threshold: null, localThresholds: true },
     strokes: true,
@@ -63,6 +63,7 @@ export const DEFAULT_OPTIONS: Options = {
       kinds: { segment: true, arc: true, circle: true, ellipse: true, junction: true },
     },
   },
+  rounding: 0,
   quality: 'balanced',
   maxPixels: 0,
 };

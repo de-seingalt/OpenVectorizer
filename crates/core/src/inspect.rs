@@ -38,8 +38,8 @@ pub struct AnalysisReport {
     pub jpeg_significance: f64,
     pub jpeg_score_threshold: f64,
     pub jpeg_significance_threshold: f64,
-    /// Cell of the native grid of a pixel-art image (px).
-    pub pixel_art_cell: Option<u32>,
+    /// Pixel art: the grid and the merging of the colors of its cells.
+    pub pixel_art: Option<crate::pixel::PixelReport>,
     /// Smaller side under 128 px: finer detection scale.
     pub small: bool,
     pub transparent: bool,
@@ -448,7 +448,7 @@ impl Session {
             },
             jpeg_score_threshold: JPEG_SCORE,
             jpeg_significance_threshold: JPEG_SIGNIFICANCE,
-            pixel_art_cell: a.info.pixel_art.map(|g| g.cell),
+            pixel_art: self.pixel_art().map(|p| p.report(self.pixel_cells())),
             small: a.info.small,
             transparent: a.info.transparent,
             sigma0: a.sigma0,

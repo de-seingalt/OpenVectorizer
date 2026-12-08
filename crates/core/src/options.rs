@@ -142,6 +142,24 @@ pub const MAX_MIN_SIGNIFICANCE: f32 = 50.0;
 /// \[taste] Range of the manual factors on the measured noise and on the edge thresholds.
 pub const FACTOR_RANGE: (f32, f32) = (0.25, 4.0);
 
+/// A pixel-art grid set by hand (docs/UI.md, Pre-processing): cells of `cell_width` ×
+/// `cell_height` px (not necessarily whole numbers), one of whose corners is at
+/// (`offset_x`, `offset_y`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GridSpec {
+    pub cell_width: f32,
+    pub cell_height: f32,
+    pub offset_x: f32,
+    pub offset_y: f32,
+}
+
+/// \[taste] Smallest and largest cell of a pixel-art grid (px).
+pub const GRID_CELL_RANGE: (f32, f32) = (2.0, 256.0);
+/// \[taste] Largest tolerance of the merging of near-identical pixel-art colors (Oklab ΔE × 100).
+pub const MAX_PIXEL_MERGE: f32 = 30.0;
+
 /// Pre-processing (docs/UI.md §3.1): the analyses that set thresholds and the treatments of the
 /// raster before the vectorization reads it. `None` is the engine's automatic choice, and every
 /// default is automatic: the inspection report gives the values the engine resolved. The
@@ -155,13 +173,18 @@ pub struct Preprocessing {
     pub jpeg: Option<bool>,
     /// Factor on the measured noise model (§4.3), in [`FACTOR_RANGE`]; `None`: as measured (1).
     pub noise_scale: Option<f32>,
-    /// Look for a pixel-art grid (off: never taken for pixel art; a grid cannot be forced).
+    /// Pixel art (§4.1): look for a grid (off: never pixel art, even with a grid set by hand).
     pub pixel_art: bool,
+    /// A grid set by hand: the image is pixel art with this grid. `None`: as detected.
+    pub pixel_grid: Option<GridSpec>,
+    /// Tolerance (Oklab ΔE × 100, 0..=[`MAX_PIXEL_MERGE`]) under which the colors of pixel-art
+    /// cells merge into one; `None`: from the spread of the colors inside the cells.
+    pub pixel_merge: Option<f32>,
 }
 
 impl Default for Preprocessing {
     fn default() -> Self {
-        Self { jpeg: None, noise_scale: None, pixel_art: true }
+        Self { jpeg: None, noise_scale: None, pixel_art: true, pixel_grid: None, pixel_merge: None }
     }
 }
 
@@ -290,6 +313,9 @@ pub struct Options {
     pub preprocessing: Preprocessing,
     /// Guide detection: the scripts that find the guides, with their inputs.
     pub detection: Detection,
+    /// Pixel art only: rounding of the right angles of the grid's shapes (0 = square, 1 = an
+    /// isolated cell becomes a circle).
+    pub rounding: f32,
     /// Quality/time trade-off.
     pub quality: Quality,
     /// Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
@@ -369,6 +395,7 @@ impl Default for Options {
             denoise: None,
             preprocessing: Preprocessing::default(),
             detection: Detection::default(),
+            rounding: 0.0,
             quality: Quality::Balanced,
             max_pixels: 0,
             experimental: Experimental::default(),
@@ -417,6 +444,7 @@ impl Options {
         unit("geometry", self.geometry)?;
         unit("scale", self.scale)?;
         unit("denoise", self.denoise_strength())?;
+        unit("rounding", self.rounding)?;
         let pre = &self.preprocessing;
         let det = &self.detection;
         for (name, v) in [
@@ -441,6 +469,21 @@ impl Options {
                 "detection.edges.input.blur must be in 0..={MAX_INPUT_BLUR}, got {}",
                 det.edges.input.blur
             )));
+        }
+        if !pre.pixel_merge.is_none_or(|m| (0.0..=MAX_PIXEL_MERGE).contains(&m)) {
+            return Err(Error::InvalidOption(format!(
+                "preprocessing.pixelMerge must be in 0..={MAX_PIXEL_MERGE}"
+            )));
+        }
+        if let Some(g) = pre.pixel_grid {
+            let cell = GRID_CELL_RANGE.0..=GRID_CELL_RANGE.1;
+            let ok = cell.contains(&g.cell_width)
+                && cell.contains(&g.cell_height)
+                && g.offset_x.is_finite()
+                && g.offset_y.is_finite();
+            if !ok {
+                return Err(Error::InvalidOption(format!("invalid pixel grid {g:?}")));
+            }
         }
         if self.max_pixels != 0 && self.max_pixels < MIN_PIXEL_CAP {
             return Err(Error::InvalidOption(format!(

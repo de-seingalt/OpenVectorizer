@@ -10,6 +10,7 @@
 pub mod complaints;
 pub mod degrade;
 pub mod geom;
+pub mod pixel;
 pub mod random;
 pub mod svg;
 

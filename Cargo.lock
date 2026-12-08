@@ -2642,6 +2642,7 @@ dependencies = [
 name = "openvectorizer-core"
 version = "0.1.0"
 dependencies = [
+ "image",
  "insta",
  "serde",
  "serde_json",

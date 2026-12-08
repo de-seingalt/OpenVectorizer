@@ -4,6 +4,7 @@ import type { CleanupReport } from "./CleanupReport";
 import type { EdgeReport } from "./EdgeReport";
 import type { ImageFeatures } from "./ImageFeatures";
 import type { NoiseReport } from "./NoiseReport";
+import type { PixelReport } from "./PixelReport";
 import type { ShapeCount } from "./ShapeCount";
 import type { Spread } from "./Spread";
 import type { Timing } from "./Timing";
@@ -30,9 +31,9 @@ pixelCap: number,
  */
 jpeg: boolean, jpegScore: number, jpegSignificance: number, jpegScoreThreshold: number, jpegSignificanceThreshold: number, 
 /**
- * Cell of the native grid of a pixel-art image (px).
+ * Pixel art: the grid and the merging of the colors of its cells.
  */
-pixelArtCell: number | null, 
+pixelArt: PixelReport | null, 
 /**
  * Smaller side under 128 px: finer detection scale.
  */

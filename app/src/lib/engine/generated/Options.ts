@@ -71,6 +71,11 @@ preprocessing: Preprocessing,
  */
 detection: Detection, 
 /**
+ * Pixel art only: rounding of the right angles of the grid's shapes (0 = square, 1 = an
+ * isolated cell becomes a circle).
+ */
+rounding: number, 
+/**
  * Quality/time trade-off.
  */
 quality: Quality, 

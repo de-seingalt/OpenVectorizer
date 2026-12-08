@@ -64,8 +64,10 @@ fn fnv1a(text: &str) -> u64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3))
 }
 
-/// Small scenes of the golden test: clean, blurred and noisy, JPEG, noisy JPEG, transparent.
+/// Small scenes of the golden test: clean, blurred and noisy, JPEG, noisy JPEG, transparent, and
+/// fake pixel art (a sprite upscaled ×7.6, blurred, through JPEG).
 fn golden_scenes() -> Result<Vec<RgbaImage>> {
+    use openvectorizer_core::synth::pixel::{Upscale, render, sprite};
     let sc = random_scene(21, 400, 300, 12, &ALL_KINDS);
     let clean = sc.image();
     let noisy = quantize(&noise(&blur(&sc.render(), 0.7), 0.03, 3));
@@ -80,7 +82,10 @@ fn golden_scenes() -> Result<Vec<RgbaImage>> {
         }
     }
     let transparent = RgbaImage::new(clean.width(), clean.height(), cut)?;
-    Ok(vec![clean, noisy, jpeg, noisy_jpeg, transparent])
+    let (cells, palette) = sprite(24, 18, 6, 21);
+    let up = Upscale { cell: (7.6, 7.6), offset: (0.0, 0.0), drift: 0.0, blur: 0.7, noise: 0.01 };
+    let pixel_art = through_jpeg(&render(&cells, 24, &palette, 182, 136, up, 21), 75)?;
+    Ok(vec![clean, noisy, jpeg, noisy_jpeg, transparent, pixel_art])
 }
 
 /// The golden test of §13.6: writes the small scenes as raw RGBA in `dir` and prints the hash of

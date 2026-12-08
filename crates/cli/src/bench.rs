@@ -607,9 +607,17 @@ pub fn analyze(args: &AnalyzeArgs) -> Result<()> {
                 misclassified.push(format!("{}@{} score {:.3}", src.name, variant.name(), a.info.jpeg_score));
             }
             s.jpeg += usize::from(a.info.jpeg);
-            s.pixel_art += usize::from(a.info.pixel_art.is_some());
-            if let Some(g) = a.info.pixel_art {
-                pixel_art.push(format!("{}@{} cell {}", src.name, variant.name(), g.cell));
+            if let Some(c) = openvectorizer_core::pixel::detect(&input) {
+                let f = c.grid.fit();
+                s.pixel_art += 1;
+                pixel_art.push(format!(
+                    "{}@{} cell {:.2}×{:.2} quality {:.2}",
+                    src.name,
+                    variant.name(),
+                    f.spec.cell_width,
+                    f.spec.cell_height,
+                    f.quality
+                ));
             }
             s.blockiness.push(a.info.jpeg_score);
             let mid = decode(0.5);

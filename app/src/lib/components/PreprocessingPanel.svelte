@@ -132,7 +132,7 @@
       case 'input': {
         const tags = [
           r.jpeg ? t('pre.input.jpeg') : null,
-          typeof r.pixelArtCell === 'number' ? t('pre.input.pixelArt', { cell: r.pixelArtCell }) : null,
+          r.pixelArt ? t('pre.input.pixelArt', { cell: decimal(r.pixelArt.grid.spec.cellWidth, 1) }) : null,
           r.small ? t('pre.input.small') : null,
           r.transparent ? t('pre.input.transparent') : null,
         ].filter((x) => x !== null);
@@ -414,12 +414,12 @@
             {#if r && f.id === 'input'}
               <div class="flex flex-wrap gap-1">
                 {#if r.jpeg}<Badge>{t('pre.input.jpeg')}</Badge>{/if}
-                {#if typeof r.pixelArtCell === 'number'}<Badge>
-                    {t('pre.input.pixelArt', { cell: r.pixelArtCell })}
+                {#if r.pixelArt}<Badge>
+                    {t('pre.input.pixelArt', { cell: decimal(r.pixelArt.grid.spec.cellWidth, 1) })}
                   </Badge>{/if}
                 {#if r.small}<Badge variant="secondary">{t('pre.input.small')}</Badge>{/if}
                 {#if r.transparent}<Badge variant="secondary">{t('pre.input.transparent')}</Badge>{/if}
-                {#if !r.jpeg && typeof r.pixelArtCell !== 'number' && !r.small && !r.transparent}
+                {#if !r.jpeg && !r.pixelArt && !r.small && !r.transparent}
                   <Badge variant="outline">{t('pre.input.plain')}</Badge>
                 {/if}
               </div>
@@ -577,7 +577,7 @@
                 )}
                 {@render row(t('pre.strokes.blobs'), int(r.edges.blobs))}
               </dl>
-              {#if typeof r.pixelArtCell === 'number'}
+              {#if r.pixelArt}
                 <p class="text-xs">{t('pre.strokes.pixelArt')}</p>
               {/if}
             {:else if r && f.id === 'shapes'}

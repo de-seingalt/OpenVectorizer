@@ -25,6 +25,7 @@ pub mod inspect;
 pub mod num;
 mod options;
 pub mod palette;
+pub mod pixel;
 pub mod planar;
 pub mod raster;
 mod regular;
@@ -38,8 +39,8 @@ pub mod zones;
 pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{
-    BaseShapes, CornerEdit, CornerMode, Corners, Detection, EdgeDetection, Experimental, InputImage, Options,
-    Preprocessing, Quality, ScriptInput, ShapeKinds, Stacking,
+    BaseShapes, CornerEdit, CornerMode, Corners, Detection, EdgeDetection, Experimental, GridSpec,
+    InputImage, Options, Preprocessing, Quality, ScriptInput, ShapeKinds, Stacking,
 };
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
@@ -140,6 +141,8 @@ struct RasterKey {
     edge_input: InputImage,
     edge_blur: u32,
     edge_denoise: u32,
+    /// A pixel-art grid set by hand (bits of its four numbers).
+    pixel_grid: Option<[u32; 4]>,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -154,6 +157,8 @@ struct SessionKey {
     /// The filter of the base shapes kept as guides (kinds, minimum significance).
     min_significance: u32,
     kinds: options::ShapeKinds,
+    /// Pixel art: the merging tolerance of the cell colors.
+    pixel_merge: Option<u32>,
 }
 
 impl SessionKey {
@@ -180,6 +185,9 @@ impl SessionKey {
                 } else {
                     0
                 },
+                pixel_grid: pre
+                    .pixel_grid
+                    .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
             },
             denoise: o.denoise_strength().to_bits(),
             detail: o.detail.to_bits(),
@@ -188,6 +196,7 @@ impl SessionKey {
             palette_edit: o.palette_edit.clone(),
             min_significance: det.shapes.min_significance.to_bits(),
             kinds: det.shapes.kinds,
+            pixel_merge: pre.pixel_merge.map(f32::to_bits),
         }
     }
 
@@ -199,6 +208,7 @@ impl SessionKey {
             && self.min_area_px == other.min_area_px
             && self.max_colors == other.max_colors
             && self.palette_edit == other.palette_edit
+            && self.pixel_merge == other.pixel_merge
     }
 }
 
@@ -215,6 +225,10 @@ struct RasterStages {
     /// Laps of the stages (analysis, edges, detect) and of their parts.
     laps: analysis::Timings,
     inner: analysis::Timings,
+    /// Pixel art: the cells, of which `image` is the one-pixel-per-cell image; and the size of
+    /// the source.
+    pixel: Option<pixel::Cells>,
+    source_size: (u32, u32),
 }
 
 /// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
@@ -255,6 +269,11 @@ pub struct Session {
     memo: std::cell::RefCell<trace::memo::Memo>,
     /// Raster guides (indices in `detections.arena`) that the last tracing followed.
     followed: std::cell::RefCell<Vec<usize>>,
+    /// Pixel art (docs/ALGORITHM.md §4.1): its cells and their merged colors; the stages above
+    /// ran on the image of one pixel per cell. The size of the source.
+    pixel_cells: Option<pixel::Cells>,
+    pixel: Option<pixel::PixelArt>,
+    source_size: (u32, u32),
 }
 
 /// \[definition] Stage laps of a session, in pipeline order.
@@ -327,12 +346,15 @@ impl Session {
                     raw: p.raw_detections,
                     laps: laps.collect(),
                     inner: p.inner,
+                    pixel: p.pixel_cells,
+                    source_size: p.source_size,
                 };
                 (raster, colors)
             }
             None => (raster_stages(source, &options, clock), None),
         };
         let options = effective(raster.reduction);
+        let options = if raster.pixel.is_some() { pixel_mode(&options) } else { options };
         let image = &raster.image;
         let mut timings = raster.laps.clone();
         let mut last = clock();
@@ -363,7 +385,7 @@ impl Session {
         let edges = &raster.edges;
         // Stage F′: the topology repaired by the thin strokes and the blobs (§8.2).
         let base_labels = quantized.labels.clone();
-        let repair = if options.experimental.repair && analysis.info.pixel_art.is_none() {
+        let repair = if options.experimental.repair {
             let source = cleaned.as_ref().unwrap_or(image);
             repair::repair(
                 source,
@@ -408,6 +430,11 @@ impl Session {
         timings.sort_by_key(|t| STAGES.iter().position(|s| *s == t.0));
         let inner = raster.inner;
         timings.extend(inner.iter().copied());
+        // Pixel art: the colors of the cells merged (step 3 of §4.1).
+        let pixel = raster.pixel.as_ref().map(|cells| {
+            let pre = &options.preprocessing;
+            pixel::merge(cells, pre.pixel_merge, options.max_colors, options.palette_edit.as_ref())
+        });
         Ok(Session {
             key,
             image: raster.image,
@@ -428,7 +455,52 @@ impl Session {
             busy: raster.busy,
             memo: std::cell::RefCell::default(),
             followed: std::cell::RefCell::default(),
+            pixel_cells: raster.pixel,
+            pixel,
+            source_size: raster.source_size,
         })
+    }
+
+    /// Pixel art (§4.1): stage J writes the cells as polygons on the grid at the size of the
+    /// source, their right angles rounded by `rounding`; the tracing of the other images is not
+    /// used.
+    fn trace_pixel_art(
+        &self,
+        p: &pixel::PixelArt,
+        options: &Options,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> (Output, Trace) {
+        let mut trace = Trace { timings: self.timings.clone(), ..Trace::default() };
+        let start = clock();
+        let (w, h) = self.source_size;
+        let svg = pixel::shapes::svg(p, w, h, options.rounding, options.stacking);
+        trace.timings.push(("tracing", clock() - start));
+        let stats = Stats {
+            width: w,
+            height: h,
+            path_count: svg.matches("<path").count() as u32,
+            bytes: svg.len() as u32,
+            corners: 0,
+            sharp_corners: 0,
+        };
+        let output =
+            Output { svg, stats, palette: Some(p.palette.clone()), corners: Vec::new(), guides: Vec::new() };
+        (output, trace)
+    }
+
+    /// Pixel art: the grid, the colors and the merging (`None`: not pixel art).
+    pub fn pixel_art(&self) -> Option<&pixel::PixelArt> {
+        self.pixel.as_ref()
+    }
+
+    /// Pixel art: the cells as they were measured (before the merging).
+    pub fn pixel_cells(&self) -> Option<&pixel::Cells> {
+        self.pixel_cells.as_ref()
+    }
+
+    /// The size of the source image.
+    pub fn source_size(&self) -> (u32, u32) {
+        self.source_size
     }
 
     /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
@@ -450,6 +522,9 @@ impl Session {
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<(Output, Trace), Error> {
         let options = options.validated()?.effective();
+        if let Some(p) = &self.pixel {
+            return Ok(self.trace_pixel_art(p, &options, clock));
+        }
         let options = match self.reduction {
             Some(r) => r.edits_to_reduced(&options),
             None => options,
@@ -541,8 +616,17 @@ impl Session {
     }
 }
 
-/// Stages A to D on `source`, reduced to the pixel cap of `options` when it is above.
+/// Stages A to D on `source`, reduced to the pixel cap of `options` when it is above. Pixel art:
+/// on the image of one pixel per cell, with the settings of [`pixel_mode`].
 fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() -> f64) -> RasterStages {
+    let source_size = (source.width(), source.height());
+    let start = clock();
+    let cells = pixel::cells(source, options);
+    let pixel_lap = clock() - start;
+    let (source, options) = match &cells {
+        Some(c) => (&c.image, pixel_mode(options)),
+        None => (source, options.clone()),
+    };
     // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
     let reduced = raster::resample::reduced_size(source.width(), source.height(), options.pixel_cap())
         .map(|(w, h)| (raster::resample::reduce(source, w, h), Reduction::new(source, w, h)));
@@ -563,6 +647,9 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     // the pre-processed image or a blurred one (docs/UI.md §3.2).
     // The laps inside the stages are listed after the stages, under their stage's name.
     let mut inner = analysis::Timings::new();
+    if cells.is_some() {
+        inner.push(("analysis: pixel art", pixel_lap));
+    }
     let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
     lap("analysis", &mut timings, clock);
@@ -577,7 +664,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let read = input_analysis.as_ref().unwrap_or(&analysis);
     // Thin strokes (Steger) are for the topology repair (§8.2).
     let config = edges::EdgeConfig {
-        ridges: options.experimental.repair && analysis.info.pixel_art.is_none() && det.strokes,
+        ridges: options.experimental.repair && det.strokes,
         erf: options.quality != Quality::Fast,
         local_thresholds: det.edges.local_thresholds,
         threshold_factor: f64::from(det.edges.threshold_factor()),
@@ -601,7 +688,29 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         Some((image, _)) => image,
         None => source.clone(),
     };
-    RasterStages { image, reduction, analysis, edges, busy, raw, laps: timings, inner }
+    RasterStages {
+        image,
+        reduction,
+        analysis,
+        edges,
+        busy,
+        raw,
+        laps: timings,
+        inner,
+        pixel: cells,
+        source_size,
+    }
+}
+
+/// The settings of pixel art (docs/ALGORITHM.md §4.1): the stages run on the cells, which have
+/// no compression artifacts to clean, no base shapes, no thin strokes and nothing to repair.
+fn pixel_mode(options: &Options) -> Options {
+    let mut o = options.clone();
+    o.denoise = Some(0.0);
+    o.detection.shapes.enabled = false;
+    o.detection.strokes = false;
+    o.experimental.repair = false;
+    o
 }
 
 /// The image the edge detection reads when it is not `image` itself (docs/UI.md §3.2): its
@@ -663,15 +772,9 @@ fn analyze(
     clock: &mut dyn FnMut() -> f64,
 ) -> (analysis::Analysis, analysis::Timings) {
     let start = clock();
-    let mut info = if reduced {
-        raster::classify::InputInfo { pixel_art: None, ..raster::classify::classify(source) }
-    } else {
-        raster::classify::classify(image)
-    };
+    let mut info =
+        if reduced { raster::classify::classify(source) } else { raster::classify::classify(image) };
     let mut laps = if reduced { Vec::new() } else { vec![("classify", clock() - start)] };
-    if !pre.pixel_art {
-        info.pixel_art = None;
-    }
     info.jpeg = pre.jpeg.unwrap_or(info.jpeg);
     let (mut analysis, more) = analysis::analyze_classified(image, info, false, clock);
     laps.extend(more);
@@ -953,22 +1056,22 @@ mod tests {
 
     #[test]
     fn pixel_art_detection_can_be_turned_off() {
-        // A 4 × 4 checker of 8 px cells: pixel art.
-        let (w, h) = (32u32, 32u32);
-        let data: Vec<u8> = (0..w * h)
-            .flat_map(|i| {
-                if ((i % w) / 8 + (i / w) / 8) % 2 == 0 { [250, 200, 20, 255] } else { [20, 60, 200, 255] }
-            })
-            .collect();
+        // A 10 × 8 sprite of 8 px cells: pixel art.
+        let (cells, palette) = synth::pixel::sprite(10, 8, 4, 1);
+        let up =
+            synth::pixel::Upscale { cell: (8.0, 8.0), offset: (0.0, 0.0), drift: 0.0, blur: 0.0, noise: 0.0 };
+        let (w, h) = (80u32, 64u32);
+        let data = synth::pixel::render(&cells, 10, &palette, w, h, up, 1).data().to_vec();
         let image = RgbaImage::new(w, h, data).expect("valid buffer");
         let on = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
-        assert_eq!(on.analysis_report().pixel_art_cell, Some(8));
+        let cell = |s: &Session| s.pixel_art().map(|p| p.fit.spec.cell_width);
+        assert_eq!(cell(&on), Some(8.0));
         let o = Options {
             preprocessing: Preprocessing { pixel_art: false, ..Preprocessing::default() },
             ..Options::default()
         };
         let off = Session::new(&image, &o, &mut || 0.0).expect("session");
-        assert_eq!(off.analysis_report().pixel_art_cell, None);
+        assert_eq!(cell(&off), None);
     }
 
     #[test]

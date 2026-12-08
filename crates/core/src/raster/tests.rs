@@ -184,7 +184,7 @@ fn the_noise_level_function_is_recovered() {
 
 #[test]
 fn input_classes() {
-    // Pixel art: a random 16×16 sprite enlarged ×4.
+    // A random 16×16 sprite enlarged ×4: small, not JPEG (pixel art is found by `pixel`).
     let mut rng = Pcg32::new(3, 3);
     let mut sprite = Scene::new(16, 16, [0.0; 3]).render();
     for p in &mut sprite[..3] {
@@ -193,9 +193,8 @@ fn input_classes() {
         }
     }
     let info = classify(&quantize(&upscale_nearest(&sprite, 4)));
-    assert_eq!(info.pixel_art.map(|g| g.cell), Some(4));
     assert!(info.small && !info.jpeg && !info.transparent);
-    // A hard-edged (aliased) logo is not pixel art.
+    // A hard-edged (aliased) logo.
     let logo = Scene::new(200, 150, [1.0; 3])
         .with(Shape::solid(Geom::Circle { center: (70.0, 70.0), r: 45.3 }, [0.1, 0.3, 0.8]))
         .with(Shape::solid(
@@ -205,7 +204,6 @@ fn input_classes() {
         .render()
         .map(|p| p.map(f64::round));
     let info = classify(&quantize(&logo));
-    assert_eq!(info.pixel_art, None);
     assert!(!info.small && !info.jpeg);
     // Transparency.
     let mut t = gradient_scene(64, 64);
