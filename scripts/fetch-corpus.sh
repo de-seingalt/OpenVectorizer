@@ -15,7 +15,7 @@ FONTS_REV=5026800714d07231937d92eb4cceabf06e05d74e    # google/fonts, OFL-1.1
 FLAGS=(fr jp gb us ca br ch np kr za)
 NOTO=(1f600 1f34e 1f680 1f30d 1f525 1f981 1f3e0 2b50 1f437 1f4a1)
 LUCIDE=(camera house heart settings bike anchor)
-# "Asset folder|file stem|style" — style: flat (flat colours), color (gradients), high_contrast (black & white line art)
+# "Asset folder|file stem|style" — style: flat (flat colors), color (gradients), high_contrast (black & white line art)
 FLUENT=("Cat face|cat_face|flat" "Fox|fox|flat" "Hot beverage|hot_beverage|flat" "Bicycle|bicycle|flat"
         "Sun with face|sun_with_face|color" "Butterfly|butterfly|color"
         "Owl|owl|high_contrast" "Guitar|guitar|high_contrast")

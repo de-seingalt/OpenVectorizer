@@ -2,15 +2,15 @@
 
 ## 1. Goal
 
-An **open-source, cross-platform, offline** vectorizer, with a solid engine and a modern, simple interface, that does **better and more simply** than today's open-source vectorizers, and that developers can easily embed in their own software (MIT licence).
+An **open-source, cross-platform, offline** vectorizer, with a solid engine and a modern, simple interface, that does **better and more simply** than today's open-source vectorizers, and that developers can easily embed in their own software (MIT license).
 
 ## 2. Open-source algorithms
 
 ### Existing tracers
-| Project | Licence | Relevance |
+| Project | License | Relevance |
 |---|---|---|
-| **VTracer / visioncortex** (Rust) | MIT / Apache | **Best permissive base.** Colour, WASM, very active (Nov. 2026). New "hierarchical cutout" mode with shared boundaries. Gaps: corners, primitives. |
-| Potrace (C) | GPL-2 | Excellent in black and white (corners, Béziers). Colour goes through stacking, with halos. The GPL contaminates the whole. |
+| **VTracer / visioncortex** (Rust) | MIT / Apache | **Best permissive base.** Color, WASM, very active (Nov. 2026). New "hierarchical cutout" mode with shared boundaries. Gaps: corners, primitives. |
+| Potrace (C) | GPL-2 | Excellent in black and white (corners, Béziers). Color goes through stacking, with halos. The GPL contaminates the whole. |
 | AutoTrace (C) | GPL-2 | Active, also does centrelines, but noisy output. |
 | ImageTracer.js | Public domain | Simple, "mushy" output, abandoned. |
 | SVGcode (Google's PWA) | GPL-2 | Reference for an offline PWA. Low quality: Potrace layer by layer. |
@@ -20,8 +20,8 @@ An **open-source, cross-platform, offline** vectorizer, with a solid engine and 
 - DiffVG, LIVE, StarVector, OmniSVG, LayerTracer, SuperSVG: either too slow (several minutes of optimization on a GPU), or generative and imprecise, which leads to hallucinations. None is usable in real time on a CPU or in WASM.
 - **Realistic use**: preprocessing via ONNX Runtime (WebGPU or WASM on the web, native on desktop), for example ×2 to ×4 upscaling with Real-ESRGAN (BSD-3) for small logos and degraded JPEGs.
 
-### Building blocks (permissive licences)
-- **Colour quantization**: k-means in Oklab (`kmeans-colors`, `quantette`, `exoquant`). Avoid libimagequant, which is under the GPL or a commercial licence.
+### Building blocks (permissive licenses)
+- **Color quantization**: k-means in Oklab (`kmeans-colors`, `quantette`, `exoquant`). Avoid libimagequant, which is under the GPL or a commercial license.
 - **Smoothing and segmentation**: bilateral filter, mean-shift, watershed, to be written in Rust (the WASM build of OpenCV is heavy).
 - **Curve fitting**: **kurbo** (Rust, Apache/MIT) and Schneider's algorithm.
 - **Primitives**:
@@ -35,7 +35,7 @@ An **open-source, cross-platform, offline** vectorizer, with a solid engine and 
 2. Sub-pixel edge placement from the anti-aliasing.
 3. Robust corner detection.
 4. Primitive fitting and regularization: horizontal and vertical alignment, equal radii.
-5. Smart palette: absorb anti-aliasing pixels instead of creating colours.
+5. Smart palette: absorb anti-aliasing pixels instead of creating colors.
 
 ## 3. Target pipeline (Rust core, native and WASM)
 
@@ -43,10 +43,10 @@ An **open-source, cross-platform, offline** vectorizer, with a solid engine and 
 2. Palette: k-means in Oklab, automatic K (merging by ΔE and area), anti-aliasing pixels attached to the nearest region.
 3. Label cleanup: removal of specks and islets, mode filter.
 4. **Planar map**: boundaries between regions, and junctions where at least 3 regions meet (or 2 regions and the image border).
-5. **Sub-pixel edges**: 50% crossing between the two neighbouring colours, or gradient maximum.
+5. **Sub-pixel edges**: 50% crossing between the two neighboring colors, or gradient maximum.
 6. Corners: angle and curvature, plus comparison of the fitting errors.
 7. Per-segment primitives: line, then arc, then ellipse, then cubic. Global regularization afterwards.
-8. SVG export: each boundary is fitted only once and reused by both neighbouring regions. Cutout and stacked modes, gap filler, DXF and PDF export later.
+8. SVG export: each boundary is fitted only once and reused by both neighboring regions. Cutout and stacked modes, gap filler, DXF and PDF export later.
 
 ## 4. Platform: Godot or something else?
 

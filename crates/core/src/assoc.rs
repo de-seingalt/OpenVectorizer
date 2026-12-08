@@ -3,9 +3,9 @@
 //!
 //! The topology comes from the posterization (label map, shared boundaries), the geometry from
 //! the edges measured on the raster. Each crack edge of a boundary run looks for an edge point
-//! that explains it: close enough, with a compatible normal, and whose contrast is the colour
+//! that explains it: close enough, with a compatible normal, and whose contrast is the color
 //! difference measured **locally** on both sides of the boundary (§9.2). A monotone dynamic
-//! programme along the run keeps the matches in order. The run is then cut into sub-pieces of
+//! program along the run keeps the matches in order. The run is then cut into sub-pieces of
 //! one status (§9.3): **real edge** (matched) or **posterization edge** (the rest, typically
 //! the limit between two bands of a gradient).
 
@@ -18,7 +18,7 @@ use crate::raster::oklab::linear_lut;
 /// \[technique] No edge point.
 pub const NONE: u32 = u32::MAX;
 
-/// \[probability] χ²₃ at 99 %: compatibility of the contrast of an edge point with the local colour
+/// \[probability] χ²₃ at 99 %: compatibility of the contrast of an edge point with the local color
 /// difference (§9.2, condition 3).
 const CHI2_3_99: f64 = 11.34;
 /// \[theory] A coverage point (§9.1) is itself within about half a pixel of the boundary it stands for
@@ -34,13 +34,13 @@ const ALONG_GATE: f64 = 0.75;
 /// ±[`TANGENT_SPAN`] coverage points about a quarter of a pixel off (§9.2, condition 2).
 const BOUNDARY_ANGLE_SIGMA: f64 = 0.12;
 const TANGENT_SPAN: usize = 3;
-/// \[calibration] Relative error of the contrast of an edge point against the local colour difference, both
+/// \[calibration] Relative error of the contrast of an edge point against the local color difference, both
 /// read off a blurred profile (measured: see docs §9.2), and the perceptual floor (§5.4): they
 /// widen the covariance of the Mahalanobis test, which the noise alone would make absurdly
 /// strict on a clean image.
 const CONTRAST_REL_SIGMA: f64 = 0.12;
 const CONTRAST_FLOOR: f64 = 0.02;
-/// \[taste] Depth of the band of source pixels that gives the local colour of one side (§9.2).
+/// \[taste] Depth of the band of source pixels that gives the local color of one side (§9.2).
 const BAND_DEPTH: i64 = 3;
 /// \[theory] Width of the band along the image frame, in σ₀, where the edges are measured on the
 /// mirrored image.
@@ -51,7 +51,7 @@ const FRAME_MARGIN: f64 = 3.0;
 const UNRESOLVED_ZONE: i64 = 3;
 /// \[taste] A zone at most this thick (px) along the normal may be a stroke or a mixing band.
 const THIN_ZONE: i64 = 2;
-/// \[calibration] Smallest share of the colour difference that the flank edges of a stroke that thin keep
+/// \[calibration] Smallest share of the color difference that the flank edges of a stroke that thin keep
 /// (measured on 1 px strokes: 58 %; 76 % at 1.5 px, 88 % at 2 px).
 const THIN_ATTENUATION: f64 = 0.5;
 /// \[budget] Candidates kept per crack edge.
@@ -69,10 +69,10 @@ const ALPHA_STEP: f32 = 0.25;
 /// 1; docs §9.3).
 const ABSORB_SCALES: f64 = 2.0;
 
-/// A mean Oklab colour and the noise covariance of that mean.
-type Colour = ([f64; 3], [[f64; 3]; 3]);
-/// The local colour alternatives of one side of a crack edge, and whether its zone is thin.
-type Side = ([Option<Colour>; 2], bool);
+/// A mean Oklab color and the noise covariance of that mean.
+type Color = ([f64; 3], [[f64; 3]; 3]);
+/// The local color alternatives of one side of a crack edge, and whether its zone is thin.
+type Side = ([Option<Color>; 2], bool);
 
 fn norm(v: [f64; 3]) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
@@ -137,7 +137,7 @@ enum Sides {
     Frame,
     /// A zone and transparency.
     Alpha,
-    Colours,
+    Colors,
 }
 
 #[derive(Clone, Copy)]
@@ -200,15 +200,15 @@ impl<'a> Association<'a> {
         }
     }
 
-    /// Local colour of the side of pixel `p` (away from pixel `other`), as up to two
-    /// alternatives, each a mean Oklab colour with the noise covariance of that mean (§9.2).
+    /// Local color of the side of pixel `p` (away from pixel `other`), as up to two
+    /// alternatives, each a mean Oklab color with the noise covariance of that mean (§9.2).
     ///
     /// The first is the band of `p`'s zone behind `p`. The pixel next to the boundary is a mix
     /// of both sides: it only answers when the zone is one pixel thick there. When the zone is
     /// at most [`THIN_ZONE`] pixels thick, it may be a stroke or a mixing band of the edge
-    /// (anti-aliasing or blur given a palette colour of its own, §8.2): the colour beyond it is
+    /// (anti-aliasing or blur given a palette color of its own, §8.2): the color beyond it is
     /// then the second alternative.
-    fn local_colours(&self, zones: &Zones, p: (i64, i64), other: (i64, i64)) -> Side {
+    fn local_colors(&self, zones: &Zones, p: (i64, i64), other: (i64, i64)) -> Side {
         let step = (p.0 - other.0, p.1 - other.1);
         let id = zones.at(p);
         if id.is_none() || id == Some(NONE) {
@@ -225,8 +225,8 @@ impl<'a> Association<'a> {
         ([own, beyond], depth.is_some())
     }
 
-    /// Mean colour of the pixels `p + k·step`, k = `from..=to`, while they stay in `p`'s zone.
-    fn band(&self, zones: &Zones, p: (i64, i64), step: (i64, i64), from: i64, to: i64) -> Option<Colour> {
+    /// Mean color of the pixels `p + k·step`, k = `from..=to`, while they stay in `p`'s zone.
+    fn band(&self, zones: &Zones, p: (i64, i64), step: (i64, i64), from: i64, to: i64) -> Option<Color> {
         let id = zones.at(p);
         let mut sum = [0.0f64; 3];
         let mut n = 0.0;
@@ -270,7 +270,7 @@ impl<'a> Association<'a> {
             let kind = match (za, zb) {
                 (None, _) | (_, None) => Sides::Frame,
                 (Some(NONE), _) | (_, Some(NONE)) => Sides::Alpha,
-                _ => Sides::Colours,
+                _ => Sides::Colors,
             };
             sides.push(kind);
             // Direction of the boundary: the chord over a few coverage points.
@@ -307,7 +307,7 @@ impl<'a> Association<'a> {
         // Sub-pieces: the frame is a real edge by definition. Close to the frame the edges
         // are measured on a mirrored image (normals turned, points missing), and the detector
         // does not resolve the two flanks of a zone thinner than its window (the tip of a
-        // pointed shape): an unmatched crack edge there takes the status of its neighbours.
+        // pointed shape): an unmatched crack edge there takes the status of its neighbors.
         let (w, h) = (f64::from(self.image.width()), f64::from(self.image.height()));
         let margin = FRAME_MARGIN * self.analysis.sigma0;
         let known: Vec<Option<bool>> = (0..n)
@@ -346,8 +346,8 @@ impl<'a> Association<'a> {
         found: &mut [Option<Candidate>; MAX_CANDIDATES],
     ) {
         let pts = &self.edges.points;
-        // Local colours are only read once a point passes the geometric conditions.
-        let mut colours: Option<(Side, Side)> = None;
+        // Local colors are only read once a point passes the geometric conditions.
+        let mut colors: Option<(Side, Side)> = None;
         let (px, py) = (crack.p.0.floor() as i64, crack.p.1.floor() as i64);
         self.near(px, py, MAX_GATE as i64, |q| {
             let i = q as usize;
@@ -381,7 +381,7 @@ impl<'a> Association<'a> {
             match kind {
                 Sides::Alpha => {
                     // The normal of an alpha edge points to the opaque side. A point without
-                    // an opacity step (transparency the detection did not model, or a colour
+                    // an opacity step (transparency the detection did not model, or a color
                     // edge right at the border of an opaque shape) has no known sense: the
                     // edge of a transparent zone is not a gradient band, any edge point there
                     // explains it.
@@ -390,25 +390,25 @@ impl<'a> Association<'a> {
                         return;
                     }
                 }
-                Sides::Colours
+                Sides::Colors
                     if pts.alpha[i] >= ALPHA_STEP && opacity_step(self.image, crack) * sense > 0.0 =>
                 {
                     // An opacity edge between two zones of different opacity (the
-                    // semi-transparent rim of a blurred shape): the colours do not tell it.
+                    // semi-transparent rim of a blurred shape): the colors do not tell it.
                 }
-                Sides::Colours => {
-                    let sides = colours.get_or_insert_with(|| {
+                Sides::Colors => {
+                    let sides = colors.get_or_insert_with(|| {
                         (
-                            self.local_colours(zones, crack.a, crack.b),
-                            self.local_colours(zones, crack.b, crack.a),
+                            self.local_colors(zones, crack.a, crack.b),
+                            self.local_colors(zones, crack.b, crack.a),
                         )
                     });
                     let delta = pts.contrast[i].map(|v| f64::from(v) * sense);
                     let ((a_side, a_thin), (b_side, b_thin)) = &*sides;
-                    // Next to a thin zone the localisation window spans both flanks of the
+                    // Next to a thin zone the localization window spans both flanks of the
                     // stroke: the contrast of each flank edge is attenuated (§9.2).
                     let lowest = if *a_thin || *b_thin { THIN_ATTENUATION } else { 1.0 };
-                    let compatible = |(ca, sa): &Colour, (cb, sb): &Colour| {
+                    let compatible = |(ca, sa): &Color, (cb, sb): &Color| {
                         let full = [0, 1, 2].map(|c| cb[c] - ca[c]);
                         let along =
                             (0..3).map(|c| delta[c] * full[c]).sum::<f64>() / sq(norm(full)).max(1e-12);
@@ -462,7 +462,7 @@ fn opacity_step(image: &RgbaImage, crack: &Crack) -> f64 {
     (alpha(crack.b) - alpha(crack.a)) / 255.0
 }
 
-/// Status of each crack edge, the unknown ones taking that of their known neighbours: real if
+/// Status of each crack edge, the unknown ones taking that of their known neighbors: real if
 /// either is. A run with no known crack edge has no edge evidence at all: posterization.
 fn fill_unknown(known: &[Option<bool>], closed: bool) -> Vec<bool> {
     let n = known.len();
@@ -604,10 +604,10 @@ fn mahalanobis(s: &[[f64; 3]; 3], m: [f64; 3]) -> f64 {
 }
 
 /// Absorb the sub-pieces shorter than `min_len` (px along the coverage points) into their
-/// neighbours, shortest first (§9.3). A run that is one short piece keeps its status.
+/// neighbors, shortest first (§9.3). A run that is one short piece keeps its status.
 fn absorb(real: &mut [bool], cracks: &[Crack], min_len: f64, closed: bool) {
     let n = real.len();
-    // Length carried by each crack edge: half the distance to each neighbour.
+    // Length carried by each crack edge: half the distance to each neighbor.
     let step = |i: usize, j: usize| {
         let (a, b) = (cracks[i].p, cracks[j].p);
         (sq(a.0 - b.0) + sq(a.1 - b.1)).sqrt()

@@ -14,18 +14,18 @@ Each step must improve it, or at least not degrade it.
 - [ ] PWA (service worker) for offline web use
 
 ## M1 — Palette and planar map (shared boundaries)
-- [x] k-means quantization in Oklab, automatic colour count (merging by ΔE and area) — `palette.rs`
-- [x] Anti-aliasing pixels attached to the neighbouring region rather than turned into new colours
+- [x] k-means quantization in Oklab, automatic color count (merging by ΔE and area) — `palette.rs`
+- [x] Anti-aliasing pixels attached to the neighboring region rather than turned into new colors
 - [x] Label cleanup (specks, islets) — ΔE 3.28 → 1.71, p95 17.7 → 7.5
 - [x] Planar graph: each boundary between two regions is stored only once, with its junctions — `planar.rs`
-- [x] SVG writing from the graph: cutout and stacked modes, no gaps between colours; Bézier fitting (Schneider) + corners — `fit.rs`. ΔE 1.71 → 1.31, p95 7.5 → 5.0; VTracer is now used only for the Photo preset
-- [x] UI: palette shown and adjustable colour count (automatic or 2 to 32); accessible names for all sliders
+- [x] SVG writing from the graph: cutout and stacked modes, no gaps between colors; Bézier fitting (Schneider) + corners — `fit.rs`. ΔE 1.71 → 1.31, p95 7.5 → 5.0; VTracer is now used only for the Photo preset
+- [x] UI: palette shown and adjustable color count (automatic or 2 to 32); accessible names for all sliders
 
-- [x] Palette editor: source hues grouped into output colours; drag a hue onto another colour, into empty space (new colour), merge two colours, change a colour; slider for the maximum number of colours
-- [ ] Palette: remove a colour from the result (transparency), show the selection in the preview
+- [x] Palette editor: source hues grouped into output colors; drag a hue onto another color, into empty space (new color), merge two colors, change a color; slider for the maximum number of colors
+- [ ] Palette: remove a color from the result (transparency), show the selection in the preview
 
 ## M2 — Sub-pixel edges and corners
-- [x] Edges placed at the 50% transition point between neighbouring colours (anti-aliasing); split tangents over a wide window and no straight facets inside curves: no more ripples
+- [x] Edges placed at the 50% transition point between neighboring colors (anti-aliasing); split tangents over a wide window and no straight facets inside curves: no more ripples
 - [x] Junctions placed between pixels (mean of the points of the edges meeting there)
 - [x] Corners: deviation from the theoretical vertex (lines fitted on either side), vertex placed between pixels,
       fitted radius and maximum radius (half the sides), tangent arcs; the corners of the image frame are ignored
@@ -39,7 +39,7 @@ Each step must improve it, or at least not degrade it.
 
 ## M3 — Geometry ✅
 - [x] Lines: straight parts detected (deviation ≤ 0.45 px, no systematic curvature, ≥ 6 px, not a piece
-      of an arc), traced as segments, neighbouring curves are tangent to them; frame corners always sharp
+      of an arc), traced as segments, neighboring curves are tangent to them; frame corners always sharp
 - [x] Fillets: between two lines, a circular arc tangent to both (radius fitted to the points, deviation ≤ 0.5 px),
       the lines stop at the points of contact
 - [x] Equal radii: close fillet radii (4% or 0.3 px) equalized across the whole image (second pass)
@@ -48,12 +48,12 @@ Each step must improve it, or at least not degrade it.
       one (the tracer ignores it), found again by type and position on every trace (`disabledGuides`)
 - [x] **Candidate** guides (found with a wider tolerance than the setting): shown dashed, a click
       **forces** them (`forcedGuides`)
-- [x] Free arcs: a curved portion that follows a circle (centre on the perpendicular bisector of its endpoints, deviation ≤ the
+- [x] Free arcs: a curved portion that follows a circle (center on the perpendicular bisector of its endpoints, deviation ≤ the
       arc tolerance, ≥ 25°, imposed tangents respected to within 4°) becomes that arc; "Arc" guide
 - [x] Whole shapes (isolated outlines): exact circle (Kåsa) and ellipse (Fitzgibbon / Halíř-Flusser) if the deviation
       stays ≤ 0.6 px (RMS ≤ 0.22); the circle wins at equal quality. "Exact circles and ellipses" setting.
       Rectangles, polygons and stars: sharp corners + lines
-- [x] Circles and ellipses on the **full outline of a region**, even when cut by several colours: each piece
+- [x] Circles and ellipses on the **full outline of a region**, even when cut by several colors: each piece
       becomes the exact portion of the shape between its junctions (which do not move); on conflict, the best shape wins
 - [x] "Trace or shape" choice shape by shape: guides can be disabled / forced
 - [x] Symmetries of isolated shapes: mirror axis through the centroid and rotation of order 2..12, outline replaced by the
@@ -71,13 +71,13 @@ Each step must improve it, or at least not degrade it.
 - [x] Alignment: lines and corner sides that are nearly horizontal/vertical (drift ≤ 0.3 px) made exact
 
 ## Test feedback (after M3)
-- [x] Zoom (wheel, buttons) cancelled immediately: fixed
+- [x] Zoom (wheel, buttons) canceled immediately: fixed
 - [x] Crisp rendering at any zoom: the result is drawn in the page (no more enlarged `<img>`)
-- [x] Hairlines between neighbouring shapes: a stroke in the colour of the shape underneath, under each seam ("Fill
+- [x] Hairlines between neighboring shapes: a stroke in the color of the shape underneath, under each seam ("Fill
       seams", on by default)
-- [x] Compression artifact cleanup (JPEG): bilateral filter in Oklab before colour analysis, "Cleanup"
+- [x] Compression artifact cleanup (JPEG): bilateral filter in Oklab before color analysis, "Cleanup"
       slider (30% by default: p95 −0.04, −28% nodes; noisy and JPEG images benefit)
-- [ ] Gradients: areas of smooth colour variation merged into a shape with a linear or radial gradient (opacity
+- [ ] Gradients: areas of smooth color variation merged into a shape with a linear or radial gradient (opacity
       included)
 
 ## M3bis — Reliable geometry (hybrid detection)
@@ -107,7 +107,7 @@ Built in phases, each closed by quantified tests (§16).
       σ = 0.8, single-pass pyramid, `openvectorizer analyze` command (classes, noise, timings on the corpus).
       Measurements: Gaussian noise within 10%; JPEG 60% detected for 2% false alarms; pixel art 3/3;
       ~80 ms/MP natively for stages A–B
-- [x] P2 — Sub-pixel edges (`edges/` module, not yet wired into the tracer): whitened colour tensor on the
+- [x] P2 — Sub-pixel edges (`edges/` module, not yet wired into the tracer): whitened color tensor on the
       variance-stabilized encoded channels, row-by-row non-maximum suppression, flat tiles skipped, thresholds from the
       exact distribution of the largest eigenvalue, noise re-measured on the smallest, chaining and hysteresis, per-point
       blur, three localizers chosen by predicted variance (Devernay, partial area, fit of a blurred
@@ -120,7 +120,7 @@ Built in phases, each closed by quantified tests (§16).
       others keep their echoes. Stage C: 88 to 220 ms for 2 MP natively; ~95 MB peak together with the raster analysis
 - [x] P3 — Real edge / posterization edge in the current pipeline (`assoc` module, replaces `soft_edge.rs` and the
       SOFT_EDGE threshold): stages A–C on the source image for Logo and Illustration, matching of edge points to
-      each boundary (distance, normal, contrast against the local colours, Mahalanobis at χ²₃ 99%,
+      each boundary (distance, normal, contrast against the local colors, Mahalanobis at χ²₃ 99%,
       monotone dynamic programming), status per sub-piece, no geometry on posterization edges;
       SVG rasterizer in `core` and seam measurement (`openvectorizer seams`); "gradients", "seams" battery
       and 3–4 px strokes in tests. Noise estimation twice as fast, with the same bits.
@@ -151,7 +151,7 @@ Built in phases, each closed by quantified tests (§16).
       is not measurable), exact κ_c over a finite span (M5), dead zone below τ_perc (ρ recalibrated to 0.0033), λ between G-AIC and
       G-MDL, exact dynamic programming with Jensen bounds (M6) over lines, arcs (centred block moments, Pratt
       by Newton), Béziers (Schneider) and the "on-guide" model (segments, arcs, circles and ellipses from the arena, Occam
-      term, support outside the piece), check and colour budget, followed guides marked "followed" in
+      term, support outside the piece), check and color budget, followed guides marked "followed" in
       the UI, edit migration (Line → Segment, Arc → Arc or rounded corner, by the guide's key or trace,
       `openvectorizer migrate`), `Session` / `Analysis` cache of stages A–F″ in the worker (released by `free()`).
       Measurements: benchmark ΔE 0.8684 (reference 0.9271, −6.3%), p95 2.806 (2.935), nodes +23%, 28 images worse by
@@ -175,7 +175,7 @@ Built in phases, each closed by quantified tests (§16).
       symmetries of the old code). Benchmark tracing stage 21.3 s (P5a 17.5 s, legacy 13.4 s: not met).
       Left for P6a: full joint fit (shared guides, G1, Schur), M7, nodes, speed
 - [x] P6a — Global regularization (stage I, `trace::relations`): parallels, orthogonals and axes within an orientation
-      class, collinears, common centres and equal radii (whole circles included), raster guide followed by
+      class, collinears, common centers and equal radii (whole circles included), raster guide followed by
       several boundaries treated as a single element; criterion ΔJ_eff + 2 ln(n_type + 1) < λq, greedy, solved
       by classes (union-find), precision bounded by a common error of 0.08 px. Symmetries and repeats of isolated
       shapes rewritten (`regular::`, candidates from area moments, χ² and Šidák verdict under the point variances,
@@ -193,26 +193,26 @@ Built in phases, each closed by quantified tests (§16).
       primitives, repeats of non-isolated regions as `<use>`
 - [x] P6b — Topology repair F′ (`repair` module, reversible overlays on the label map, in `Session`):
       Steger strokes reconnected or recreated, blobs inserted, mixing zones (JPEG echoes, blur rings,
-      anti-aliasing mistaken for a colour) given back to their neighbours, accepted by a colour criterion that compares the
+      anti-aliasing mistaken for a color) given back to their neighbors, accepted by a color criterion that compares the
       source with the coverage rendering; new "Thin stroke" guide (can be disabled: the overlay is removed and the
-      topology rebuilt); merging of small zones below the τ_perc of their main neighbour in G–J; F′ targets
-      in `openvectorizer detect`; "small neighbouring element" and "thin shapes" battery in tests.
+      topology rebuilt); merging of small zones below the τ_perc of their main neighbor in G–J; F′ targets
+      in `openvectorizer detect`; "small neighboring element" and "thin shapes" battery in tests.
       Measurements: benchmark ΔE 0.8057 (P6a 0.8267, −2.5%), p95 2.598 (2.697), nodes 1,153,673 (−27.2%; −20.4% compared
       with the legacy tracer **without F′**; P8: with F′ on both, **+10.9%**, target not reached), SVG size 25.47 MB (−23.7%; legacy tracer 32.30 MB); images
       worse by more than 10% compared with the legacy tracer: 10 (P6a 12), one compared with P6a. "Small
-      neighbouring element" battery passed (Scale 0 to 1, sharp and blurred). **F′ targets not met**: 79.5% sharp (target 100%; strokes
+      neighboring element" battery passed (Scale 0 to 1, sharp and blurred). **F′ targets not met**: 79.5% sharp (target 100%; strokes
       of 0.75 and 1 px still cut, 2 px dots lost), 55.3% in JPEG q50 + blur 1 (target 95%; thick strokes
       posterized into several hues); width 0.10 px sharp (target 0.2), 1.9 px in JPEG (target 0.4). G–J rerun:
       median 17 ms, p95 92 ms; engravings 0.94 and 0.84 s (**300 ms target not met**).
       Deviations: cutting along an edge chain and fragment merging not done, no derived palette entries,
-      strokes of transparent images not repaired, colour criterion on the coverage rendering.
+      strokes of transparent images not repaired, color criterion on the coverage rendering.
       Left for P7: G–J speed on engravings, multi-hue strokes in JPEG, 2 px dots (small-scale
       blobs), strokes through opacity
 - [x] P7 — Local thresholds, Quality/time setting, SIMD, denoising (details in §12.6 of docs/ALGORITHM.md):
       local edge thresholds on JPEGs (median of λ+ per 32 px tile against the model's); **Quality/time**
       setting Fast / Balanced / Precise in the engine and the UI, pixel cap (1, 4, 8 Mi px on
       the web, doubled on desktop) beyond which the whole pipeline runs on the image downscaled by area, SVG scaled
-      back; colour conversions once per colour, palette and denoising rewritten with the same bits; golden
+      back; color conversions once per color, palette and denoising rewritten with the same bits; golden
       test native = WASM (`scripts/golden-wasm.sh`, in `check.sh`); `openvectorizer perf` command (2 MP scenes,
       `--caps`, `--jpeg-case`) and `scripts/perf-wasm.mjs`.
       Measurements (2 MP, best of 5, WASM SIMD): sharp 957 → **717 ms**, blurred + noise 1,403 → 1,117 ms, JPEG
@@ -224,7 +224,7 @@ Built in phases, each closed by quantified tests (§16).
       **Not met or not adopted**: G–J rerun on engravings 0.82 and 0.75 s (target 300 ms; median 14 ms,
       p95 70 ms); M11 (noise-indexed denoising) measured without gain, not adopted; M10 (local complexity)
       passes the "local adaptation" case but costs ΔE +0.035 on the benchmark: switched off; "JPEG artifacts" case:
-      no spurious zone, but ΔE 0.42 against 0.04 for the PNG (≤ 1.1 × criterion not met, colour shift of
+      no spurious zone, but ΔE 0.42 against 0.04 for the PNG (≤ 1.1 × criterion not met, color shift of
       flat areas); Precise without its own ellipse method.
       Left for P8: G–J speed on engravings, texture discriminant for M10, multi-hue JPEG strokes,
       2 px dots, strokes through opacity, per-point analysis of photos
@@ -247,10 +247,10 @@ Built in phases, each closed by quantified tests (§16).
       unexplained gap at 16 MP without a cap; comparison with open-source vectorizers not yet run
 
 ## M4 — Editing
-- [ ] Palette: opacity, exclude a colour (transparency), selection visible in the preview
-- [ ] **Background** tool: automatic removal, toggle per region (mask) or per colour
-- [ ] **Regions** tool: click on a region → recolour, merge with the neighbour sharing the longest boundary,
-      split between the neighbours (distance transform)
+- [ ] Palette: opacity, exclude a color (transparency), selection visible in the preview
+- [ ] **Background** tool: automatic removal, toggle per region (mask) or per color
+- [ ] **Regions** tool: click on a region → recolour, merge with the neighbor sharing the longest boundary,
+      split between the neighbors (distance transform)
 - [ ] Draft (cancel / apply), global undo/redo; an edit only clears those of later stages
 
 ## M5 — Exports and preprocessing

@@ -3,7 +3,7 @@
 //! Level o + 1 is level o smoothed by a Gaussian of σ = `PRE_SIGMA` (in level-o pixels) and
 //! averaged over 2×2 blocks, both in one pass: the combined kernel h = g ∗ [½, ½] is evaluated
 //! only at the kept positions. Pixel i of level o covers [2^o·i, 2^o·(i+1)] in SVG coordinates,
-//! so its centre is at 2^o·(i + ½). `variance` records the blur added by the pyramid, in
+//! so its center is at 2^o·(i + ½). `variance` records the blur added by the pyramid, in
 //! original pixels², for scale selection.
 
 use super::Plane;
@@ -92,7 +92,7 @@ impl Pyramid {
         Pyramid { levels, variance }
     }
 
-    /// SVG coordinate of the centre of pixel `i` at level `o`.
+    /// SVG coordinate of the center of pixel `i` at level `o`.
     pub fn center(o: usize, i: u32) -> f64 {
         f64::from(1u32 << o) * (f64::from(i) + 0.5)
     }

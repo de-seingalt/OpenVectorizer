@@ -112,7 +112,7 @@ enum Command {
         images: Vec<PathBuf>,
     },
     /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHM.md
-    /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
+    /// §8.3, §13.2): color error of the browser-like composition against the seamless one, at
     /// 1× and 4×, with and without the gap filler.
     Seams,
     /// Time the whole vectorization by stage on 2 MP scenes (clean, noisy, JPEG), best of N
@@ -191,7 +191,7 @@ struct OptArgs {
     /// ellipses and symmetries
     #[arg(long)]
     geometry: Option<f32>,
-    /// Do not hide the seams between neighbouring shapes
+    /// Do not hide the seams between neighboring shapes
     #[arg(long)]
     no_gap_fill: bool,
     /// Geometric tolerance in proportion to size 0..1 (Scale)
@@ -203,7 +203,7 @@ struct OptArgs {
     /// Quality/time trade-off (pixel cap 1, 4 or 8 MP, methods)
     #[arg(long, value_enum)]
     quality: Option<QualityArg>,
-    /// Largest number of pixels analysed (0 = the cap of the quality mode)
+    /// Largest number of pixels analyzed (0 = the cap of the quality mode)
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,

@@ -106,7 +106,7 @@ pub struct Curve {
 }
 
 impl Curve {
-    /// Move the ends of an open curve (a junction moved by stage H), carrying the neighbouring
+    /// Move the ends of an open curve (a junction moved by stage H), carrying the neighboring
     /// control points along.
     pub fn set_ends(&mut self, start: P, end: P) {
         let d = start - self.start;
@@ -433,7 +433,7 @@ impl Prepared {
         self.corners.sort_by_key(|c| c.index);
     }
 
-    /// The whole circle this closed boundary follows, if any: centre and radius.
+    /// The whole circle this closed boundary follows, if any: center and radius.
     pub fn circle(&self) -> Option<(P, f64)> {
         self.round.filter(|(e, _)| e.a.total_cmp(&e.b).is_eq()).map(|(e, _)| (e.center, e.a))
     }
@@ -878,7 +878,7 @@ pub(crate) fn plan_segmented(
     }
     let n = run.pts.len();
     let Layout { anchors, hidden, poster } = layout(run, styles);
-    // The matched edge point where the coverage is not measured (transparency, a third colour,
+    // The matched edge point where the coverage is not measured (transparency, a third color,
     // §9.4).
     let mut pts = run.pts.clone();
     let mut point_var = run.var.clone();
@@ -894,7 +894,7 @@ pub(crate) fn plan_segmented(
     let var = |i: usize| if i < point_var.len() { point_var[i].min(seg.var_cap) } else { seg.default_var };
     let matched = |i: usize| if i < run.matched.len() { run.matched[i] } else { u32::MAX };
     let mut plan = |span: Vec<P>, index: &[usize], (t1, t2): (Option<P>, Option<P>), poster: bool| {
-        // Anchors take the variance of their neighbour.
+        // Anchors take the variance of their neighbor.
         let m = span.len();
         let mut v: Vec<f64> =
             index.iter().map(|&i| if i == usize::MAX { f64::NAN } else { var(i) }).collect();

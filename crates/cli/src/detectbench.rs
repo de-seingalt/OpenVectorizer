@@ -34,10 +34,10 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
         "sharp/rnd",
         "radius",
         "circles",
-        "centre",
+        "center",
         "radius",
         "ellipses",
-        "centre",
+        "center",
         "axes",
         "angle°",
         "extra s/c/a/t"
@@ -137,7 +137,7 @@ fn primitives(sc: &openvectorizer_core::synth::Scene) -> Vec<(u8, Vec<(f64, f64)
                     let t = (radii[i] / (theta / 2.0).tan()).min(0.5 * l1.min(l2));
                     let rr = t * (theta / 2.0).tan();
                     let (a, b) = ((q.0 + u1x * t, q.1 + u1y * t), (q.0 + u2x * t, q.1 + u2y * t));
-                    // Centre on the bisector.
+                    // Center on the bisector.
                     let (bx, by) = (u1x + u2x, u1y + u2y);
                     let bl = (bx * bx + by * by).sqrt();
                     let d = rr / (theta / 2.0).sin();
@@ -276,7 +276,7 @@ fn f_table(scenes: u32) -> Result<()> {
                 let image = degrade(&sc, c, 1 + k)?;
                 let (out, _) = vectorize_traced(&image, &options, false, &mut || 0.0)?;
                 let doc = parse(&out.svg).ok_or_else(|| anyhow::anyhow!("unreadable SVG"))?;
-                // Paths of the strokes' colour: nearer to it than to the background.
+                // Paths of the strokes' color: nearer to it than to the background.
                 let ink = if let openvectorizer_core::synth::Fill::Solid(c) = sc.shapes[0].fill {
                     c.map(|v| (v * 255.0).round() as i32)
                 } else {
@@ -415,7 +415,7 @@ fn f_table(scenes: u32) -> Result<()> {
 }
 
 /// An element of a relation scene: a polygon side (kind 0) or a circle (kind 1), its exact
-/// parameters (line: angle; circle: centre and radius) and points along it.
+/// parameters (line: angle; circle: center and radius) and points along it.
 struct Element {
     kind: u8,
     exact: [f64; 3],
@@ -469,7 +469,7 @@ fn i_table(scenes: u32, size: u32) -> Result<()> {
     println!("\nI targets (§13.1): relations held exactly by the trace (true / false)");
     println!(
         "{:<20} {:>12} {:>12} {:>12} {:>12} {:>9} {:>12} {:>12}",
-        "condition", "parallels", "axes", "radii", "centres", "rate", "false", "found"
+        "condition", "parallels", "axes", "radii", "centers", "rate", "false", "found"
     );
     for c in conditions() {
         // (true relations held, true relations), per type; false relations held, pairs without.

@@ -5,7 +5,7 @@
 //! [`plan_span`] segments one span between the fixed anchors of a run (corners, ends, changes of
 //! status). Once every run is planned, the junctions and corners move to where their primitives
 //! meet ([`meet`], §10.5) and [`RunPlan::emit`] draws each run: lines, circular and elliptic arcs
-//! (cubics), arcs of raster guides, and Béziers (Schneider's fit, tangent to the neighbouring
+//! (cubics), arcs of raster guides, and Béziers (Schneider's fit, tangent to the neighboring
 //! primitives), the primitives that end beside a fixed point refitted through it.
 
 pub(crate) mod attach;
@@ -519,7 +519,7 @@ fn emit(
             report.joins[if prims[k - 1].is_some() && prims[k].is_some() { 1 } else { 2 }] += 1;
         }
         if let Some(log) = report.log.as_mut() {
-            // Kind and parameters: a line's point and direction angle, a circle's centre and radius.
+            // Kind and parameters: a line's point and direction angle, a circle's center and radius.
             let (kind, params) = match prims[k] {
                 Some(Prim::Line { c, t }) => (0, [c.x, c.y, crate::num::math::atan2(t.y, t.x)]),
                 Some(Prim::Circle { c, r }) => (1, [c.x, c.y, r]),
@@ -571,7 +571,7 @@ fn emit(
                 }] += 1;
             }
             None => {
-                // Bézier: tangent to a primitive neighbour that continues smoothly.
+                // Bézier: tangent to a primitive neighbor that continues smoothly.
                 let smooth = |q: usize, prim: Option<Prim>, at: P| {
                     let t = prim?.tangent(at, dir);
                     (t.dot(data_tangent(q)) > 0.98).then_some(t)

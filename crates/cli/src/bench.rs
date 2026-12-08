@@ -395,7 +395,7 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
         if a.spans > 0 {
             let [lines, arcs, beziers, guided, ellipses] = a.pieces;
             println!(
-                "          segmentation: {} spans, {} exact costs ({} from the memo), {} + {} runs traced twice (verification + colour budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
+                "          segmentation: {} spans, {} exact costs ({} from the memo), {} + {} runs traced twice (verification + color budget); pieces: {lines} lines, {arcs} arcs, {beziers} Béziers, {guided} on raster guides, {ellipses} free elliptic arcs",
                 a.spans, a.exact_costs, a.memo_hits, a.retraced, a.over_budget
             );
             let r = &a.relations;
@@ -516,7 +516,7 @@ struct VariantStats {
     jpeg: usize,
     pixel_art: usize,
     blockiness: Vec<f64>,
-    /// Estimated noise at mid-grey, in 8-bit code units (mean of R, G, B).
+    /// Estimated noise at mid-gray, in 8-bit code units (mean of R, G, B).
     noise_codes: Vec<f64>,
     stages: BTreeMap<&'static str, f64>,
     megapixels: f64,

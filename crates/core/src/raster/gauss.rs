@@ -3,7 +3,7 @@
 //! Kernels are symmetric (smoothing) or antisymmetric (derivative) and are applied in the
 //! paired form `k_j·(x₋ⱼ + x₊ⱼ)` / `k_j·(x₊ⱼ − x₋ⱼ)`, one tap at a time over whole rows
 //! (§18.1, R3): every output value is computed by the same sequence of operations whether the
-//! compiler vectorises the loop or not, so the result is bit-identical natively and in WASM.
+//! compiler vectorizes the loop or not, so the result is bit-identical natively and in WASM.
 //! A ring of horizontally filtered rows feeds the vertical pass: memory is a few rows, not a
 //! plane. Borders are mirrored (half-sample symmetric).
 
@@ -70,7 +70,7 @@ pub fn smoothing_taps(sigma: f64) -> Vec<f64> {
     if sigma >= SAMPLED_MIN_SIGMA { sampled(sigma).0 } else { discrete(sigma).0 }
 }
 
-/// Sampled Gaussian, radius ⌈4σ⌉, renormalised so that Σg = 1 and Σ x·g′(x) = −1.
+/// Sampled Gaussian, radius ⌈4σ⌉, renormalized so that Σg = 1 and Σ x·g′(x) = −1.
 fn sampled(sigma: f64) -> (Vec<f64>, Vec<f64>) {
     let r = (4.0 * sigma).ceil() as usize;
     let g: Vec<f64> = (0..=r).map(|j| exp(-((j * j) as f64) / (2.0 * sigma * sigma))).collect();
@@ -174,7 +174,7 @@ fn set_scaled(out: &mut [f32], a: &[f32], k: f32) {
 }
 
 /// Row-by-row Gaussian derivatives of one plane: a ring of horizontally filtered rows feeds the
-/// vertical pass. Several streams can advance together, which the colour tensor needs (§5.2).
+/// vertical pass. Several streams can advance together, which the color tensor needs (§5.2).
 #[derive(Debug)]
 pub struct Stream<'a> {
     src: &'a Plane<f32>,

@@ -71,7 +71,7 @@ fn golden_scenes() -> Result<Vec<RgbaImage>> {
     let noisy = quantize(&noise(&blur(&sc.render(), 0.7), 0.03, 3));
     let jpeg = through_jpeg(&clean, 60)?;
     let noisy_jpeg = through_jpeg(&noisy, 50)?;
-    // Transparent background: the clean scene with its background colour cut out.
+    // Transparent background: the clean scene with its background color cut out.
     let bg = [clean.data()[0], clean.data()[1], clean.data()[2]];
     let mut cut = clean.data().to_vec();
     for p in cut.as_chunks_mut::<4>().0 {

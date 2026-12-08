@@ -42,7 +42,7 @@ pub struct LevelFunction {
     pub sigmas: [f64; CLASSES],
     /// Floor in encoded units (fraction of the full range).
     pub floor: f64,
-    /// Whether the channel is gamma-encoded sRGB (colour) or linear (alpha).
+    /// Whether the channel is gamma-encoded sRGB (color) or linear (alpha).
     pub srgb: bool,
 }
 
@@ -70,7 +70,7 @@ impl LevelFunction {
         }
     }
 
-    /// The measured classes, (centre, σ), in increasing order of centre (a class covers a
+    /// The measured classes, (center, σ), in increasing order of center (a class covers a
     /// range of values, so its mean lies in it).
     fn knots(&self) -> Vec<(f64, f64)> {
         self.centers.iter().zip(&self.sigmas).filter(|(c, _)| !c.is_nan()).map(|(&c, &s)| (c, s)).collect()
@@ -117,7 +117,7 @@ pub struct NoiseModel {
 }
 
 impl NoiseModel {
-    /// Local factor at SVG position (x, y), interpolated bilinearly between tile centres.
+    /// Local factor at SVG position (x, y), interpolated bilinearly between tile centers.
     pub fn factor(&self, x: f64, y: f64) -> f64 {
         let t = f64::from(TILE);
         let fx = (x / t - 0.5).clamp(0.0, f64::from(self.tiles_w - 1));
@@ -137,7 +137,7 @@ impl NoiseModel {
         self.factors.iter().all(|f| f.to_bits() == first.to_bits()).then_some(f64::from(first))
     }
 
-    /// Noise covariance of (L, a, b) at a pixel of linear colour `rgb` and SVG position (x, y):
+    /// Noise covariance of (L, a, b) at a pixel of linear color `rgb` and SVG position (x, y):
     /// J · diag(σ²) · Jᵀ.
     pub fn oklab_covariance(&self, rgb: [f64; 3], x: f64, y: f64) -> [[f64; 3]; 3] {
         let k = self.factor(x, y);
@@ -173,7 +173,7 @@ impl NoiseModel {
     }
 }
 
-/// [`LevelFunction::model`] on its [`LevelFunction::knots`]: the same choice of neighbours and
+/// [`LevelFunction::model`] on its [`LevelFunction::knots`]: the same choice of neighbors and
 /// the same arithmetic, found by binary search.
 fn interpolate(knots: &[(f64, f64)], v: f64) -> f64 {
     let k = knots.partition_point(|&(c, _)| c <= v);
@@ -301,7 +301,7 @@ fn fit_level(p: &Plane<f32>, flat: &Plane<bool>, mut lf: LevelFunction) -> Level
             }
         }
     }
-    // Raw estimate per class, then a light smoothing of σ² over neighbouring classes weighted by
+    // Raw estimate per class, then a light smoothing of σ² over neighboring classes weighted by
     // their sample counts: each class alone is too noisy to trust. (No monotonicity: noise that
     // grows with light in linear values falls with the value once encoded.)
     let mut known: Vec<(usize, f64, f64)> = Vec::new(); // (class, σ², samples)

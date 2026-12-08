@@ -42,7 +42,7 @@ const AXIS_STEPS: usize = 20;
 /// arc length s0 whose arc-length mirror pairs (s0 + t, s0 − t) fit best.
 fn refine_axis(lp: &crate::shape::Loop, c: P, u: P) -> P {
     let len = lp.length();
-    // Where the first axis leaves the centre: the sample most on it, ahead of the centre.
+    // Where the first axis leaves the center: the sample most on it, ahead of the center.
     let normal = P::new(-u.y, u.x);
     let count = 4 * AXIS_SAMPLES;
     let start = (0..count)
@@ -138,7 +138,7 @@ pub fn symmetrize(pts: &[P], var: &[f64], tau: f64, guides: &mut Guides) -> Opti
             near
         };
         // The principal axis of a noisy outline is a little tilted: refine it as the axis through
-        // the centre and the outline point at arc length s0 that best maps s0 + t onto s0 − t
+        // the center and the outline point at arc length s0 that best maps s0 + t onto s0 − t
         // (golden section on s0 around the crossing of the first axis).
         let _ = &near;
         u = refine_axis(&lp, c, u);
@@ -200,7 +200,7 @@ pub fn symmetrize(pts: &[P], var: &[f64], tau: f64, guides: &mut Guides) -> Opti
     if order == 1 && mirror_axis.is_none() {
         return None;
     }
-    // The guide: the mirror axes, or a small circle at the centre of a rotation.
+    // The guide: the mirror axes, or a small circle at the center of a rotation.
     let extent = pts.iter().map(|&p| (p - c).len()).fold(0.0, f64::max);
     let guide = match mirror_axis {
         Some(u) => (0..order.min(6))
@@ -251,8 +251,8 @@ mod tests {
         let sym = symmetrize(&shaken, &var, 0.0, &mut guides).expect("a kite is symmetric");
         // Every point's mirror image lies on the output outline.
         let u = P::new(c, s);
-        let centre = AreaMoments::of(&sym.pts).expect("area").c;
-        let images: Vec<P> = sym.pts.iter().map(|&p| mirror(p, centre, u)).collect();
+        let center = AreaMoments::of(&sym.pts).expect("area").c;
+        let images: Vec<P> = sym.pts.iter().map(|&p| mirror(p, center, u)).collect();
         let worst = follow(&sym.pts, &images, true).iter().map(|x| x.d).fold(0.0, f64::max);
         assert!(worst < 0.05, "{worst}");
         let lopsided =

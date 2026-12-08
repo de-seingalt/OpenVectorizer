@@ -3,7 +3,7 @@
 //!
 //! On the lightness plane smoothed at σ₀: Hessian by three-point differences, ridge points where
 //! the first derivative across the line vanishes inside the pixel, chains, then width and
-//! centre corrected by a table built from the analytic profile of an asymmetric bar.
+//! center corrected by a table built from the analytic profile of an asymmetric bar.
 
 use super::chain::NONE;
 use super::tensor::ChannelNoise;
@@ -30,7 +30,7 @@ const MIN_CHAIN: usize = 3;
 /// Ridge points, in chain order.
 #[derive(Debug, Clone, Default)]
 pub struct Ridges {
-    /// Centre of the stroke, SVG coordinates.
+    /// Center of the stroke, SVG coordinates.
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     /// Unit normal of the stroke (defined up to its sign).
@@ -40,7 +40,7 @@ pub struct Ridges {
     pub width: Vec<f32>,
     /// Lightness of the stroke minus the mean of its two sides (Oklab L).
     pub contrast: Vec<f32>,
-    /// Scale-normalised strength `N_γ` = t^{4γ}(`L_pp²` − `L_qq²`)², γ = ¾.
+    /// Scale-normalized strength `N_γ` = t^{4γ}(`L_pp²` − `L_qq²`)², γ = ¾.
     pub strength: Vec<f32>,
     /// Observed distance between the two flanks (px) and ratio of their gradients (weaker over
     /// stronger), before correction: calibration and debugging.
@@ -64,7 +64,7 @@ impl Ridges {
     pub const BYTES_PER_POINT: usize = 16 + 8 + 4 * 6;
 }
 
-/// `N_γ`-normalised ridge strength at scale t = σ² for the Hessian eigenvalues `lpp`, `lqq`.
+/// `N_γ`-normalized ridge strength at scale t = σ² for the Hessian eigenvalues `lpp`, `lqq`.
 /// The exponent is 4γ: with γ = ¾ a Gaussian ridge of variance t₀ is selected at t = t₀
 /// (2γ would select t₀/3).
 pub fn ridge_strength(t: f64, lpp: f64, lqq: f64) -> f64 {
@@ -97,7 +97,7 @@ fn second_difference_gain(kernel: &Kernel) -> f64 {
 }
 
 fn bilinear(p: &Plane<f32>, x: f64, y: f64) -> f64 {
-    // (x, y) in SVG coordinates; pixel centres at half-integers.
+    // (x, y) in SVG coordinates; pixel centers at half-integers.
     let (fx, fy) = (x - 0.5, y - 0.5);
     let (x0, y0) = (fx.floor(), fy.floor());
     let (tx, ty) = (fx - x0, fy - y0);
@@ -105,7 +105,7 @@ fn bilinear(p: &Plane<f32>, x: f64, y: f64) -> f64 {
     (at(0, 0) * (1.0 - tx) + at(1, 0) * tx) * (1.0 - ty) + (at(0, 1) * (1.0 - tx) + at(1, 1) * tx) * ty
 }
 
-/// Ridge candidates of the plane: sub-pixel centre, normal, strength.
+/// Ridge candidates of the plane: sub-pixel center, normal, strength.
 fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &LocalScale) -> Vec<Cand> {
     let l = &a.smoothed[0];
     let (w, h) = (l.width(), l.height());
@@ -145,7 +145,7 @@ fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &Loca
             if (t * nx).abs() > 0.5 || (t * ny).abs() > 0.5 {
                 continue;
             }
-            // Noise of the smoothed lightness: the L row of the Jacobian at the smoothed colour
+            // Noise of the smoothed lightness: the L row of the Jacobian at the smoothed color
             // (M2·diag(1/(3 l′²))·M1), times the noise of each linear channel.
             let p = &image.data()[(y as usize * w as usize + x) * 4..][..4];
             let lab = [mid[x], a.smoothed[1].row(y)[x], a.smoothed[2].row(y)[x]];
@@ -281,7 +281,7 @@ fn link(cands: &[Cand], width: u32) -> Vec<(Vec<u32>, bool)> {
 }
 
 /// Flanks of a ridge from the profile across it: distances of the two extrema of the first
-/// derivative from the centre (left negative, right positive) and their magnitudes.
+/// derivative from the center (left negative, right positive) and their magnitudes.
 fn flanks(l: &Plane<f32>, c: &Cand) -> Option<(f64, f64, f64, f64)> {
     let n = (PROFILE_REACH / PROFILE_STEP) as i64;
     // First derivative across the stroke, by differences over one pixel.
@@ -315,14 +315,14 @@ fn flanks(l: &Plane<f32>, c: &Cand) -> Option<(f64, f64, f64, f64)> {
 }
 
 /// \[budget] Half-height (px along the axis) of the window of the width measurement: strokes up to 4 px
-/// wide at 45°, one pixel of margin, two rows for each side's colour.
+/// wide at 45°, one pixel of margin, two rows for each side's color.
 const WIDTH_REACH: i32 = 6;
 
 /// Width and contrast of a stroke from the raw pixels, by the partial-area effect: over a
 /// column across the stroke, the sum of (value − side) is width × contrast whatever the blur,
 /// and the contrast is the extreme value once a pixel is fully covered. Under about 1.5 px no
 /// pixel is, and width and contrast cannot be told apart: the width is then an upper bound.
-/// `(x, y)` is the centre of the stroke, `(nx, ny)` its normal.
+/// `(x, y)` is the center of the stroke, `(nx, ny)` its normal.
 fn area_width(raw: &Plane<f32>, x: f64, y: f64, nx: f64, ny: f64, light: bool) -> Option<(f64, f64)> {
     let horizontal = nx.abs() >= ny.abs();
     let (n_axis, n_other, along) = if horizontal { (nx, ny, x) } else { (ny, nx, y) };
@@ -342,11 +342,11 @@ fn area_width(raw: &Plane<f32>, x: f64, y: f64, nx: f64, ny: f64, light: bool) -
     let sign = if light { 1.0 } else { -1.0 };
     let (mut area, mut peak, mut sides) = (0.0, f64::NEG_INFINITY, 0.0);
     for i in -1..=1i64 {
-        let centre = c0 + slope * i as f64;
+        let center = c0 + slope * i as f64;
         let low = f64::midpoint(at(i, -reach), at(i, -reach + 1));
         let high = f64::midpoint(at(i, reach - 1), at(i, reach));
         let sum: f64 = (-reach + 2..=reach - 2).map(|k| at(i, k)).sum();
-        area += (sum - low * (centre + inner) - high * (inner - centre)) / 3.0;
+        area += (sum - low * (center + inner) - high * (inner - center)) / 3.0;
         sides += f64::midpoint(low, high) / 3.0;
         for k in -reach + 2..=reach - 2 {
             peak = peak.max(sign * at(i, k));
@@ -380,7 +380,7 @@ pub fn detect(
         if !ids.iter().any(|&p| cands[p as usize].z >= Z_HIGH) {
             continue;
         }
-        // Width, centre and contrast of each point; a point that is not a thin stroke cuts.
+        // Width, center and contrast of each point; a point that is not a thin stroke cuts.
         let mut piece = out.len();
         let mut cut = false;
         let close = |out: &mut Ridges, piece: usize, closed: bool| {
@@ -412,11 +412,11 @@ pub fn detect(
             let accepted = flanks(l, c).and_then(|(el, er, gl, gr)| {
                 let (weak, strong) = if gl <= gr { (gl, gr) } else { (gr, gl) };
                 let (_, dn) = tables.steger((er - el) / sigma, weak / strong);
-                // The centre moves towards the weaker flank.
+                // The center moves towards the weaker flank.
                 let shift = dn * sigma * if gl <= gr { -1.0 } else { 1.0 };
                 let (x, y) = (c.x + shift * c.nx, c.y + shift * c.ny);
                 let (width, contrast) = area_width(&a.oklab[0], x, y, c.nx, c.ny, c.lam < 0.0)?;
-                // Between two colours of similar lightness, the lightness of their blend is not
+                // Between two colors of similar lightness, the lightness of their blend is not
                 // between theirs: along such an edge runs a faint ridge of lightness that is not
                 // a stroke. It lies on an edge much stronger than itself, whereas the flanks
                 // of a stroke are found at least its half-width or the smoothing scale away.
@@ -528,7 +528,7 @@ mod tests {
     /// §5.7: with the exponent 4γ and γ = ¾, a Gaussian ridge of variance t₀ is selected at
     /// t = t₀ (its second derivative at scale t is ∝ (t₀ + t)^{−3/2}).
     #[test]
-    fn the_normalised_strength_selects_the_ridge_scale() {
+    fn the_normalized_strength_selects_the_ridge_scale() {
         let t0 = 2.5f64;
         let lpp = |t: f64| -1.0 / ((t0 + t) * (t0 + t).sqrt());
         let best = (1..200)

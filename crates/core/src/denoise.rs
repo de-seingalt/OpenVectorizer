@@ -1,17 +1,17 @@
-//! Clean-up of compression artifacts before the colours are analysed: an edge-preserving
-//! (bilateral) filter in Oklab. Each pixel becomes the mean of its neighbours weighted by
-//! distance and by colour similarity: JPEG blocks, ringing halos and noise are smoothed, edges
-//! between different colours are not (their pixels are too far apart in colour to mix).
+//! Clean-up of compression artifacts before the colors are analyzed: an edge-preserving
+//! (bilateral) filter in Oklab. Each pixel becomes the mean of its neighbors weighted by
+//! distance and by color similarity: JPEG blocks, ringing halos and noise are smoothed, edges
+//! between different colors are not (their pixels are too far apart in color to mix).
 
 use crate::RgbaImage;
 use crate::color::{Lab, oklab_to_srgb, srgb_to_oklab};
 use crate::num::math::exp;
 use crate::num::memo::ColorMemo;
 
-/// \[taste] Neighbours whose opacity differs more than this are ignored (transparency edges stay).
+/// \[taste] Neighbors whose opacity differs more than this are ignored (transparency edges stay).
 const ALPHA_SLACK: i32 = 64;
 
-/// \[technique] Entries of the colour-weight table, which covers squared distances up to `RANGE_SIGMAS²/2`
+/// \[technique] Entries of the color-weight table, which covers squared distances up to `RANGE_SIGMAS²/2`
 /// in units of `σ_c²` (weights beyond are below `e^-4.5` ≈ 1 % and are dropped).
 const RANGE_STEPS: usize = 4096;
 const RANGE_SIGMAS: f32 = 5.0;
@@ -41,23 +41,23 @@ fn denoise_with(image: &RgbaImage, strength: f32, per_pixel: bool) -> Option<Rgb
     RgbaImage::new(image.width(), image.height(), out).ok()
 }
 
-/// The bilateral filter of one image: its colours in Oklab and the weights.
+/// The bilateral filter of one image: its colors in Oklab and the weights.
 struct Filter {
     w: usize,
     h: usize,
     /// L, a, b planes (structure of arrays for the inner loops).
     lab: [Vec<f32>; 3],
     alpha: Vec<u8>,
-    /// One opacity everywhere: no neighbour is ever left out for its opacity.
+    /// One opacity everywhere: no neighbor is ever left out for its opacity.
     uniform_alpha: bool,
     radius: usize,
     /// Spatial weights of the window, row by row.
     spatial: Vec<f32>,
-    /// Colour weight by bin of squared distance, then a zero for the colours beyond the table:
+    /// Color weight by bin of squared distance, then a zero for the colors beyond the table:
     /// adding a zero weight changes no sum, so the loops need no branch (unpredictable on noise).
     range: Vec<f32>,
     inv_bin: f32,
-    /// Tiles with some colour difference within the radius (the others are left as they are).
+    /// Tiles with some color difference within the radius (the others are left as they are).
     busy: Vec<bool>,
 }
 
@@ -75,7 +75,7 @@ impl Filter {
         }
         let alpha: Vec<u8> = data.as_chunks::<4>().0.iter().map(|p| p[3]).collect();
         let uniform_alpha = alpha.iter().all(|&a| a == alpha[0]);
-        // Radius 1..=3 px; colour scale from 0.015 (only near-identical tints mix) to 0.065.
+        // Radius 1..=3 px; color scale from 0.015 (only near-identical tints mix) to 0.065.
         let radius = 1 + (strength * 2.0).round() as usize;
         let sigma_c = 0.015 + 0.05 * strength;
         let sigma_s = radius as f32 / 1.5;
@@ -84,7 +84,7 @@ impl Filter {
             .flat_map(|dy| (-r..=r).map(move |dx| (dx, dy)))
             .map(|(dx, dy)| exp(-((dx * dx + dy * dy) as f64) / f64::from(2.0 * sigma_s * sigma_s)) as f32)
             .collect();
-        // Colour weight exp(−d²/2σ_c²), tabulated on d² (bin centres): no exponential per pixel.
+        // Color weight exp(−d²/2σ_c²), tabulated on d² (bin centers): no exponential per pixel.
         let d2_max = RANGE_SIGMAS * RANGE_SIGMAS * sigma_c * sigma_c;
         let bin = d2_max / RANGE_STEPS as f32;
         let range: Vec<f32> = (0..RANGE_STEPS)
@@ -95,7 +95,7 @@ impl Filter {
         Filter { w, h, lab, alpha, uniform_alpha, radius, spatial, range, inv_bin: 1.0 / bin, busy }
     }
 
-    /// Weight of a neighbour at squared colour distance `d2` (from its bin).
+    /// Weight of a neighbor at squared color distance `d2` (from its bin).
     #[inline]
     fn range_weight(&self, d2: f32) -> f32 {
         self.range[((d2 * self.inv_bin) as usize).min(RANGE_STEPS)]
@@ -111,7 +111,7 @@ impl Filter {
             for x in 0..w {
                 let i = y * w + x;
                 let a0 = self.alpha[i];
-                // A pixel whose whole neighbourhood has its colour keeps it exactly.
+                // A pixel whose whole neighbourhood has its color keeps it exactly.
                 if a0 == 0 || !self.busy[(y / TILE) * tiles_w + x / TILE] {
                     continue;
                 }
@@ -144,7 +144,7 @@ impl Filter {
     }
 
     /// One opacity everywhere: the window offsets are walked in the outer loops and the pixels of
-    /// a run of busy tiles in the inner one. Each pixel still adds its neighbours in the order of
+    /// a run of busy tiles in the inner one. Each pixel still adds its neighbors in the order of
     /// the window (row by row), so the sums are the same bits as [`Filter::by_pixels`], but the
     /// inner loop has no branch and no dependency from one pixel to the next.
     fn by_rows(&self, out: &mut [u8]) {
@@ -176,7 +176,7 @@ impl Filter {
                     let (rl, ra, rb) = (&pl[ny * w..][..w], &pa[ny * w..][..w], &pb[ny * w..][..w]);
                     for dx in -r..=r {
                         let ws = self.spatial[(ny + radius - y) * side + (dx + r) as usize];
-                        // Pixels of the run whose neighbour at dx is inside the image.
+                        // Pixels of the run whose neighbor at dx is inside the image.
                         let lo = x0.max((-dx).max(0) as usize);
                         let hi = x1.min((w as i64 - dx.max(0)) as usize);
                         if lo >= hi {

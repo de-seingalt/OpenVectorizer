@@ -62,8 +62,8 @@ pub fn dark_adjacent() -> Scene {
         .with(Shape::solid(Geom::Circle { center: (100.5, 70.2), r: 24.6 }, [0.08, 0.25, 0.12]))
 }
 
-/// A blue shape and a grey one sharing a slanted boundary from frame to frame, and a light
-/// rim between blue and grey on part of it.
+/// A blue shape and a gray one sharing a slanted boundary from frame to frame, and a light
+/// rim between blue and gray on part of it.
 pub fn blue_gray() -> Scene {
     Scene::new(200, 140, [0.55, 0.56, 0.58])
         .with(Shape::solid(
@@ -82,7 +82,7 @@ pub fn blue_gray() -> Scene {
 
 /// The seam scenes, by name.
 pub fn seam_scenes() -> [(&'static str, Scene); 2] {
-    [("dark adjacent shapes", dark_adjacent()), ("blue and grey with a rim", blue_gray())]
+    [("dark adjacent shapes", dark_adjacent()), ("blue and gray with a rim", blue_gray())]
 }
 
 /// Seams of the vectorization of `image` with `options`, at `scale`: as drawn, and with the
@@ -102,7 +102,7 @@ pub fn measure_seams(image: &RgbaImage, options: &Options, scale: u32) -> (Seams
 
 /// Slope and intercept of the line of [`interrupted_line`]: y = 62.3 + 0.1483 x.
 pub const CUT_LINE: (f64, f64) = (35.6 / 240.0, 62.3);
-/// Centres (on the line) and radius of the discs that cut it.
+/// Centers (on the line) and radius of the discs that cut it.
 pub const CUT_DISCS: [f64; 3] = [60.4, 120.2, 180.7];
 pub const CUT_DISC_R: f64 = 11.0;
 
@@ -122,12 +122,12 @@ pub fn interrupted_line() -> Scene {
     scene
 }
 
-/// Centre and radius of the disc of [`cut_circle`], and the x ranges of its bands.
+/// Center and radius of the disc of [`cut_circle`], and the x ranges of its bands.
 pub const CUT_CIRCLE: ((f64, f64), f64) = ((120.3, 100.4), 70.2);
 pub const CUT_BANDS: [(f64, f64); 3] = [(78.0, 87.0), (115.5, 124.5), (153.0, 162.0)];
 
 /// "Unfollowed ellipse" (§13.2): an orange disc cut by three vertical bands of the
-/// background colour. All the arcs between the bands must follow one circle.
+/// background color. All the arcs between the bands must follow one circle.
 pub fn cut_circle() -> Scene {
     let ((cx, cy), r) = CUT_CIRCLE;
     let background = [0.97, 0.96, 0.93];
@@ -143,7 +143,7 @@ pub fn cut_circle() -> Scene {
 }
 
 /// The quadrilateral of [`notched`] (no symmetry, which would average the notch away), its top side from the first to the second vertex, and the notch's
-/// centre and width on that side.
+/// center and width on that side.
 pub const NOTCH_QUAD: [(f64, f64); 4] = [(30.4, 40.3), (230.6, 40.3), (219.1, 180.2), (47.7, 166.4)];
 pub const NOTCH_AT: f64 = 120.3;
 pub const NOTCH_WIDTH: f64 = 10.0;
@@ -245,9 +245,9 @@ pub fn detailed_logo() -> Scene {
     detailed_logo_in(Scene::new(260, 250, [0.97, 0.96, 0.93]), 0.0)
 }
 
-/// "JPEG artifacts" (§13.2): coloured petals around a disc, to be saved as JPEG q50.
+/// "JPEG artifacts" (§13.2): colored petals around a disc, to be saved as JPEG q50.
 pub fn petals() -> Scene {
-    let colours = [
+    let colors = [
         [0.85, 0.20, 0.25],
         [0.95, 0.60, 0.10],
         [0.90, 0.80, 0.15],
@@ -257,8 +257,8 @@ pub fn petals() -> Scene {
     ];
     let (cx, cy) = (160.3, 150.4);
     let mut scene = Scene::new(320, 300, [0.97, 0.96, 0.93]);
-    for (k, &c) in colours.iter().enumerate() {
-        let a = std::f64::consts::TAU * k as f64 / colours.len() as f64;
+    for (k, &c) in colors.iter().enumerate() {
+        let a = std::f64::consts::TAU * k as f64 / colors.len() as f64;
         let (s, co) = crate::num::math::sin_cos(a);
         let center = (cx + 70.0 * co, cy + 70.0 * s);
         scene = scene.with(Shape::solid(Geom::Ellipse { center, a: 62.0, b: 30.0, angle: a }, c));
@@ -361,8 +361,8 @@ fn detailed_logo_in(scene: Scene, dx: f64) -> Scene {
     scene
 }
 
-/// "Small neighbouring element of a large shape" (§13.2): the dot of an "i" (radius
-/// [`DOT_R`]) 2 px from a large disc of the same colour.
+/// "Small neighboring element of a large shape" (§13.2): the dot of an "i" (radius
+/// [`DOT_R`]) 2 px from a large disc of the same color.
 pub const DOT: Pt = (183.4, 120.3);
 pub const DOT_R: f64 = 2.5;
 pub fn dot_near_disc() -> Scene {
@@ -404,24 +404,24 @@ pub fn paths_within(svg: &str, c: Pt, reach: f64) -> (usize, f64) {
     (n, area)
 }
 
-/// "Thin shapes": a grey rule of 1 px between white and black, and a white–black edge whose
-/// anti-aliasing passes through the same grey (a blend band, not a rule).
+/// "Thin shapes": a gray rule of 1 px between white and black, and a white–black edge whose
+/// anti-aliasing passes through the same gray (a blend band, not a rule).
 pub fn rule_and_blend() -> Scene {
-    let grey = [0.5, 0.5, 0.5];
+    let gray = [0.5, 0.5, 0.5];
     Scene::new(160, 120, [1.0; 3])
         .with(Shape::solid(
             Geom::Polygon(vec![(80.0, 0.0), (160.0, 0.0), (160.0, 60.0), (80.0, 60.0)]),
             [0.0; 3],
         ))
-        .with(Shape::solid(Geom::Polygon(vec![(79.0, 0.0), (80.0, 0.0), (80.0, 60.0), (79.0, 60.0)]), grey))
-        // Below: a black slanted shape on white, and a grey patch that puts grey in the palette.
+        .with(Shape::solid(Geom::Polygon(vec![(79.0, 0.0), (80.0, 0.0), (80.0, 60.0), (79.0, 60.0)]), gray))
+        // Below: a black slanted shape on white, and a gray patch that puts gray in the palette.
         .with(Shape::solid(
             Geom::Polygon(vec![(70.0, 70.0), (160.0, 70.0), (160.0, 120.0), (85.0, 120.0)]),
             [0.0; 3],
         ))
         .with(Shape::solid(
             Geom::Polygon(vec![(10.0, 80.0), (40.0, 80.0), (40.0, 110.0), (10.0, 110.0)]),
-            grey,
+            gray,
         ))
 }
 
@@ -617,7 +617,7 @@ mod tests {
             for scale in [1, 4] {
                 let (drawn, bare) = measure_seams(&image, &Options::default(), scale);
                 assert!(drawn.pixels > 100, "{name}: {drawn:?}");
-                // §13.2: the excess colour error on shared boundaries stays under ΔE_min.
+                // §13.2: the excess color error on shared boundaries stays under ΔE_min.
                 assert!(drawn.mean < 0.02, "{name} at {scale}×: {drawn:?} (without the filler {bare:?})");
                 assert!(
                     bare.mean > drawn.mean,
@@ -754,7 +754,7 @@ mod tests {
 
     #[test]
     fn the_dot_of_an_i_next_to_a_large_disc_is_kept_at_every_scale() {
-        // §13.2 "small neighbouring element": the dot is one region of its own, of about its area, at
+        // §13.2 "small neighboring element": the dot is one region of its own, of about its area, at
         // every Scale value, on the clean image and on a blurred noisy one.
         let truth = std::f64::consts::PI * DOT_R * DOT_R;
         for (k, image) in images(&dot_near_disc()).iter().enumerate() {
@@ -771,35 +771,35 @@ mod tests {
     }
 
     #[test]
-    fn a_grey_rule_is_kept_and_a_grey_blend_band_is_merged() {
-        // §8.2 and §13.2 "thin shapes": the 1 px grey rule between white and black stays; the
-        // grey that the blur of the slanted edge takes on goes to its two neighbours.
+    fn a_gray_rule_is_kept_and_a_gray_blend_band_is_merged() {
+        // §8.2 and §13.2 "thin shapes": the 1 px gray rule between white and black stays; the
+        // gray that the blur of the slanted edge takes on goes to its two neighbors.
         let sharp = rule_and_blend().image();
         let blurred = quantize(&degrade::blur(&rule_and_blend().render(), 1.0));
-        let grey_paths = |image: &RgbaImage, repair: bool| {
+        let gray_paths = |image: &RgbaImage, repair: bool| {
             let mut options = Options::default();
             options.experimental.repair = repair;
             let svg = vectorize(image, &options).expect("vectorize").svg;
             let doc = parse(&svg).expect("svg");
             let near =
                 |q: &Pt, x0: f64, x1: f64, y0: f64, y1: f64| q.0 >= x0 && q.0 <= x1 && q.1 >= y0 && q.1 <= y1;
-            let grey: Vec<&super::super::svg::Path> = doc
+            let gray: Vec<&super::super::svg::Path> = doc
                 .paths
                 .iter()
                 .filter(|p| p.stroke.is_none() && p.color.iter().all(|&c| (100..=160).contains(&c)))
                 .collect();
             let rule =
-                grey.iter().any(|p| p.contours.iter().flatten().all(|q| near(q, 77.0, 82.0, -1.0, 61.0)));
-            let band = grey
+                gray.iter().any(|p| p.contours.iter().flatten().all(|q| near(q, 77.0, 82.0, -1.0, 61.0)));
+            let band = gray
                 .iter()
                 .filter(|p| p.contours.iter().flatten().all(|q| near(q, 65.0, 95.0, 68.0, 121.0)))
                 .count();
             (rule, band)
         };
-        let (rule, _) = grey_paths(&sharp, true);
-        let (_, band) = grey_paths(&blurred, true);
-        let (_, before) = grey_paths(&blurred, false);
-        eprintln!("grey rule kept {rule}, blend bands {band} (without F′: {before})");
+        let (rule, _) = gray_paths(&sharp, true);
+        let (_, band) = gray_paths(&blurred, true);
+        let (_, before) = gray_paths(&blurred, false);
+        eprintln!("gray rule kept {rule}, blend bands {band} (without F′: {before})");
         assert!(rule && band == 0 && before > 0, "rule {rule}, bands {band} (without F′: {before})");
     }
 

@@ -1,5 +1,5 @@
 //! The single decision criterion of docs/ALGORITHM.md §3, in χ² units (−2 log-likelihood):
-//! per-point variance, correlation of neighbouring points (`κ_c`, M5), dead-zone loss under the
+//! per-point variance, correlation of neighboring points (`κ_c`, M5), dead-zone loss under the
 //! perception scale `τ_perc`, the penalty λ between G-AIC and G-MDL, and the Jensen bounds of the
 //! dead-zone cost (M6).
 
@@ -65,7 +65,7 @@ pub fn jensen_lower(j: f64, w: f64, tau: f64) -> f64 {
 
 /// \[theory] Correlation of the errors of the boundary points of a run: they are the coverage points
 /// smoothed by three passes of [1 2 1]/4 (`fit::smooth`), a binomial kernel h of 7 taps, so
-/// neighbours k apart correlate by `ρ_k = Σ h_m h_{m+k} / Σ h² = C(12, 6 + k) / C(12, 6)`.
+/// neighbors k apart correlate by `ρ_k = Σ h_m h_{m+k} / Σ h² = C(12, 6 + k) / C(12, 6)`.
 pub const SMOOTHING_RHO: [f64; 7] =
     [1.0, 792.0 / 924.0, 495.0 / 924.0, 220.0 / 924.0, 66.0 / 924.0, 12.0 / 924.0, 1.0 / 924.0];
 
@@ -75,7 +75,7 @@ pub fn kappa_asymptotic(rho: &[f64]) -> f64 {
 }
 
 /// Inflation factor of a span of `n` points (M5): `1 + 2 Σ_{k<n} (1 − k/n) ρ_k`. Shorter spans
-/// have fewer correlated neighbours.
+/// have fewer correlated neighbors.
 pub fn kappa_finite(rho: &[f64], n: usize) -> f64 {
     if n <= 1 {
         return 1.0;

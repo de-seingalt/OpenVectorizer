@@ -37,8 +37,8 @@ fn footprints(src: u32, dst: u32) -> Vec<(usize, Vec<f32>)> {
         .collect()
 }
 
-/// `image` resampled to `width × height` (smaller) by area averaging, colours premultiplied by
-/// their opacity (a transparent pixel lends no colour to its neighbours).
+/// `image` resampled to `width × height` (smaller) by area averaging, colors premultiplied by
+/// their opacity (a transparent pixel lends no color to its neighbors).
 ///
 /// # Panics
 /// Never: the output buffer has the requested size.
@@ -75,11 +75,11 @@ pub fn reduce(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
                 }
             }
             let a = acc[3];
-            let colour = |v: f32| if a > 0.0 { (v / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
+            let color = |v: f32| if a > 0.0 { (v / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
             out.extend_from_slice(&[
-                colour(acc[0]),
-                colour(acc[1]),
-                colour(acc[2]),
+                color(acc[0]),
+                color(acc[1]),
+                color(acc[2]),
                 (a * 255.0).round().clamp(0.0, 255.0) as u8,
             ]);
         }
@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn area_averaging_keeps_means_and_flat_colours() {
+    fn area_averaging_keeps_means_and_flat_colors() {
         // 6 × 2: left half red, right half blue; reduced to 2 × 1 then 3 × 1 (a mixed middle).
         let mut data = Vec::new();
         for _ in 0..2 {
@@ -113,7 +113,7 @@ mod tests {
         assert_eq!(two.data(), &[200, 10, 10, 255, 10, 10, 200, 255]);
         let three = reduce(&img, 3, 1);
         assert_eq!(&three.data()[4..8], &[105, 10, 105, 255]);
-        // A transparent pixel lends no colour.
+        // A transparent pixel lends no color.
         let img = RgbaImage::new(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 0]).expect("image");
         assert_eq!(reduce(&img, 1, 1).data(), &[255, 0, 0, 128]);
     }

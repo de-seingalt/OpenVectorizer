@@ -36,7 +36,7 @@ pub enum GuideKind {
     Corner,
     /// A point where three or more zones meet (key: its position).
     Junction,
-    /// A small round spot (key: its centre).
+    /// A small round spot (key: its center).
     Blob,
     /// A thin stroke whose broken region was joined (stage F′; key: its middle).
     Stroke,

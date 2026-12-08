@@ -5,7 +5,7 @@ import { ACCEPTED_TYPES } from './image';
 export const isTauri = (): boolean => '__TAURI_INTERNALS__' in globalThis;
 
 /**
- * Largest number of pixels the engine analyses for a quality mode (docs/ALGORITHM.md §12.5):
+ * Largest number of pixels the engine analyzes for a quality mode (docs/ALGORITHM.md §12.5):
  * 0 keeps the engine's web caps (1, 4 and 8 Mi px); the desktop app, with more memory and
  * computing power, doubles them.
  */
@@ -17,7 +17,7 @@ export function analysisCap(quality: Quality): number {
 
 const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg'];
 
-/** Ask the user for an image. Resolves to null if cancelled. */
+/** Ask the user for an image. Resolves to null if canceled. */
 export async function pickImage(): Promise<File | null> {
   if (isTauri()) {
     const { open } = await import('@tauri-apps/plugin-dialog');
@@ -38,7 +38,7 @@ export async function pickImage(): Promise<File | null> {
   });
 }
 
-/** Save text content. Returns false if the user cancelled. */
+/** Save text content. Returns false if the user canceled. */
 export async function saveText(content: string, suggestedName: string, mime: string): Promise<boolean> {
   if (isTauri()) {
     const { save } = await import('@tauri-apps/plugin-dialog');

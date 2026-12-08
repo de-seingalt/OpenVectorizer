@@ -13,7 +13,7 @@ const TILE: u32 = 32;
 pub const DENSITY_REF: f64 = 0.047;
 
 /// The busyness `κ_loc` of each tile: `max(0, d / max(DENSITY_REF, median) − 1)`, where d is the
-/// density of edge points over the tile and its eight neighbours and the median is over the tiles
+/// density of edge points over the tile and its eight neighbors and the median is over the tiles
 /// of the image.
 #[derive(Debug, Clone, Default)]
 pub struct Busy {
@@ -46,7 +46,7 @@ impl Busy {
                 density[(ty * tw + tx) as usize] = f64::from(n) / f64::from(area);
             }
         }
-        // Busy compared with the image itself (§12.2: normalised by the median of the image), and
+        // Busy compared with the image itself (§12.2: normalized by the median of the image), and
         // never below the reference: a small icon, all of whose tiles are crowded, is not a texture.
         let mut sorted = density.clone();
         let k = sorted.len() / 2;

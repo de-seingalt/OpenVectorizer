@@ -52,12 +52,12 @@ disabledGuides: Array<GuideKey>,
  */
 forcedGuides: Array<GuideKey>, 
 /**
- * Hide the seams between neighbouring shapes (thin lines where anti-aliasing lets the
+ * Hide the seams between neighboring shapes (thin lines where anti-aliasing lets the
  * background show through) with a stroke under the later shape.
  */
 fillGaps: boolean, 
 /**
- * Clean-up of compression artifacts and noise before the colours are analysed (0 = off,
+ * Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
  * 1 = strongest), edges are kept.
  */
 denoise: number, 
@@ -66,7 +66,7 @@ denoise: number,
  */
 quality: Quality, 
 /**
- * Largest number of pixels analysed; 0 = the cap of the quality mode for the web
+ * Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
  * ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
  * resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
  */

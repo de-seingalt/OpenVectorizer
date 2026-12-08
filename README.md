@@ -38,7 +38,7 @@ cd .. && scripts/check.sh   # every check the CI runs
 
 Architecture and conventions: [CLAUDE.md](CLAUDE.md) · Technical choices: [docs/STACK.md](docs/STACK.md)
 
-## Licence
+## License
 [MIT](LICENSE): free to use in any project, open source or proprietary, as long as the copyright notice is kept.
 
 ## Translations

@@ -1,4 +1,4 @@
-//! Whitened colour tensor and non-maximum suppression, row by row (docs/ALGORITHM.md §5.1–5.3).
+//! Whitened color tensor and non-maximum suppression, row by row (docs/ALGORITHM.md §5.1–5.3).
 //!
 //! The derivative rows of the channels advance together ([`Stream`]); the tensor of a row is
 //! kept in a ring of three rows, on which the suppression runs. Nothing but the candidate
@@ -46,24 +46,24 @@ pub struct TensorOutput {
 /// How the image is read by the detection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
-    /// R = G = B everywhere: one colour channel carries everything.
-    pub grey: bool,
+    /// R = G = B everywhere: one color channel carries everything.
+    pub gray: bool,
     /// Alpha is not constant: it is a channel of its own.
     pub alpha: bool,
 }
 
 impl Layout {
     pub fn of(image: &RgbaImage, transparent: bool) -> Self {
-        let grey = image.data().as_chunks::<4>().0.iter().all(|p| p[0] == p[1] && p[1] == p[2]);
-        Layout { grey, alpha: transparent }
+        let gray = image.data().as_chunks::<4>().0.iter().all(|p| p[0] == p[1] && p[1] == p[2]);
+        Layout { gray, alpha: transparent }
     }
 
     pub fn channels(self) -> u32 {
-        (if self.grey { 1 } else { 3 }) + u32::from(self.alpha)
+        (if self.gray { 1 } else { 3 }) + u32::from(self.alpha)
     }
 }
 
-/// Per-code tables of one colour channel: measured noise (encoded units) and the slope of the
+/// Per-code tables of one color channel: measured noise (encoded units) and the slope of the
 /// decoding curve.
 pub(super) struct ChannelNoise {
     model: [f32; 256],
@@ -97,7 +97,7 @@ fn flat_tiles(image: &RgbaImage, radius: usize) -> (u32, u32, Vec<bool>) {
     let (w, h) = (image.width(), image.height());
     let (tw, th) = (w.div_ceil(TILE), h.div_ceil(TILE));
     let px = image.data().as_chunks::<4>().0;
-    // Colour of each tile if it is uniform.
+    // Color of each tile if it is uniform.
     let mut uniform: Vec<Option<[u8; 4]>> = Vec::with_capacity((tw * th) as usize);
     for ty in 0..th {
         for tx in 0..tw {
@@ -119,11 +119,11 @@ fn flat_tiles(image: &RgbaImage, radius: usize) -> (u32, u32, Vec<bool>) {
     let mut flat = vec![false; (tw * th) as usize];
     for ty in 0..i64::from(th) {
         for tx in 0..i64::from(tw) {
-            let Some(colour) = uniform[(ty * i64::from(tw) + tx) as usize] else { continue };
+            let Some(color) = uniform[(ty * i64::from(tw) + tx) as usize] else { continue };
             let mut all = true;
             for ny in (ty - reach).max(0)..=(ty + reach).min(i64::from(th) - 1) {
                 for nx in (tx - reach).max(0)..=(tx + reach).min(i64::from(tw) - 1) {
-                    all &= uniform[(ny * i64::from(tw) + nx) as usize] == Some(colour);
+                    all &= uniform[(ny * i64::from(tw) + nx) as usize] == Some(color);
                 }
             }
             flat[(ty * i64::from(tw) + tx) as usize] = all;
@@ -161,7 +161,7 @@ struct Whitener<'a> {
     layout: Layout,
     noise: [ChannelNoise; 3],
     alpha_noise: Option<ChannelNoise>,
-    /// 1/`σ_g`, with the 1/√3 of grey images folded in (three identical channels are summed).
+    /// 1/`σ_g`, with the 1/√3 of gray images folded in (three identical channels are summed).
     gain: f32,
     /// 1/`σ_g`.
     gain_one: f32,
@@ -174,13 +174,13 @@ struct Whitener<'a> {
     lms_floor: f32,
 }
 
-/// Variance-stabilised planes (§18.2, M1): `S_c`(v) = Σ_{u<v} 1/`σ_c`(u) in code units, so that the
+/// Variance-stabilized planes (§18.2, M1): `S_c`(v) = Σ_{u<v} 1/`σ_c`(u) in code units, so that the
 /// noise of S is 1 wherever the level function describes it.
 ///
-/// With transparency, the colours are premultiplied first: what lies under a transparent pixel
-/// is arbitrary and must not make an edge, and the colour planes then fall along with alpha
+/// With transparency, the colors are premultiplied first: what lies under a transparent pixel
+/// is arbitrary and must not make an edge, and the color planes then fall along with alpha
 /// across the border of a shape (§4.4).
-fn stabilised_planes(
+fn stabilized_planes(
     image: &RgbaImage,
     noise: &[ChannelNoise; 3],
     k: f32,
@@ -226,7 +226,7 @@ impl Whitener<'_> {
     ) {
         let w = self.image.width() as usize;
         let bytes = &self.image.data()[y as usize * w * 4..][..w * 4];
-        let colour = if self.layout.grey { 1 } else { 3 };
+        let color = if self.layout.gray { 1 } else { 3 };
         match self.mode {
             Detection::Oklab => {
                 let sm: [&[f32]; 3] = [0, 1, 2].map(|c| self.analysis.smoothed[c].row(y));
@@ -271,7 +271,7 @@ impl Whitener<'_> {
                     let ux = whiten([dx[0][x], dx[1][x], dx[2][x]]);
                     let uy = whiten([dy[0][x], dy[1][x], dy[2][x]]);
                     let (mut a, mut b, mut c) = (0.0f32, 0.0f32, 0.0f32);
-                    // A grey image carries the same signal three times: the sum is divided by
+                    // A gray image carries the same signal three times: the sum is divided by
                     // three through `gain`, and one channel remains.
                     for i in 0..3 {
                         a += ux[i] * ux[i];
@@ -287,8 +287,8 @@ impl Whitener<'_> {
                 for x in span.0..span.1 {
                     let p = &bytes[4 * x..4 * x + 4];
                     let (mut a, mut b, mut c) = (0.0f32, 0.0f32, 0.0f32);
-                    for i in 0..colour {
-                        // The planes are stabilised for factor 1; correct for the local factor.
+                    for i in 0..color {
+                        // The planes are stabilized for factor 1; correct for the local factor.
                         let scale = self.gain_one
                             * if self.uniform.is_some() {
                                 1.0
@@ -333,7 +333,7 @@ pub fn candidates(image: &RgbaImage, analysis: &Analysis, config: &EdgeConfig, t
     let alpha_noise = if layout.alpha { analysis.noise.alpha.as_ref().map(ChannelNoise::new) } else { None };
     let layout = Layout { alpha: alpha_noise.is_some(), ..layout };
     let sigma_g = kernel.derivative_noise_gain().sqrt();
-    let gain = (1.0 / sigma_g / if layout.grey { 3.0f64.sqrt() } else { 1.0 }) as f32;
+    let gain = (1.0 / sigma_g / if layout.gray { 3.0f64.sqrt() } else { 1.0 }) as f32;
     let uniform = analysis.noise.uniform_factor().map(|k| k as f32);
     let mut inv_sigma = [[0.0f32; 256]; 3];
     if let Some(k) = uniform {
@@ -343,17 +343,17 @@ pub fn candidates(image: &RgbaImage, analysis: &Analysis, config: &EdgeConfig, t
             }
         }
     }
-    let colour = if layout.grey { 1 } else { 3 };
-    let stabilised = match config.detection {
+    let color = if layout.gray { 1 } else { 3 };
+    let stabilized = match config.detection {
         Detection::Oklab => Vec::new(),
         Detection::Stabilized => {
-            stabilised_planes(image, &noise, uniform.unwrap_or(1.0), colour, layout.alpha)
+            stabilized_planes(image, &noise, uniform.unwrap_or(1.0), color, layout.alpha)
         }
     };
     let alpha = layout.alpha.then(|| alpha_plane(image));
     let mut streams: Vec<Stream> = match config.detection {
         Detection::Oklab => analysis.oklab.iter().map(|p| Stream::new(p, &kernel)).collect(),
-        Detection::Stabilized => stabilised.iter().map(|p| Stream::new(p, &kernel)).collect(),
+        Detection::Stabilized => stabilized.iter().map(|p| Stream::new(p, &kernel)).collect(),
     };
     if let Some(a) = &alpha {
         streams.push(Stream::new(a, &kernel));
@@ -427,7 +427,7 @@ pub fn candidates(image: &RgbaImage, analysis: &Analysis, config: &EdgeConfig, t
             }
         }
         if y >= 2 {
-            // Suppression on row y − 1, whose two neighbours are now known.
+            // Suppression on row y − 1, whose two neighbors are now known.
             let yc = y - 1;
             let (prev, cur, next) = (((yc + 2) % 3) as usize, (yc % 3) as usize, slot);
             let (lp, lc, ln) = (&ring[0][prev], &ring[0][cur], &ring[0][next]);

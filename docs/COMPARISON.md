@@ -64,16 +64,16 @@ Requirements: the repository built (`cargo build --release -p openvectorizer-cli
      "$CMP/ov/corpus/logos/nasa-logo@jpeg35.out.svg" "$CMP/vtracer/nasa-logo@jpeg35.svg"
    ```
    For each SVG, the command prints: mean ΔE, p95, PSNR, paths, nodes, segments and bytes. It accepts any SVG that resvg can read.
-4. **Compare by eye**, blind: for each case, open both SVGs side by side in a browser, at 100% then at 400%, in random order and without knowing which is which (rename the files `A` and `B` beforehand). Record: "A clearly better", "A better", "equal", "B better", "B clearly better", plus a remark (corners, curves, colours, lost details, seams). Unblind at the end.
+4. **Compare by eye**, blind: for each case, open both SVGs side by side in a browser, at 100% then at 400%, in random order and without knowing which is which (rename the files `A` and `B` beforehand). Record: "A clearly better", "A better", "equal", "B better", "B clearly better", plus a remark (corners, curves, colors, lost details, seams). Unblind at the end.
 5. **Report** the figures and verdicts in a table (one row per case) and compute the criterion of §1. Only the **figures and verdicts** go into the repository's documentation, with each tool's version.
 
 ## 4. Tools compared
 
-| Tool | Licence | Domain | Note |
+| Tool | License | Domain | Note |
 |---|---|---|---|
-| VTracer (visioncortex) | MIT | colour | OpenVectorizer's starting point, replaced in P8 |
+| VTracer (visioncortex) | MIT | color | OpenVectorizer's starting point, replaced in P8 |
 | Potrace | GPL | black and white | the reference for monochrome tracing; used as an external program, no code taken |
-| AutoTrace | GPL | colour, centrelines | same |
+| AutoTrace | GPL | color, centrelines | same |
 
 Only the programs are run: no GPL code enters the repository (§15 of `ALGORITHM.md`).
 

@@ -29,9 +29,9 @@ The level function σ_c(u) is estimated directly on the encoded values: Immerkæ
 - On a clean image the floor (0.5/255 in encoded sRGB) dominates, so S is proportional to encoded sRGB: the detection space **coincides** with the localization space chosen in §5.5 (item 4). A single SNR, a single covariance for §5.4 and §5.6.
 - Noise estimation in integers: deterministic by construction.
 
-Oklab remains in use where it makes perceptual sense: palette, ΔE_min (computed only at edge points, from the two colours on either side), check J.
+Oklab remains in use where it makes perceptual sense: palette, ΔE_min (computed only at edge points, from the two colors on either side), check J.
 
-**Risk.** The equivalence is first-order (J constant over the kernel support). It is exact where the thresholds matter (nearly flat areas), but the strength E differs on high-contrast edges, which may slightly shift the NMS maximum on a blurred edge between very distant colours. To be measured on the ground truth (C targets). Inter-channel correlation is still ignored, as today.
+**Risk.** The equivalence is first-order (J constant over the kernel support). It is exact where the thresholds matter (nearly flat areas), but the strength E differs on high-contrast edges, which may slightly shift the NMS maximum on a blurred edge between very distant colors. To be measured on the ground truth (C targets). Inter-channel correlation is still ignored, as today.
 
 ### M2. Calibrate the thresholds on the detection statistic itself, per level (§4.3, §5.4, §17 risk 1)
 
@@ -69,9 +69,9 @@ For a straight Gaussian step, η is exact, without a bias table. The same three 
 
 where θ is the angle between the normal and the dominant NMS axis (the sampling step across the edge is cos θ).
 
-**Why it is better.** Devernay's bias table shrinks to the deviation from the Gaussian model (pixel integration, curvature). The blur σ_b becomes available as soon as the computation band, for each point, without a second scale; averaged along a straight portion as in §5.5, it can replace the two-scale estimator or cross-check it (two independent estimators: a disagreement signals a neighbouring edge or a non-Gaussian profile, which is precisely the exclusion criterion of §5.5).
+**Why it is better.** Devernay's bias table shrinks to the deviation from the Gaussian model (pixel integration, curvature). The blur σ_b becomes available as soon as the computation band, for each point, without a second scale; averaged along a straight portion as in §5.5, it can replace the two-scale estimator or cross-check it (two independent estimators: a disagreement signals a neighboring edge or a non-Gaussian profile, which is precisely the exclusion criterion of §5.5).
 
-**Risk.** The logarithm amplifies noise on small values: to be reserved for points above the H threshold (the neighbouring values are still ≈ 0.6 times the maximum at s ≈ 1.1). On weak edges the Rice bias of the magnitude is not Gaussian; fall back on the ordinary parabola. Cost: three ln per edge point, negligible.
+**Risk.** The logarithm amplifies noise on small values: to be reserved for points above the H threshold (the neighboring values are still ≈ 0.6 times the maximum at s ≈ 1.1). On weak edges the Rice bias of the magnitude is not Gaussian; fall back on the ordinary parabola. Cost: three ln per edge point, negligible.
 
 ### M5. Effective sample count over a finite span (§3.2)
 
@@ -114,7 +114,7 @@ with Σ_prior = Σ₀ (free) or Σ_g (guide). This is the Bayesian evidence unde
 - A poorly determined parameter (radius of a 15° arc) has σ_p close to L: it costs almost nothing but contributes almost nothing. The minimum extents of 25–30° and 120° in §6.4 become pure numerical safeguards again (σ_p < L), with no value in degrees.
 - The matrix AᵀV⁻¹A is already available from the span moments.
 
-**Risk.** The term grows as ln n_eff per parameter (BIC-like behaviour), which Kanatani deliberately avoids for geometric fitting. The priors π and the conversion table for the Geometry setting would need recalibrating. A structuring but uncertain idea: to be prototyped on the §13.2 battery before changing §3.
+**Risk.** The term grows as ln n_eff per parameter (BIC-like behavior), which Kanatani deliberately avoids for geometric fitting. The priors π and the conversion table for the Geometry setting would need recalibrating. A structuring but uncertain idea: to be prototyped on the §13.2 battery before changing §3.
 
 ### M8. Type priors drawn from the round-trip corpus (§3.3, §12.1)
 
@@ -130,7 +130,7 @@ The dynamic programming cost is already of the form f²/|∇f|² (Sampson). The 
 
 ### M11. Cleanup indexed on the measured noise (§12.4, `denoise.rs`)
 
-The current bilateral filter uses σ_c = 0.015 + 0.05·strength and a radius of 1 to 3 px, unrelated to the image. With the noise model: σ_c(x) = k·σ_n(x) in stabilized units (M1), k ∈ [0; 4] driven by the setting. The "automatic" default becomes k = 2 when the JPEG flag is raised, 0 otherwise, which also addresses the remark of §14.2 about its cost. **Risk**: change of behaviour of the setting, conversion table to plan for.
+The current bilateral filter uses σ_c = 0.015 + 0.05·strength and a radius of 1 to 3 px, unrelated to the image. With the noise model: σ_c(x) = k·σ_n(x) in stabilized units (M1), k ∈ [0; 4] driven by the setting. The "automatic" default becomes k = 2 when the JPEG flag is raised, 0 otherwise, which also addresses the remark of §14.2 about its cost. **Risk**: change of behavior of the setting, conversion table to plan for.
 
 ---
 
@@ -151,7 +151,7 @@ Compute, on the source bytes, the per-channel min and max of each 8×8 tile (int
 
   λ+ ≤ trace ≤ 2 Σ_c (range_c(S) · ‖k′‖₁ · ‖k‖₁)²
 
-proves, if it is below the L threshold, that no point can be retained there: derivatives, tensor and NMS are skipped. The skip is **exact**: a retained point has E ≥ L, strictly greater than any value of a skipped tile, so the NMS comparisons do not change; the one-pixel margin guarantees that Devernay's neighbours a and c are computed. The smoothed planes are never read back in these tiles (the per-point analysis only reads around edges).
+proves, if it is below the L threshold, that no point can be retained there: derivatives, tensor and NMS are skipped. The skip is **exact**: a retained point has E ≥ L, strictly greater than any value of a skipped tile, so the NMS comparisons do not change; the one-pixel margin guarantees that Devernay's neighbors a and c are computed. The smoothed planes are never read back in these tiles (the per-point analysis only reads around edges).
 
 Expected gain on the Logo and Illustration presets (often more than 80% of pixels in flat areas): stages B and C divided by 3 to 5. None on a photo. The same map can be reused for the bilateral filter (R8) and for Steger at level 0.
 
@@ -179,7 +179,7 @@ The order of the additions is fixed by j, identical in scalar code, in SSE/NEON 
 
 ### R4. Pyramid: blur and decimation in one pass (§2, §5.1)
 
-"Gaussian then 2×2 mean" is a fixed separable kernel (g ∗ [½, ½]) evaluated with a stride of 2. By computing only the outputs that are kept, the horizontal pass produces half the width and the vertical pass half the height: about 3 times fewer multiplications to build the pyramid, with the same centre convention (§2). To be frozen as the definition of the level, since the rounding differs from the two-step version.
+"Gaussian then 2×2 mean" is a fixed separable kernel (g ∗ [½, ½]) evaluated with a stride of 2. By computing only the outputs that are kept, the horizontal pass produces half the width and the vertical pass half the height: about 3 times fewer multiplications to build the pyramid, with the same center convention (§2). To be frozen as the definition of the level, since the rounding differs from the two-step version.
 
 ### R5. Profiles along the dominant axis, without interpolation (§5.1, §5.5)
 
@@ -214,9 +214,9 @@ The residuals J_ols(i, j, m), the fitted parameters and the maximum deviation of
 
 ### R8. Existing bilateral filter (`denoise.rs`, §14.2)
 
-The current code computes one exponential per neighbour (up to 49 per pixel), tests bounds in the inner loop and calls `powf` per pixel on output.
+The current code computes one exponential per neighbor (up to 49 per pixel), tests bounds in the inner loop and calls `powf` per pixel on output.
 
-- **Table-driven colour weight**: exp(−d²·inv_c) tabulated over quantized d² (1024 entries up to 9σ_c², 0 beyond). Deterministic, and no more exponentials per pixel.
+- **Table-driven color weight**: exp(−d²·inv_c) tabulated over quantized d² (1024 entries up to 9σ_c², 0 beyond). Deterministic, and no more exponentials per pixel.
 - **Interior and borders separated**: the inner loop without bounds tests, the borders in a separate loop.
 - **Flat tiles** (map from R2): output = input.
 - **sRGB encoding without `powf`**: a table of 255 thresholds (the linear value halfway between two codes) and a lookup (a coarse table indexed by the high-order bits, then one or two comparisons). The result is the exact rounding, without any transcendental function, hence identical on all targets.

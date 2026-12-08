@@ -11,7 +11,7 @@
 | Engine in Tauri | **Same WASM as the web** | A single code path; a multithreaded native engine remains possible later behind the same interface. |
 | Quality | `crates/eval` (resvg + Oklab ΔE) | An objective score to improve the algorithm without judging "by eye". |
 | Tests | cargo test, Vitest, Playwright | Everything runs headless, in CI as well as locally. |
-| Licence | **MIT** | Short and permissive: any project, open source or proprietary, can embed the engine; **no GPL code**. |
+| License | **MIT** | Short and permissive: any project, open source or proprietary, can embed the engine; **no GPL code**. |
 
 Ruled out: Godot (no vector SVG rendering, heavy on the web, Rust on the web experimental), egui (rasterized preview,
 less polished rendering), Dioxus/Leptos (young, few components), Electron (×10 in size).

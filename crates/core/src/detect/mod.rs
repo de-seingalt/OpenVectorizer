@@ -178,7 +178,7 @@ impl Ctx<'_> {
         f64::from(self.edges.chains[self.edges.points.chain[i] as usize].kappa_c).max(1.0)
     }
 
-    /// √(`σ_loc²` + `σ_b²)`: the total scale of the point's localisation.
+    /// √(`σ_loc²` + `σ_b²)`: the total scale of the point's localization.
     pub fn scale(&self, i: usize) -> f64 {
         let p = &self.edges.points;
         let (l, b) = (f64::from(p.sigma_loc[i]), f64::from(p.sigma_b[i]));
@@ -277,9 +277,9 @@ impl Ctx<'_> {
 
 /// The 2×2-mask gradients of §6.1 at every edge point: the source planes (Oklab, and alpha when
 /// the point is an opacity edge) smoothed at σ = 0.6 locally, differenced over the 2×2 block
-/// whose centre is nearest to the point, projected on the point's contrast.
+/// whose center is nearest to the point, projected on the point's contrast.
 fn mask_gradients(image: &RgbaImage, analysis: &Analysis, edges: &Edges) -> Vec<(f32, f32)> {
-    // σ = 0.6, truncated at 2 px (the next tap is 4·10⁻⁶ of the centre).
+    // σ = 0.6, truncated at 2 px (the next tap is 4·10⁻⁶ of the center).
     let kernel = crate::raster::gauss::Kernel::new(0.6);
     let taps: Vec<f64> = kernel.g.iter().take(3).map(|&v| f64::from(v)).collect();
     let r = taps.len() - 1;
@@ -333,10 +333,10 @@ fn mask_gradients(image: &RgbaImage, analysis: &Analysis, edges: &Edges) -> Vec<
             let mut s = [[0.0f64; 2]; 2];
             for (dy, srow) in s.iter_mut().enumerate() {
                 for (dx, sv) in srow.iter_mut().enumerate() {
-                    let centre = r + dy;
-                    let mut v = taps[0] * rows[centre][dx];
+                    let center = r + dy;
+                    let mut v = taps[0] * rows[center][dx];
                     for (j, &t) in taps.iter().enumerate().skip(1) {
-                        v += t * (rows[centre - j][dx] + rows[centre + j][dx]);
+                        v += t * (rows[center - j][dx] + rows[center + j][dx]);
                     }
                     *sv = v;
                 }

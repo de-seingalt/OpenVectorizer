@@ -1,8 +1,8 @@
-//! Blobs (docs/ALGORITHM.md §6.5): extrema in (x, y, t) of the scale-normalised Laplacian
+//! Blobs (docs/ALGORITHM.md §6.5): extrema in (x, y, t) of the scale-normalized Laplacian
 //! `t(L_xx` + `L_yy`) of Oklab lightness, two scales per octave, each scale computed on the
 //! coarsest pyramid level where it spans at least √2 pixels; the determinant of the Hessian
 //! rejects edges and saddles. A disc of radius r gives its extremum at σ = r/√2. Thresholds:
-//! the noise of the normalised Laplacian (`σ_n/(√(2π)` σ) for white noise) at an NFA of 1 over all
+//! the noise of the normalized Laplacian (`σ_n/(√(2π)` σ) for white noise) at an NFA of 1 over all
 //! the positions and scales, and the perceptual floor on the contrast the response implies.
 //! Scales σ = 2^(k/2) are computed on level ⌊k/2⌋, at 1 or √2 level pixels.
 
@@ -24,12 +24,12 @@ pub struct Blob {
     pub sigma: f64,
     /// Contrast of L inside against outside implied by the response.
     pub contrast: f64,
-    /// Variance of the centre (px², each axis).
+    /// Variance of the center (px², each axis).
     pub var: f64,
     pub log_nfa: f64,
 }
 
-/// \[theory] Response of the normalised Laplacian at the centre of a disc of contrast h at σ = r/√2:
+/// \[theory] Response of the normalized Laplacian at the center of a disc of contrast h at σ = r/√2:
 /// −2/e · h.
 const DISC_RESPONSE: f64 = 0.735_758_882_342_884_7;
 
@@ -38,7 +38,7 @@ struct Scale {
     /// σ in original pixels and in level pixels.
     sigma: f64,
     s: f64,
-    /// Normalised Laplacian, and the smoothed plane (its Hessian is read at the extrema only).
+    /// Normalized Laplacian, and the smoothed plane (its Hessian is read at the extrema only).
     lap: Plane<f32>,
     plane: Plane<f32>,
 }
@@ -66,7 +66,7 @@ fn responses(p: &Plane<f32>, s: f64) -> Plane<f32> {
         );
         let lrow = lap.row_mut(y);
         for x in 0..wu {
-            // Half-sample symmetric borders: the neighbour beyond the edge is the edge pixel.
+            // Half-sample symmetric borders: the neighbor beyond the edge is the edge pixel.
             let (l, r) = (x.saturating_sub(1), (x + 1).min(wu - 1));
             let c = mid[x];
             lrow[x] = s2 * ((mid[l] + mid[r] - 2.0 * c) + (up[x] + dn[x] - 2.0 * c));
@@ -75,7 +75,7 @@ fn responses(p: &Plane<f32>, s: f64) -> Plane<f32> {
     lap
 }
 
-/// Value of a level plane at an SVG position (bilinear between pixel centres).
+/// Value of a level plane at an SVG position (bilinear between pixel centers).
 fn sample(p: &Plane<f32>, level: usize, at: Pt) -> f64 {
     let f = f64::from(1u32 << level);
     let (x, y) = (at.0 / f - 0.5, at.1 / f - 0.5);
@@ -199,7 +199,7 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
                 if lap_px * lap_px / det_px >= 6.25 {
                     continue;
                 }
-                // Noise of L at the local colour.
+                // Noise of L at the local color.
                 let px = image.data();
                 let (ix, iy) = ((at.0 as u32).min(w - 1), (at.1 as u32).min(h - 1));
                 let o = (iy as usize * w as usize + ix as usize) * 4;
@@ -212,14 +212,14 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
                 if z < z_min {
                     continue;
                 }
-                // An isolated spot: lightness at 2r all around differs from the centre by at least
+                // An isolated spot: lightness at 2r all around differs from the center by at least
                 // half the contrast, with its sign (a corner or the side of a shape does not).
                 let h_est = -v / DISC_RESPONSE;
-                let centre = sample(base, 0, at);
+                let center = sample(base, 0, at);
                 let ring = 2.0 * std::f64::consts::SQRT_2 * sc.sigma;
                 let isolated = (0..8).all(|q| {
                     let (sn, cs) = crate::num::math::sin_cos(f64::from(q) * std::f64::consts::FRAC_PI_4);
-                    let d = centre - sample(base, 0, (at.0 + ring * cs, at.1 + ring * sn));
+                    let d = center - sample(base, 0, (at.0 + ring * cs, at.1 + ring * sn));
                     d * h_est.signum() >= 0.5 * h_est.abs()
                 });
                 // Not beside an edge nor on a stroke: a dot's own edge points surround it, while
@@ -300,7 +300,7 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
         }
     }
     out.retain(|b| b.r <= config.max_blob_radius && b.log_nfa <= config.log_epsilon);
-    // One blob per spot: the extrema of neighbouring scales computed on two levels may both
+    // One blob per spot: the extrema of neighboring scales computed on two levels may both
     // pass; keep the most significant (then the first).
     let mut order: Vec<usize> = (0..out.len()).collect();
     order.sort_by(|&a, &b| out[a].log_nfa.total_cmp(&out[b].log_nfa).then(a.cmp(&b)));

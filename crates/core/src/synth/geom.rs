@@ -100,7 +100,7 @@ fn arc_points(out: &mut Vec<Pt>, c: Pt, r: f64, a0: f64, sweep: f64, tol: f64) {
     }
 }
 
-/// The fillet of vertex `v` between neighbours `prev` and `next`: tangent points, centre,
+/// The fillet of vertex `v` between neighbors `prev` and `next`: tangent points, center,
 /// effective radius and interior angle of the two edges.
 struct Fillet {
     t1: Pt,

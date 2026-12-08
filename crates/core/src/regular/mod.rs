@@ -16,7 +16,7 @@ use crate::fit::P;
 use crate::num::math::atan2;
 use crate::num::sq;
 
-/// Correlation of neighbouring boundary points (the smoothing of the coverage points, §3.2).
+/// Correlation of neighboring boundary points (the smoothing of the coverage points, §3.2).
 fn kappa() -> f64 {
     crate::trace::criterion::kappa_asymptotic(&crate::trace::criterion::SMOOTHING_RHO)
 }

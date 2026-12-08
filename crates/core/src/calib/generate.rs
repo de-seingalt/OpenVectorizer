@@ -1,7 +1,7 @@
 //! Generator of the calibration tables (docs/ALGORITHM.md §13.1): runs the edge detection on
 //! synthetic scenes with fixed seeds, distinct from those of the tests and measurements, and
 //! measures what the tables hold. Each step uses the tables of the previous steps and identity
-//! values for the rest, so no localiser is corrected by a table that was measured with it.
+//! values for the rest, so no localizer is corrected by a table that was measured with it.
 
 use super::{
     BLUR_GRID, BLUR_MAP_GRID, CORNER_PHI, CORNER_RHO, ETA_BINS, SLOPE_BINS, STEGER_DV, STEGER_R, STEGER_V0,
@@ -32,7 +32,7 @@ struct Sample {
     var_n: f64,
     blur_raw: f64,
     localizer: Localizer,
-    /// Chain and rank in the chain, to follow neighbours.
+    /// Chain and rank in the chain, to follow neighbors.
     chain: u32,
     rank: u32,
 }
@@ -102,7 +102,7 @@ impl Bench<'_> {
     }
 
     /// Samples over the scenes of `content` from number `offset`, blurred then compressed (three
-    /// times as many scenes: only about half are recognised as JPEG).
+    /// times as many scenes: only about half are recognized as JPEG).
     fn collect_jpeg(
         &self,
         jpeg: Jpeg,
@@ -116,7 +116,7 @@ impl Bench<'_> {
             let seed = SEED + offset + u64::from(k);
             let sc = scene(seed, self.size, content, Blend::Srgb);
             let edges = run(&jpeg(&render(&sc, blur_only(blur), seed)), cfg);
-            // The table serves the images recognised as JPEG only.
+            // The table serves the images recognized as JPEG only.
             if edges.stats.jpeg {
                 out.extend(samples(&edges, &Truth::of(&sc), blur));
             }
@@ -218,7 +218,7 @@ fn scale_tables(
         log(&format!("σ₀ {sigma0}: Devernay bias at blur {blur}: {:?}", t.devernay_bias[b]));
     }
 
-    // Residual curvature bias by localiser, on discs: radial error = −κ·(r₀ + r₁·σ_b²).
+    // Residual curvature bias by localizer, on discs: radial error = −κ·(r₀ + r₁·σ_b²).
     for l in LOCALIZERS {
         let cfg = bench.config(&t, Some(l));
         let mut ata = [[0.0f64; 2]; 2];
@@ -251,7 +251,7 @@ fn scale_tables(
         log(&format!("σ₀ {sigma0}: curvature residual {l:?} {:?}", t.curvature[l as usize]));
     }
 
-    // Systematic error by localiser and blur, all corrections applied, without noise.
+    // Systematic error by localizer and blur, all corrections applied, without noise.
     for l in LOCALIZERS {
         let cfg = bench.config(&t, Some(l));
         for (b, &blur) in BLUR_GRID.iter().enumerate() {
@@ -364,7 +364,7 @@ fn corner_tables(bench: &Bench, t: &mut ScaleTables, sigma0: f64, log: &mut dyn 
     }
 }
 
-/// Covariance of the errors of the points located by `l` with their neighbours k points apart
+/// Covariance of the errors of the points located by `l` with their neighbors k points apart
 /// on the same chain, for k = 0..=LAGS.
 fn covariances(samples: &[Sample], l: Localizer) -> [f64; LAGS + 1] {
     let own: Vec<&Sample> = samples.iter().filter(|x| x.localizer == l).collect();
@@ -382,7 +382,7 @@ fn covariances(samples: &[Sample], l: Localizer) -> [f64; LAGS + 1] {
     cov.map(|(sum, n)| sum / n.max(1.0))
 }
 
-/// \[budget] Lags of the measured correlation of the localisation errors.
+/// \[budget] Lags of the measured correlation of the localization errors.
 const LAGS: usize = 12;
 
 /// Measured variance over predicted variance, and correlation length along chains, on noisy
@@ -454,7 +454,7 @@ fn bar_profile(w: f64, a: f64) -> Option<(f64, f64, f64)> {
 /// Steger's width and position correction from the analytic profile, the effective scale of
 /// the operator, and the width under which a stroke is better described as a ridge.
 fn steger_tables(bench: &Bench, t: &mut ScaleTables, sigma0: f64, log: &mut dyn FnMut(&str)) {
-    // Forward map on a fine grid of (half-width, asymmetry), inverted by nearest neighbour.
+    // Forward map on a fine grid of (half-width, asymmetry), inverted by nearest neighbor.
     let mut forward = Vec::new();
     for wi in 1..=400 {
         let w = f64::from(wi) * 0.01;
@@ -507,8 +507,8 @@ fn steger_tables(bench: &Bench, t: &mut ScaleTables, sigma0: f64, log: &mut dyn 
         t.steger_sigma,
         observed.len()
     ));
-    // Ridge or pair of edges: the width at which the two edges become better localised than
-    // the flanks implied by the ridge (centre ± half-width).
+    // Ridge or pair of edges: the width at which the two edges become better localized than
+    // the flanks implied by the ridge (center ± half-width).
     let cfg = bench.config(t, None);
     let mut crossing = None;
     let mut previous: Option<(f64, f64)> = None;
@@ -547,7 +547,7 @@ fn steger_tables(bench: &Bench, t: &mut ScaleTables, sigma0: f64, log: &mut dyn 
     log(&format!("σ₀ {sigma0}: a stroke is a ridge under {} σ₀", t.ridge_max_width));
 }
 
-/// Sum of squared errors of the flanks implied by the ridge points (centre ± half-width) and
+/// Sum of squared errors of the flanks implied by the ridge points (center ± half-width) and
 /// their number, away from the stroke ends.
 fn ridge_flank_error(edges: &Edges, scene: &Scene) -> (f64, f64) {
     let r = &edges.ridges;
@@ -564,7 +564,7 @@ fn ridge_flank_error(edges: &Edges, scene: &Scene) -> (f64, f64) {
                 continue;
             }
             let half = 0.5 * (f64::from(r.width[i]) - width);
-            // The two flanks are at the centre error ± half the width error.
+            // The two flanks are at the center error ± half the width error.
             sum += (across + half) * (across + half) + (across - half) * (across - half);
             n += 2.0;
         }
@@ -588,7 +588,7 @@ pub const EFFORT: u32 = 4;
 pub fn to_rust(tables: &Tables) -> String {
     let mut s = String::from(
         "//! Calibration tables, generated by `openvectorizer calibrate --write` (fixed seeds).\n\
-         //! Do not edit: run the tool again whenever a localiser changes (docs/ALGORITHM.md §14.1).\n\n\
+         //! Do not edit: run the tool again whenever a localizer changes (docs/ALGORITHM.md §14.1).\n\n\
          // Measured values: some look like known constants, none is one.\n\
          #![allow(clippy::approx_constant, clippy::unreadable_literal, clippy::excessive_precision)]\n\n\
          use super::{ScaleTables, Tables};\n\n\

@@ -30,7 +30,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), PRELIMINARY-STUDY.
 | Golden test, native = WASM (§13.6) | `scripts/golden-wasm.sh` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
 | Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`) |
-| Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localiser) |
+| Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localizer) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |
 | Convert one file | `cargo run --release -p openvectorizer-cli -- convert in.png -o out.svg` |
 | Score SVGs from any tool against a raster (comparisons, docs/COMPARISON.md) | `cargo run --release -p openvectorizer-cli -- score ref.png a.svg b.svg` |

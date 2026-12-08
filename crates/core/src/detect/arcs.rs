@@ -1,11 +1,11 @@
 //! Arcs, circles and ellipses (docs/ALGORITHM.md §6.4). What the segments and corners left of
 //! each chain is cut into convex arcs at sharp turns and inflections. Each arc is fitted by a
-//! circle (Hyper, then Levenberg–Marquardt in Chernov's parametrisation) and, when it turns by
+//! circle (Hyper, then Levenberg–Marquardt in Chernov's parametrization) and, when it turns by
 //! at least 120°, by an ellipse (Halíř–Flusser with guards, refined on Eberly's distance); the
 //! models are chosen by the test of §3.4 (line against circle Δk = 1, circle against ellipse
 //! Δk = 2), the extent rules are conditioning guards, and a runs test on the residual signs
 //! rejects a systematically wrong model. Arcs of one circle or ellipse cut by other shapes or
-//! detection gaps are grouped à la Fornaciari: candidates from a grid of centres and of arc ends
+//! detection gaps are grouped à la Fornaciari: candidates from a grid of centers and of arc ends
 //! (capped, §14.3), joint fit, the same test, union of the groups.
 
 use super::fit::{
@@ -77,7 +77,7 @@ pub struct Conic {
     pub kappa: f64,
     /// Covariance of the parameters (cx, cy, r) or (cx, cy, a, b, angle), × `κ_c`, row-major.
     pub cov: Vec<f64>,
-    /// Polar angle of the first point around the centre, and the signed sweep to the last
+    /// Polar angle of the first point around the center, and the signed sweep to the last
     /// (radians); `coverage` is the angle actually covered by points (≤ 2π).
     pub start: f64,
     pub sweep: f64,
@@ -354,10 +354,10 @@ fn fit_trimmed(ctx: &Ctx, points: &[u32], min_turn: f64, rounds: u32) -> Option<
 }
 
 /// Group the arcs of one circle or ellipse (Fornaciari 2014, simplified): candidates from a grid
-/// of the centres and of the arc ends, capped per arc and in total (§14.3), the joint fit, the
+/// of the centers and of the arc ends, capped per arc and in total (§14.3), the joint fit, the
 /// §3.4 test with Δk = k₁ + k₂ − k, union of groups.
 fn group(ctx: &mut Ctx, arcs: Vec<Conic>) -> (Vec<Conic>, u32) {
-    /// \[technique] Grid cell (px) of the search of neighbouring arcs.
+    /// \[technique] Grid cell (px) of the search of neighboring arcs.
     const CELL: f64 = 8.0;
     let n = arcs.len();
     if n < 2 {
@@ -368,7 +368,7 @@ fn group(ctx: &mut Ctx, arcs: Vec<Conic>) -> (Vec<Conic>, u32) {
     let cell = |p: Pt| {
         (((p.0 / CELL).floor() as i64).clamp(0, gw - 1), ((p.1 / CELL).floor() as i64).clamp(0, gh - 1))
     };
-    let mut centres: Vec<Vec<u32>> = vec![Vec::new(); (gw * gh) as usize];
+    let mut centers: Vec<Vec<u32>> = vec![Vec::new(); (gw * gh) as usize];
     let mut ends: Vec<Vec<u32>> = vec![Vec::new(); (gw * gh) as usize];
     let end_points = |a: &Conic| {
         let f = a.support[0].0 as usize;
@@ -377,7 +377,7 @@ fn group(ctx: &mut Ctx, arcs: Vec<Conic>) -> (Vec<Conic>, u32) {
     };
     for (k, a) in arcs.iter().enumerate() {
         let (x, y) = cell(a.model.center());
-        centres[(x + gw * y) as usize].push(k as u32);
+        centers[(x + gw * y) as usize].push(k as u32);
         for e in end_points(a) {
             let (x, y) = cell(e);
             ends[(x + gw * y) as usize].push(k as u32);
@@ -407,7 +407,7 @@ fn group(ctx: &mut Ctx, arcs: Vec<Conic>) -> (Vec<Conic>, u32) {
                     }
                 }
             };
-        look(&centres, cx, cy, reach, c, &mut found);
+        look(&centers, cx, cy, reach, c, &mut found);
         for e in end_points(a) {
             let (ex, ey) = cell(e);
             look(&ends, ex, ey, 2, c, &mut found);

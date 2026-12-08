@@ -150,7 +150,7 @@ impl SessionKey {
 #[derive(Debug)]
 pub struct Session {
     key: SessionKey,
-    /// The image analysed: the source, or its reduction to the pixel cap (§12.5).
+    /// The image analyzed: the source, or its reduction to the pixel cap (§12.5).
     image: RgbaImage,
     reduction: Option<Reduction>,
     analysis: analysis::Analysis,
@@ -209,7 +209,7 @@ impl Session {
         // edges are those of the image as it is (§4.3).
         // The laps inside the stages are listed after the stages, under their stage's name.
         let mut inner = analysis::Timings::new();
-        let (mut analysis, laps) = analyse(source, image, reduction.is_some(), clock);
+        let (mut analysis, laps) = analyze(source, image, reduction.is_some(), clock);
         inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
         lap("analysis", &mut timings, clock);
         // Thin strokes (Steger) are for the topology repair (§8.2).
@@ -226,9 +226,9 @@ impl Session {
         let (mut detections, _) =
             detect::detect(image, &analysis, &edges, &detect::DetectConfig::default(), &mut || 0.0);
         lap("detect", &mut timings, clock);
-        // The association reads the colours, not the smoothed planes: free them.
+        // The association reads the colors, not the smoothed planes: free them.
         analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
-        // Compression artifacts are cleaned for the colours: the palette and the coverage
+        // Compression artifacts are cleaned for the colors: the palette and the coverage
         // points are measured on the cleaned image.
         let cleaned = denoise::denoise(image, options.denoise);
         lap("denoise", &mut timings, clock);
@@ -326,10 +326,10 @@ impl Session {
         // Overlays of stage F′ turned on or off by the guide edits: the label map and the
         // topology are built again from the map before the repair (§8.2).
         let applied: Vec<bool> = self.repair.overlays.iter().map(|o| !o.disabled(&edits)).collect();
-        // Small regions under the perception scale merge with their neighbour (§3.5 point 3): on a
+        // Small regions under the perception scale merge with their neighbor (§3.5 point 3): on a
         // copy of the map, then the topology is built again.
         let merges = self.small.merges(f64::from(options.scale));
-        let relabelled = (applied != self.applied || !merges.is_empty()).then(|| {
+        let relabeled = (applied != self.applied || !merges.is_empty()).then(|| {
             let mut q = self.quantized.clone();
             if applied != self.applied {
                 q.labels.clone_from(&self.base_labels);
@@ -340,9 +340,9 @@ impl Session {
             }
             q
         });
-        let quantized = relabelled.as_ref().unwrap_or(&self.quantized);
+        let quantized = relabeled.as_ref().unwrap_or(&self.quantized);
         // The crack log is only kept when asked for: build the topology again then.
-        let fresh = ((cracks && !self.topology.logs_cracks()) || relabelled.is_some()).then(|| {
+        let fresh = ((cracks && !self.topology.logs_cracks()) || relabeled.is_some()).then(|| {
             let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
             let cleaned = self.cleaned.as_ref().unwrap_or(image);
             planar::Topology::new(quantized, Some(cleaned), Some(&assoc), cracks)
@@ -407,7 +407,7 @@ impl Session {
 /// Stages A–B of `image`, which is `source` or, when `reduced`, its reduction: the
 /// classification is then that of the original (a JPEG's block grid does not survive the
 /// reduction, nor does a pixel-art grid).
-fn analyse(
+fn analyze(
     source: &RgbaImage,
     image: &RgbaImage,
     reduced: bool,
@@ -421,7 +421,7 @@ fn analyse(
     }
 }
 
-/// An image analysed at a reduced size (§12.5): the factors from the reduced image's pixels to
+/// An image analyzed at a reduced size (§12.5): the factors from the reduced image's pixels to
 /// the original's, and the original's size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Reduction {
@@ -581,7 +581,7 @@ mod tests {
 
     #[test]
     fn above_the_pixel_cap_the_result_is_scaled_back() {
-        // 512 × 512 with a red rectangle; analysed at 256 × 256 (cap 2¹⁶ px).
+        // 512 × 512 with a red rectangle; analyzed at 256 × 256 (cap 2¹⁶ px).
         let (w, h) = (512u32, 512u32);
         let mut data = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {

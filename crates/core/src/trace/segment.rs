@@ -65,7 +65,7 @@ pub(crate) struct Settings {
     /// image is busy (§12.2 point 3, M10), in χ² units.
     pub busy: f64,
     pub tau: f64,
-    /// Correlation of neighbouring points, from lag 0.
+    /// Correlation of neighboring points, from lag 0.
     pub rho: Vec<f64>,
     /// Lines and arcs turned off by the user, by key: (is a line, key).
     pub bans: Vec<(bool, P)>,
@@ -300,7 +300,7 @@ impl Span<'_> {
     }
 
     /// Area (px²) that the pieces leave on the wrong side within the perception scale: the
-    /// tolerated deviations beyond twice the points' own standard deviation, for the colour
+    /// tolerated deviations beyond twice the points' own standard deviation, for the color
     /// budget of §3.5.
     pub fn tolerated_area(&self, pieces: &[Piece], tau: f64) -> f64 {
         let mut area = 0.0;

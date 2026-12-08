@@ -25,7 +25,7 @@ pub enum Preset {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Quality {
-    /// Analysis up to 1 MP; Devernay and partial-area localisation; no free ellipses in the
+    /// Analysis up to 1 MP; Devernay and partial-area localization; no free ellipses in the
     /// tracing; relations between primitives but no repeats nor symmetries.
     Fast,
     /// Analysis up to 4 MP; every method.
@@ -36,7 +36,7 @@ pub enum Quality {
 }
 
 impl Quality {
-    /// Largest number of pixels analysed in the web version: above, the image is reduced.
+    /// Largest number of pixels analyzed in the web version: above, the image is reduced.
     pub const fn web_cap(self) -> u64 {
         match self {
             Quality::Fast => 1 << 20,
@@ -143,15 +143,15 @@ pub struct Options {
     pub disabled_guides: Vec<GuideKey>,
     /// Candidate guides the user asked the tracing to follow anyway.
     pub forced_guides: Vec<GuideKey>,
-    /// Hide the seams between neighbouring shapes (thin lines where anti-aliasing lets the
+    /// Hide the seams between neighboring shapes (thin lines where anti-aliasing lets the
     /// background show through) with a stroke under the later shape.
     pub fill_gaps: bool,
-    /// Clean-up of compression artifacts and noise before the colours are analysed (0 = off,
+    /// Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
     /// 1 = strongest), edges are kept.
     pub denoise: f32,
     /// Quality/time trade-off.
     pub quality: Quality,
-    /// Largest number of pixels analysed; 0 = the cap of the quality mode for the web
+    /// Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
     /// ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
     /// resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
     pub max_pixels: u32,
@@ -238,7 +238,7 @@ impl Default for Options {
 pub const MIN_PIXEL_CAP: u32 = 1 << 16;
 
 impl Options {
-    /// The cap on the pixels analysed (§12.5).
+    /// The cap on the pixels analyzed (§12.5).
     pub fn pixel_cap(&self) -> u64 {
         if self.max_pixels == 0 { self.quality.web_cap() } else { u64::from(self.max_pixels) }
     }

@@ -1,6 +1,6 @@
 # 02 — Line segments, corners, junctions, fillets: methods for the "guides" stage
 
-Scope: the feature-detection stage that produces geometric guides (straight segments, corners, junctions, fillets, line/arc transitions). Later stages use the guides to constrain how colour-region contours are traced. Everything listed here will be reimplemented from the papers.
+Scope: the feature-detection stage that produces geometric guides (straight segments, corners, junctions, fillets, line/arc transitions). Later stages use the guides to constrain how color-region contours are traced. Everything listed here will be reimplemented from the papers.
 
 License legend:
 - **[OK]**: permissive (MIT/BSD/Apache). You can read the code, and porting ideas is fine with attribution.
@@ -15,7 +15,7 @@ Notation:
 
 ## 0. Pre-requisites shared by all detectors
 
-**Colour gradient.** Our input is RGB. Use the Di Zenzo structure tensor (Di Zenzo 1986, "A note on the gradient of a multi-image", CVGIP 33):
+**Color gradient.** Our input is RGB. Use the Di Zenzo structure tensor (Di Zenzo 1986, "A note on the gradient of a multi-image", CVGIP 33):
 - G = Σ_c ∇I_c ∇I_cᵀ, summed over the channels (preferably in Lab or another perceptual space).
 - Gradient magnitude = sqrt(λmax(G)). Direction = the principal eigenvector, which is defined modulo π.
 - Closed form for a 2×2 symmetric [a b; b c]:
@@ -27,7 +27,7 @@ Notation:
 - LSD uses a 2×2 mask, evaluated at the pixel corner (x+½, y+½):
   - gx = (I(x+1,y)+I(x+1,y+1) - I(x,y) - I(x,y+1))/2
   - gy = (I(x,y+1)+I(x+1,y+1) - I(x,y) - I(x+1,y))/2
-  - It is chosen to minimise dependency between neighbouring gradient values, which the a-contrario independence assumption needs.
+  - It is chosen to minimize dependency between neighboring gradient values, which the a-contrario independence assumption needs.
 - Sobel/Scharr 3×3 is better for Harris and for accuracy.
 
 **Log-gamma.** Every NFA computation needs log C(n,k). Stable Rust has no `ln_gamma`, so implement Lanczos (g=7, 9 coefficients) or Windschitl's approximation, as LSD does. Use Stirling for n>15 and an exact table for small n.
@@ -49,19 +49,19 @@ Notation:
 - Clean-room MIT reimplementation: https://github.com/hdkai/line-segment-detector **[OK]**.
 
 **Algorithm (with the paper's defaults)**
-1. **Scale.** Downsample by S = 0.8 after Gaussian blur with σ = Σ/S, where Σ = 0.6 (so σ = 0.75). This kills staircase/aliasing alignments. For our clean synthetic or flat-colour images, run at S = 1 as well and compare.
+1. **Scale.** Downsample by S = 0.8 after Gaussian blur with σ = Σ/S, where Σ = 0.6 (so σ = 0.75). This kills staircase/aliasing alignments. For our clean synthetic or flat-color images, run at S = 1 as well and compare.
 2. **Gradient and level-line angle.**
    - Compute g with the 2×2 mask. The level-line angle is θ = atan2(gx, -gy), orthogonal to the gradient.
-   - Discard pixels with |g| < ρ, where ρ = q / sin τ, quantisation error q = 2, angle tolerance τ = 22.5°. This gives ρ ≈ 5.2 on a 0–255 scale.
-   - The threshold comes from requiring that the angle error caused by quantisation stays below τ.
+   - Discard pixels with |g| < ρ, where ρ = q / sin τ, quantization error q = 2, angle tolerance τ = 22.5°. This gives ρ ≈ 5.2 on a 0–255 scale.
+   - The threshold comes from requiring that the angle error caused by quantization stays below τ.
 3. **Pseudo-ordering.** Bucket-sort pixels by |g| into 1024 bins, which is linear time. Seeds are taken from the strongest gradient down.
 4. **Region growing.**
    - Start at the seed with θ_r = θ_seed.
-   - Add 8-neighbours (not yet used) whose angle differs from θ_r by less than τ.
+   - Add 8-neighbors (not yet used) whose angle differs from θ_r by less than τ.
    - After each addition, update θ_r = atan2(Σ sin θ_j, Σ cos θ_j).
    - Mark the pixels as used.
 5. **Rectangle approximation.**
-   - Centre c = gradient-magnitude-weighted centroid.
+   - Center c = gradient-magnitude-weighted centroid.
    - Orientation = main eigenvector of the weighted inertia matrix M = Σ_j w_j (p_j - c)(p_j - c)ᵀ / Σ w_j.
    - Length and width are the extents of the region's pixels along and across that axis.
 6. **Density check.**
@@ -90,7 +90,7 @@ Notation:
 **Known pitfalls**
 - Long segments get fragmented at junctions, crossings and low contrast. A merging pass is needed (§1.6).
 - Slightly curved edges are cut into chains of short segments.
-- On anti-aliased flat-colour art, a corner is often truncated by about 1–2 px on each side.
+- On anti-aliased flat-color art, a corner is often truncated by about 1–2 px on each side.
 - Opposite polarity on two sides of a thin line yields two parallel segments, about 1 px apart. This is useful as a thin-stroke detector.
 
 ### 1.2 Edge Drawing (ED), EDPF, EDLines
@@ -112,11 +112,11 @@ Notation:
    - Edge direction is "vertical" if |gx| ≥ |gy|, else "horizontal".
    - Pixels with |g| < gradient threshold (default 36) are suppressed.
 3. **Anchors.**
-   - A pixel is an anchor if its |g| exceeds both neighbours across the edge direction by ≥ anchor threshold (default 8).
+   - A pixel is an anchor if its |g| exceeds both neighbors across the edge direction by ≥ anchor threshold (default 8).
    - Scan every k-th row/column (scan interval 1–4).
 4. **Smart routing.**
    - From each anchor, walk in both directions along the edge direction.
-   - At each step move to the max-|g| pixel among the 3 forward neighbours.
+   - At each step move to the max-|g| pixel among the 3 forward neighbors.
    - Stop at a suppressed pixel or an already-visited one.
    - The result is 1-px-wide, contiguous, ordered edge chains. This is exactly what we want for curvature analysis too.
 5. **EDPF** replaces the thresholds with a-contrario validation of each chain (Desolneux "meaningful boundary", §2.3), using a very low gradient threshold.
@@ -134,7 +134,7 @@ Notation:
 ### 1.3 Hough transform family
 
 **Standard Hough transform (SHT)**
-- Hough 1962 patent. Normal parametrisation from R. Duda & P. Hart, "Use of the Hough transformation to detect lines and curves in pictures", CACM 15(1), 1972.
+- Hough 1962 patent. Normal parametrization from R. Duda & P. Hart, "Use of the Hough transformation to detect lines and curves in pictures", CACM 15(1), 1972.
 - Each edge point votes for ρ = x cosθ + y sinθ, with θ ∈ [0, π) and ρ ∈ [−D, D], D = image diagonal.
 - Cost is O(N_edges · N_θ). Bins are typically Δρ = 1 px and Δθ = π/180.
 - **Gradient-restricted voting** (O'Gorman & Clowes 1976): vote only θ ∈ θ_grad ± δ. This cuts cost and noise by about 20×.
@@ -154,13 +154,13 @@ Notation:
   3. Remove those points from the image, and un-vote their earlier votes.
   4. Output the segment if its length ≥ minLineLength.
 - OpenCV `HoughLinesP` **[OK]**: rho=1, theta=π/180, threshold, minLineLength, maxLineGap. scikit-image `probabilistic_hough_line` **[OK]**.
-- Output is randomised and not reproducible unless the RNG is seeded.
+- Output is randomized and not reproducible unless the RNG is seeded.
 
 **Randomized Hough Transform (RHT)**
 - Paper: L. Xu, E. Oja, P. Kultanen, "A new curve detection method: Randomized Hough Transform (RHT)", Pattern Recognition Letters 11(5):331–338, 1990.
 - Sample 2 points, which determine one (ρ, θ) cell. Accumulate in a dynamic structure (hash map or tree).
 - When a cell reaches the threshold, verify the line, remove its points, and restart.
-- Generalises well to circles (3 points). Efficient when there are few strong primitives.
+- Generalizes well to circles (3 points). Efficient when there are few strong primitives.
 
 **Kernel-based Hough Transform (KHT)**
 - Paper: L. A. F. Fernandes & M. M. Oliveira, "Real-time line detection through an improved Hough transform voting scheme", Pattern Recognition 41(1):299–314, 2008, doi 10.1016/j.patcog.2007.04.003.
@@ -204,7 +204,7 @@ Given points p_i (optionally with weights w_i, e.g. |∇I|):
 5. **Endpoints.** Project the extreme points onto the line. Refine against the gradient profile if needed, e.g. at half-contrast along the line direction.
 6. **Robustness.**
    - IRLS with Huber/Tukey weights, or
-   - RANSAC (Fischler & Bolles 1981) for initialisation. Inlier threshold 1–1.5 px on edge chains.
+   - RANSAC (Fischler & Bolles 1981) for initialization. Inlier threshold 1–1.5 px on edge chains.
 
 Useful reference: K. Kanatani, "Statistical Optimization for Geometric Computation" (1996), for covariance propagation and the "geometric AIC". Equivalent material appears in W. Förstner & B. Wrobel, "Photogrammetric Computer Vision" (Springer 2016), ch. 10.
 
@@ -224,7 +224,7 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 - Equivalent F-test on the merged fit:
   - F = [(RSS_merged − RSS1 − RSS2)/2] / [(RSS1 + RSS2)/(n1 + n2 − 4)] ~ F(2, n1+n2−4).
   - This is cheap: RSS = λmin of each scatter matrix, and scatter matrices are additive with a centroid correction.
-- Also require colour/polarity consistency: the same pair of region labels on both sides. In our pipeline that is a hard constraint and kills most false merges.
+- Also require color/polarity consistency: the same pair of region labels on both sides. In our pipeline that is a hard constraint and kills most false merges.
 
 **A-contrario merging (gap test)**
 - Merge if NFA(merged rectangle) < NFA(s1) · NFA(s2) · (correction for the number of tested pairs).
@@ -278,7 +278,7 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 
 **Good continuation / smooth curves and corners**
 - F. Cao, "Good continuations in digital image level lines", ICCV 2003.
-- F. Cao, "Application of the Gestalt principles to the detection of good continuations and corners in image level lines", Computing and Visualisation in Science 7, 2004.
+- F. Cao, "Application of the Gestalt principles to the detection of good continuations and corners in image level lines", Computing and Visualization in Science 7, 2004.
 - H0: the direction changes along a curve are i.i.d. uniform. A curve of length l where every turn is ≤ α has P = (α/π)^l, so NFA = N_curves · (α/π)^l. This lets us declare "smooth" curves.
 - A corner is where the meaningful good continuation breaks.
 
@@ -290,7 +290,7 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 - Joint models (segment vs circular arc vs ellipse) are compared by NFA, which gives model selection for free (ELSDc).
 
 **Pitfalls**
-- H0 must match the data. On flat-colour, JPEG-blocky or posterised images, gradients are *not* i.i.d.: block edges create "meaningful" 8-px alignments. Mitigations:
+- H0 must match the data. On flat-color, JPEG-blocky or posterised images, gradients are *not* i.i.d.: block edges create "meaningful" 8-px alignments. Mitigations:
   - mild denoising before detection;
   - LSD's 0.8 rescale;
   - a per-image empirical H0 (gradient-magnitude histogram for H(μ)).
@@ -306,7 +306,7 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 - C. Harris & M. Stephens, "A combined corner and edge detector", Alvey Vision Conference 1988.
 - J. Shi & C. Tomasi, "Good features to track", CVPR 1994.
 
-**Structure tensor.** M(x) = g_σi * [Ix² IxIy; IxIy Iy²], with derivative scale σd ≈ 1 and integration scale σi ≈ 1.5–2 (Gaussian window). For colour, use Di Zenzo's sum over channels.
+**Structure tensor.** M(x) = g_σi * [Ix² IxIy; IxIy Iy²], with derivative scale σd ≈ 1 and integration scale σi ≈ 1.5–2 (Gaussian window). For color, use Di Zenzo's sum over channels.
 
 **Responses**
 - Harris: R = det M − k (tr M)², with k = 0.04–0.06.
@@ -323,10 +323,10 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 
 **Implementations.** OpenCV `cornerHarris` / `goodFeaturesToTrack`; scikit-image `corner_harris` / `corner_shi_tomasi` **[OK]**.
 
-### 3.2 Förstner operator: sub-pixel corner/junction and circle centres
+### 3.2 Förstner operator: sub-pixel corner/junction and circle centers
 
 **Papers**
-- W. Förstner & E. Gülch, "A fast operator for detection and precise location of distinct points, corners and centres of circular features", ISPRS Intercommission Conf. on Fast Processing of Photogrammetric Data, Interlaken 1987, pp. 281–305.
+- W. Förstner & E. Gülch, "A fast operator for detection and precise location of distinct points, corners and centers of circular features", ISPRS Intercommission Conf. on Fast Processing of Photogrammetric Data, Interlaken 1987, pp. 281–305.
 - W. Förstner, "A framework for low level feature extraction", ECCV 1994.
 - Bonn IPB page: https://www.ipb.uni-bonn.de/data-software/forstner-operator/
 
@@ -340,7 +340,7 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
   - x̂ = argmin Σ_i w_i (g_iᵀ (x̂ − x_i))²
   - ⇒ (Σ w_i g_i g_iᵀ) x̂ = Σ w_i g_i g_iᵀ x_i, i.e. x̂ = M⁻¹ b.
 - Covariance: Σ_x̂ = σ̂² M⁻¹, with σ̂² = residual / (n − 2).
-- **Circular features:** replace g_i by the tangent t_i = g_i rotated 90° (lines through x_i along the gradient). x̂ is then the centre of a circular blob or arc. This gives an estimate of a fillet's centre.
+- **Circular features:** replace g_i by the tangent t_i = g_i rotated 90° (lines through x_i along the gradient). x̂ is then the center of a circular blob or arc. This gives an estimate of a fillet's center.
 - Classification (Förstner 1994): compare residuals of the two models (junction vs circle), and use the eigenvalues → point / edge / homogeneous region.
 - OpenCV `cornerSubPix` solves the same junction equation iteratively. skimage `corner_foerstner` and `corner_subpix` **[OK]**.
 - Accuracy is about 0.1 px on clean corners. It is biased on rounded corners: the estimate lands inside the arc, not at the virtual vertex.
@@ -362,19 +362,19 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
   - Similarity c(r) = exp(−((I(r) − I(r0))/t)⁶), with t ≈ 25 for 8-bit. USAN area n(r0) = Σ c.
   - Corner response R = g − n if n < g, where g = n_max/2 for corners (3n_max/4 for edges).
   - False-positive removal: the USAN centroid must be far from the nucleus, and all pixels on the line nucleus→centroid must be in the USAN.
-- No derivatives, so it is robust to noise. Pixel-level. Interesting for flat-colour images because it is essentially region-based. With a label map, the "USAN area" is simply the fraction of the disk with the same label as the centre, which is a trivial corner measure on segmented images.
+- No derivatives, so it is robust to noise. Pixel-level. Interesting for flat-color images because it is essentially region-based. With a label map, the "USAN area" is simply the fraction of the disk with the same label as the center, which is a trivial corner measure on segmented images.
 
 ### 3.5 Junctions: detection and typing (L, T, Y, X, arrow)
 
 **Papers**
 - G.-S. Xia, J. Delon, Y. Gousseau, "Accurate junction detection and characterization in natural images", IJCV 106(1):31–56, 2014 (**ACJ**). Also "An accurate and contrast invariant junction detector", ICPR 2012.
-  - For each candidate centre and scale r, test each angular sector ("branch") for normalized-gradient alignment along the radial direction, a-contrario.
+  - For each candidate center and scale r, test each angular sector ("branch") for normalized-gradient alignment along the radial direction, a-contrario.
   - A junction = ≥ 2 meaningful branches.
   - Then apply exclusion/NMS between junctions. Outputs location, scale and branch angles.
 - L. Parida, D. Geiger, R. Hummel, "Junctions: detection, classification, and reconstruction", TPAMI 20(7), 1998.
   - Wedge model: piecewise-constant sectors in a disk.
-  - Fit sector angles and intensities by energy minimisation with an MDL choice of the number of wedges.
-  - This is close to what a flat-colour vectorizer needs.
+  - Fit sector angles and intensities by energy minimization with an MDL choice of the number of wedges.
+  - This is close to what a flat-color vectorizer needs.
 
 **Typing from branch angles.** Let branches have directions β_1..β_m, sorted, with consecutive sector angles α_j.
 - **L:** m = 2.
@@ -389,10 +389,10 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
   - For L and Y, the least-squares intersection of the branch lines (Förstner equation restricted to the branch lines, with covariance).
   - For T, intersect the stem with the bar.
 
-**Our pipeline advantage.** We have a colour-region label map, so topological junctions are known exactly: the pixel corners where ≥ 3 distinct labels meet (2×2 block with ≥ 3 labels).
+**Our pipeline advantage.** We have a color-region label map, so topological junctions are known exactly: the pixel corners where ≥ 3 distinct labels meet (2×2 block with ≥ 3 labels).
 - The number of incident boundary arcs gives m directly.
 - Geometry (branch directions, position) comes from line/arc fits on each incident boundary arc, excluding a radius of about 2–3 px near the junction, where anti-aliasing corrupts labels.
-- Grey-level detectors (Harris, ACJ) are then only needed to validate and refine, and to catch L-corners, which are not topological junctions (two labels only).
+- Gray-level detectors (Harris, ACJ) are then only needed to validate and refine, and to catch L-corners, which are not topological junctions (two labels only).
 
 ### 3.6 Curvature-based corners on contours
 
@@ -408,9 +408,9 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 - The corner detector: F. Mokhtarian & R. Suomela, "Robust image corner detection through curvature scale space", TPAMI 20(12), 1998.
   - Detect |κ| maxima at a high scale σ_high (absolute threshold, e.g. t ≈ 0.03 with σ_high ≈ 3–4).
   - Track them to the lowest scale for localization.
-  - Reject maxima with |κ| < 2× neighbouring minima.
+  - Reject maxima with |κ| < 2× neighboring minima.
 - **He & Yung** (X. C. He & N. H. C. Yung, "Corner detector based on global and local curvature properties", Optical Engineering 47(5), 2008). This is the most practical variant:
-  - Adaptive threshold: κ_i > R · mean |κ| over its region of support (ROS, between neighbouring curvature minima), with R = 1.5.
+  - Adaptive threshold: κ_i > R · mean |κ| over its region of support (ROS, between neighboring curvature minima), with R = 1.5.
   - Angle test: the angle between the ROS end-tangents must be ≤ 160° (else it is a round, wide turn).
   - End-point handling for open contours.
 
@@ -420,18 +420,18 @@ Candidate generation: index segments by angle (bins of 5–10°) and spatially (
 - C.-H. Teh & R. Chin, "On the detection of dominant points on digital curves", TPAMI 11(8), 1989.
   - Adaptive region of support k_i: the largest k such that the chord ratio d_ik/l_ik keeps increasing.
   - Then curvature measure and NMS. Parameter-free.
-- U. Ramer 1972 / D. Douglas & T. Peucker 1973: recursive split at the farthest point (tolerance ε ≈ 1 px). Fast, but split points are not optimal corners. Use them as initialisation only.
+- U. Ramer 1972 / D. Douglas & T. Peucker 1973: recursive split at the farthest point (tolerance ε ≈ 1 px). Fast, but split points are not optimal corners. Use them as initialization only.
 - **Discrete geometry** (exact for digital lines):
-  - Digital straight segment (DSS) recognition: I. Debled-Rennesson & J.-P. Reveillès 1995, arithmetic lines 0 ≤ ax − by + μ < ω, recognised incrementally in O(1) amortised per point.
+  - Digital straight segment (DSS) recognition: I. Debled-Rennesson & J.-P. Reveillès 1995, arithmetic lines 0 ≤ ax − by + μ < ω, recognized incrementally in O(1) amortised per point.
   - Maximal segments / tangential cover: J.-O. Lachaud, A. Vialard, F. de Vieilleville, "Fast, accurate and convergent tangent estimation on digital contours", Image and Vision Computing 25, 2007.
   - Dominant points from the tangential cover: T. P. Nguyen & I. Debled-Rennesson, Pattern Recognition 44, 2011.
   - Noise scale per point ("meaningful scales"): B. Kerautret & J.-O. Lachaud, "Meaningful scales detection along digital contours for unsupervised local noise estimation", TPAMI 34(12), 2012. Excellent for deciding the local tolerance automatically.
   - Reference library DGtal is LGPL-3: read only.
 - **Vectorizer precedent:** P. Selinger, "Potrace: a polygon-based tracing algorithm", 2003. GPL-2 **[GPL!]**, paper only.
-  - Optimal polygon via straight-run constraints (penalised).
+  - Optimal polygon via straight-run constraints (penalized).
   - Corner decision at each vertex by parameter α (alphamax = 1.0 default; α > alphamax → sharp corner, else smooth Bézier).
 
-### 3.7 Corners vs rounded corners: diagnosing from scale behaviour
+### 3.7 Corners vs rounded corners: diagnosing from scale behavior
 
 The way curvature changes with smoothing scale tells the two apart:
 - **Ideal sharp corner** with turning angle Δ, smoothed by g_σ: the curvature profile is ≈ Δ · g_σ(s), with peak κ_max ≈ Δ / (σ sqrt(2π)) ∝ 1/σ. The total turning ∫κ ds = Δ is constant.
@@ -441,7 +441,7 @@ The way curvature changes with smoothing scale tells the two apart:
   - κ_max ≈ constant → round, with r̂ ≈ 1/κ_max.
   - Equivalently: the width of the region where the tangent angle θ(s) changes (the 10–90% rise distance) is about 2.56σ_eff for a sharp corner, and rΔ + O(σ) for a fillet.
 - **Account for the image's own blur:** σ_eff² = σ_PSF² + σ_smooth². Anti-aliasing alone gives σ_PSF ≈ 0.3–0.5 px; scanned or JPEG input gives about 1 px. Estimate σ_PSF from straight-edge profiles (erf fit of the gradient profile across segments).
-- **Decision:** sharp unless r̂ > r_min, with r_min ≈ 1.5–2 · σ_eff (≈ 1–2 px), *and* model selection favours the fillet (§4.2).
+- **Decision:** sharp unless r̂ > r_min, with r_min ≈ 1.5–2 · σ_eff (≈ 1–2 px), *and* model selection favors the fillet (§4.2).
 
 ---
 
@@ -454,7 +454,7 @@ Two lines L1 and L2 meet at virtual vertex V:
 - b = unit bisector pointing inside the corner.
 
 A circular arc of radius r tangent to both lines has:
-- **Centre:** C = V + (r / sin(φ/2)) · b
+- **Center:** C = V + (r / sin(φ/2)) · b
 - **Tangent points:** T_k = V + (r / tan(φ/2)) · u_k, where u_k = unit direction of arm k away from V
 - **Arc length:** r·Δ
 - **Sagitta from the vertex** (distance V → arc midpoint along b): h = r (1/sin(φ/2) − 1)
@@ -468,7 +468,7 @@ A circular arc of radius r tangent to both lines has:
    - Or r0 = 1/κ_max from the plateau.
    - Or from the Förstner "circle" estimate (§3.2) of C: r0 = |C − V| sin(φ/2).
 3. **Constrained fit.** One-parameter least squares on the transition points p_i:
-   - minimise E(r) = Σ_i (|p_i − C(r)| − r)², with C(r) = V + r/sin(φ/2) · b.
+   - minimize E(r) = Σ_i (|p_i − C(r)| − r)², with C(r) = V + r/sin(φ/2) · b.
    - Use golden-section search or Newton on r ∈ [0, r_max], where r_max is set so that the tangent points stay within the arm lengths.
    - Points beyond the tangent points are measured to the lines instead. This gives a G1 "line–arc–line" model whose only extra parameter is r.
 4. **Full joint refinement (optional).** Gauss–Newton/LM on (L1, L2, r) over all points, with the residual to the composite curve.
@@ -478,11 +478,11 @@ A circular arc of radius r tangent to both lines has:
    - σ̂ is taken from the arm residuals or the Kerautret–Lachaud noise level.
    - Also require r > r_min (§3.7).
    - The a-contrario alternative is ELSDc-style: compare the NFA of the line+arc+line interpretation vs line+line.
-6. **Unconstrained circle fits** (for free arcs, or to initialise):
+6. **Unconstrained circle fits** (for free arcs, or to initialize):
    - **Kåsa** (algebraic, linear): x² + y² + Dx + Ey + F = 0. Solve by least squares. Biased toward small r on short arcs.
    - **Pratt 1987:** "Direct least-squares fitting of algebraic surfaces", SIGGRAPH.
-   - **Taubin 1991:** "Estimation of planar curves, surfaces…", TPAMI 13(11). Generalised eigenproblem, nearly unbiased.
-   - **Hyper fit:** A. Al-Sharadqah & N. Chernov, "Error analysis for circle fitting algorithms", Electronic J. Statistics 3, 2009. Essentially bias-free. Recommended initialiser.
+   - **Taubin 1991:** "Estimation of planar curves, surfaces…", TPAMI 13(11). Generalized eigenproblem, nearly unbiased.
+   - **Hyper fit:** A. Al-Sharadqah & N. Chernov, "Error analysis for circle fitting algorithms", Electronic J. Statistics 3, 2009. Essentially bias-free. Recommended initializer.
    - Refine geometrically with LM on Σ(|p_i − c| − r)².
    - Short arcs (Δ < 30°) are ill-conditioned: r is poorly determined. Prefer the tangent-constrained 1-parameter fit there.
 
@@ -511,22 +511,22 @@ Use the tangent-angle signature θ(s) (unwrapped, from a lightly smoothed chain 
 - No θ-step at the join larger than 3·(its standard deviation).
 
 When accepted, snap the geometry:
-- project the arc centre so that dist(C, L) = r exactly;
+- project the arc center so that dist(C, L) = r exactly;
 - recompute the tangent point as the foot of the perpendicular from C to L.
 
 ---
 
 ## 5. Recommended design for our vectorizer (synthesis)
 
-1. **Primary segment detector:** a clean-room LSD from the IPOL pseudo-code, running on the Di Zenzo colour gradient. Keep −log10 NFA as the guide confidence. Optionally, an ED/EDPF chain extractor for ordered contours (both LSD and ED sit at about 1 px precision).
+1. **Primary segment detector:** a clean-room LSD from the IPOL pseudo-code, running on the Di Zenzo color gradient. Keep −log10 NFA as the guide confidence. Optionally, an ED/EDPF chain extractor for ordered contours (both LSD and ED sit at about 1 px precision).
 2. **Region-boundary-first:** our contours come from the label map, so detect lines, corners and fillets primarily *on the boundary chains* (sub-pixel boundaries), using:
    - TLS + DSS/tangential cover for straightness;
    - He–Yung/CSS curvature for corners;
    - the θ(s) piecewise-linear DP for line/arc/G1 transitions.
    Use LSD on the raster as an independent cross-check: a boundary piece matched by an LSD segment within 1 px and 3° gets "confirmed straight".
 3. **Merging:** χ² collinearity test plus the same-label-pair constraint plus the NFA gap test. Never merge across a different region pair.
-4. **Junctions:** topological (≥ 3 labels at a pixel corner) for detection and typing; geometric position from a covariance-weighted intersection of the branch fits. Use Förstner (junction model) for L-corners, and the circle model for fillet centres.
-5. **Sharp vs rounded:** multi-scale κ_max behaviour plus the 1-parameter tangent-constrained fillet fit plus χ²/BIC selection, with r_min tied to the measured edge blur σ_PSF.
+4. **Junctions:** topological (≥ 3 labels at a pixel corner) for detection and typing; geometric position from a covariance-weighted intersection of the branch fits. Use Förstner (junction model) for L-corners, and the circle model for fillet centers.
+5. **Sharp vs rounded:** multi-scale κ_max behavior plus the 1-parameter tangent-constrained fillet fit plus χ²/BIC selection, with r_min tied to the measured edge blur σ_PSF.
 6. **Hough (gradient-restricted SHT or a KHT-like covariance voting, reimplemented):** only for global grouping of far-apart collinear fragments, grids and alignments.
 7. **Numerics:** log-domain NFA with Lanczos ln Γ, a Hoeffding early-reject, and f64 everywhere for the fits. Use the closed-form 2×2 eigen-decomposition with care when Sxx ≈ Syy and Sxy ≈ 0 (use atan2 — never divide).
 

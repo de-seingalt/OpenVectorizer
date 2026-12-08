@@ -1,5 +1,5 @@
 // Ported from the Rust `libm` crate 0.2.16 (MIT), origin musl / FreeBSD msun
-// (`rem_pio2_large.rs`). Changes: specialised to 53-bit precision (`prec = 1`, `jk = 4`), always
+// (`rem_pio2_large.rs`). Changes: specialized to 53-bit precision (`prec = 1`, `jk = 4`), always
 // the 66-entry `IPIO2` table (enough for `f64`, and what libm itself uses on 32-bit targets such
 // as wasm32), plain indexing.
 

@@ -1,4 +1,4 @@
-//! M1 step 1: palette extraction and pixel labelling.
+//! M1 step 1: palette extraction and pixel labeling.
 //!
 //! Turns a noisy, blurred or JPEG-compressed image into a clean label map with a
 //! small palette, before tracing:
@@ -15,7 +15,7 @@
 //! Two levels of colors: **sources** are fine color clusters (at most [`MAX_SOURCES`]),
 //! stable for a given image and detail; **groups** are the output colors. Each source belongs
 //! to one group: automatically (merge threshold from `detail`), limited by `max_colors`, or as
-//! edited by the user ([`PaletteEdit`]). Pixels are labelled with sources, then mapped to groups.
+//! edited by the user ([`PaletteEdit`]). Pixels are labeled with sources, then mapped to groups.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -32,13 +32,13 @@ pub const TRANSPARENT: u16 = u16::MAX;
 const FLAT_THRESHOLD: u8 = 14;
 /// \[taste] Weight of a non-flat pixel in the k-means (flat pixels weigh 1).
 const EDGE_WEIGHT: f32 = 0.2;
-/// \[taste] Radius of the window searched for flat neighbors when labelling an edge pixel.
+/// \[taste] Radius of the window searched for flat neighbors when labeling an edge pixel.
 const EDGE_RADIUS: i64 = 3;
 /// \[budget] Lloyd iterations of the first k-means.
 const KMEANS_ITERATIONS: usize = 12;
 /// \[budget] Maximum number of source colors (offered to the user in the palette editor). 24
 /// until P8: no benchmark image reaches it, but the random scenes of 160 shapes of `openvectorizer
-/// perf --caps` lost colours to it (16 MP: ΔE 2.11 → 1.44 uncapped, 0.92 → 0.83 at 1 Mi px).
+/// perf --caps` lost colors to it (16 MP: ΔE 2.11 → 1.44 uncapped, 0.92 → 0.83 at 1 Mi px).
 pub const MAX_SOURCES: usize = 64;
 /// \[perception] Sources closer than this (Oklab units, ×100 ≈ ΔE) are the same color.
 const SOURCE_MERGE: f32 = 0.035;
@@ -354,7 +354,7 @@ fn rgb_at(rgba: &[u8], i: usize) -> [u8; 3] {
 
 /// A pixel is flat when its 3×3-blurred color barely differs from its 4 neighbors'.
 fn flat_mask(rgba: &[u8], opaque: &[bool], w: usize, h: usize) -> Vec<bool> {
-    // The 3×3 sums of the opaque pixels (colour and count), as a horizontal then a vertical sum
+    // The 3×3 sums of the opaque pixels (color and count), as a horizontal then a vertical sum
     // of exact integers: the same mean as summing the window directly.
     let mut rows = vec![[0u32; 4]; w * h];
     for y in 0..h {
@@ -426,7 +426,7 @@ fn flat_mask(rgba: &[u8], opaque: &[bool], w: usize, h: usize) -> Vec<bool> {
     flat
 }
 
-/// Oklab colour of each opaque pixel (the default elsewhere), each distinct colour converted once.
+/// Oklab color of each opaque pixel (the default elsewhere), each distinct color converted once.
 pub(crate) fn oklab_pixels(rgba: &[u8], opaque: &[bool]) -> Vec<Lab> {
     let mut memo = ColorMemo::new();
     rgba.as_chunks::<4>()
@@ -614,7 +614,7 @@ fn assign(
     if centers.is_empty() {
         return labels;
     }
-    // The nearest palette colour depends on the pixel's colour only: once per colour.
+    // The nearest palette color depends on the pixel's color only: once per color.
     let mut memo = ColorMemo::<(usize, f32)>::new();
     let mut nearest_of = |i: usize| memo.get(rgb_at(rgba, i), |_| nearest(centers.iter().copied(), labs[i]));
     for i in 0..w * h {
@@ -654,7 +654,7 @@ fn assign(
             }
             let c = labs[i];
             let (global, dg) = nearest_of(i);
-            // The nearest of the colours present nearby (the lowest label on a tie).
+            // The nearest of the colors present nearby (the lowest label on a tie).
             let mut local: Option<(u16, f32)> = None;
             while present != 0 {
                 let l = present.trailing_zeros() as u16;

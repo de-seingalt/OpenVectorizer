@@ -21,7 +21,7 @@ use crate::raster::{Coverage, Plane};
 /// Flattening tolerance of curved outlines (px): far below any accuracy target.
 pub const FLATTEN_TOLERANCE: f64 = 1e-4;
 
-/// An sRGB colour, gamma-encoded, components in [0, 1].
+/// An sRGB color, gamma-encoded, components in [0, 1].
 pub type Rgb = [f64; 3];
 
 /// How a shape is painted.
@@ -51,7 +51,7 @@ impl Fill {
     }
 }
 
-/// Colour space in which anti-aliased edges are blended.
+/// Color space in which anti-aliased edges are blended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Blend {
     /// Gamma-encoded sRGB, like browsers and most SVG renderers.
@@ -81,7 +81,7 @@ impl Shape {
 pub struct Scene {
     pub width: u32,
     pub height: u32,
-    /// Background colour and alpha (alpha 0 = transparent).
+    /// Background color and alpha (alpha 0 = transparent).
     pub background: Rgb,
     pub background_alpha: f64,
     pub shapes: Vec<Shape>,

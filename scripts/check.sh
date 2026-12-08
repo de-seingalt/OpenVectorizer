@@ -8,7 +8,7 @@ step() { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }
 
 step "Rust: format";         cargo fmt --all -- --check
 step "Rust: clippy";         cargo clippy --all-targets -- -D warnings
-step "Constants labelled";   node scripts/check-constants.mjs
+step "Constants labeled";   node scripts/check-constants.mjs
 step "Rust: tests";          cargo test --quiet
 step "TS types up to date";  git diff --exit-code -- app/src/lib/engine/generated \
   || { echo "Generated TS types changed: commit them."; exit 1; }

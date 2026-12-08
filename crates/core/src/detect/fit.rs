@@ -1,11 +1,11 @@
 //! Fits of the primitives of stage D (docs/ALGORITHM.md §6): weighted total least squares
-//! lines, circles (Hyper, then Levenberg–Marquardt in Chernov's parametrisation), ellipses
+//! lines, circles (Hyper, then Levenberg–Marquardt in Chernov's parametrization), ellipses
 //! (Halíř–Flusser with guards, then a geometric refinement on Eberly's point–ellipse distance)
 //! and the straight–arc–straight composite of a fillet (§6.3).
 //!
-//! Sources: Al-Sharadqah & Chernov 2009 (Hyper), Chernov & Lesort 2005 (parametrisation),
+//! Sources: Al-Sharadqah & Chernov 2009 (Hyper), Chernov & Lesort 2005 (parametrization),
 //! Halíř & Flusser 1998, Eberly "Distance from a point to an ellipse" (Geometric Tools, Boost
-//! licence; see `THIRD_PARTY.md`). Written from the papers; all in f64.
+//! license; see `THIRD_PARTY.md`). Written from the papers; all in f64.
 
 use crate::num::math::{atan2, sin_cos};
 use crate::num::sq;
@@ -310,7 +310,7 @@ fn chernov_gradient(p: [f64; 3], q: Pt) -> (f64, [f64; 3]) {
     (dist, [dd_dp * wrt_a + dd_da_explicit, dd_dp * wrt_d, dd_dp * wrt_theta])
 }
 
-/// Levenberg–Marquardt on Σ w d² in Chernov's parametrisation (A, D, θ), which stays well
+/// Levenberg–Marquardt on Σ w d² in Chernov's parametrization (A, D, θ), which stays well
 /// conditioned up to the straight-line limit A → 0 (§6.4). The origin is a data point, so the
 /// circle passes near it and √(1 + 4AD) ≈ 1. Returns the circle and Σ w d², or `None` when the
 /// best fit is a line (|A| too small for a radius under `max_radius`).
@@ -391,7 +391,7 @@ pub fn circle_covariance(points: &[Pt], w: &[f64], circle: Circle, kappa: f64) -
     invert(m).map(|inv| inv.map(|row| row.map(|v| v * kappa)))
 }
 
-/// An ellipse: centre, semi-axes, direction of the `a` axis (radians).
+/// An ellipse: center, semi-axes, direction of the `a` axis (radians).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ellipse {
     pub c: Pt,
@@ -455,7 +455,7 @@ pub fn conic_to_ellipse(k: [f64; 6]) -> Option<Ellipse> {
     Some(Ellipse { c: (x0, y0), a: s1.sqrt(), b: s2.sqrt(), angle })
 }
 
-/// Halíř & Flusser 1998 direct ellipse fit, after Hartley normalisation, with the guards of §6.4:
+/// Halíř & Flusser 1998 direct ellipse fit, after Hartley normalization, with the guards of §6.4:
 /// singular S₃ or no eigenvector with 4ac − b² > 0 → `None` (the caller falls back on the circle).
 pub fn halir_flusser(points: &[Pt], w: &[f64]) -> Option<Ellipse> {
     let (m, sw) = weighted_mean(points, w)?;
@@ -483,9 +483,9 @@ pub fn halir_flusser(points: &[Pt], w: &[f64]) -> Option<Ellipse> {
     halir_flusser_scatter(s1, s2, s3, s, m).map(|(e, _)| e)
 }
 
-/// Halíř & Flusser from the scatter matrices of the points normalised by `x' = s (x − m)`:
+/// Halíř & Flusser from the scatter matrices of the points normalized by `x' = s (x − m)`:
 /// S₁ = Σ w d₁d₁ᵀ, S₂ = Σ w d₁d₂ᵀ, S₃ = Σ w d₂d₂ᵀ with d₁ = (x'², x'y', y'²), d₂ = (x', y', 1).
-/// Returns the ellipse and the conic (a₁, a₂) in normalised coordinates.
+/// Returns the ellipse and the conic (a₁, a₂) in normalized coordinates.
 pub fn halir_flusser_scatter(
     s1: [[f64; 3]; 3],
     s2: [[f64; 3]; 3],
@@ -734,7 +734,7 @@ impl Composite {
         atan2(cross, dot(self.u1, self.u2))
     }
 
-    /// Tangent points and centre of the arc of radius `r`.
+    /// Tangent points and center of the arc of radius `r`.
     pub fn fillet(&self, r: f64) -> (Pt, Pt, Pt) {
         let half = 0.5 * self.angle();
         let (sh, ch) = sin_cos(half);
@@ -758,7 +758,7 @@ impl Composite {
         };
         let mut best = ray(t1, self.u1).min(ray(t2, self.u2));
         if r > 0.0 {
-            // Within the arc's sector: the sector seen from the centre between the tangent points
+            // Within the arc's sector: the sector seen from the center between the tangent points
             // (the short way round), i.e. on the far side of both tangent normals.
             let (a, b, q) = (sub(t1, c), sub(t2, c), sub(p, c));
             let cross = |x: Pt, y: Pt| x.0 * y.1 - x.1 * y.0;

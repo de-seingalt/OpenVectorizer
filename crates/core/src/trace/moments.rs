@@ -50,7 +50,7 @@ pub struct Moments {
     pub s: [f64; 15],
 }
 
-/// A circle fitted to a span: centre, radius, and Σ w d² to first order.
+/// A circle fitted to a span: center, radius, and Σ w d² to first order.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CircleFit {
     pub center: P,
@@ -236,7 +236,7 @@ impl Moments {
 }
 
 impl Moments {
-    /// Halíř–Flusser ellipse (§6.4) from the moments, normalised by the RMS distance to the
+    /// Halíř–Flusser ellipse (§6.4) from the moments, normalized by the RMS distance to the
     /// barycentre, and its residual to first order: the algebraic residual over the mean squared
     /// gradient of the conic (§10.1). `None` when the points are not on an ellipse.
     pub fn ellipse(&self) -> Option<EllipseFit> {

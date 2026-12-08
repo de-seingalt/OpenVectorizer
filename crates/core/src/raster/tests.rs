@@ -27,7 +27,7 @@ fn rel(a: f64, b: f64) -> f64 {
 }
 
 #[test]
-fn kernels_are_normalised() {
+fn kernels_are_normalized() {
     for sigma in [0.5, 0.6, 0.7, 0.8, 1.0, 1.5, 2.5] {
         let k = Kernel::new(sigma);
         let sum: f64 = f64::from(k.g[0]) + 2.0 * k.g[1..].iter().map(|&v| f64::from(v)).sum::<f64>();
@@ -116,7 +116,7 @@ fn the_pyramid_keeps_values_and_edge_positions() {
         let area: f64 = row.iter().map(|&v| f64::from(v)).sum::<f64>() * f64::from(1u32 << o);
         assert!((area - 40.3).abs() < 1e-3, "level {o}: area {area}");
         if o == 0 {
-            continue; // an unblurred edge is a box: interpolating between centres is meaningless
+            continue; // an unblurred edge is a box: interpolating between centers is meaningless
         }
         let i = row.iter().position(|&v| v < 0.5).expect("crossing");
         let (a, b) = (f64::from(row[i - 1]), f64::from(row[i]));

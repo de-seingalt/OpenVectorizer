@@ -1,7 +1,7 @@
 // Ported from the Rust `libm` crate 0.2.16 (MIT), origin musl / FreeBSD msun.
 //
 // Word access helpers (libm `src/math/mod.rs`) and `scalbn` (libm `src/math/generic/scalbn.rs`,
-// specialised here to `f64`). Copyright (c) 2018 Jorge Aparicio and the libm contributors.
+// specialized here to `f64`). Copyright (c) 2018 Jorge Aparicio and the libm contributors.
 
 /// High 32 bits of the IEEE representation of `x`.
 #[inline]

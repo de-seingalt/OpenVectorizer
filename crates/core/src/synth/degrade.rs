@@ -40,7 +40,7 @@ fn blur_plane(p: &Plane<f64>, k: &[f64]) -> Plane<f64> {
     out
 }
 
-/// Gaussian blur of standard deviation `sigma` px (mirrored borders), on premultiplied colours.
+/// Gaussian blur of standard deviation `sigma` px (mirrored borders), on premultiplied colors.
 pub fn blur(planes: &[Plane<f64>; 4], sigma: f64) -> [Plane<f64>; 4] {
     if sigma <= 0.0 {
         return planes.clone();
@@ -68,7 +68,7 @@ pub fn blur(planes: &[Plane<f64>; 4], sigma: f64) -> [Plane<f64>; 4] {
     [un(&pre[0]), un(&pre[1]), un(&pre[2]), a]
 }
 
-/// Add white Gaussian noise of standard deviation `sigma` (in [0, 1] units) to the colours.
+/// Add white Gaussian noise of standard deviation `sigma` (in [0, 1] units) to the colors.
 pub fn noise(planes: &[Plane<f64>; 4], sigma: f64, seed: u64) -> [Plane<f64>; 4] {
     let mut rng = Pcg32::new(seed, 0x006e_6f69_7365);
     let mut out = planes.clone();
@@ -101,7 +101,7 @@ pub fn upscale_nearest(planes: &[Plane<f64>; 4], factor: u32) -> [Plane<f64>; 4]
     })
 }
 
-/// Upscale by an integer factor with bilinear interpolation between pixel centres.
+/// Upscale by an integer factor with bilinear interpolation between pixel centers.
 pub fn upscale_bilinear(planes: &[Plane<f64>; 4], factor: u32) -> [Plane<f64>; 4] {
     let f = f64::from(factor);
     planes.clone().map(|p| {
@@ -123,7 +123,7 @@ pub fn upscale_bilinear(planes: &[Plane<f64>; 4], factor: u32) -> [Plane<f64>; 4
 }
 
 /// Add signal-dependent noise in linear light, σ²(v) = alpha·v + beta (the model of
-/// `raster::noise`), to the colours of gamma-encoded planes.
+/// `raster::noise`), to the colors of gamma-encoded planes.
 pub fn noise_linear(planes: &[Plane<f64>; 4], alpha: f64, beta: f64, seed: u64) -> [Plane<f64>; 4] {
     use super::{srgb_decode, srgb_encode};
     let mut rng = Pcg32::new(seed, 0x006c_696e_6f69);

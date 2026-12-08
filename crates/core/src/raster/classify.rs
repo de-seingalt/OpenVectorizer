@@ -14,10 +14,10 @@ pub const JPEG_SCORE: f64 = 1.1;
 /// (60 % without) and 0.9 % of false alarms (2 %).
 pub const JPEG_SIGNIFICANCE: f64 = 4.0;
 
-/// \[taste] Share of the colour changes that must fall on the grid for pixel art.
+/// \[taste] Share of the color changes that must fall on the grid for pixel art.
 pub const PIXEL_GRID_SHARE: f64 = 0.98;
 pub const PIXEL_GRID_MAX: u32 = 32;
-/// \[taste] Pixel art has few colours.
+/// \[taste] Pixel art has few colors.
 pub const PIXEL_ART_MAX_COLORS: usize = 256;
 
 /// The native grid of a pixel-art image: cell size and offset of the first full cell.
@@ -66,11 +66,11 @@ fn luma(p: [u8; 4]) -> i32 {
     2 * i32::from(p[0]) + 5 * i32::from(p[1]) + i32::from(p[2])
 }
 
-/// Mean step between neighbours across 8-px block boundaries over the mean step elsewhere,
-/// counting only steps inside varying regions: the step and both its neighbours along the
-/// line are small, and the neighbours are not zero. JPEG decoding leaves discontinuities at
+/// Mean step between neighbors across 8-px block boundaries over the mean step elsewhere,
+/// counting only steps inside varying regions: the step and both its neighbors along the
+/// line are small, and the neighbors are not zero. JPEG decoding leaves discontinuities at
 /// block boundaries wherever the image varies (gradients, ringing around edges); an edge of the
-/// drawing that happens to fall on the grid separates two flat areas (zero neighbour steps)
+/// drawing that happens to fall on the grid separates two flat areas (zero neighbor steps)
 /// and is not counted. About 1 without block structure.
 fn jpeg_score(px: &[[u8; 4]], w: u32, h: u32) -> (f64, f64) {
     if w < 16 || h < 16 {
@@ -110,11 +110,11 @@ fn jpeg_score(px: &[[u8; 4]], w: u32, h: u32) -> (f64, f64) {
     (on / off, if se > 0.0 { (on - off) / se } else { f64::INFINITY })
 }
 
-/// Largest cell size c ≥ 2 such that almost every colour change happens on a grid of period c,
-/// in both directions, with few colours.
+/// Largest cell size c ≥ 2 such that almost every color change happens on a grid of period c,
+/// in both directions, with few colors.
 fn pixel_grid(px: &[[u8; 4]], w: u32, h: u32) -> Option<PixelGrid> {
     let (wu, hu) = (w as usize, h as usize);
-    // Positions (between pixel i−1 and i) where the colour changes, per direction.
+    // Positions (between pixel i−1 and i) where the color changes, per direction.
     let mut cols = vec![0u64; wu + 1];
     let mut rows = vec![0u64; hu + 1];
     for y in 0..hu {

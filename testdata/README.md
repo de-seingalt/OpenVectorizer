@@ -18,7 +18,7 @@ case of a user who supplies a damaged logo and expects the crisp logo back.
 | `blur` | blur (scan, softened screenshot) |
 | `noise` | noise (photo of a print, sensor) |
 
-Metrics: mean ΔE and p95 (perceptual colour difference, Oklab ×100; < 1 invisible, > 5 obvious), node count
+Metrics: mean ΔE and p95 (perceptual color difference, Oklab ×100; < 1 invisible, > 5 obvious), node count
 (ease of editing). The report is broken down by category and by variant.
 
 ## Contents
@@ -27,20 +27,20 @@ The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CAS
 
 | Folder | Contents |
 |---|---|
-| `synthetic/` | test shapes, thin strokes, adjacent colours, small icon, chart |
+| `synthetic/` | test shapes, thin strokes, adjacent colors, small icon, chart |
 | `corpus/logos/` | 15 logos (script lettering, stripes, negative space, gradients, illustration logo) |
 | `corpus/emblems/` | 6 highly detailed coats of arms and seals |
 | `corpus/lettering/` | 6 typographic compositions (script, handwritten, condensed, Didone, small text, badge) |
 | `corpus/signatures/` | 4 handwritten signatures |
 | `corpus/pictograms/` | 5 black-and-white pictograms (cutting, stencil) |
-| `corpus/illustrations/` | 18 emojis (flat colours, gradients, black-and-white line art) |
+| `corpus/illustrations/` | 18 emojis (flat colors, gradients, black-and-white line art) |
 | `corpus/icons/` | 11 icons (outline, filled, two-tone) |
 | `corpus/flags/` | 10 flags |
 | `corpus/pixelart/` | 3 sprites |
 | `corpus/drawings/`, `corpus/photos/` | real engravings and photos (no vector ground truth) |
 | `fonts/` | OFL fonts used to render `lettering/` |
 
-Provenance and licences: [corpus/SOURCES.md](corpus/SOURCES.md). Everything can be rebuilt with `scripts/fetch-corpus.sh`.
+Provenance and licenses: [corpus/SOURCES.md](corpus/SOURCES.md). Everything can be rebuilt with `scripts/fetch-corpus.sh`.
 
 - Adding a case = dropping in a file. For an SVG, the root element must have `width` and `height`.
 - Real images: only royalty-free images, with their source in `images/SOURCES.md`.

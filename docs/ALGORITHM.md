@@ -1,6 +1,6 @@
 # Custom vectorization algorithm — design document
 
-**Version 4.1**: incorporates four rounds of independent review (mathematical rigour, Rust/WASM feasibility, coverage of the objectives, and robustness), then the leads from the final review (§18). The research syntheses that feed this document are in [`docs/research/`](research/); a reference `[R1 §2.3]` means synthesis 01, section 2.3. A glossary (Appendix A) and a complete worked example (Appendix B) help with reading. The improvement leads proposed after the last review (mathematics and Rust optimisation) are detailed in [`docs/research/06-improvement-ideas.md`](research/06-improvement-ideas.md), numbered M1–M11 and R1–R11; §18 states which are adopted and which remain to be settled by measurement.
+**Version 4.1**: incorporates four rounds of independent review (mathematical rigour, Rust/WASM feasibility, coverage of the objectives, and robustness), then the leads from the final review (§18). The research syntheses that feed this document are in [`docs/research/`](research/); a reference `[R1 §2.3]` means synthesis 01, section 2.3. A glossary (Appendix A) and a complete worked example (Appendix B) help with reading. The improvement leads proposed after the last review (mathematics and Rust optimization) are detailed in [`docs/research/06-improvement-ideas.md`](research/06-improvement-ideas.md), numbered M1–M11 and R1–R11; §18 states which are adopted and which remain to be settled by measurement.
 
 ---
 
@@ -10,19 +10,19 @@
 
 The current engine traces the contours of a **posterized** image (k-means in Oklab) and then stacks correction layers on top: corners via RDP, circles and ellipses fitted to the contours, symmetries, alignments, verification. Nothing is measured on the raster image itself, except an edge sharpness (Scharr) and a sub-pixel position from coverage. Consequences observed during testing:
 
-- "hallucinated" geometry on gradients (the boundaries between colour bands are posterization artifacts, not real edges);
+- "hallucinated" geometry on gradients (the boundaries between color bands are posterization artifacts, not real edges);
 - small geometric features are found, but not the long lines or the large circles;
 - collinear lines interrupted by other shapes are not unified;
 - ellipse guides are found but not followed;
 - JPEG artifacts fool the palette;
-- light or dark seams between neighbouring shapes;
+- light or dark seams between neighboring shapes;
 - some fifty hand-tuned constants, unrelated to the actual noise of the image.
 
 ### 0.2 The guiding idea
 
 We separate two questions that the current engine conflates:
 
-1. **Topology**: which colour regions exist, which ones touch, where the junctions are. Posterization answers this well; we keep it, and **repair** it where the raster contradicts it (thin strokes, small dots, §8.2).
+1. **Topology**: which color regions exist, which ones touch, where the junctions are. Posterization answers this well; we keep it, and **repair** it where the raster contradicts it (thin strokes, small dots, §8.2).
 2. **Geometry**: where exactly each boundary runs and which simple shape it follows (line, arc, ellipse, sharp or rounded corner). We answer this **on the raster image**, at several scales, with detectors whose thresholds follow from a measured noise model.
 
 Raster detections become **guides**: segments, corners, junctions, arcs, circles, ellipses, blobs, thin strokes, each with a position, an uncertainty, a scale and a significance score. The tracing of each region boundary is then a smooth curve (Bézier) which, as it approaches a guide, **becomes** the guide's primitive, including when that guide crosses several boundaries. The final tracing is a sequence of lines, circular arcs, elliptical arcs and Béziers, tangent to one another except at corners.
@@ -58,7 +58,7 @@ Raster detections become **guides**: segments, corners, junctions, arcs, circles
    │
    ├─(B) Planes at σ₀ in bands + pyramid (quality/time budget)
    │       │
-   │       ├─(C) Sub-pixel colour edges (generalised Di Zenzo + Canny/Devernay),
+   │       ├─(C) Sub-pixel color edges (generalized Di Zenzo + Canny/Devernay),
    │       │     oriented chains; per point: blur, final position, variance;
    │       │     thin strokes (Steger)
    │       │
@@ -76,7 +76,7 @@ Raster detections become **guides**: segments, corners, junctions, arcs, circles
    ├─(G) Optimal segmentation of each boundary (dynamic programming, §3),
    │     "on-guide" model shared between boundaries
    ├─(H) Joint fitting, G1 constraints at smooth junctions
-   ├─(I) Global regularisation: collinearities, parallels, radii, symmetries, repetitions
+   ├─(I) Global regularization: collinearities, parallels, radii, symmetries, repetitions
    └─(J) Verification, SVG output (L, A, C; anti-seam; <use> for repetitions)
 ```
 
@@ -86,10 +86,10 @@ Moving a Geometry, Scale or Smoothing slider, or editing a corner or a guide, on
 
 ## 2. Conventions
 
-- **Coordinates.** Pixel (i, j) covers the square [i, i+1] × [j, j+1] of SVG space; its centre is at (i + ½, j + ½). All geometry is expressed in this space. Image planes are indexed by pixel; the index → SVG conversion is a single, tested function.
-- **Pyramid.** Level o + 1 is obtained by a Gaussian blur (σ = 1 px of level o) followed by 2×2 block averaging, in a single pass (§18.1, R4). The centre of pixel i at level o is at x_SVG = 2^o (i + ½). The combined kernel adds a variance of σ² + ¼ = 1.25 px² of level o (discrete averaging of two pixels contributes ¼), i.e. 1.25 · 4^o px² of the original image; the pyramid records it for scale selection. A convention error would shift every coarse edge by 0.25 to 0.5 px [R1 §4.4].
-- **Colour.** Detection in **Oklab** (L ∈ [0, 1]; ΔE ≈ Euclidean distance; visibility threshold ≈ 0.02). Matrices in [R1 §1.3]. For the palette, colour is **un-premultiplied**; alpha is handled separately (§4.4).
-- **Scales.** σ in pixels of the original image; t = σ²; g_σ the normalised Gaussian.
+- **Coordinates.** Pixel (i, j) covers the square [i, i+1] × [j, j+1] of SVG space; its center is at (i + ½, j + ½). All geometry is expressed in this space. Image planes are indexed by pixel; the index → SVG conversion is a single, tested function.
+- **Pyramid.** Level o + 1 is obtained by a Gaussian blur (σ = 1 px of level o) followed by 2×2 block averaging, in a single pass (§18.1, R4). The center of pixel i at level o is at x_SVG = 2^o (i + ½). The combined kernel adds a variance of σ² + ¼ = 1.25 px² of level o (discrete averaging of two pixels contributes ¼), i.e. 1.25 · 4^o px² of the original image; the pyramid records it for scale selection. A convention error would shift every coarse edge by 0.25 to 0.5 px [R1 §4.4].
+- **Color.** Detection in **Oklab** (L ∈ [0, 1]; ΔE ≈ Euclidean distance; visibility threshold ≈ 0.02). Matrices in [R1 §1.3]. For the palette, color is **un-premultiplied**; alpha is handled separately (§4.4).
+- **Scales.** σ in pixels of the original image; t = σ²; g_σ the normalized Gaussian.
 - **Precision.** f32 for planes; f64 for geometric fits and all accumulations [R5 §3.4].
 - **Notation.** B(n, k, p) = Σ_{j≥k} C(n, j) p^j (1−p)^{n−j} (binomial tail); NFA = number of tests × probability under the background model; z_q = the q-quantile of the normal distribution.
 
@@ -106,11 +106,11 @@ Each boundary point p_i carries a normal variance:
   v_i = var_n,i + σ_sys²
 
 - **var_n,i**: variance due to image noise, computed per point (§5.6).
-- **σ_sys**: residual systematic error of the localiser, **measured** on the synthetic ground truth (§13.1) and tabulated per localisation method and per blur σ_b. Expected order: 0.02 to 0.05 px. Without this floor, a sharp image would give var_n ≈ (0.003 px)², and the slightest bias of a few hundredths of a pixel would count for hundreds of χ² units: every line and every arc would be rejected in favour of Béziers. **Known** biases (Devernay table, curvature bias κs²/2) are subtracted from the position and not added to the variance.
+- **σ_sys**: residual systematic error of the localizer, **measured** on the synthetic ground truth (§13.1) and tabulated per localization method and per blur σ_b. Expected order: 0.02 to 0.05 px. Without this floor, a sharp image would give var_n ≈ (0.003 px)², and the slightest bias of a few hundredths of a pixel would count for hundreds of χ² units: every line and every arc would be rejected in favor of Béziers. **Known** biases (Devernay table, curvature bias κs²/2) are subtracted from the position and not added to the variance.
 
 ### 3.2 Point correlation
 
-Two neighbouring points on a chain share noise through the derivative kernel. With normal-profile analysis (§5.1), the smoothing **along** the edge is σ₀; the autocorrelation along the edge is ρ(Δ) = exp(−Δ²/(4σ₀²)) and the inflation factor is
+Two neighboring points on a chain share noise through the derivative kernel. With normal-profile analysis (§5.1), the smoothing **along** the edge is σ₀; the autocorrelation along the edge is ρ(Δ) = exp(−Δ²/(4σ₀²)) and the inflation factor is
 
   κ_c = Σ_k ρ(k·Δs) ≈ 2√π · σ₀ / Δs  (≈ 3.5 at σ₀ = 1, Δs = 1 px)
 
@@ -120,7 +120,7 @@ where Δs is the mean point spacing, constant per boundary. Everywhere:
 - covariances of the fitted parameters multiplied by κ_c;
 - number of independent samples n_eff = n / κ_c.
 
-For window-based localisers (partial area, erf, §5.5), κ_c is tabulated by simulation. For fallback points derived from coverage and smoothed (§9.1), a linear filter with response h correlates neighbours: κ_c = (Σh)²/Σh², computed exactly. It is tabulated together with the coverage variance, whose quantisation errors are also correlated (periodic staircase steps).
+For window-based localizers (partial area, erf, §5.5), κ_c is tabulated by simulation. For fallback points derived from coverage and smoothed (§9.1), a linear filter with response h correlates neighbors: κ_c = (Σh)²/Σh², computed exactly. It is tabulated together with the coverage variance, whose quantization errors are also correlated (periodic staircase steps).
 
 ### 3.3 Total cost
 
@@ -132,9 +132,9 @@ For a boundary split into pieces k with models m_k, at breaks b:
 - **π(m)**: simplicity prior, in units of λ. Line 0, arc 0.5, ellipse 1, Bézier 1.5 by default, adjusted by Geometry (§12.4) and calibrated on the corpus.
 - **λ_b = 2 ln N_c**: description cost of the position of a break chosen among N_c candidates. Without this cost, AIC-type criteria over-segment.
 - **δ_corner(b)** = 1 if the break is a corner (independent tangents), 0 if the junction is smooth (G1, one shared tangent).
-- **λ**: penalty per parameter, between Kanatani's geometric AIC (λ = 2) and geometric MDL (λ = 2 ln(L/σ̄), more conservative, which favours the degenerate model) [R3 §3, R4 §1.3]. Here L is the diagonal of the boundary's bounding box and σ̄ = √median(v_i), **without** the perception scale: Geometry and Scale remain independent. Example: L = 512 px, σ̄ = 0.03 px gives λ ≈ 19.5. The Geometry setting interpolates from 2 to λ_MDL.
+- **λ**: penalty per parameter, between Kanatani's geometric AIC (λ = 2) and geometric MDL (λ = 2 ln(L/σ̄), more conservative, which favors the degenerate model) [R3 §3, R4 §1.3]. Here L is the diagonal of the boundary's bounding box and σ̄ = √median(v_i), **without** the perception scale: Geometry and Scale remain independent. Example: L = 512 px, σ̄ = 0.03 px gives λ ≈ 19.5. The Geometry setting interpolates from 2 to λ_MDL.
 
-The family is hybrid: λ ranges from AIC to MDL, while λ_b and the relation-choice cost (§11.2) are pure MDL code lengths. Accepted consequence: with Geometry = 0 (λ = 2), no relation with q = 1 can be accepted as soon as n_type ≥ 2 (2 ln 3 > 2), and breaks cost more than parameters. "Geometry = 0" therefore means "fidelity, without regularisation". Both ends of the slider are tested.
+The family is hybrid: λ ranges from AIC to MDL, while λ_b and the relation-choice cost (§11.2) are pure MDL code lengths. Accepted consequence: with Geometry = 0 (λ = 2), no relation with q = 1 can be accepted as soon as n_type ≥ 2 (2 ln 3 > 2), and breaks cost more than parameters. "Geometry = 0" therefore means "fidelity, without regularization". Both ends of the slider are tested.
 
 ### 3.4 Nested-model tests
 
@@ -158,7 +158,7 @@ There is no other rule (no "(A − B)/σ < 2", no χ² at 99% here and 95% there
 
 This is the rule "cheat and prefer the simplest shape, leaving aside details that are too small". It works through three mechanisms.
 
-1. **Dead zone below perception.** Each **shape** (colour region, or guide shared between several regions) receives a perception scale τ_perc = min(ρ_scale · D, τ_abs). Here D = min(bounding-box diagonal, 20 × thickness), where thickness is 2 × area / perimeter (the radius for a disc, the width for a stroke). That way a long, thin stroke does not receive a tolerance of the order of its width. ρ_scale ∈ [0, 0.01] comes from the Scale setting and τ_abs = 4 px is an absolute cap. All pieces of the same shape share the same value; a boundary shared by two shapes takes the smaller of the two. With Scale = 0.3 by default, a 300 px shape receives τ_perc ≈ 1.3 px. The per-point loss is a **dead zone**:
+1. **Dead zone below perception.** Each **shape** (color region, or guide shared between several regions) receives a perception scale τ_perc = min(ρ_scale · D, τ_abs). Here D = min(bounding-box diagonal, 20 × thickness), where thickness is 2 × area / perimeter (the radius for a disc, the width for a stroke). That way a long, thin stroke does not receive a tolerance of the order of its width. ρ_scale ∈ [0, 0.01] comes from the Scale setting and τ_abs = 4 px is an absolute cap. All pieces of the same shape share the same value; a boundary shared by two shapes takes the smaller of the two. With Scale = 0.3 by default, a 300 px shape receives τ_perc ≈ 1.3 px. The per-point loss is a **dead zone**:
 
    ρ_i(d) = max(0, |d| − τ_perc)² / v_i
 
@@ -171,13 +171,13 @@ This is the rule "cheat and prefer the simplest shape, leaving aside details tha
    - the detail **does not describe a distinct object**. Protected are: a blob, a thin stroke, a closed region, or any guide whose support lies mostly outside the bridged run. This is what protects the dot of an "i" placed near a large shape. On the other hand, corners, segments and arcs that describe only the detail itself (the flanks of a notch) disappear with it: otherwise, on a sharp image, no notch would ever be bridged.
 
    Each bridged run costs 2 λ_b (its two endpoints). The computation follows §10.1: ordinary O(1) cost first, then a bounded truncated refit, only where it matters.
-3. **Small regions.** A region entirely contained in the tolerance band of a primitive (width τ_perc) is merged into its neighbour, unless it describes a distinct object in the sense of point 2. These merges depend on the Scale setting: they are done in G–J, on a copy of the topology, not in the cached stage (§14.6).
+3. **Small regions.** A region entirely contained in the tolerance band of a primitive (width τ_perc) is merged into its neighbor, unless it describes a distinct object in the sense of point 2. These merges depend on the Scale setting: they are done in G–J, on a copy of the topology, not in the cached stage (§14.6).
 
-**Colour budget.** Tolerated and bridged points are exempt from the point-by-point verification (§12.3), but not without limit. Per shape, the area that changes region because of these deviations must remain ≤ 2% × Scale of the shape's area. Beyond that, the shape is re-traced once with τ_perc halved; there is no loop.
+**Color budget.** Tolerated and bridged points are exempt from the point-by-point verification (§12.3), but not without limit. Per shape, the area that changes region because of these deviations must remain ≤ 2% × Scale of the shape's area. Beyond that, the shape is re-traced once with τ_perc halved; there is no loop.
 
 With Scale = 0: τ_perc = 0, β = 0, pure fidelity. A test checks that the node count decreases as Scale goes from 0 to 1 (trend: rank correlation ≤ −0.9, without requiring a strict decrease at every step).
 
-**Calibrated in P5a**: ρ_scale ∈ [0, 0.0033] instead of [0, 0.01] (§10.6: at the document's value, the dead zone cost 3.7% of ΔE on the benchmark without reducing the node count). The colour budget is in place (§10.6); bridging has been in place since P5b (§10.7, almost inactive at this value of ρ); small-region merging has been in place since P6b (§8.2), with the τ of the main neighbour.
+**Calibrated in P5a**: ρ_scale ∈ [0, 0.0033] instead of [0, 0.01] (§10.6: at the document's value, the dead zone cost 3.7% of ΔE on the benchmark without reducing the node count). The color budget is in place (§10.6); bridging has been in place since P5b (§10.7, almost inactive at this value of ρ); small-region merging has been in place since P6b (§8.2), with the τ of the main neighbor.
 
 ### 3.6 Role of the NFA
 
@@ -196,8 +196,8 @@ A guide acts on the tracing through what it **offers** the segmentation: candida
 
 Before any computation:
 
-- **JPEG**: ratio between the mean luminance step across 8×8 block boundaries and the mean step elsewhere, counting only steps located in varying regions (the step and its two neighbours along the line are small, and the neighbours are non-zero). JPEG decoding leaves discontinuities at block boundaries wherever the image varies (gradients, ringing around edges), whereas a drawing edge that happens to fall on the grid separates two flat areas. Threshold 1.10, measured on the benchmark (P1): 60% of JPEGs detected, 2% false alarms. In P2, the synthetic scenes showed that this ratio alone flags 27% of blurred discs as JPEGs (few varying pixels, hence a very dispersed ratio). We additionally require the difference between the two means to exceed 4 standard errors: 5% of blurred discs wrongly flagged, 0.9% false alarms on the benchmark, but only 51% of JPEGs detected. Two methods tried were discarded: the unconditional boundary step (89% detected, but 10% false alarms on icons and flags aligned to an 8 px grid), and clustering of DCT coefficients on multiples of a quantisation step (unusable on logos flattened on white, whose clipping at 255 shifts the coefficients). The flag drives the noise floor, the removal of compression echoes (§5.4) and the JPEG-specific σ_sys (§5.6). An unrecognised JPEG therefore keeps its echoes: this is the main measured weakness of stage C.
-- **Pixel art**: native grid of at least 2 px, the largest period c such that at least 98% of colour changes, in both directions, fall on the same phase modulo c; few colours. Requiring a grid of at least 2 px avoids mistaking a merely aliased logo for pixel art. Measured in P1: the three pixel-art images in the corpus are recognised (20 px grid), plus the Swiss flag, all of whose edges fall on a 9 px grid: harmless, they are exact rectangles. First version: a warning in the interface and processing at native resolution, without blur, as exact polygons on the inter-pixel edges. A true pixel-art mode (à la Kopf-Lischinski) is a later step, after checking the reported patent [R5 §2].
+- **JPEG**: ratio between the mean luminance step across 8×8 block boundaries and the mean step elsewhere, counting only steps located in varying regions (the step and its two neighbors along the line are small, and the neighbors are non-zero). JPEG decoding leaves discontinuities at block boundaries wherever the image varies (gradients, ringing around edges), whereas a drawing edge that happens to fall on the grid separates two flat areas. Threshold 1.10, measured on the benchmark (P1): 60% of JPEGs detected, 2% false alarms. In P2, the synthetic scenes showed that this ratio alone flags 27% of blurred discs as JPEGs (few varying pixels, hence a very dispersed ratio). We additionally require the difference between the two means to exceed 4 standard errors: 5% of blurred discs wrongly flagged, 0.9% false alarms on the benchmark, but only 51% of JPEGs detected. Two methods tried were discarded: the unconditional boundary step (89% detected, but 10% false alarms on icons and flags aligned to an 8 px grid), and clustering of DCT coefficients on multiples of a quantization step (unusable on logos flattened on white, whose clipping at 255 shifts the coefficients). The flag drives the noise floor, the removal of compression echoes (§5.4) and the JPEG-specific σ_sys (§5.6). An unrecognized JPEG therefore keeps its echoes: this is the main measured weakness of stage C.
+- **Pixel art**: native grid of at least 2 px, the largest period c such that at least 98% of color changes, in both directions, fall on the same phase modulo c; few colors. Requiring a grid of at least 2 px avoids mistaking a merely aliased logo for pixel art. Measured in P1: the three pixel-art images in the corpus are recognized (20 px grid), plus the Swiss flag, all of whose edges fall on a 9 px grid: harmless, they are exact rectangles. First version: a warning in the interface and processing at native resolution, without blur, as exact polygons on the inter-pixel edges. A true pixel-art mode (à la Kopf-Lischinski) is a later step, after checking the reported patent [R5 §2].
 - **Small image** (side < 128 px): σ₀ = 0.7 with Lindeberg's discrete Gaussian kernel (the sampled kernel is wrong below 0.8), global noise estimate. Minimum supported size: 16 px.
 - **Transparency**: presence of a non-constant alpha (§4.4).
 - **Large image**: beyond the mode's cap (§12.5), classification and noise estimation are done on the original image, before downscaling.
@@ -210,46 +210,46 @@ Before any computation:
 
 Image noise is neither uniform nor independent across channels in Oklab. The three channels mix the same LMS values, and dark areas are roughly twice as noisy after the cube root. We therefore estimate it where it is simplest, on the encoded sRGB values, and then propagate it [math review B1].
 
-1. **Noise level function** per channel, measured on the encoded values (codes / 255), where quantisation, JPEG and scanner noise live. We compute Immerkær responses r = I ∗ N, with N = [[1, −2, 1], [−2, 4, −2], [1, −2, 1]] and Σ N² = 36, which cancels smooth structures (including a linear sRGB gradient). We keep only pixels whose gradient is below its median, to exclude edges (this masking does not bias the estimate), and not those whose 3×3 neighbourhood touches 0 or 255, where noise is clipped (a white background has no measurable noise, whatever the image's noise). They are binned by local value (16 classes). Per class, the robust standard deviation is MAD/(0.6745 · 6), using a **grouped-data median**: the responses of an 8-bit image are integer numbers of codes, and their raw median moves in 30% steps for a noise of one code. The classes are then smoothed (count-weighted σ² over three neighbouring classes) and linearly interpolated between their mean values. There is **no parametric model**: the law α·I + β, valid in linear light for a sensor, describes neither encoded noise (JPEG, scanner) nor the effect of a tone curve, and it underestimated the noise of the benchmark's noisy variant by a third (P1). Linear-light noise is derived via the slope of the decoding curve, exact to first order. The inter-channel correlation due to photo demosaicing is neglected (diagonal covariance); this is a deliberate approximation, measurable via the cross-products of the Immerkær responses should it prove troublesome. P1 measurements: Gaussian noise following α·I + β in linear light recovered to within 10%; uniform ±16-code noise read 8% too high (the 0.6745 factor holds for a Gaussian distribution); clean images at the floor. **P3**: the responses, 3×3 means and clipping tests are computed row by row, each source row once, with the same operations in the same order (same bits, tested): 160 → 80 ms at 2 MP.
+1. **Noise level function** per channel, measured on the encoded values (codes / 255), where quantization, JPEG and scanner noise live. We compute Immerkær responses r = I ∗ N, with N = [[1, −2, 1], [−2, 4, −2], [1, −2, 1]] and Σ N² = 36, which cancels smooth structures (including a linear sRGB gradient). We keep only pixels whose gradient is below its median, to exclude edges (this masking does not bias the estimate), and not those whose 3×3 neighbourhood touches 0 or 255, where noise is clipped (a white background has no measurable noise, whatever the image's noise). They are binned by local value (16 classes). Per class, the robust standard deviation is MAD/(0.6745 · 6), using a **grouped-data median**: the responses of an 8-bit image are integer numbers of codes, and their raw median moves in 30% steps for a noise of one code. The classes are then smoothed (count-weighted σ² over three neighboring classes) and linearly interpolated between their mean values. There is **no parametric model**: the law α·I + β, valid in linear light for a sensor, describes neither encoded noise (JPEG, scanner) nor the effect of a tone curve, and it underestimated the noise of the benchmark's noisy variant by a third (P1). Linear-light noise is derived via the slope of the decoding curve, exact to first order. The inter-channel correlation due to photo demosaicing is neglected (diagonal covariance); this is a deliberate approximation, measurable via the cross-products of the Immerkær responses should it prove troublesome. P1 measurements: Gaussian noise following α·I + β in linear light recovered to within 10%; uniform ±16-code noise read 8% too high (the 0.6745 factor holds for a Gaussian distribution); clean images at the floor. **P3**: the responses, 3×3 means and clipping tests are computed row by row, each source row once, with the same operations in the same order (same bits, tested): 160 → 80 ms at 2 MP.
 2. **Floors**: 0.5/255 in encoded sRGB (2/255 for JPEG), mapped to linear light via the derivative of the sRGB transfer curve at the pixel's level. Without a floor, a digital flat area would yield zero noise and infinite sensitivity.
 3. **Per-pixel propagation**: Σ_n(x) = J(x) · diag(σ²(I_c(x))) · J(x)ᵀ, where J(x) is the 3×3 Jacobian of the linear-light → Oklab conversion at pixel x. LMS values are clamped to ≥ 10⁻⁴ before differentiation, since the cube root has an infinite derivative at 0.
 4. **Local map**: the same estimator on tiles (at least 256 flat pixels per tile, otherwise the global value), bilinearly interpolated. It captures variations that the noise level function does not describe, such as scan grain.
-5. **Analysed image**: edge detection (stages B to E) works on the **non-denoised** image, since the noise model is only valid on it; its own σ₀ smoothing acts as denoising. Bilateral denoising (Clean-up setting) is used only for posterization.
+5. **Analyzed image**: edge detection (stages B to E) works on the **non-denoised** image, since the noise model is only valid on it; its own σ₀ smoothing acts as denoising. Bilateral denoising (Clean-up setting) is used only for posterization.
 
 ### 4.4 Alpha
 
-If alpha is not constant, it forms a separate channel, with its own noise and a floor of 0.5/255. A constant channel is removed from the computation, otherwise its weight would be infinite. The boundary with transparency is the 50% alpha crossing. This edge takes precedence over the colour edge at the same location: semi-transparent premultiplied edge pixels otherwise create a false coloured fringe. In practice (P2): the colour under a transparent pixel is arbitrary (often that of the neighbouring shape), so detection and localisation read **premultiplied** colours, a point's Oklab contrast is weighted by opacity, the alpha step is stored separately and counts as contrast (a transparent side counts as a full step), and the normal points toward the opaque side. The transparent region is a "none" entry in the palette. Semi-transparent fills (shadows, halos) are outside the scope of this version: they are treated as opaque colours blended with the background.
+If alpha is not constant, it forms a separate channel, with its own noise and a floor of 0.5/255. A constant channel is removed from the computation, otherwise its weight would be infinite. The boundary with transparency is the 50% alpha crossing. This edge takes precedence over the color edge at the same location: semi-transparent premultiplied edge pixels otherwise create a false colored fringe. In practice (P2): the color under a transparent pixel is arbitrary (often that of the neighboring shape), so detection and localization read **premultiplied** colors, a point's Oklab contrast is weighted by opacity, the alpha step is stored separately and counts as contrast (a transparent side counts as a full step), and the normal points toward the opaque side. The transparent region is a "none" entry in the palette. Semi-transparent fills (shadows, halos) are outside the scope of this version: they are treated as opaque colors blended with the background.
 
 ---
 
-## 5. Stages B and C — Sub-pixel colour edges
+## 5. Stages B and C — Sub-pixel color edges
 
-This is the foundation. Method: Canny/Devernay in the variant of Grompone von Gioi and Randall (IPOL 2017, AGPL code, hence implemented from the paper), applied to a generalised Di Zenzo colour gradient [R1 §1–3, R5 §1.1].
+This is the foundation. Method: Canny/Devernay in the variant of Grompone von Gioi and Randall (IPOL 2017, AGPL code, hence implemented from the paper), applied to a generalized Di Zenzo color gradient [R1 §1–3, R5 §1.1].
 
-### 5.1 Organisation of the computation (cost and memory)
+### 5.1 Organization of the computation (cost and memory)
 
-A full multi-scale derivative stack at full resolution would cost about 3 billion multiply-adds at 2 MP, i.e. several seconds in WASM [eng. review B1]. The computation is therefore organised as follows:
+A full multi-scale derivative stack at full resolution would cost about 3 billion multiply-adds at 2 MP, i.e. several seconds in WASM [eng. review B1]. The computation is therefore organized as follows:
 
-- **Full-resolution planes at a single scale σ₀** (1, or 0.7 for small images), computed **row by row**: the channel derivatives advance together, and the tensor lives only in a three-row ring buffer, over which the NMS runs (R3: the "band" became three rows). Only the local maxima come out (pixel, axis, λ+ and its two neighbours, tensor), 36 bytes per candidate. We **keep** at full resolution the source planes (sRGB and Oklab) and the three Oklab planes smoothed at σ₀ (without derivatives): point contrast and thin strokes need them after global chaining.
+- **Full-resolution planes at a single scale σ₀** (1, or 0.7 for small images), computed **row by row**: the channel derivatives advance together, and the tensor lives only in a three-row ring buffer, over which the NMS runs (R3: the "band" became three rows). Only the local maxima come out (pixel, axis, λ+ and its two neighbors, tensor), 36 bytes per candidate. We **keep** at full resolution the source planes (sRGB and Oklab) and the three Oklab planes smoothed at σ₀ (without derivatives): point contrast and thin strokes need them after global chaining.
 - **Pyramid** (§2) for large scales: each level costs a quarter of the previous one. It is used to detect broad, blurred or low-contrast structures: long lines, large circles, blobs, thick strokes.
-- **Per-point analysis**, after global chaining: blur, final relocalisation and variance are computed for each point on a **small window of raw pixels**, read along the dominant axis without interpolation (R5, adopted): k along the axis (across the edge), i along the other image axis. The localisation channels are projected there onto a single scalar, the noise-weighted colour difference between the two sides (matched filter): its noise is 1 and its step equals the signal-to-noise ratio. The profile is smoothed at σ₀ along i, then differentiated along k at the required scales: for a straight edge, this is exactly the 2D Gaussian derivative. An edge whose normal makes angle φ with the y axis appears 1/cos φ wider. All localisers read this window: the smoothed planes are used only for Oklab contrast and thin strokes.
+- **Per-point analysis**, after global chaining: blur, final relocalization and variance are computed for each point on a **small window of raw pixels**, read along the dominant axis without interpolation (R5, adopted): k along the axis (across the edge), i along the other image axis. The localization channels are projected there onto a single scalar, the noise-weighted color difference between the two sides (matched filter): its noise is 1 and its step equals the signal-to-noise ratio. The profile is smoothed at σ₀ along i, then differentiated along k at the required scales: for a straight edge, this is exactly the 2D Gaussian derivative. An edge whose normal makes angle φ with the y axis appears 1/cos φ wider. All localizers read this window: the smoothed planes are used only for Oklab contrast and thin strokes.
 
-### 5.2 Generalised colour gradient
+### 5.2 Generalized color gradient
 
-Separable Gaussian derivatives at σ₀: renormalised kernels (Σ g = 1, Σ x·g′(x) = −1), reflective borders, radius ⌈4σ⌉ [R1 §1.1]. **Noise-whitened** Di Zenzo tensor:
+Separable Gaussian derivatives at σ₀: renormalized kernels (Σ g = 1, Σ x·g′(x) = −1), reflective borders, radius ⌈4σ⌉ [R1 §1.1]. **Noise-whitened** Di Zenzo tensor:
 
   G = ∇Sᵀ ∇S,  g_ij = Σ_c ∂_i S_c · ∂_j S_c,  S_c(v) = Σ_{u<v} 1/σ_c(u)
   λ± = ½ [ (g11 + g22) ± √((g11 − g22)² + 4 g12²) ]
 
-**Detection space (M1, adopted in P2).** The planes S_c are the encoded sRGB channels, passed through a 256-entry **variance-stabilising** table: σ_c(u) is the noise measured at code u (§4.3), and the noise of S is 1 wherever the noise level function describes it. The derivative tensor of S is thus whitened without any per-pixel computation. The original method (Oklab derivatives mapped back to linear light via the pixel's inverse Jacobian, then divided by the pixel's noise: G = ∇Lᵀ Σ_n⁻¹ ∇L) remains available for comparison. It has two measured flaws: the 1/σ weight, read at the pixel's raw code, is correlated with the noise itself in dark areas (1,300 false points per MP at 20 dB, versus 50); and it varies across a contrasted edge, which shifts the maximum (up to 0.6 px on an isoluminant edge blurred by 0.5 px). Figures in §18.2.
+**Detection space (M1, adopted in P2).** The planes S_c are the encoded sRGB channels, passed through a 256-entry **variance-stabilizing** table: σ_c(u) is the noise measured at code u (§4.3), and the noise of S is 1 wherever the noise level function describes it. The derivative tensor of S is thus whitened without any per-pixel computation. The original method (Oklab derivatives mapped back to linear light via the pixel's inverse Jacobian, then divided by the pixel's noise: G = ∇Lᵀ Σ_n⁻¹ ∇L) remains available for comparison. It has two measured flaws: the 1/σ weight, read at the pixel's raw code, is correlated with the noise itself in dark areas (1,300 false points per MP at 20 dB, versus 50); and it varies across a contrasted edge, which shifts the maximum (up to 0.6 px on an isoluminant edge blurred by 0.5 px). Figures in §18.2.
 
-- **Active channels** C: 3; 1 if the image is grey (R = G = B everywhere: a single channel carries everything); one more if alpha is not constant (§4.4).
+- **Active channels** C: 3; 1 if the image is gray (R = G = B everywhere: a single channel carries everything); one more if alpha is not constant (§4.4).
 - **Strength** E = √λ+, in noise units.
 - **Oriented normal** n: eigenvector of λ+ (stable form of §14.7, angle-free), with sign chosen so that n · ∇L_L > 0. On an isoluminant edge (|∂_n L| below 10% of the contrast), we take the stronger of a and b.
 - **Junction indicator** ρ = λ−/λ+: close to 0 on a simple edge, large near a corner or a junction.
 - **Per-point contrast** in unweighted Oklab, computed only at the maxima by central differences of the smoothed Oklab planes. For a blurred step edge, Δ_c = √(2π) · s · ∂_n L_c, with s² = σ₀² + ⅓ + 1⁄12 + σ_b² (the central difference and the pixel add their variance; σ_b: §5.5), corrected for the pixel's distance to the edge.
 - **Gradient variance under noise** σ_g² = Σ_x k′(x)² · Σ_y k(y)², computed on the actual discrete kernels. The continuous value 1/(8πσ⁴) is off by 4% at σ = 0.8.
-- The tensor is not smoothed (zero integration scale) for localisation.
+- The tensor is not smoothed (zero integration scale) for localization.
 
 ### 5.3 Non-maximum suppression and initial position
 
@@ -270,7 +270,7 @@ The strict inequality on one side breaks ties on plateaus deterministically.
 
 Measured in P2: on a sharp anti-aliased step aligned with the grid, the parabola on E is **exact** whatever the antisymmetric derivative kernel (a − 2b + c does not depend on the coverage α of the edge pixel, and η = ½ − α: this is the partial-area formula). The bias comes only from obliquity: at most 0.03 px, for slopes from ½ to ¾. The table is indexed by (blur, slope, |η|) and is odd in η. The variant on ln λ+ (M4) is exact for a Gaussian profile but biased by 0.04 px on these sharp steps: not retained (§18.2).
 
-R1 is applied: dominant axis ⇔ g11 ≥ g22, comparison on λ+, nothing recorded below the low threshold, normal computed only at the maxima. R2 too, in its simplest exact form: an 8×8 tile whose bytes, as well as those of the neighbouring tiles within the kernel's reach, are all identical has exactly zero derivatives and is skipped (80% of the tiles of a 2 MP logo; about −15% on stage C time; bit-identical result, tested). The general range-based bound would only add tiles whose range is below one code.
+R1 is applied: dominant axis ⇔ g11 ≥ g22, comparison on λ+, nothing recorded below the low threshold, normal computed only at the maxima. R2 too, in its simplest exact form: an 8×8 tile whose bytes, as well as those of the neighboring tiles within the kernel's reach, are all identical has exactly zero derivatives and is skipped (80% of the tiles of a 2 MP logo; about −15% on stage C time; bit-identical result, tested). The general range-based bound would only add tiles whose range is below one code.
 
 ### 5.4 Thresholds and chaining
 
@@ -286,14 +286,14 @@ The high threshold H and low threshold L correspond to p_H = 10⁻⁵ and p_L = 
 
 (verified by simulation on 4·10⁵ draws, in the tests). For C = 1, the tensor has rank 1 and λ+ is the trace: e^{−x/2}. These two forms replace the simulated table. For C = 4 (alpha), there is no elementary closed form: we keep the trace bound.
 
-**Noise scale measured on the image (M2, adopted in a different form).** The noise model of §4.3 is measured at high frequency: it underestimates correlated noise (upscaled image, texture, JPEG). We therefore measure the noise in the statistic itself, but on the **smallest** eigenvalue λ− = trace − λ+. An edge, a gradient or the foot of an edge makes all channels vary in a single direction: they add a rank-1 term to the tensor and leave λ− to the noise. For C = 3, the same joint density gives P(λ−/σ_g² > x) = e^{−x}: λ− follows an exponential distribution with mean 1 (verified by simulation). The scale factor is the median of λ− over the image (one pixel in four, exact zeros excluded), divided by ln 2; it multiplies both thresholds and the position variances (§5.6), and never goes below 1 (the noise floor is intentional). The low quantiles of trace(G), initially planned, are unsuitable: on a clean logo, the only non-zero pixels are the feet of edges, and their quantiles say nothing about noise. Measured: factor 1.01 on white noise, 31 on ×2 upscaled noise, 270 on a texture; false points drop from 83,000 to 12,700 per MP over the set of edge-free images (the remainder comes from a single case, below). For C ≠ 3, the factor stays at 1. **P7**: a local factor, read on λ+ per tile, is added to it on images recognised as JPEG (§12.6).
+**Noise scale measured on the image (M2, adopted in a different form).** The noise model of §4.3 is measured at high frequency: it underestimates correlated noise (upscaled image, texture, JPEG). We therefore measure the noise in the statistic itself, but on the **smallest** eigenvalue λ− = trace − λ+. An edge, a gradient or the foot of an edge makes all channels vary in a single direction: they add a rank-1 term to the tensor and leave λ− to the noise. For C = 3, the same joint density gives P(λ−/σ_g² > x) = e^{−x}: λ− follows an exponential distribution with mean 1 (verified by simulation). The scale factor is the median of λ− over the image (one pixel in four, exact zeros excluded), divided by ln 2; it multiplies both thresholds and the position variances (§5.6), and never goes below 1 (the noise floor is intentional). The low quantiles of trace(G), initially planned, are unsuitable: on a clean logo, the only non-zero pixels are the feet of edges, and their quantiles say nothing about noise. Measured: factor 1.01 on white noise, 31 on ×2 upscaled noise, 270 on a texture; false points drop from 83,000 to 12,700 per MP over the set of edge-free images (the remainder comes from a single case, below). For C ≠ 3, the factor stays at 1. **P7**: a local factor, read on λ+ per tile, is added to it on images recognized as JPEG (§12.6).
 
 **Perceptual floor**: a point is kept only if |Δ| ≥ ΔE_min = 0.02 (set by Detail). This discards edges that are statistically real but invisible. Contrast depends on blur, known only after chaining: we first discard points below ΔE_min/4 assuming a sharp edge, then apply the floor with the measured blur (a discarded point cuts its chain).
 
-**Ramps.** A steep gradient exceeds the thresholds everywhere, and quantisation creates local maxima there that are not edges. Two rules discard them (P2): a point whose response does not fall back on one side (more than 70% of the maximum at 3 and at 6 px) is on a ramp; an edge whose measured blur exceeds 4 σ₀ is not an edge of this level and goes back to the pyramid. Without them, the contrast formula, which assumes a step, mistakes a ramp for a very blurred, very contrasted edge.
+**Ramps.** A steep gradient exceeds the thresholds everywhere, and quantization creates local maxima there that are not edges. Two rules discard them (P2): a point whose response does not fall back on one side (more than 70% of the maximum at 3 and at 6 px) is on a ramp; an edge whose measured blur exceeds 4 σ₀ is not an edge of this level and goes back to the pyramid. Without them, the contrast formula, which assumes a step, mistakes a ramp for a very blurred, very contrasted edge.
 
-**JPEG artifacts** (image recognised as JPEG, §4.1). The perceptual floor is not enough against echoes: at quality 50 they exceed ΔE_min and produce 7,500 false points per MP around shapes. Two per-chain rules:
-- **echo**: a point whose contrast is below a quarter of that of the strongest edge in its 16×16 macroblock (quantisation only rings in blocks crossed by a strong edge); a chain made of more than half echoes is removed (370 false points per MP remaining);
+**JPEG artifacts** (image recognized as JPEG, §4.1). The perceptual floor is not enough against echoes: at quality 50 they exceed ΔE_min and produce 7,500 false points per MP around shapes. Two per-chain rules:
+- **echo**: a point whose contrast is below a quarter of that of the strongest edge in its 16×16 macroblock (quantization only rings in blocks crossed by a strong edge); a chain made of more than half echoes is removed (370 false points per MP remaining);
 - **block boundary**: a chain 80% of whose points run along a line of the 8 px grid (within 0.75 px) with a contrast below 3 ΔE_min.
 The price: in a JPEG, a genuine weak edge stuck to an edge four times more contrasted is lost to stage C.
 
@@ -301,7 +301,7 @@ The price: in a JPEG, a genuine weak edge stuck to an edge four times more contr
 - 5×5 neighbourhood;
 - link A → B if g(A)·g(B) > 0 and AB · g(A)^⊥ > 0 (the dark side stays on the same side);
 - at most one successor and one predecessor per point;
-- for independence from traversal order, links are sorted by length quantised to 1/16 pixel (bucket sort, linear) then by index, and accepted greedily;
+- for independence from traversal order, links are sorted by length quantized to 1/16 pixel (bucket sort, linear) then by index, and accepted greedily;
 - a link B → A is refused if A → B exists (no two-point loop);
 - chaining is done on the global list of points, sorted by row then column: an index of the start of each row stands in for a plane (R9).
 
@@ -309,7 +309,7 @@ The price: in a JPEG, a genuine weak edge stuck to an edge four times more contr
 
 **Chain validation** (optional, not done in P2: it will come with the NFAs of stage D): NFA = N_chains · H(μ)^{n_eff}, where μ is the minimum gradient along the chain and H(μ) = P(|∇| ≥ μ) the empirical distribution over the image. The points of a chain were selected by the NMS, so the background model is optimistic: ε is calibrated on noise images.
 
-### 5.5 Per-point analysis: blur, final localisation
+### 5.5 Per-point analysis: blur, final localization
 
 On each point's window (§5.1), in two passes: the profile and the blur, then the position.
 
@@ -317,15 +317,15 @@ On each point's window (§5.1), in two passes: the profile and the blur, then th
    t₀ = (t₂ − R·t₁)/(R − 1).
    Here t₁ = σ₀², t₂ = 4σ₀², and E is the peak of the profile's derivative along the axis (peak of a parabola on ln E). Along the axis, t₀ equals (1⁄12 + σ_b²)/cos²φ + σ₀² tan²φ: the pixel contributes 1⁄12, and smoothing along i widens an oblique edge. To avoid the bias of an averaged ratio at low signal-to-noise ratio, we first average E²(t₁) and E²(t₂) over the straight portion of the chain around the point (8 points on each side, as long as the normal turns by less than 20°), then apply the formula once. Points whose window contains another edge are excluded. A table (true blur → raw estimate, per σ₀) corrects for the discrete kernels. The maximum at γ = ½ is not computed.
    Measured (P2): σ_b = 0.5, 1, 2 recovered to within 0.03, 0.02, 0.02 px. On a sharp edge, the mean estimate is 0.04 px and its RMS error 0.09 px: σ_b² is known to ±0.01 px², but the square root amplifies near zero, and a grid-aligned edge at half-pixel cannot be distinguished from a blur of 0.29 px. The scene generator used to blur with a sampled Gaussian, wrong below 0.8 px (0.46 for 0.5 requested): it now uses Lindeberg's discrete kernel.
-2. **Localisation scale.** In P2, the full-resolution level always localises at σ₀ across the edge (Devernay, partial area); the erf fit follows the blur through its window and its model. σ_loc = max(σ₀, σ_b/2) would only matter beyond σ_b = 2σ₀, where the erf fit is chosen anyway. Beyond 4σ₀, the point goes back to the pyramid (§5.4).
-   On a curved edge, smoothing and optical blur pull the point toward the centre of curvature by κ(σ₀² + σ_b²)/2 for Devernay, and by κσ_b²/2 for the other two (which model curvature). Reading along the axis (R5) adds, for Devernay, a term of opposite sign, κ s² tan²φ: along the axis, the normal of a curved edge turns toward the axis, and the derivative maximum follows it. Both terms are subtracted; κ comes from the circle through the point and its neighbours three points away on the chain, capped at 0.3 px⁻¹. The residual, κ(r₀ + r₁σ_b²) per localiser, is tabulated on discs of radius 4 to 35 px (r₀ = 0.16, −0.06, 0.08 px² for Devernay, partial area, erf).
-3. **Localiser**: the one with the smallest predicted total variance, var_n + σ_sys² (§3.1); on a tie, the cheapest. This is the criterion of §3 applied to the choice of method; the fixed thresholds on σ_b and JPEG are now only validity conditions.
+2. **Localization scale.** In P2, the full-resolution level always localizes at σ₀ across the edge (Devernay, partial area); the erf fit follows the blur through its window and its model. σ_loc = max(σ₀, σ_b/2) would only matter beyond σ_b = 2σ₀, where the erf fit is chosen anyway. Beyond 4σ₀, the point goes back to the pyramid (§5.4).
+   On a curved edge, smoothing and optical blur pull the point toward the center of curvature by κ(σ₀² + σ_b²)/2 for Devernay, and by κσ_b²/2 for the other two (which model curvature). Reading along the axis (R5) adds, for Devernay, a term of opposite sign, κ s² tan²φ: along the axis, the normal of a curved edge turns toward the axis, and the derivative maximum follows it. Both terms are subtracted; κ comes from the circle through the point and its neighbors three points away on the chain, capped at 0.3 px⁻¹. The residual, κ(r₀ + r₁σ_b²) per localizer, is tabulated on discs of radius 4 to 35 px (r₀ = 0.16, −0.06, 0.08 px² for Devernay, partial area, erf).
+3. **Localizer**: the one with the smallest predicted total variance, var_n + σ_sys² (§3.1); on a tie, the cheapest. This is the criterion of §3 applied to the choice of method; the fixed thresholds on σ_b and JPEG are now only validity conditions.
    - **Devernay** on the profile derivative at σ₀ (parabola on E, bias table of §5.3). The maximum is searched within ±2 px of the detected pixel, since detection took place in a different space.
    - **Partial-area effect** (Trujillo-Pino 2013), if σ_b < 0.7 px and not JPEG: over three columns of raw pixels of 2m + 1 rows, the sum of a column gives the mean position of the edge in that column, ȳ = ((2m + 1)(A + B)/2 − S)/(A − B), and the three positions give the parabola a + b·i + c·i² (a = ȳ₀ − c/12). A and B are read on the two rows beyond the window; m follows the slope and the blur (2 to 4 for a sharp edge). The sum is insensitive to blur as long as the transition fits in the window, but it adds up the noise of all its rows: variance ≈ 8/SNR² for m = 2, versus 0.8/SNR² for Devernay. Partial area is therefore chosen only on clean images (SNR ≳ 150).
-   - **Blurred-step fit** B + (A − B)·Φ((k − a − b·i − c·i²)·cos φ/s) by Gauss-Newton on (a, b, c, A, B), at most 4 iterations, on the raw pixels of 5 to 9 columns. The width s² = σ_b² + 1⁄12 is fixed by the blur of the straight portion (the pixel box replaces integrating the model over its area, exact up to the fourth moment); Φ is read from a table. The number of columns is the smallest that gives a predicted error below 0.03 px: more columns average out more noise, but round off corners and correlate neighbours. This is the best localiser as soon as the edge is blurred or noisy.
-   A localiser that fails (window crossed by another edge, non-flat sides, divergence) gives way to Devernay, and the point is flagged.
-4. **Localisation space**: we detect in the stabilised space, and the final position is computed on the gamma sRGB channels. That is where SVG renderers anti-alias, and the 50% crossing then reproduces the raster. **Confirmed in P2** on scenes blended in gamma sRGB: 0.006 px (sharp) and 0.007 px (blur 1) in gamma sRGB, versus 0.042 and 0.142 px in Oklab. On scenes blended in linear light (optical blur), neither space is right: 0.089 and 0.088 px in gamma sRGB, 0.070 and 0.118 px in Oklab. The switch remains; linear-light localisation for photos is to be measured in P8.
-5. **JPEG**: the initial hypothesis (localise on L only, because of chroma subsampling) is **refuted by measurement**. On quality-50 JPEG blurred by 1 px, the three channels give 0.119 px versus 0.150 px on L alone; with 4:2:0 subsampled chroma (simulated: averaged over 2×2 blocks and repeated), 0.131 versus 0.159 px. The matched projection already weights each channel by its contrast and noise. We therefore localise on all three channels; the switch remains.
+   - **Blurred-step fit** B + (A − B)·Φ((k − a − b·i − c·i²)·cos φ/s) by Gauss-Newton on (a, b, c, A, B), at most 4 iterations, on the raw pixels of 5 to 9 columns. The width s² = σ_b² + 1⁄12 is fixed by the blur of the straight portion (the pixel box replaces integrating the model over its area, exact up to the fourth moment); Φ is read from a table. The number of columns is the smallest that gives a predicted error below 0.03 px: more columns average out more noise, but round off corners and correlate neighbors. This is the best localizer as soon as the edge is blurred or noisy.
+   A localizer that fails (window crossed by another edge, non-flat sides, divergence) gives way to Devernay, and the point is flagged.
+4. **Localization space**: we detect in the stabilized space, and the final position is computed on the gamma sRGB channels. That is where SVG renderers anti-alias, and the 50% crossing then reproduces the raster. **Confirmed in P2** on scenes blended in gamma sRGB: 0.006 px (sharp) and 0.007 px (blur 1) in gamma sRGB, versus 0.042 and 0.142 px in Oklab. On scenes blended in linear light (optical blur), neither space is right: 0.089 and 0.088 px in gamma sRGB, 0.070 and 0.118 px in Oklab. The switch remains; linear-light localization for photos is to be measured in P8.
+5. **JPEG**: the initial hypothesis (localize on L only, because of chroma subsampling) is **refuted by measurement**. On quality-50 JPEG blurred by 1 px, the three channels give 0.119 px versus 0.150 px on L alone; with 4:2:0 subsampled chroma (simulated: averaged over 2×2 blocks and repeated), 0.131 versus 0.159 px. The matched projection already weights each channel by its contrast and noise. We therefore localize on all three channels; the switch remains.
 
 ### 5.6 Per-point variance
 
@@ -333,25 +333,25 @@ For the Devernay estimator at σ₀, with s² = σ₀² + σ_b² + 1⁄12 [R1 §
 
   var_n = (3/8) · (1/SNR²) · (s/σ₀)⁶,  SNR² = Σ_c Δ_c² / σ_c²
 
-The SNR is computed on the **localisation** channels (gamma sRGB), with their noise measured at the colours of the two sides: it is the step of the projected scalar. For partial area, the variance is the noise propagated through the closed-form formula; for the erf fit, the position term of (JᵀJ)⁻¹, the fit being done on raw pixels with unit noise. All are multiplied by the noise scale factor measured on the image (§5.4).
+The SNR is computed on the **localization** channels (gamma sRGB), with their noise measured at the colors of the two sides: it is the step of the projected scalar. For partial area, the variance is the noise propagated through the closed-form formula; for the erf fit, the position term of (JᵀJ)⁻¹, the fit being done on raw pixels with unit noise. All are multiplied by the noise scale factor measured on the image (§5.4).
 
 **Measured in P2** (straight edges with noise at 25 dB, covariances of the same noise-free scene subtracted):
 
-| Localiser | measured / predicted variance | correlation length ℓ (κ_c = ℓ/Δs) | σ_sys at σ_b = 0, 0.5, 1, 2 (px) |
+| Localizer | measured / predicted variance | correlation length ℓ (κ_c = ℓ/Δs) | σ_sys at σ_b = 0, 0.5, 1, 2 (px) |
 |---|---|---|---|
 | Devernay | 1.63 | 2.2 px | 0.007, 0.007, 0.011, 0.033 |
 | Partial area | 0.95 | 1.4 px | 0.005, 0.013, 0.032, 0.111 |
 | Erf fit | 0.81 | 5.6 px | 0.019, 0.014, 0.012, 0.054 |
 
 - The Devernay formula underestimates the standard deviation by 28% (risk no. 3 in §17): the ratio is tabulated and applied. After correction, the measured error follows the prediction to within 1% where noise dominates (0.0231 px for 0.0233 at 30 dB; 0.0617 for 0.0614 at 20 dB).
-- Devernay's correlation length is 2.2 px, not 2√π σ₀ = 3.5 px (§3.2): the measured values are tabulated per localiser and used for κ_c, stored per chain together with the mean spacing of its points.
-- **JPEG**: compression shifts edges in a way that noise does not describe (0.12 px at quality 50 for 0.02 px predicted), and the quality of a decoded image is unknown. A σ_sys specific to images recognised as JPEG is therefore calibrated at quality 50 (0.11 px for the erf fit, 0.16 px for Devernay): conservative at high quality (0.11 predicted for 0.045 measured at quality 90).
+- Devernay's correlation length is 2.2 px, not 2√π σ₀ = 3.5 px (§3.2): the measured values are tabulated per localizer and used for κ_c, stored per chain together with the mean spacing of its points.
+- **JPEG**: compression shifts edges in a way that noise does not describe (0.12 px at quality 50 for 0.02 px predicted), and the quality of a decoded image is unknown. A σ_sys specific to images recognized as JPEG is therefore calibrated at quality 50 (0.11 px for the erf fit, 0.16 px for Devernay): conservative at high quality (0.11 predicted for 0.045 measured at quality 90).
 
-Each point stores: position, oriented normal, contrast Δ (Oklab), alpha step, strength E, σ_b, σ_loc, var_n, σ_sys, ρ, chain identifier, raw blur estimate, localiser, flags (no profile, fallback, cluttered window, stroke flank). Stored as a structure of arrays in chain order, 74 bytes per point.
+Each point stores: position, oriented normal, contrast Δ (Oklab), alpha step, strength E, σ_b, σ_loc, var_n, σ_sys, ρ, chain identifier, raw blur estimate, localizer, flags (no profile, fallback, cluttered window, stroke flank). Stored as a structure of arrays in chain order, 74 bytes per point.
 
 ### 5.7 Thin strokes (Steger)
 
-A stroke of width W ≲ 3–4 px gives two edges too close to be localised separately. It is detected as a **ridge** (centre line + width) following Steger 1998. The reference code is GPL, so we start from the paper [R1 §6]. Computed on L only, at the relevant pyramid levels:
+A stroke of width W ≲ 3–4 px gives two edges too close to be localized separately. It is detected as a **ridge** (center line + width) following Steger 1998. The reference code is GPL, so we start from the paper [R1 §6]. Computed on L only, at the relevant pyramid levels:
 
 - Hessian, eigenvector n of the largest |eigenvalue|;
 - t = −(r_x n_x + r_y n_y)/(r_xx n_x² + 2 r_xy n_x n_y + r_yy n_y²);
@@ -359,15 +359,15 @@ A stroke of width W ≲ 3–4 px gives two edges too close to be localised separ
 - scale selection by N_γ = t^{4γ}(L_pp² − L_qq²)², with γ = ¾. The form t^{2γ} in [R1 §4.3] is wrong: it selects t₀/3. The result t_sel = t₀ holds only for a Gaussian profile; the correction table absorbs the flat-bar case;
 - width and offset corrected by a table (width, asymmetry) → (true width, offset), built by simulating the analytic profile.
 
-**Choice between ridge and edge pair**: deterministic, based on the corrected width. The stroke is treated as a ridge if W < c · σ_loc, where c is tabulated by simulation: it is the width at which the two-edge localisation error equals the ridge's. Comparing the two normalised responses would be meaningless, as they do not have the same unit.
+**Choice between ridge and edge pair**: deterministic, based on the corrected width. The stroke is treated as a ridge if W < c · σ_loc, where c is tabulated by simulation: it is the width at which the two-edge localization error equals the ridge's. Comparing the two normalized responses would be meaningless, as they do not have the same unit.
 
 **Done and measured in P2.**
-- Level 0 only: Hessian by three-point differences on L smoothed at σ₀, thresholds at 2.58 and 4.42 standard deviations of the Hessian noise (two-sided p_L and p_H, noise of L propagated via the Jacobian, scale factor of §5.4), shortest-link chaining with one link on each side of the normal. The N_γ normalisation is computed and tested (exponent 4γ), but selection between pyramid levels waits for blobs and wide strokes (P4).
-- **Width**: Steger's table (flank separation → width) is ill-conditioned below 2σ, where the flank separation hardly depends on the width any more: 0.6 px RMS error on 1 to 3 px strokes. The width therefore comes from the **partial-area effect** on the raw pixels of L: on a column across the stroke, Σ (value − side) = width × contrast whatever the blur, and the contrast is the extreme value as soon as one pixel is fully covered. Error: 0.22 to 0.30 px for widths of 1 to 2 px. Below 1.5 px, width and contrast cannot be separated (0.37 px at 0.75 px width): the width is then an upper bound. Steger's table is now used only for the offset of the centre toward the weak flank.
-- **Centre**: 0.05 to 0.10 px RMS error from 2 to 0.75 px width.
-- **False blending ridge**: between two colours of similar lightness, the lightness of their blend (anti-aliasing in gamma sRGB) falls outside the interval of the two, and a ridge of L runs along the edge. A ridge whose L contrast is below half the Oklab contrast of an edge point less than 0.6 px away is removed.
+- Level 0 only: Hessian by three-point differences on L smoothed at σ₀, thresholds at 2.58 and 4.42 standard deviations of the Hessian noise (two-sided p_L and p_H, noise of L propagated via the Jacobian, scale factor of §5.4), shortest-link chaining with one link on each side of the normal. The N_γ normalization is computed and tested (exponent 4γ), but selection between pyramid levels waits for blobs and wide strokes (P4).
+- **Width**: Steger's table (flank separation → width) is ill-conditioned below 2σ, where the flank separation hardly depends on the width any more: 0.6 px RMS error on 1 to 3 px strokes. The width therefore comes from the **partial-area effect** on the raw pixels of L: on a column across the stroke, Σ (value − side) = width × contrast whatever the blur, and the contrast is the extreme value as soon as one pixel is fully covered. Error: 0.22 to 0.30 px for widths of 1 to 2 px. Below 1.5 px, width and contrast cannot be separated (0.37 px at 0.75 px width): the width is then an upper bound. Steger's table is now used only for the offset of the center toward the weak flank.
+- **Center**: 0.05 to 0.10 px RMS error from 2 to 0.75 px width.
+- **False blending ridge**: between two colors of similar lightness, the lightness of their blend (anti-aliasing in gamma sRGB) falls outside the interval of the two, and a ridge of L runs along the edge. A ridge whose L contrast is below half the Oklab contrast of an edge point less than 0.6 px away is removed.
 - **Ridge / edge-pair threshold**: c = 2.4 (σ₀ = 1) and 2.9 (σ₀ = 0.7), measured: at 2 px, the flanks derived from the ridge are at 0.19 px and the two edges at 0.31 px; at 3 px, 0.18 versus 0.085 px.
-- **Limitations**: computing on L alone misses strokes of the same lightness as their background (recall of 88 to 91% on randomly drawn colours, over 95% on dark strokes on a light background); a few spurious ridge points remain on 3 to 4 px strokes (2% of their length) and on noise (190 points per MP for a noise of 10 codes). Edge points located on the flanks of a retained ridge are flagged.
+- **Limitations**: computing on L alone misses strokes of the same lightness as their background (recall of 88 to 91% on randomly drawn colors, over 95% on dark strokes on a light background); a few spurious ridge points remain on 3 to 4 px strokes (2% of their length) and on noise (190 points per MP for a noise of 10 codes). Edge points located on the flanks of a retained ridge are flagged.
 
 **Measured in P3 (edge pairs of thin strokes).** Where ridge recall collapses (2.5 to 4 px), both flanks are found correctly as edges: on dark vertical strokes on a light background, one point per row on each flank, at 0.06 px (3 px), 0.03 px (3.5 px) and 0.01 px (4 px) on a sharp image, 0.14, 0.07 and 0.03 px with a blur of 0.7 px and a noise of 2 codes (the error is mostly a bias: the two windows pull on each other). Thinner, the flanks are still detected but shifted and attenuated: 0.15 and 0.26 px at 2 px width (88% contrast), 0.74 and 0.33 px at 1 px (58% contrast). The association accounts for this (§9.2).
 
@@ -383,7 +383,7 @@ They work on the chains from C (ordered, sub-pixel, weighted) following the prin
 
 1. **Growth along a chain**: weighted total least squares fit (w_i = 1/v_i), then extension as long as the next point stays below τ_max (§3.4), and refit.
 2. **Fit**: weighted centroid, scatter matrix, direction = eigenvector of λmax. Covariances: var(φ) = κ_c / Σ w_i t_i² and var(offset at centroid) = κ_c / W, i.e. an hourglass-shaped uncertainty [R2 §1.5].
-3. **A contrario validation**: NFA = N⁴ · B(n, k, 1/8), where k counts the points whose orientation is within 22.5° of the normal. As in LSD, the orientations used here come from the 2×2 mask, which minimises dependence between neighbours [R2 §1.1]. They are computed at the chain's points on the slightly smoothed source image (σ = 0.6, as in LSD), and **not** on the derivative plane at σ₀, whose neighbours are too correlated. The minimum length is then ≈ 12 px at 512². ε is calibrated on noise images and JPEG flat areas.
+3. **A contrario validation**: NFA = N⁴ · B(n, k, 1/8), where k counts the points whose orientation is within 22.5° of the normal. As in LSD, the orientations used here come from the 2×2 mask, which minimizes dependence between neighbors [R2 §1.1]. They are computed at the chain's points on the slightly smoothed source image (σ = 0.6, as in LSD), and **not** on the derivative plane at σ₀, whose neighbors are too correlated. The minimum length is then ≈ 12 px at 512². ε is calibrated on noise images and JPEG flat areas.
 4. **Long interrupted lines**: this case ("lines cut by other shapes") goes through the collinearity relation of stage I (§11), **not** through merging in D. Merging in D only joins fragments of the same edge separated by a detection gap: Mahalanobis test on (θ, ρ), both lines being expressed at the same reference point (between the segments), with Δθ wrapped into (−π, π]. Then the gap test NFA(union) < NFA(s₁) · NFA(s₂), with the number of tested pairs explicitly counted [R2 §1.6].
 5. **Hough**: only as a fallback, for very distant alignments (rulers, grids), by voting with an elliptical kernel derived from the covariances. The idea comes from KHT; we take only the paper, the code being GPL.
 
@@ -392,7 +392,7 @@ They work on the chains from C (ordered, sub-pixel, weighted) following the prin
 - **Topological** (exact): pixel corners where at least 3 region labels meet (stage F). The order m is the number of incident boundaries.
 - **Geometric** (raster): needed for L-corners, which separate only 2 regions and are therefore invisible to topology. The Förstner operator is computed **locally**, on windows around the candidates (points with high ρ, chain endpoints). Under noise, with correlated samples, the trace of M approximately follows (n_px/n_w) · σ_g² · χ²_{2C·n_w} (Satterthwaite approximation), where n_px is the number of pixels in the window (Σw for a weighted window) and n_w ≈ A/(2πσ₀²) its number of effective samples (A = (Σw)²/Σw² for a weighted window). The threshold follows from this; it is verified by simulation. Roundness must satisfy q = 4 det M / (tr M)² > 0.5. Position by
   x̂ = (Σ w_i g_i g_iᵀ)⁻¹ Σ w_i g_i g_iᵀ x_i, covariance σ̂² M⁻¹ [R2 §3.2].
-  The same system with the tangents gives the **centre of a rounding**.
+  The same system with the tangents gives the **center of a rounding**.
 - **Corner position**: covariance-weighted intersection of the primitives fitted on each branch, excluding points within 2σ_loc + σ_b of the vertex (the zone where anti-aliasing blends the regions). The Harris maximum is never used as a position: it is biased inward.
 - **Typing** L, T, Y, arrow, X from the branch angles [R2 §3.5].
 
@@ -402,7 +402,7 @@ They work on the chains from C (ordered, sub-pixel, weighted) following the prin
 
   C(r) = V + (r / sin(φ/2)) · b,  T_k = V + (r / tan(φ/2)) · u_k,  sagitta h = r (1/sin(φ/2) − 1)
 
-**Fit**: we minimise the distance of the points to the composite line–arc–line curve. It is continuous in r, which an assignment of points that changes with r would not be. It is not guaranteed unimodal: we bracket on a 16-value grid, then golden-section search.
+**Fit**: we minimize the distance of the points to the composite line–arc–line curve. It is continuous in r, which an assignment of points that changes with r would not be. It is not guaranteed unimodal: we bracket on a 16-value grid, then golden-section search.
 
 **Decision**: a blurred sharp corner is not a geometrically sharp corner, because the locus of the edge points of a blurred sharp corner is itself rounded, by 0.3 to 1 px. Comparing a geometric corner with a geometric fillet would therefore make the fillet win every time. Instead we compare two **models of the observed locus**:
 - sharp corner convolved with the total blur s (s² = σ_loc² + σ_b²), whose locus, up to the scale s, depends only on φ: a table in φ;
@@ -416,27 +416,27 @@ Rounded if ΔJ_eff > λ · 1 (§3.4). The minimum detectable radius then follows
 
 Chains are split into convex arcs, at corners and inflections. For each arc [R3 §1–3]:
 
-- **Circle**: algebraic *Hyper* fit (Al-Sharadqah & Chernov 2009, free of second-order bias), then Levenberg-Marquardt in Chernov's parametrisation (A, B, C, D, constraint B² + C² − 4AD = 1 eliminated). This parametrisation handles the "line" limit (R → ∞) cleanly, where an LM in (centre, radius) is ill-conditioned.
+- **Circle**: algebraic *Hyper* fit (Al-Sharadqah & Chernov 2009, free of second-order bias), then Levenberg-Marquardt in Chernov's parametrization (A, B, C, D, constraint B² + C² − 4AD = 1 eliminated). This parametrization handles the "line" limit (R → ∞) cleanly, where an LM in (center, radius) is ill-conditioned.
 - **Ellipse**:
-  - Halíř & Flusser 1998 after Hartley normalisation: 3×3 eigenproblem, always an ellipse;
+  - Halíř & Flusser 1998 after Hartley normalization: 3×3 eigenproblem, always an ellipse;
   - safeguards: condition number of S₃, inverse iteration if the eigenvalues are close, fallback to the circle if no vector satisfies 4ac − b² > 0;
-  - in Precise mode, Kanatani's hyper-renormalisation (fixed number of iterations, deterministic stop), with fallback to Halíř–Flusser if the result is a hyperbola;
+  - in Precise mode, Kanatani's hyper-renormalization (fixed number of iterations, deterministic stop), with fallback to Halíř–Flusser if the result is a hyperbola;
   - geometric refinement by Eberly's point–ellipse distance (guaranteed bisection). If a ≈ b, φ is undefined and we switch to the circle model.
 - **Extent**: this is a conditioning precaution, not a decision rule. A free circle requires an arc ≥ 25–30°, a free ellipse ≥ 120°, because below that the variance of the radius explodes (as 1/Δ⁴). A shorter arc can always follow a circle or ellipse guide established elsewhere: this is the "on-guide" model (§10.2), with no extent limit.
 - **Runs test** on the sign of the residuals: long runs of the same sign reveal a wrong model (superellipse, rounded rectangle mistaken for an ellipse), even if the total residual is small.
 
 **Arc grouping** (a circle cut by other shapes), à la Fornaciari 2014:
 - compatible convexities;
-- compatible centres (Mahalanobis, or parallel chords: their midpoints are aligned with the centre);
+- compatible centers (Mahalanobis, or parallel chords: their midpoints are aligned with the center);
 - joint fit;
 - NFA validation: fraction of the perimeter supported by well-oriented points;
 - union-find against duplicates [R3 §2.2–2.4].
 
-Pairs are searched via a spatial grid of the centres, with a cap per arc (§14.3).
+Pairs are searched via a spatial grid of the centers, with a cap per arc (§14.3).
 
 ### 6.5 Blobs
 
-Normalised Laplacian t(L_xx + L_yy) and determinant of the Hessian t²(L_xx L_yy − L_xy²) over the pyramid levels, on L. We look for extrema in (x, y, t). For a disc of radius r, the extremum is at σ = r/√2, which gives the radius directly. Refinement by 3D quadratic interpolation [R3 §4.1]. Uses:
+Normalized Laplacian t(L_xx + L_yy) and determinant of the Hessian t²(L_xx L_yy − L_xy²) over the pyramid levels, on L. We look for extrema in (x, y, t). For a disc of radius r, the extremum is at σ = r/√2, which gives the radius directly. Refinement by 3D quadratic interpolation [R3 §4.1]. Uses:
 
 - Circle guides for small dots that contour fitting does not handle well;
 - insertion of a region that posterization lost (§8.2).
@@ -445,18 +445,18 @@ Halftone screens (regular dots at a single scale) and MSER/MSCR will come later.
 
 ### 6.6 Done and measured in P4
 
-Module `detect/` (`openvectorizer detect` for measurements). Wired into `vectorize` after stage C: guides are exported as **candidates**; the tracer does not read them yet. λ is everywhere the λ_MDL of §3.3 (L: extent of the primitive, σ̄: median of √v over its points), which favours the simple model.
+Module `detect/` (`openvectorizer detect` for measurements). Wired into `vectorize` after stage C: guides are exported as **candidates**; the tracer does not read them yet. λ is everywhere the λ_MDL of §3.3 (L: extent of the primitive, σ̄: median of √v over its points), which favors the simple model.
 
 **Order.** (1) Whole conics first: each unexplained chain piece is fitted (circle, ellipse) and, if significant, claims its points; without this, on a JPEG, tolerant growth cut circles and ellipses into chords (q50 blur 1: 1 ellipse out of 8 recovered instead of 8). (2) Segments on the remaining points. (3) Corners. (4) Arcs on what remains (fillets excluded), then grouping of all arcs. (5) A segment lying on a found conic is absorbed ("on-guide" test with 0 parameters vs free line, 2 λ). (6) Blobs. (7) Junctions after posterization.
 
 **Deviations from the document, imposed by measurement.**
 - **Segment growth**: the next point is compared with the current line using the variance v_i **plus that of the line at its abscissa** (the hourglass κ(1/W + s²/Σws²)). Without this term, a short line extrapolated along a noisy edge stops well before its end (20 dB: endpoints at 3.1 px RMS; 0.6 px with this term and the following corrections). The ends that the final line does not explain are trimmed.
-- **Canonical orientation**: on a weak, noisy edge, the normal of a chain fragment can flip with its contrast (orientation taken from a or b). Each segment is oriented by its colour pair (mean contrast on a fixed axis), and the a contrario count takes the orientation of each chain piece. Without this, fragments of the same side did not merge (30 dB: endpoints at 2.9 px RMS instead of 0.54).
+- **Canonical orientation**: on a weak, noisy edge, the normal of a chain fragment can flip with its contrast (orientation taken from a or b). Each segment is oriented by its color pair (mean contrast on a fixed axis), and the a contrario count takes the orientation of each chain piece. Without this, fragments of the same side did not merge (30 dB: endpoints at 2.9 px RMS instead of 0.54).
 - **Merging**: Mahalanobis test on (θ, ρ) then the NFA gap test, without a point-by-point test of the merged line (it refused correct merges). After merging, each segment goes through the line vs arc test (Δk = 1): on a JPEG, the tolerance (σ_sys of 0.16 px) lets 15 to 20 px chords grow on circles.
 - **Sharp or rounded**: observed-locus model tabulated by `calibrate` (table `corner_locus` in (φ, r/s), φ from 30° to 150°, median of 9 corners per cell, s measured on the points). The locus of a blurred sharp corner is not exactly an arc: its RMS deviation from the model (`corner_sigma`, 0.31 s at 30°, 0.08 s at 90°, 0.01 s at 150°) is added to the variance of the points in the zone, like σ_sys for a straight edge. Without it, sharp corners on crisp images were declared rounded (r ≈ 1 px): sharp/rounded correct 84% of the time instead of 100%. The zone is the set of edge points within reach of the vertex **inside the sector** of the two branches (to within 1.5 px): JPEG echoes beyond the vertex pulled the radius toward 0. An extreme sharp corner (> 150°) is not tabulated (the radius is indeterminate there).
 - **Förstner**: only at pairs of nearby chain endpoints one of which already carries a primitive (the "branch too short" case); on JPEG-compressed noise, arbitrary pairs gave 1,750 false corners per MP.
-- **Circles and ellipses**: as planned (Hyper, Chernov LM with analytic Jacobian, Halíř–Flusser, Eberly refinement). The runs test rejects a model only if the residual also exceeds the noise (otherwise the systematic biases of a sharp image would get it rejected everywhere). Grouping: candidates via grids of centres and endpoints (≤ 16 per arc, ≤ 10⁶ tests), fast filter (median deviation of a few points of one from the other's model ≤ max(3 px, 0.35 r)), joint fit, Δk = k₁ + k₂ − k. A circle is "whole" beyond 300° of coverage.
-- **Blobs**: scales σ = 2^{k/2} on level ⌊k/2⌋ (1 or √2 pixels of the level), radius ≥ 2 px. The noise of Λ is measured on the image (1.4826 × median of |Λ|) in addition to the white model. Three tests added: isolated blob (the ring at 2r differs from the centre by at least half the contrast, in all 8 directions); no edge on one side only nor along an axis (Laplacian ridges along an edge or a thin stroke); ratio tr²/det < 6.25 (ρ = 4, round blobs only: with ρ = 10, 40 false blobs on the thin strokes of a 2 MP scene); in JPEG, a blob below a quarter of the contrast of a neighbouring edge = echo.
+- **Circles and ellipses**: as planned (Hyper, Chernov LM with analytic Jacobian, Halíř–Flusser, Eberly refinement). The runs test rejects a model only if the residual also exceeds the noise (otherwise the systematic biases of a sharp image would get it rejected everywhere). Grouping: candidates via grids of centers and endpoints (≤ 16 per arc, ≤ 10⁶ tests), fast filter (median deviation of a few points of one from the other's model ≤ max(3 px, 0.35 r)), joint fit, Δk = k₁ + k₂ − k. A circle is "whole" beyond 300° of coverage.
+- **Blobs**: scales σ = 2^{k/2} on level ⌊k/2⌋ (1 or √2 pixels of the level), radius ≥ 2 px. The noise of Λ is measured on the image (1.4826 × median of |Λ|) in addition to the white model. Three tests added: isolated blob (the ring at 2r differs from the center by at least half the contrast, in all 8 directions); no edge on one side only nor along an axis (Laplacian ridges along an edge or a thin stroke); ratio tr²/det < 6.25 (ρ = 4, round blobs only: with ρ = 10, 40 false blobs on the thin strokes of a 2 MP scene); in JPEG, a blob below a quarter of the contrast of a neighboring edge = echo.
 - **Topological junctions**: pixel corners where 3 or 4 labels meet, kept if there are points of at least two chains within 5 px (junctions of gradient bands have none), position by weighted intersection of the branches (segments ending or passing there), type L/T/Y/arrow/X.
 - **Multi-scale**: edges exist only at level 0 (P2), so the merging of §7.2 serves for duplicates (corners, circles, blobs from two levels).
 
@@ -471,7 +471,7 @@ Module `detect/` (`openvectorizer detect` for measurements). Wired into `vectori
 | Field | Content |
 |---|---|
 | type | Segment, Corner, Junction, Arc, Circle, Ellipse, Stroke, Blob; plus the Symmetry, Repetition, Alignment relations produced in I |
-| geometry | line (θ, ρ) + endpoints; circle (C, r) + extent; ellipse (C, a, b, φ) + extent; corner: vertex, branches, radius; stroke: centre line + width |
+| geometry | line (θ, ρ) + endpoints; circle (C, r) + extent; ellipse (C, a, b, φ) + extent; corner: vertex, branches, radius; stroke: center line + width |
 | covariance | of the parameters (already multiplied by κ_c) |
 | scale | detection σ (pyramid level) |
 | significance | −log₁₀ NFA (detection and display only) |
@@ -483,7 +483,7 @@ Guides are stored in an arena (`Vec` + `u32` indices) with a spatial grid. The t
 
 Two guides of the same type are merged if the §3.4 test accepts it (Δk = number of parameters). Since two detections of the same object share some of their points, the covariance of their difference is Σ₁ + Σ₂ − 2Σ₁₂; ignoring this would make merging too easy, which is harmless for eliminating duplicates, but the cross term is computed when the supports are known. We keep the better-determined one and unite the supports. A guide that exists only at coarse scales keeps its large uncertainty: it steers the tracing without imposing a fine position.
 
-**Status**, derived after the G–I optimisation:
+**Status**, derived after the G–I optimization:
 - **Followed**: the final tracing uses it;
 - **Candidate**: significant (NFA ≤ 1) but not retained;
 - **Forced**: imposed by the user;
@@ -500,7 +500,7 @@ A test checks that more than 95% of the edits saved on the old pipeline still ap
 
 **Done in P4.** The arena (`detect::arena`) holds the guides with geometry, parameters and covariance (× κ_c), scale, −log₁₀ NFA, support (point ranges) and key point. Merging uses the §3.4 test, with Σ₁₂ ≈ ½ (W_s/W₁ · Σ₂ + W_s/W₂ · Σ₁) for supports sharing a weight W_s (exact for weighted means; tested: two corners with identical supports do not merge if they differ). The export to `guide::Guide` adds the Segment, Corner, Junction and Blob types (arcs, circles and ellipses keep their types); at most 1,000 guides, the most significant ones; an arc, circle or ellipse already proposed by the legacy tracer at the same key point is not repeated. Status: Candidate, or Disabled / Forced if an edit lies within max(GUIDE_REACH, 3σ of the key point) (first migration rule); a forced guide is stored but not yet followed. **Left for P5a**: the mapping table from old types (Line → Segment, Arc → Arc or rounded Corner) and the 95% migration test on the benchmark, which only make sense once the tracer is wired to the guides.
 
-**Done in P5a.** Mapping rule (`guide::compatible`): Line → Line, Segment or Align; Arc → Arc, Corner (rounded) or Circle; and the reverse. An edit applies to a compatible guide if its key is within GUIDE_REACH of the guide's key **or within 1 px of its path** (`guide::edit_applies`, on the guides' paths): the segmented tracer cuts lines at different places from the old one, so their midpoints move, but not their path. "Disabled" edits of line or arc type become prohibitions in the dynamic programming (a line or an arc that would pass through the key is not proposed); raster guides follow the same rule, plus the 3σ tolerance of their key. Measurement (`openvectorizer migrate`, whole benchmark, 515 cases: each guide of the legacy tracer, followed or candidate, stands in for an edit; segmented tracer at Geometry + 0.05): **99.4%** of the 303,054 edits find their guide (lines 99.8%, arcs 98.1%, alignments 98.9%, circles 99.3%, ellipses 99.0%, symmetries 99.7%, repetitions 100%): **95% target met**. The "on the path" rule is lenient in dense areas (a neighbouring line within 1 px is enough). Known limitation: a disabled line is no longer proposed by the segmentation, and hence no longer drawn in grey; it is re-enabled via "Undo guide choices".
+**Done in P5a.** Mapping rule (`guide::compatible`): Line → Line, Segment or Align; Arc → Arc, Corner (rounded) or Circle; and the reverse. An edit applies to a compatible guide if its key is within GUIDE_REACH of the guide's key **or within 1 px of its path** (`guide::edit_applies`, on the guides' paths): the segmented tracer cuts lines at different places from the old one, so their midpoints move, but not their path. "Disabled" edits of line or arc type become prohibitions in the dynamic programming (a line or an arc that would pass through the key is not proposed); raster guides follow the same rule, plus the 3σ tolerance of their key. Measurement (`openvectorizer migrate`, whole benchmark, 515 cases: each guide of the legacy tracer, followed or candidate, stands in for an edit; segmented tracer at Geometry + 0.05): **99.4%** of the 303,054 edits find their guide (lines 99.8%, arcs 98.1%, alignments 98.9%, circles 99.3%, ellipses 99.0%, symmetries 99.7%, repetitions 100%): **95% target met**. The "on the path" rule is lenient in dense areas (a neighboring line within 1 px is enough). Known limitation: a disabled line is no longer proposed by the segmentation, and hence no longer drawn in gray; it is re-enabled via "Undo guide choices".
 
 ---
 
@@ -516,27 +516,27 @@ Posterization sometimes fragments a thin stroke, loses a small dot, merges two s
 
 | Guide | Operation |
 |---|---|
-| Stroke (Steger) with no matching thin region | create or reconnect the region along the centre line, at the measured width |
+| Stroke (Steger) with no matching thin region | create or reconnect the region along the center line, at the measured width |
 | Significant edge chain crossing a region | cut the region along the chain |
 | Blob with no region | insert a circular region |
 | Region fragmented along a single ridge | merge the fragments |
-| Blending region: thin band (width < 2σ_b + 1 px) along a real edge, with a colour intermediate between its two neighbours | merge it into its neighbours (JPEG echoes, anti-aliasing taken for a colour), whatever the Scale setting, unless it carries a Stroke guide or is bordered by two parallel significant edges (a genuine thin rule, e.g. a 1 px grey separator between white and black) |
+| Blending region: thin band (width < 2σ_b + 1 px) along a real edge, with a color intermediate between its two neighbors | merge it into its neighbors (JPEG echoes, anti-aliasing taken for a color), whatever the Scale setting, unless it carries a Stroke guide or is bordered by two parallel significant edges (a genuine thin rule, e.g. a 1 px gray separator between white and black) |
 
-An operation is accepted if it reduces the colour difference between the label map and the source (mean ΔE over the band concerned) by at least ΔE_min. This criterion does not depend on any G–J slider, which allows F′ to stay in the cache (§14.6).
+An operation is accepted if it reduces the color difference between the label map and the source (mean ΔE over the band concerned) by at least ΔE_min. This criterion does not depend on any G–J slider, which allows F′ to stay in the cache (§14.6).
 
-Each operation is stored as a **reversible overlay** attached to its guide. Overlays do not commute: they are applied in a fixed order (by type, then by guide identifier) on a copy of the label map, and replayed in that order when one of them is removed. Disabling a guide removes its overlay, without recomputing posterization. In the first version, regions and boundaries are then rebuilt globally from the modified map; local rebuilding is a later optimisation.
+Each operation is stored as a **reversible overlay** attached to its guide. Overlays do not commute: they are applied in a fixed order (by type, then by guide identifier) on a copy of the label map, and replayed in that order when one of them is removed. Disabling a guide removes its overlay, without recomputing posterization. In the first version, regions and boundaries are then rebuilt globally from the modified map; local rebuilding is a later optimization.
 
-**Colour of a created region**: the palette entry closest to the colour measured on its pixels, if the difference is below ΔE_min; otherwise a derived entry, added to the palette and marked as such in the interface.
+**Color of a created region**: the palette entry closest to the color measured on its pixels, if the difference is below ΔE_min; otherwise a derived entry, added to the palette and marked as such in the interface.
 
 **Done in P6b** (module `repair`, between the palette and the junctions in `Session::new`; variant `--experiment repair=false` to measure without it). Steger strokes (§5.7) are now computed for Logo and Illustration (not for pixel art, which has no repair).
 
-- **Colour criterion**: not the difference between the label map and the source, but the difference of what the tracer will draw. The tracer places boundaries from coverage (§9.1), so a pixel half-covered by a stroke will be rendered as the blend of the two colours, not as one of them. For each changed pixel, gain = ΔE(source, current colour) − ΔE(source, blend α·ink + (1 − α)·current colour), α being the pixel's coverage by the model (stroke of measured width, disc of measured radius), blended in gamma sRGB like anti-aliasing; the operation is accepted if the mean gain reaches ΔE_min = 0.02. The label-map criterion rejected almost all joins (a 50% grey pixel is as far from the ink as from the paper).
-- **Strokes** (Stroke guide, new "Thin stroke" guide type in the interface, followed as long as its overlay is applied): along the centre line, the 4-connected path of crossed pixels (at quarter-pixel steps; a diagonal step receives the corner pixel closest to the line) and pixels whose centre lies within the measured width. Two modes: **reconnect**, filling the gaps between two pixels of the stroke's colour along the line, gap by gap; **create** the whole stroke when a single colour occupies at least 3/4 of the centre line (stroke lost or reduced to a few dots), with the palette entry that maximises the gain. The larger gain wins. The ink width of a pale stroke is its measured width × (measured lightness contrast / lightness difference between ink and background). Strokes wider than 3 px (median) are excluded: their pixels are flat. Extending a stroke beyond its endpoints (first attempt) cost the repetitions of the stars on the US flag (186 → 240 nodes): only interior gaps are filled.
-- **Blobs** (Blob guide from the arena, marked followed when its overlay is applied): disc of measured radius, inserted if the disc's pixels only have the colour of the ring around it, with the palette entry of best gain. The detector does not see dots smaller than 3 px (smallest scale σ = 1): only 27 insertions across the whole benchmark.
-- **Blending regions**: any thin component (every pixel touches another component: at most 2 px wide), of at most 4,096 pixels, bordered by at least two colours; each pixel goes to the colour whose blend with another neighbour (within a 2 px radius) best explains the source, or to the neighbour alone; accepted if the mean gain (own colour vs blend) reaches ΔE_min. A genuine thin rule (1 px grey between white and black) has exactly its own colour: zero gain, it stays (tested). **Thin neighbours are not targets**: without this rule, the bands of a gradient merge with each other (ring of the Great Seal of the United States: ΔE +0.07 to +0.11); with it, mean ΔE 0.8063 instead of 0.8053, but no more losses on gradients. Three passes, for the successive rings of a blurred edge. These overlays are attached to no guide (always applied). The document's criterion (width < 2σ_b + 1, two parallel edges) is not used: the colour criterion protects the thin rule and the thin-neighbour rule protects gradients.
-- **Not done**: cutting a region along an edge chain; merging the fragments of a single ridge as a separate operation (tried: islands of another hue on the centre line, reattached if the loss stays below ΔE_min; none passes, removed; stroke reconnection already joins fragments of the same colour); derived palette entries (the colour of a created region is always an existing entry); strokes drawn by the opacity of a transparent image (tried on the composite over white: neutral on the benchmark, reduced Einstein signature +0.08; removed).
+- **Color criterion**: not the difference between the label map and the source, but the difference of what the tracer will draw. The tracer places boundaries from coverage (§9.1), so a pixel half-covered by a stroke will be rendered as the blend of the two colors, not as one of them. For each changed pixel, gain = ΔE(source, current color) − ΔE(source, blend α·ink + (1 − α)·current color), α being the pixel's coverage by the model (stroke of measured width, disc of measured radius), blended in gamma sRGB like anti-aliasing; the operation is accepted if the mean gain reaches ΔE_min = 0.02. The label-map criterion rejected almost all joins (a 50% gray pixel is as far from the ink as from the paper).
+- **Strokes** (Stroke guide, new "Thin stroke" guide type in the interface, followed as long as its overlay is applied): along the center line, the 4-connected path of crossed pixels (at quarter-pixel steps; a diagonal step receives the corner pixel closest to the line) and pixels whose center lies within the measured width. Two modes: **reconnect**, filling the gaps between two pixels of the stroke's color along the line, gap by gap; **create** the whole stroke when a single color occupies at least 3/4 of the center line (stroke lost or reduced to a few dots), with the palette entry that maximizes the gain. The larger gain wins. The ink width of a pale stroke is its measured width × (measured lightness contrast / lightness difference between ink and background). Strokes wider than 3 px (median) are excluded: their pixels are flat. Extending a stroke beyond its endpoints (first attempt) cost the repetitions of the stars on the US flag (186 → 240 nodes): only interior gaps are filled.
+- **Blobs** (Blob guide from the arena, marked followed when its overlay is applied): disc of measured radius, inserted if the disc's pixels only have the color of the ring around it, with the palette entry of best gain. The detector does not see dots smaller than 3 px (smallest scale σ = 1): only 27 insertions across the whole benchmark.
+- **Blending regions**: any thin component (every pixel touches another component: at most 2 px wide), of at most 4,096 pixels, bordered by at least two colors; each pixel goes to the color whose blend with another neighbor (within a 2 px radius) best explains the source, or to the neighbor alone; accepted if the mean gain (own color vs blend) reaches ΔE_min. A genuine thin rule (1 px gray between white and black) has exactly its own color: zero gain, it stays (tested). **Thin neighbors are not targets**: without this rule, the bands of a gradient merge with each other (ring of the Great Seal of the United States: ΔE +0.07 to +0.11); with it, mean ΔE 0.8063 instead of 0.8053, but no more losses on gradients. Three passes, for the successive rings of a blurred edge. These overlays are attached to no guide (always applied). The document's criterion (width < 2σ_b + 1, two parallel edges) is not used: the color criterion protects the thin rule and the thin-neighbor rule protects gradients.
+- **Not done**: cutting a region along an edge chain; merging the fragments of a single ridge as a separate operation (tried: islands of another hue on the center line, reattached if the loss stays below ΔE_min; none passes, removed; stroke reconnection already joins fragments of the same color); derived palette entries (the color of a created region is always an existing entry); strokes drawn by the opacity of a transparent image (tried on the composite over white: neutral on the benchmark, reduced Einstein signature +0.08; removed).
 - **Overlays**: ordered list (strokes, blobs, blends) of pixels and new labels, on the pre-repair map kept in `Session`. Disabling a Stroke or Blob guide replays the other overlays on a copy of that map and rebuilds the topology (globally) in `Session::trace`; test: same SVG as a fresh computation with the guide disabled.
-- **Small regions** (§3.5 point 3), in G–J: components whose thickness 2 × area / perimeter is at most the τ_perc of their **main neighbour** (the one with the longest shared boundary; the τ of the region itself, tiny, would never merge anything), merged into it, on a copy of the map, then the topology is rebuilt. Protected distinct objects: a region inside a single other one, a region carrying a Stroke point or the centre of a Blob. Candidates (thickness ≤ 4 px) are listed once in `Session`. Minimal effect at the default setting (452 pixels across the benchmark): τ_perc ≤ 0.5 px for a 500 px shape at Scale 0.3, and 1 px bands are already handled as blending regions.
+- **Small regions** (§3.5 point 3), in G–J: components whose thickness 2 × area / perimeter is at most the τ_perc of their **main neighbor** (the one with the longest shared boundary; the τ of the region itself, tiny, would never merge anything), merged into it, on a copy of the map, then the topology is rebuilt. Protected distinct objects: a region inside a single other one, a region carrying a Stroke point or the center of a Blob. Candidates (thickness ≤ 4 px) are listed once in `Session`. Minimal effect at the default setting (452 pixels across the benchmark): τ_perc ≤ 0.5 px for a 500 px shape at Scale 0.3, and 1 px bands are already handled as blending regions.
 
 **Measurements** (`openvectorizer eval`, 515 cases; worst = images degraded by more than 10% relative to the legacy tracer).
 
@@ -546,10 +546,10 @@ Each operation is stored as a **reversible overlay** attached to its guide. Over
 | P6a (without F′, `repair=false`) | 0.8267 | 2.697 | 1,584,003 | 33.35 MB | 12 |
 | strokes only (interior gaps) | 0.8259 | 2.694 | 1,573,525 | 33.09 MB | 12 |
 | + blending regions, one pass | 0.8073 | 2.603 | 1,159,232 | 25.48 MB | 10 |
-| + blends toward thin neighbours too | 0.8053 | 2.587 | 1,156,696 | 25.58 MB | 10 |
+| + blends toward thin neighbors too | 0.8053 | 2.587 | 1,156,696 | 25.58 MB | 10 |
 | **P6b (default: + stroke creation, three passes, small regions)** | **0.8057** | **2.598** | **1,153,673** | **25.47 MB** | **10** |
 
-- **What wins**: blending regions (JPEG echoes, blur rings, anti-aliasing taken for a colour): −2.2% ΔE, −26% nodes, −23% size. Strokes contribute little to the benchmark (mostly engravings and photos: Dürer's rhinoceros 7.74 → 7.35, Hokusai 5.79 → 5.48), but they are what serves the F′ targets.
+- **What wins**: blending regions (JPEG echoes, blur rings, anti-aliasing taken for a color): −2.2% ΔE, −26% nodes, −23% size. Strokes contribute little to the benchmark (mostly engravings and photos: Dürer's rhinoceros 7.74 → 7.35, Hokusai 5.79 → 5.48), but they are what serves the F′ targets.
 - **Nodes: 1,153,673, −27.2% relative to P6a and −20.4% relative to the legacy tracer** (the P5b and P6a target finally reached); **SVG size 25.47 MB, −23.7% and −21.1%**.
 - **Degraded images** (relative to the legacy tracer): 10 instead of 12. Out: the downscaled synthetic thin strokes and the IBM logo in JPEG q35. Remaining: the downscaled Washington signature (strokes drawn by opacity, not repaired), the small 48 px synthetic icon (three variants) and the Phosphor camera (two), which F′ does not touch, and four flags with a difference under 0.03 (downscaled Swiss and Canadian, Canadian, South African). Relative to P6a, only one image degrades by more than 10% (flag of Nepal in JPEG q35, 0.216 → 0.237); the worst absolute differences are the Great Seal of the United States (+0.04 to +0.05, gradient bands) and the NASA logo in JPEG q35 (+0.04).
 
@@ -565,9 +565,9 @@ Each operation is stored as a **reversible overlay** attached to its guide. Over
 - **Sharp: 79.5% (target 100%), not met.** Strokes of 1.5 to 4 px and dots of 3 to 8 px are all correct; 0.75 px strokes go from 0 to 5 out of 12 and 1 px strokes from 2 to 4 out of 12 (the rest: cut where the Steger stroke breaks off, or drawn in two hues); 2 px dots are still lost (removed along with components smaller than 4 pixels and below the blob detector's scale). Width 0.104 px RMS (target 0.2: met).
 - **JPEG q50 + blur 1: 55.3% (target 95%), not met**, versus 31.1% without F′. 0.75 px strokes 12/12 (a single light hue over the whole length), 1 px 6/12, 1.5 px 0/12, 2 to 4 px 3/12; 2 px dots 12/12 (the blur enlarges them), 3 to 8 px 6 to 10 out of 12. Thick strokes and dots are posterized into two or three ink hues (core, rings, darker islands) that are not blends in the sense of the criterion. Width 1.9 px RMS (target 0.4) for the same reason. Text not measured (no font rendering in the generator).
 
-**Battery (§13.2)**: "small neighbouring element" (dot of a 5 px "i" 2 px from a large disc, sharp then blurred and noisy, Scale 0 to 1): **passed**, a single region, area 18.7 and 16.3 px² for 19.6; "thin shapes", 1 px grey rule between white and black kept and grey band of a blurred edge merged: **passed**; 0.75 px stroke lost by posterization: drawn in one piece over 125 px for a length of 122 px (rounded ends included), removed when its guide is disabled.
+**Battery (§13.2)**: "small neighboring element" (dot of a 5 px "i" 2 px from a large disc, sharp then blurred and noisy, Scale 0 to 1): **passed**, a single region, area 18.7 and 16.3 px² for 19.6; "thin shapes", 1 px gray rule between white and black kept and gray band of a blurred edge merged: **passed**; 0.75 px stroke lost by posterization: drawn in one piece over 125 px for a length of 122 px (rounded ends included), removed when its guide is disabled.
 
-**Timing** (native, single thread, best of three; noisy machine): G–J re-run median 17 ms, p95 92 ms (P6a 21 and 104 ms: fewer regions to trace); with the memo, after a Geometry change, 14 and 70 ms. **Engravings: Alice 0.94 s (P6a 1.12 s), Dürer's rhinoceros 0.84 s (0.86 s): the 300 ms target is still not met.** The cached stages get longer: Steger strokes in stage C, and repair (2.8 s across the whole benchmark, of which 1.2 s for photos, mostly components and the blending-region colour criterion). A re-run that merges small regions or changes an overlay rebuilds the topology (association included), like a first tracing.
+**Timing** (native, single thread, best of three; noisy machine): G–J re-run median 17 ms, p95 92 ms (P6a 21 and 104 ms: fewer regions to trace); with the memo, after a Geometry change, 14 and 70 ms. **Engravings: Alice 0.94 s (P6a 1.12 s), Dürer's rhinoceros 0.84 s (0.86 s): the 300 ms target is still not met.** The cached stages get longer: Steger strokes in stage C, and repair (2.8 s across the whole benchmark, of which 1.2 s for photos, mostly components and the blending-region color criterion). A re-run that merges small regions or changes an overlay rebuilds the topology (association included), like a first tracing.
 
 ### 8.3 Seams
 
@@ -576,15 +576,15 @@ Light or dark fringes between two shapes that share exactly the same boundary co
 - by default, the current gap-filling stroke (`fillGaps`);
 - or stacked mode, where the lower shape extends beneath the upper one.
 
-A measurement checks it (§13.2). The SVG is rendered at 1× and 4× by the coverage rasteriser of `core` (§14.1), reproducing browsers' shape-by-shape compositing, and also by a browser in the e2e tests. We compare the colour difference along shared boundaries with that measured inside the neighbouring regions, on the source upscaled the same way. A seam is a localised excess of difference on the boundary.
+A measurement checks it (§13.2). The SVG is rendered at 1× and 4× by the coverage rasterizer of `core` (§14.1), reproducing browsers' shape-by-shape compositing, and also by a browser in the e2e tests. We compare the color difference along shared boundaries with that measured inside the neighboring regions, on the source upscaled the same way. A seam is a localized excess of difference on the boundary.
 
-**Done in P3** (`synth::svg`, `openvectorizer seams`). To separate the seam from geometric error, the reference is not the source but **the same tracing without seams**: the output in cut mode, whose paths tile the plane, where each pixel takes the colours of the paths in proportion to the area they cover (exact). The "browser" rendering composites the actual output shape by shape (source-over in gamma sRGB, gap-filling stroke included, approximated by rectangles and discs). The Oklab difference is measured on pixels partially covered by at least two paths. On the two battery scenes (adjacent dark shapes; blue and grey with a fringe), mean difference / p95:
+**Done in P3** (`synth::svg`, `openvectorizer seams`). To separate the seam from geometric error, the reference is not the source but **the same tracing without seams**: the output in cut mode, whose paths tile the plane, where each pixel takes the colors of the paths in proportion to the area they cover (exact). The "browser" rendering composites the actual output shape by shape (source-over in gamma sRGB, gap-filling stroke included, approximated by rectangles and discs). The Oklab difference is measured on pixels partially covered by at least two paths. On the two battery scenes (adjacent dark shapes; blue and gray with a fringe), mean difference / p95:
 
 | Scene | Scale | With gap-filling stroke | Without |
 |---|---|---|---|
 | Adjacent dark shapes | 1× | 0.011 / 0.041 | 0.074 / 0.203 |
 | | 4× | 0.004 / 0.000 | 0.067 / 0.204 |
-| Blue and grey with fringe | 1× | 0.017 / 0.026 | 0.086 / 0.150 |
+| Blue and gray with fringe | 1× | 0.017 / 0.026 | 0.086 / 0.150 |
 | | 4× | 0.001 / 0.000 | 0.087 / 0.149 |
 
 The gap-filling stroke **is sufficient** in the sense of the criterion (mean < ΔE_min = 0.02 at both scales); at 1×, the p95 still exceeds ΔE_min on the dark shapes (junction pixels, where three shapes meet). It is kept as is.
@@ -605,14 +605,14 @@ An edge point q is matched to boundary A | B if three conditions hold:
 
 1. its distance to the boundary is less than 2σ_loc + σ_b + 3√var_n(q);
 2. its normal is compatible with the boundary's: difference less than 3 orientation standard deviations, and the same A → B direction. The orientation variance of a point is ≈ σ_g²/E² (in whitened units); that of the boundary comes from its local fit, κ_c/Σ w t²;
-3. its contrast Δ(q) is compatible with the **local colour difference** measured on either side of the boundary, at that location: mean of the source pixels in a 2–3 px band on side A and on side B. The mean palette colours are not used: on a logo filled with a gradient, they are far from the local colours, and the true contour would be wrongly downgraded. Compatibility is judged by a Mahalanobis test between Δ(q) and c_B,local − c_A,local, with the noise covariances, at the 99% χ²₃ threshold (11.34).
+3. its contrast Δ(q) is compatible with the **local color difference** measured on either side of the boundary, at that location: mean of the source pixels in a 2–3 px band on side A and on side B. The mean palette colors are not used: on a logo filled with a gradient, they are far from the local colors, and the true contour would be wrongly downgraded. Compatibility is judged by a Mahalanobis test between Δ(q) and c_B,local − c_A,local, with the noise covariances, at the 99% χ²₃ threshold (11.34).
 
 Matching is done by monotone dynamic programming along the boundary, within a band (width set by condition 1), to avoid crossings.
 
 **Done in P3** (module `assoc`). Each crack of the boundary (an inter-pixel edge, with its coverage point) looks for its candidates among the edge points within 0.75 px along the boundary; the boundary direction is the chord over ±3 coverage points (orientation standard deviation 0.12 rad, plus 1/E² for the point). Contrast is judged with a widened covariance: noise of the two local means, plus (Δ/E)², 12% of the contrast and the perceptual floor, without which the test would be absurdly strict on a sharp image. Three additions, imposed by measurements on the corpus:
 
-- **Thin regions** (≤ 2 px across): this may be a stroke or a **blending band** (anti-aliasing or blur turned into a palette colour, §8.2). The local colour on that side then has two possible values, the region itself or the region beyond; one of the two must pass the test. And the flank contrast of such a thin stroke is attenuated (measured: 58% at 1 px, 76% at 1.5 px, 88% at 2 px, §5.7): the expected difference is scaled to a·(c_B − c_A), a ∈ [0.5, 1]. Without this, every other side of an emoji's eyes and of the dark rules of a coat of arms was classified as a posterization edge.
-- **Transparency**: the edge of a transparent region is never a gradient band; any point that passes the distance and normal tests explains it (direction is checked only if the point carries an opacity jump). Between two regions of different opacity (the semi-transparent fringe of a blurred shape), a point with an opacity jump in the right direction is enough: the colours say nothing.
+- **Thin regions** (≤ 2 px across): this may be a stroke or a **blending band** (anti-aliasing or blur turned into a palette color, §8.2). The local color on that side then has two possible values, the region itself or the region beyond; one of the two must pass the test. And the flank contrast of such a thin stroke is attenuated (measured: 58% at 1 px, 76% at 1.5 px, 88% at 2 px, §5.7): the expected difference is scaled to a·(c_B − c_A), a ∈ [0.5, 1]. Without this, every other side of an emoji's eyes and of the dark rules of a coat of arms was classified as a posterization edge.
+- **Transparency**: the edge of a transparent region is never a gradient band; any point that passes the distance and normal tests explains it (direction is checked only if the point carries an opacity jump). Between two regions of different opacity (the semi-transparent fringe of a blurred shape), a point with an opacity jump in the right direction is enough: the colors say nothing.
 - The dynamic programming does not search for a circular optimum on loops: no measurable effect.
 
 ### 9.3 Status of sub-pieces
@@ -622,13 +622,13 @@ The boundary is split into **sub-pieces** of homogeneous status:
 - **real edge**: a run of matched points;
 - **posterization edge**: the rest, typically the limit between two bands of a gradient.
 
-Sub-pieces shorter than 2σ_loc + σ_b are absorbed by their neighbours.
+Sub-pieces shorter than 2σ_loc + σ_b are absorbed by their neighbors.
 
 A posterization edge receives **no geometric model**: the segmentation proposes only Béziers there, and its variance is that of coverage, widened. This is the principled version of the old SOFT_EDGE threshold, and the answer to hallucinations on gradients. Rendering the gradients themselves (`linearGradient`, `radialGradient`) is a later step on the roadmap.
 
-**Done in P3.** **Unknown** status for an unmatched crack where the detector is blind: within 3σ₀ of the frame (edges there are measured on the mirrored image: rotated normals, missing points) and along a region at most 3 px thick (the tapering tip of a shape loses its points up to there). It takes the status of its known neighbours (real edge if one of them is); a boundary with no known crack at all has no edge evidence and stays a posterization edge. Short sub-pieces are absorbed up to 2 (2σ_loc + σ_b), not 1: near a junction, a corner or a crossing, the detector is blind over roughly its window, on each side.
+**Done in P3.** **Unknown** status for an unmatched crack where the detector is blind: within 3σ₀ of the frame (edges there are measured on the mirrored image: rotated normals, missing points) and along a region at most 3 px thick (the tapering tip of a shape loses its points up to there). It takes the status of its known neighbors (real edge if one of them is); a boundary with no known crack at all has no edge evidence and stays a posterization edge. Short sub-pieces are absorbed up to 2 (2σ_loc + σ_b), not 1: near a junction, a corner or a crossing, the detector is blind over roughly its window, on each side.
 
-In the current fitter (pending P5), a posterization-edge sub-piece is traced without lines, arcs or fillets; a smooth break (common tangent) separates two sub-pieces of different status. Whole-shape geometry (circles, ellipses, symmetries, repetitions, contour regularisation) requires a boundary that is mostly real edge. The old criterion (ratio of the Scharr gradient to the palette contrast, SOFT_EDGE) is removed.
+In the current fitter (pending P5), a posterization-edge sub-piece is traced without lines, arcs or fillets; a smooth break (common tangent) separates two sub-pieces of different status. Whole-shape geometry (circles, ellipses, symmetries, repetitions, contour regularization) requires a boundary that is mostly real edge. The old criterion (ratio of the Scharr gradient to the palette contrast, SOFT_EDGE) is removed.
 
 Measurements (515-case benchmark): 88% of boundary length classified as real edge on the sharp renders, 93 to 95% on the degraded variants (the rest: gradients, photos, hatched engravings). "Gradients" battery (gradient background + solid shapes; rectangle and circle filled with gradients), sharp then blurred and noisy: none of the 414 to 628 band cracks per image classified as real edge, 98.5 to 99.3% of the contours as real edge, no guide followed outside the contours. Mean ΔE 0.9271 versus 0.9278, p95 2.935 versus 2.936.
 
@@ -638,7 +638,7 @@ On a real edge, the boundary's points are the matched edge points, with their va
 
 **Measured in P3, not retained for now.** Replacing, on real edges, the coverage point with the intersection of the matched edge with the crack's axis, in the current fitter: ΔE 0.9261 but p95 2.964 (versus 2.936) and 62 images degraded by more than 10% (JPEG +4%, blur −6%). Only where coverage is not measurable: ΔE 0.9101, p95 2.887, but 14 images beyond 10%; also excluding JPEG and thin regions: ΔE 0.9068 (−2.3%), p95 2.866, still 10 images beyond 10% (tips, transparent edges of small icons; the IBM logo goes from 0.73 to 0.08). Coverage points therefore remain the position in P3; only the status is used. The question returns in P5a, where each point will have its variance in the §3 criterion.
 
-**Measured in P5a, with each point's variance in the criterion** (segmented tracer of §10.6, 515-case benchmark): coverage points everywhere, ΔE 0.8813; matched edge point wherever there is one, 0.8743; edge point **only where coverage is not measurable** (transparency, third colour), 0.8684: **retained**. The edge point there carries its variance v = var_n + σ_sys² (+ 0.05² for palette colour mismatch); a measured coverage point takes min(variance of the matched edge point, 0.01) + 0.05²; an unmeasurable coverage point with no matched edge, 1/12 (uniform error over a pixel); a frame point, 0.02². The 0.01 cap is necessary: on the flanks of a 1.5 px stroke, edge points have a variance of 0.78 px², which removed all weight from exact coverage points. The guides attached to a boundary are those whose point deviation stays below τ_perc + 3σ + 0.5 px, over at least 6 consecutive points (§10.6).
+**Measured in P5a, with each point's variance in the criterion** (segmented tracer of §10.6, 515-case benchmark): coverage points everywhere, ΔE 0.8813; matched edge point wherever there is one, 0.8743; edge point **only where coverage is not measurable** (transparency, third color), 0.8684: **retained**. The edge point there carries its variance v = var_n + σ_sys² (+ 0.05² for palette color mismatch); a measured coverage point takes min(variance of the matched edge point, 0.01) + 0.05²; an unmeasurable coverage point with no matched edge, 1/12 (uniform error over a pixel); a frame point, 0.02². The 0.01 cap is necessary: on the flanks of a 1.5 px stroke, edge points have a variance of 0.78 px², which removed all weight from exact coverage points. The guides attached to a boundary are those whose point deviation stays below τ_perc + 3σ + 0.5 px, over at least 6 consecutive points (§10.6).
 
 ---
 
@@ -646,7 +646,7 @@ On a real edge, the boundary's points are the matched edge points, with their va
 
 ### 10.1 Dynamic programming
 
-For each boundary, E (§3.3) is minimised by dynamic programming: F[j] = min_{i<j, m} F[i] + cost(i, j, m), with back-pointers [R4 §1.2].
+For each boundary, E (§3.3) is minimized by dynamic programming: F[j] = min_{i<j, m} F[i] + cost(i, j, m), with back-pointers [R4 §1.2].
 
 **Nodes**: only the candidate breaks, not every point:
 - corners and junctions (D, F), curvature extrema, guide endpoints, status changes (§9.3);
@@ -659,12 +659,12 @@ The staircase steps of a digital line are never candidates: the maximal-segment 
 **Model costs over a span**, all in the same form J ≈ Σ w_i f_i² / (Σ w_i |∇f_i|² / Σ w_i) (weighted sum of squared distances, not a mean):
 - line: λmin of the weighted scatter matrix;
 - the "least-squares parameters" of a circle or an ellipse are those of the algebraic fits of Pratt and Taubin: this is slightly pessimistic on short arcs, but applied the same way to all models;
-- circle: algebraic residual under Pratt's normalisation (B² + C² − 4AD = 1), equal to the geometric residual to first order;
+- circle: algebraic residual under Pratt's normalization (B² + C² − 4AD = 1), equal to the geometric residual to first order;
 - ellipse: Taubin residual, **only** on spans that turn by at least 120° or that carry an ellipse guide;
 - Bézier: within the dynamic programming, a single linear fit with imposed tangents (Schneider's 2×2 system, no Newton iteration). The tangents at nodes come from the adjacent guide if there is one, otherwise from the λ-MST estimator computed once per node. Full Schneider and SDM run only on the retained spans.
 
 Line, circle and ellipse are computed in O(1) from prefix sums of moments, with two numerical precautions:
-- coordinates normalised by the boundary's bounding box;
+- coordinates normalized by the boundary's bounding box;
 - prefix sums **in blocks** of 64 to 256 points, each with its own local origin, combined via moment translation formulas (Pébay). Raw fourth-order moments would lose 6 to 10 significant digits on short spans, precisely those where the dynamic programming decides.
 
 A test compares the prefix-based cost with the direct cost on a span far from the origin.
@@ -685,7 +685,7 @@ The dynamic-programming minimum is computed on these exact costs. Cost: 10⁴ no
 
 This is the fix for the "ellipse guides not followed" defect. Each guide attached to a boundary (circle, ellipse, line, arc) proposes over its span a model whose **parameters are those of the guide**.
 
-**Out-of-span parameters.** For each boundary piece lying within the guide's span, the parameters are refitted **without that piece's points** (once per piece, not per dynamic-programming span). If the points outside the piece represent less than half of the guide's support, the guide is not proposed on that piece: the free model takes over, at its full cost. This half threshold is a convention that saves computation; it is the Occam term below that, in principle, penalises weak support. A guide supported elsewhere is a genuine prediction.
+**Out-of-span parameters.** For each boundary piece lying within the guide's span, the parameters are refitted **without that piece's points** (once per piece, not per dynamic-programming span). If the points outside the piece represent less than half of the guide's support, the guide is not proposed on that piece: the free model takes over, at its full cost. This half threshold is a convention that saves computation; it is the Occam term below that, in principle, penalizes weak support. A guide supported elsewhere is a genuine prediction.
 
 **Cost.** The guide's uncertainty is an error **common** to all points of the span. The cost combines the deviations and an Occam term:
 
@@ -706,13 +706,13 @@ At each retained break, the §3.4 test decides, with Δk = 1 between "shared poi
 
 ### 10.4 Béziers
 
-We start from Schneider (Graphics Gems, free licence) [R4 §2.1]:
-- endpoint tangents given by the neighbouring primitive or the guide; failing that, by the λ-MST estimator;
-- chord-length parametrisation;
+We start from Schneider (Graphics Gems, free license) [R4 §2.1]:
+- endpoint tangents given by the neighboring primitive or the guide; failing that, by the λ-MST estimator;
+- chord-length parametrization;
 - 2×2 system for the handle lengths, which are constrained to be positive;
-- Newton reparametrisation.
+- Newton reparametrization.
 
-**Refinement by squared-distance minimisation** (SDM, Wang-Pottmann-Liu 2006): quasi-Newton convergence, more robust than point-by-point projection. Readable references to port: `curve-fit-nd` (Blender, BSD-3) and `kurbo::fit` (MIT/Apache).
+**Refinement by squared-distance minimization** (SDM, Wang-Pottmann-Liu 2006): quasi-Newton convergence, more robust than point-by-point projection. Readable references to port: `curve-fit-nd` (Blender, BSD-3) and `kurbo::fit` (MIT/Apache).
 
 ### 10.5 Joint fitting (H)
 
@@ -722,7 +722,7 @@ Each boundary is refitted in one block by a generic Levenberg-Marquardt (`num::l
 - fixed maximum number of iterations;
 - deterministic stopping criteria.
 
-**Constraints eliminated by parametrisation** (the most robust approach):
+**Constraints eliminated by parametrization** (the most robust approach):
 - Bézier–line: P1 = J + β·u, with J on the line;
 - Bézier–Bézier G1: P2^A = J − β_A·d(φ), P1^B = J + β_B·d(φ).
 
@@ -742,9 +742,9 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 
 **What is done.**
 - §3 criterion: per-point variance (§9.4), κ_c of the coverage-point smoothing (three passes of [1 2 1]/4, a 7-tap binomial kernel: ρ_k = C(12, 6+k)/C(12, 6), κ_∞ = 4096/924 = 4.43) and its exact finite-span version (M5), dead zone below τ_perc, λ interpolated from G-AIC to G-MDL by Geometry (L: boundary diagonal, σ̄: square root of the median variance), λ_b = 2 ln(N_c + 1), δ_corner counted half at each end of a piece whose tangent differs from the data's by more than 3 standard deviations (at least 0.05 rad), prior π of §3.3.
-- Dynamic programming per span between the **anchors** of the old fitter (sharp or rounded corners decided by the Corners tool, endpoints, status changes): corners, their edits and imposed fillets therefore remain those of the current interface. Nodes: every 8 points, curvature jumps (change in turn of more than 0.04 rad over 3 points), the ends of straight parts (`find_lines`) and of attached guides. Models: free line and arc in O(1) via centred block moments (R6) and Pratt circle by Newton on the characteristic polynomial (R11), free arc only if it turns by at least 25° (at least 4 points), Schneider's linear Bézier with the data's tangents (one Newton reparametrisation) over at most 8 intervals and 96 points, and the "on-guide" model (§10.2) on the arena's segments, arcs, circles and ellipses, with Woodbury in O(c³) on prefix sums, Occam term min(λc, ln det(I + ΣAᵀ(κV)⁻¹A)), guide not proposed if more than half of its support lies in the piece, its covariance otherwise inflated by 1/(1 − share). A forced guide wins over its span; a disabled guide is not proposed.
-- Tracing: lines; arcs and guide arcs as cubics of at most a quarter turn, on the side where the points pass (`Ellipse::arc_through`); full Schneider (Newton, splitting at the Detail tolerance) for Béziers, tangent to the neighbouring primitives when the join is smooth. Two primitives meet at the intersection of two lines (at most 3 px from the node), otherwise at the midpoint of their projections if they are less than 0.2 px apart, otherwise via a short connecting segment; an arc that does not reach a fixed endpoint to within 0.02 px is joined to it by a segment (pinning the arc would distort a whole cubic).
-- Verification (§12.3): a boundary that deviates from the points beyond the tolerance is re-traced once with λ and τ halved and variances capped at 0.01; then, as a last resort, by the legacy tracer without geometry. Colour budget (§3.5): if the area tolerated under τ_perc (deviations beyond 2σ) exceeds 2% × Scale of the shape's area, pro rata to the boundary's length, it is re-traced once with τ/2.
+- Dynamic programming per span between the **anchors** of the old fitter (sharp or rounded corners decided by the Corners tool, endpoints, status changes): corners, their edits and imposed fillets therefore remain those of the current interface. Nodes: every 8 points, curvature jumps (change in turn of more than 0.04 rad over 3 points), the ends of straight parts (`find_lines`) and of attached guides. Models: free line and arc in O(1) via centred block moments (R6) and Pratt circle by Newton on the characteristic polynomial (R11), free arc only if it turns by at least 25° (at least 4 points), Schneider's linear Bézier with the data's tangents (one Newton reparametrization) over at most 8 intervals and 96 points, and the "on-guide" model (§10.2) on the arena's segments, arcs, circles and ellipses, with Woodbury in O(c³) on prefix sums, Occam term min(λc, ln det(I + ΣAᵀ(κV)⁻¹A)), guide not proposed if more than half of its support lies in the piece, its covariance otherwise inflated by 1/(1 − share). A forced guide wins over its span; a disabled guide is not proposed.
+- Tracing: lines; arcs and guide arcs as cubics of at most a quarter turn, on the side where the points pass (`Ellipse::arc_through`); full Schneider (Newton, splitting at the Detail tolerance) for Béziers, tangent to the neighboring primitives when the join is smooth. Two primitives meet at the intersection of two lines (at most 3 px from the node), otherwise at the midpoint of their projections if they are less than 0.2 px apart, otherwise via a short connecting segment; an arc that does not reach a fixed endpoint to within 0.02 px is joined to it by a segment (pinning the arc would distort a whole cubic).
+- Verification (§12.3): a boundary that deviates from the points beyond the tolerance is re-traced once with λ and τ halved and variances capped at 0.01; then, as a last resort, by the legacy tracer without geometry. Color budget (§3.5): if the area tolerated under τ_perc (deviations beyond 2σ) exceeds 2% × Scale of the shape's area, pro rata to the boundary's length, it is re-traced once with τ/2.
 - Stage D: an arc of which only the end points fall outside the Šidák deviation is refitted without them (up to three times, a tenth of the arc and at least 4 points per end): arcs meeting another edge at a corner were all rejected, and the battery's circle cut by bands was not found.
 
 **Deviations from the document, imposed by measurement.**
@@ -772,14 +772,14 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 - **M5 adopted**: finite κ_c, ΔE 0.8684 versus 0.8694.
 - **R6, R11 adopted**: centred block moments (test: same sums to within 10⁻⁹ at 3,000 px from the origin), Pratt by Newton (cost equal to the geometric residual to within 2% on a noisy arc).
 - **Worst**: the half-size signatures and icons (+0.25 to +0.35 ΔE: thin 1 to 2 px strokes, whose unmeasurable coverage points carry little weight), the Phosphor aeroplane (small 1.5 px fillets stepped over), the Ford logo. **Better**: round icons and pictograms (−0.5 to −1.2 on the downscaled variants), the IBM, Volkswagen and Coca-Cola logos.
-- Traced pieces (all variants): 230,000 lines, 70,000 arcs, 109,000 Béziers, 6,900 on-guide; 3,089 boundaries re-traced after verification, 15 by the colour budget; 8.0 M spans evaluated.
+- Traced pieces (all variants): 230,000 lines, 70,000 arcs, 109,000 Béziers, 6,900 on-guide; 3,089 boundaries re-traced after verification, 15 by the color budget; 8.0 M spans evaluated.
 
 **Battery (§13.2)**, tests from `synth::complaints` (sharp image, then blurred by 0.7 px with noise of 2 codes; legacy tracer in parentheses):
 - "interrupted lines" (line cut by three discs): deviation from the common line 0.004 and 0.004 px (0.003 and 0.005): **passed**, with both tracers (the old code's global alignment, `align`, also applies);
 - "unfollowed ellipse" (disc cut by three bands; arc points more than 7 px from the bands, the zone of their corners): 0.100 and 0.043 px (0.352 and 0.252): **passed**, narrowly on the sharp image; all arcs follow the arena's circle (grouped arc), which did not exist before the trimming of arc ends;
-- "small detail" (sharp quadrilateral without symmetry, Scale = 1, τ_perc = 0.81 px; the old code's symmetrisation erased a rectangle's notch): notch of 0.5 τ_perc stepped over (side at 0.05 px); **notch of 2 τ_perc also stepped over: not passed** (drift above); 3 px notch kept (2.99 px), but the side tilts by 0.6 px as it approaches it.
+- "small detail" (sharp quadrilateral without symmetry, Scale = 1, τ_perc = 0.81 px; the old code's symmetrization erased a rectangle's notch): notch of 0.5 τ_perc stepped over (side at 0.05 px); **notch of 2 τ_perc also stepped over: not passed** (drift above); 3 px notch kept (2.99 px), but the side tilts by 0.6 px as it approaches it.
 
-**Timing** (native, single thread; the measurement machine is noisy): 2 MP scene with 60 shapes (`openvectorizer detect`, best of three), full vectorization 707 ms with the segmented tracer, of which 164 ms of tracing, versus 663 ms and 124 ms with the legacy one (+7% overall). Benchmark (single pass): tracing stage 17.7 s over the 515 cases versus 13.2 s (+34%). The dynamic programming is not yet optimised (block moments translated for every span; R7 absent).
+**Timing** (native, single thread; the measurement machine is noisy): 2 MP scene with 60 shapes (`openvectorizer detect`, best of three), full vectorization 707 ms with the segmented tracer, of which 164 ms of tracing, versus 663 ms and 124 ms with the legacy one (+7% overall). Benchmark (single pass): tracing stage 17.7 s over the 515 cases versus 13.2 s (+34%). The dynamic programming is not yet optimized (block moments translated for every span; R7 absent).
 
 **Effect on stage D** (`openvectorizer detect`, trimming of arc ends beyond 60°): unchanged on sharp, blurred and 30 dB images; at 20 dB, endpoints 0.63 px (0.60) and corners 93% (94%); in JPEG q50 + blur 1, corners found 89% instead of 93% (target 85%) and 12 extra arcs instead of 7 (JPEG corner roundings taken for arcs); corner position in JPEG q90 0.078 px instead of 0.14. The battery's cut circle is grouped.
 
@@ -787,16 +787,16 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 ### 10.7 Done and measured in P5b
 
 **What is done.**
-- **Plan then draw** (`trace::RunPlan`): each boundary is first segmented (G), then all are drawn (H) once the junctions are settled. Verification and the colour budget judge a first drawing.
-- **Joint fitting by parametrisation** (§10.5, subset): (1) junctions between boundaries move to the closest point, in the damped least-squares sense, of the primitives (lines, arcs, ellipses, guides) that end there, within at most 1.5 px and only if it is closer to them than the junction (a frame junction stays on the frame; a junction where an unsegmented boundary ends does not move); (2) sharp corners between two spans of the same boundary likewise move to where their two primitives meet, unless the boundary then deviates from its points (thin tips); (3) a free line or arc that still misses a fixed endpoint is refitted **through** that point (line: principal axis of the scatter about the point; circle: Gauss-Newton on the centre, one or two points imposed), if the cost difference stays below the price of the connecting segment it avoids (λ·2 + λ_b) and if the primitive moves by no more than max(0.2 px, τ_perc).
+- **Plan then draw** (`trace::RunPlan`): each boundary is first segmented (G), then all are drawn (H) once the junctions are settled. Verification and the color budget judge a first drawing.
+- **Joint fitting by parametrization** (§10.5, subset): (1) junctions between boundaries move to the closest point, in the damped least-squares sense, of the primitives (lines, arcs, ellipses, guides) that end there, within at most 1.5 px and only if it is closer to them than the junction (a frame junction stays on the frame; a junction where an unsegmented boundary ends does not move); (2) sharp corners between two spans of the same boundary likewise move to where their two primitives meet, unless the boundary then deviates from its points (thin tips); (3) a free line or arc that still misses a fixed endpoint is refitted **through** that point (line: principal axis of the scatter about the point; circle: Gauss-Newton on the center, one or two points imposed), if the cost difference stays below the price of the connecting segment it avoids (λ·2 + λ_b) and if the primitive moves by no more than max(0.2 px, τ_perc).
 - **Robust refit and bridging** (§3.5): a line or an arc whose least-squares fit fails (a point beyond z_S σ) while the dead zone hides more than half of the residual is refitted by iteratively reweighted least squares under the truncated loss **without** dead zone (η = 10⁻³, 3 passes), starting from the fit and from each of its halves, and costed at those parameters. This is the answer to the P5a drift: a line ending on a notch can no longer tilt into it. The refit is done only for the model that wins its span (the span is then re-chosen), which makes it almost free. Bridging (at most two runs, area ≤ (2τ)², length ≤ β·L with β = 10% × Scale, 2 λ_b per run) is in place within the same exact cost.
-- **Free ellipses** in the dynamic programming: Halíř-Flusser from the block moments (normalisation by the root-mean-square distance to the centroid), first-order residual (algebraic residual over the mean squared gradient) for ranking, Sampson distance for the exact cost (M9, Eberly for a flattened ellipse), on spans that turn by at least 120°, with an axis ratio ≥ 0.2 and a minor axis ≥ 2 px; never where the circle already holds within the ellipse's extra cost.
+- **Free ellipses** in the dynamic programming: Halíř-Flusser from the block moments (normalization by the root-mean-square distance to the centroid), first-order residual (algebraic residual over the mean squared gradient) for ranking, Sampson distance for the exact cost (M9, Eberly for a flattened ellipse), on spans that turn by at least 120°, with an axis ratio ≥ 0.2 and a minor axis ≥ 2 px; never where the circle already holds within the ellipse's extra cost.
 - **SDM** (Wang-Pottmann-Liu) on the two handle lengths of a Bézier with imposed tangents, before any splitting.
 - **Span-cost memo** (R7, `trace::memo`): stored in `Session`, key = FNV-1a hash of the points, variances, tangents, offered guides and settings other than λ; two generations (what the last tracing used is kept for the next one, the rest is freed). `eval --retrace` checks that a second tracing after a Geometry change gives a bit-identical SVG to a fresh computation (513 cases out of 513).
 - Measurement of the **G targets** in `openvectorizer detect`; G–J time per image in `eval`; number of straight connecting segments in the report.
 
 **Deviations from the document.**
-- **No joint Levenberg-Marquardt and no Schur complement**: the constraints are all eliminated by parametrisation (imposed point, meeting point), boundary by boundary then junction by junction. Guides shared between boundaries are not refitted together; G1 continuity between two neighbouring primitives is not imposed (a neighbouring Bézier takes their tangent, as in P5a). These two points remain for P6a, together with the global regularisation that needs them.
+- **No joint Levenberg-Marquardt and no Schur complement**: the constraints are all eliminated by parametrization (imposed point, meeting point), boundary by boundary then junction by junction. Guides shared between boundaries are not refitted together; G1 continuity between two neighboring primitives is not imposed (a neighboring Bézier takes their tangent, as in P5a). These two points remain for P6a, together with the global regularization that needs them.
 - **Bridging almost inactive**: with ρ = 0.0033 (§3.5), (2τ)² is small and β·L short; without bridging, ΔE 0.8585 instead of 0.8584 and nodes identical to within 0.02%.
 - **Free ellipses**: almost neutral on the benchmark (ΔE 0.8584 versus 0.8599 without, nodes −0.2%; relative to the legacy tracer, 14 degraded images instead of 17); between the two variants, 4 images gain and 4 lose more than 10% (Fluent guitar +0.03, blurred Nike logo +0.03, Apple apple +0.01). Kept for the battery's ellipses and for P6a.
 - **SDM**: no measurable effect (−500 nodes out of 1.6 M): Béziers are not what costs nodes.
@@ -816,7 +816,7 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 | without bridging (`bridge=false`) | 0.8585 | 2.760 | 1,596,134 | 14 |
 | Eberly instead of Sampson (`sampson=false`) | 0.8584 | 2.761 | 1,595,919 | 14 |
 
-- **Nodes**: joint fitting removes 188,000 nodes (−10.5%) and slightly improves ΔE (0.8588 → 0.8584): straight connecting segments at endpoints drop from 151,000 to 61,000. **The "no more nodes than the legacy tracer" target is not reached** (+10.2%). What remains is neither in the Béziers (SDM and prior π_Bézier from 1.5 to 0.5: −3,000 nodes) nor in λ (Geometry 0.5 → 1: −2,600 nodes, ΔE 0.872): it is mostly line commands (coat of arms of the United Kingdom: 13,314 versus 8,532), the short spans between neighbouring anchors (tips, serifs) and the 77,000 remaining connecting segments, where the junction or anchor lies 0.3–0.8 px from the primitives ending there without a common point reconciling them. Imposing endpoints up to 0.5 px instead of 0.2 removes 44,000 more nodes but costs 0.0044 ΔE and 4 degraded images: not retained. The accepted compromise: at nodes +10%, ΔE −7.4% and p95 −5.9% relative to the legacy tracer.
+- **Nodes**: joint fitting removes 188,000 nodes (−10.5%) and slightly improves ΔE (0.8588 → 0.8584): straight connecting segments at endpoints drop from 151,000 to 61,000. **The "no more nodes than the legacy tracer" target is not reached** (+10.2%). What remains is neither in the Béziers (SDM and prior π_Bézier from 1.5 to 0.5: −3,000 nodes) nor in λ (Geometry 0.5 → 1: −2,600 nodes, ΔE 0.872): it is mostly line commands (coat of arms of the United Kingdom: 13,314 versus 8,532), the short spans between neighboring anchors (tips, serifs) and the 77,000 remaining connecting segments, where the junction or anchor lies 0.3–0.8 px from the primitives ending there without a common point reconciling them. Imposing endpoints up to 0.5 px instead of 0.2 removes 44,000 more nodes but costs 0.0044 ΔE and 4 degraded images: not retained. The accepted compromise: at nodes +10%, ΔE −7.4% and p95 −5.9% relative to the legacy tracer.
 - **Degraded images**: 14 instead of 28. Remaining: the half-size signatures and logos (1–2 px strokes, unmeasurable coverage points), the IBM logo in JPEG (fine stripes), the small synthetic icon, the Ford logo, the Phosphor camera, four flags (differences ≤ 0.06). None comes from a P5b contribution (each is measured with each variant disabled); they belong to thin-stroke variance and topology repair (P6b).
 - **Fix along the way**: verification followed badly an open boundary closing through a moved junction (it started from the last segment) and replaced it with the legacy tracer (downscaled Nike logo: ΔE 0.585 → 0.255).
 - Traced pieces (all variants): 222,000 lines, 63,000 arcs, 109,000 Béziers, 6,800 on-guide, 4,000 free elliptical arcs; 3,200 boundaries re-traced after verification.
@@ -833,7 +833,7 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 
 ---
 
-## 11. Stage I — Global regularisation
+## 11. Stage I — Global regularization
 
 ### 11.1 Candidate relations
 
@@ -843,7 +843,7 @@ Module `trace/` (`criterion`, `moments`, `attach`, `segment`), selected by `Expe
 | Parallelism, orthogonality | histogram of θ mod π, 2–4° window | θ (or θ + π/2) |
 | Horizontal, vertical, 45° axes | histogram attractors | θ |
 | Equal radii | relative clustering 3–5% | r |
-| Concentricity | centres within 2σ | C |
+| Concentricity | centers within 2σ | C |
 | Tangency | distance (C, line) ≈ r | signed constraint |
 | Mirror or rotational symmetry | circular correlation of curvature via FFT, energy of Fourier harmonics; axis voting between regions | point matching |
 | Repetition | signatures (Hu, elliptic Fourier descriptors), Procrustes alignment | mean shape + transformations |
@@ -878,8 +878,8 @@ The instances of a repeated shape are averaged in their canonical frame: noise d
 ### 11.5 Done and measured in P6a
 
 **What is done.**
-- **Relations between primitives** (`trace::relations`), after segmenting all boundaries (G) and before drawing them (H): orientations (parallel and orthogonal in a single class modulo π/2, with two fixed attractors: horizontal-vertical and 45°), then collinearity between lines of the same direction, then common centres (q = 2) and equal radii (q = 1, on ln r, the radius precision taken with the centre fixed for a circle already concentric). Elements: the free lines and arcs of the pieces, and each followed raster guide, with all its pieces, as **a single** element (the "shared guide" of §11.3). Candidates by neighbourhood in the sorted value (windows 3°, 1.5 px, 4%, 2 px; at most 16 partners, §14.3); greedy acceptance per §11.2, cheapest first, λ computed on the box of all the class's elements and their mean variance; solving by elimination (union-find, one value per class, precision-weighted mean; the other parameter follows to first order: the centre of an arc whose radius is imposed, the radius of an arc whose centre is imposed). A piece fixed by a relation is no longer refitted through its endpoints (P5b); a junction where only such a line ends (with Béziers) moves onto it. The whole circles of isolated shapes (formerly "whole-shape circles") enter the same classes. `align.rs` now runs only with the legacy tracer.
-- **Symmetries** (`regular::symmetry`) and **repetitions** (`regular::repeat`) of isolated shapes, in place of `shape::symmetrize` and `repeat::unify` for the segmented tracer. Candidates from area moments: principal axes (mirror axes of an anisotropic shape; if the inertia is isotropic, axes through the farthest and nearest points from the centre, and rotations of order 3 to 8), order-2 rotation always; axis refined by golden-section search on the abscissa where it cuts the contour (pairs s₀ ± t). Repetitions: size buckets (area, perimeter within 5%), normalised moments within 10%, rotation from the principal axes (or the farthest point), then iterated closest points (Procrustes, then point-to-line distance). Acceptance: the distances from each point to the image of its counterpart are judged under the variance of the two points (χ² at most 3 standard deviations above its expectation, Šidák point by point), stopping as soon as the verdict is certain; a "detail" (point beyond Šidák) is allowed if it represents at most 10% of the points (symmetry) or 5% of the points and only at corners (repetition). Each accepted point moves to the precision-weighted mean of itself and its images; the point's variance drops accordingly (by at most half for a symmetry: the images of the same contour are not independent). The points compared are those of the G tracing: the matched edge point where coverage is not measurable (§9.4); edge points follow the displacement.
+- **Relations between primitives** (`trace::relations`), after segmenting all boundaries (G) and before drawing them (H): orientations (parallel and orthogonal in a single class modulo π/2, with two fixed attractors: horizontal-vertical and 45°), then collinearity between lines of the same direction, then common centers (q = 2) and equal radii (q = 1, on ln r, the radius precision taken with the center fixed for a circle already concentric). Elements: the free lines and arcs of the pieces, and each followed raster guide, with all its pieces, as **a single** element (the "shared guide" of §11.3). Candidates by neighbourhood in the sorted value (windows 3°, 1.5 px, 4%, 2 px; at most 16 partners, §14.3); greedy acceptance per §11.2, cheapest first, λ computed on the box of all the class's elements and their mean variance; solving by elimination (union-find, one value per class, precision-weighted mean; the other parameter follows to first order: the center of an arc whose radius is imposed, the radius of an arc whose center is imposed). A piece fixed by a relation is no longer refitted through its endpoints (P5b); a junction where only such a line ends (with Béziers) moves onto it. The whole circles of isolated shapes (formerly "whole-shape circles") enter the same classes. `align.rs` now runs only with the legacy tracer.
+- **Symmetries** (`regular::symmetry`) and **repetitions** (`regular::repeat`) of isolated shapes, in place of `shape::symmetrize` and `repeat::unify` for the segmented tracer. Candidates from area moments: principal axes (mirror axes of an anisotropic shape; if the inertia is isotropic, axes through the farthest and nearest points from the center, and rotations of order 3 to 8), order-2 rotation always; axis refined by golden-section search on the abscissa where it cuts the contour (pairs s₀ ± t). Repetitions: size buckets (area, perimeter within 5%), normalized moments within 10%, rotation from the principal axes (or the farthest point), then iterated closest points (Procrustes, then point-to-line distance). Acceptance: the distances from each point to the image of its counterpart are judged under the variance of the two points (χ² at most 3 standard deviations above its expectation, Šidák point by point), stopping as soon as the verdict is certain; a "detail" (point beyond Šidák) is allowed if it represents at most 10% of the points (symmetry) or 5% of the points and only at corners (repetition). Each accepted point moves to the precision-weighted mean of itself and its images; the point's variance drops accordingly (by at most half for a symmetry: the images of the same contour are not independent). The points compared are those of the G tracing: the matched edge point where coverage is not measurable (§9.4); edge points follow the displacement.
 - **`<use>`** (§11.4): a copy is traced by its master's curve, moved (rotation and translation); a region whose only contour is such a copy is written `<use href="#uN" fill="…" transform="matrix(…)"/>` of a path shared in `<defs>`, if it is at least 96 bytes. The master is traced on the mean of the copies (noise as 1/√k). If verification rejects the master's curve, its copies keep their explicit curve.
 - **Cache**: `Session` also keeps the topology (regions, cycles, boundaries with their points, variances, statuses and association): the G–J re-run no longer rebuilds it (§14.6). The `eval` report gives the time of each part of the tracing and the total SVG size.
 - **I targets** in `openvectorizer detect` (scenes of 9 shapes with known relations: axis-aligned rectangle, two rectangles rotated by the same angle, another one, an arbitrary triangle, two discs of equal radius, a concentric ring, an arbitrary disc); "symmetry" and "progressive simplification" battery cases as tests.
@@ -911,13 +911,13 @@ The instances of a repeated shape are averaged in their canonical frame: noise d
 - **What wins**: replacing the old symmetry and repetition code for isolated shapes (0.8526 → 0.8267; the old code averaged, at fixed tolerances, shapes that are not copies) and the relations (0.8334 → 0.8267, p95 2.737 → 2.697). Statistical symmetries are almost neutral on the benchmark (they serve the battery); repetitions remove 1% of nodes and 0.5% of size, at equal ΔE. Keeping fixed pieces out of endpoint refitting changes nothing on the benchmark, but it is required for "interrupted lines" (otherwise the common line comes undone).
 
 - **Degraded images** (relative to the legacy tracer): 12 instead of 14; relative to P5b, 7 worse and 91 better. Remaining: the half-size signature, the small synthetic icon (three variants), the IBM logo in JPEG q35, the Phosphor camera, three flags under 0.03; added: the downscaled synthetic thin strokes (+0.15) and the South African flag (+0.012); out: the Ford logo (two variants), the IBM logo in JPEG q75 and two flags. Better: symmetric pictograms and flags with stars (United States: 741 → 186 nodes, 11.2 → 7.9 kB, ΔE 0.200 → 0.151).
-- **Nodes**: only −0.7% relative to P5b; **still +9.4% relative to the legacy tracer**. Relations do not remove nodes (a regularised line is still a line); repetitions remove them where there are any (flags, pictograms).
+- **Nodes**: only −0.7% relative to P5b; **still +9.4% relative to the legacy tracer**. Relations do not remove nodes (a regularized line is still a line); repetitions remove them where there are any (flags, pictograms).
 - **SVG size**: 33.35 MB versus 33.46 MB (−0.3%): **down, but only slightly**; the legacy tracer, with fewer nodes, produces 32.30 MB.
-- Accepted relations (all variants): 6,150 parallel or orthogonal, 3,970 on an axis, 1,800 collinear, 4,260 equal radii, 960 common centres, for 193,000 lines and 61,000 arcs or circles: very little; most lines have no partner within their window or do not join it under the criterion.
+- Accepted relations (all variants): 6,150 parallel or orthogonal, 3,970 on an axis, 1,800 collinear, 4,260 equal radii, 960 common centers, for 193,000 lines and 61,000 arcs or circles: very little; most lines have no partner within their window or do not join it under the criterion.
 
 **I targets** (`openvectorizer detect`, 12 scenes of 256 px per condition; a relation holds if the traced parameters are equal to within 10⁻⁷ rad or 10⁻⁶ px; "false": relations holding between elements that have none).
 
-| Condition | Parallel / orthogonal | Axes | Equal radii | Common centres | Rate | False |
+| Condition | Parallel / orthogonal | Axes | Equal radii | Common centers | Rate | False |
 |---|---|---|---|---|---|---|
 | sharp | 480/480 | 48/48 | 9/12 | 11/12 | **99.3%** | 23/1668 |
 | sharp, 20 dB | 463/473 | 47/48 | 9/12 | 10/12 | 97.1% | 27/1657 |
@@ -959,7 +959,7 @@ Targets met (> 90% sharp, > 75% JPEG q50 + blur 1), the second narrowly; equal r
 | min. extent of free circle / ellipse | 25–30° / 120° | numerical conditioning |
 | candidate window (angles, radii) | 2–4°, 3–5% | generation only |
 | ρ_scale, β, τ_abs | Scale setting; 4 px cap | user; perception |
-| bridging z, colour budget | 4; 2% × Scale | perception, calibrated on corpus |
+| bridging z, color budget | 4; 2% × Scale | perception, calibrated on corpus |
 | JPEG echo; block boundary (§5.4) | ¼ of the macroblock's strongest edge; 0.75 px from the grid, 3 ΔE_min | degradation model, calibrated on synthetic data |
 | ramp (§5.4) | 70% of the maximum at 3 and 6 px; blur > 4 σ₀ | limit of the full-resolution level |
 | target error of the erf fit (§5.5) | 0.03 px, 5 to 9 columns | budget |
@@ -968,21 +968,21 @@ Targets met (> 90% sharp, > 75% JPEG q50 + blur 1), the second narrowly; equal r
 | noise tiles | 256 flat px min. | technical, **affects** the local thresholds |
 | nodes, window W, k, pair caps | 1 node / 16 points, 200–400, 8, §14.3 | budget, **affects** the optimum when an optimal span exceeds the bound |
 
-Constants remain. Each is labelled by its nature: image, theory, probability, perception, calibration or budget, and those that affect the result are flagged. **Since P8**, the label lives in the code: every engine constant carries `\[theory]`, `\[probability]`, `\[perception]`, `\[calibration]`, `\[taste]` (hand-tuned), `\[budget]`, `\[numeric]`, `\[technique]` (no effect on the result) or `\[definition]` (published constant) at the head of its comment, checked by `scripts/check-constants.mjs` (tally in §12.7). The calibration protocol (§13.1) sets those marked "calibration" or "taste". The only pixel lengths left are the τ_abs cap and computation margins derived from σ₀, σ_loc and σ_b.
+Constants remain. Each is labeled by its nature: image, theory, probability, perception, calibration or budget, and those that affect the result are flagged. **Since P8**, the label lives in the code: every engine constant carries `\[theory]`, `\[probability]`, `\[perception]`, `\[calibration]`, `\[taste]` (hand-tuned), `\[budget]`, `\[numeric]`, `\[technique]` (no effect on the result) or `\[definition]` (published constant) at the head of its comment, checked by `scripts/check-constants.mjs` (tally in §12.7). The calibration protocol (§13.1) sets those marked "calibration" or "taste". The only pixel lengths left are the τ_abs cap and computation margins derived from σ₀, σ_loc and σ_b.
 
 ### 12.2 Local adaptation
 
 1. **Local noise**: level function + tile map (§4.3), hence local detection thresholds.
-2. **Local blur**: σ_b per point (§5.5), hence the localisation scale and the variance.
-3. **Local complexity** κ_loc: chain length per unit area, normalised by the image median. In busy areas (texture, foliage), λ_local = λ · (1 + log(1 + κ_loc)): we simplify more and look for less geometry. This law is a first proposal, to be calibrated on the corpus (§13).
+2. **Local blur**: σ_b per point (§5.5), hence the localization scale and the variance.
+3. **Local complexity** κ_loc: chain length per unit area, normalized by the image median. In busy areas (texture, foliage), λ_local = λ · (1 + log(1 + κ_loc)): we simplify more and look for less geometry. This law is a first proposal, to be calibrated on the corpus (§13).
 
 ### 12.3 Verification (J)
 
-Before output, each boundary is checked against the pixels, using the coverage rasteriser of `core`:
-- the colour difference between the local render and the source, over the boundary's band, must stay below ΔE_min, excluding tolerated and bridged points, which fall under the per-shape colour budget (§3.5);
+Before output, each boundary is checked against the pixels, using the coverage rasterizer of `core`:
+- the color difference between the local render and the source, over the boundary's band, must stay below ΔE_min, excluding tolerated and bridged points, which fall under the per-shape color budget (§3.5);
 - the geometric deviation must stay below τ_max.
 
-On failure, the boundary is re-traced **once** with λ halved, then emitted as is with a failure counter in the statistics. This generalises the current verification (`Prepared::deviation`).
+On failure, the boundary is re-traced **once** with λ halved, then emitted as is with a failure counter in the statistics. This generalizes the current verification (`Prepared::deviation`).
 
 ### 12.4 User settings
 
@@ -991,20 +991,20 @@ On failure, the boundary is re-traced **once** with λ halved, then emitted as i
 | **Geometry** (0–1) | λ from 2 to λ_MDL; weight of the type prior | same direction; conversion table for saved settings and the benchmark |
 | **Scale** (0–1, default 0.3) | ρ_scale ∈ [0, 0.01], cap τ_abs, β ∈ [0, 10%] (§3.5) | replaces "relative = 0.02 × scale" |
 | **Detail** | ΔE_min and minimum area | unchanged in meaning |
-| **Clean-up** | bilateral denoising, for posterization only: it acts on colours and regions, no longer on geometry, which edges measure on the non-denoised image (§4.3) | same name, effect reduced to colours |
+| **Clean-up** | bilateral denoising, for posterization only: it acts on colors and regions, no longer on geometry, which edges measure on the non-denoised image (§4.3) | same name, effect reduced to colors |
 | **Smoothing** | Bézier prior, Taubin smoothing of fallback points | unchanged in meaning |
 | **Quality/time** (new) | §12.5 | — |
 | Corners, guides, palette | position-based edits (§7.3) | tested migration |
 
 ### 12.5 Quality/time
 
-| Mode | Max analysis resolution | Localiser | Ellipses | Regularisation |
+| Mode | Max analysis resolution | Localizer | Ellipses | Regularization |
 |---|---|---|---|---|
 | Fast | 1 MP | partial area or Devernay | Halíř–Flusser | collinearity + axes |
 | Balanced (default) | 4 MP | partial area / erf / Devernay (§5.5) | + geometric LM | all, except symmetries between regions |
-| Precise | 8 MP | same | + hyper-renormalisation | all |
+| Precise | 8 MP | same | + hyper-renormalization | all |
 
-Beyond the analysis resolution, **the whole pipeline** runs on the downscaled image (Gaussian blur then area resampling), and the SVG is scaled back. This choice bounds both time and memory; it has been **approved by the project owner**. The caps are platform-specific: those in the table apply to the web version, and the desktop application, which in principle has more computing power and memory, may raise them. Input classification and noise are estimated on the original image (§4.1). User edits are stored in original-image coordinates and converted. In Precise mode, a full-resolution band-wise relocalisation, around the found chains only, is a later option.
+Beyond the analysis resolution, **the whole pipeline** runs on the downscaled image (Gaussian blur then area resampling), and the SVG is scaled back. This choice bounds both time and memory; it has been **approved by the project owner**. The caps are platform-specific: those in the table apply to the web version, and the desktop application, which in principle has more computing power and memory, may raise them. Input classification and noise are estimated on the original image (§4.1). User edits are stored in original-image coordinates and converted. In Precise mode, a full-resolution band-wise relocalization, around the found chains only, is a later option.
 
 Target peak memory: Fast ≤ 100 MB, Balanced ≤ 300 MB (4 MP), Precise ≤ 500 MB (8 MP), with a warning in the interface for the latter.
 
@@ -1019,17 +1019,17 @@ Timing measurements: `openvectorizer perf` (four 1920 × 1080 scenes with 60 sha
 | JPEG q60 | 914 ms | 718 ms | 1,137 ms | **891 ms** | 1,025 ms | 522 ms |
 | noise + JPEG q50 | 2,768 ms | 1,073 ms | 3,298 ms | **1,196 ms** | 1,411 ms | 670 ms |
 
-**P7 exit criterion (2 MP ≤ 1.2 s with SIMD, Balanced): met** on all four scenes, narrowly on the noisiest; the scalar objective (≤ 2.5 s) too. WASM SIMD gains only 15%: the remaining hot loops read tables (denoising weights, colours) or follow chains. Natively, the sharp scene breaks down as follows: analysis 111 ms (of which noise 84), edges 69, guides 70, denoising 29, palette 74, repair 39, topology 58, tracing 123. Process peak: 212 MB.
+**P7 exit criterion (2 MP ≤ 1.2 s with SIMD, Balanced): met** on all four scenes, narrowly on the noisiest; the scalar objective (≤ 2.5 s) too. WASM SIMD gains only 15%: the remaining hot loops read tables (denoising weights, colors) or follow chains. Natively, the sharp scene breaks down as follows: analysis 111 ms (of which noise 84), edges 69, guides 70, denoising 29, palette 74, repair 39, topology 58, tracing 123. Process peak: 212 MB.
 
-**Optimisations without any change in result** (bit-identical SVG on the 515 cases, verified by comparing outputs):
-- sRGB → Oklab conversions (three cube roots) once per distinct colour: a direct-mapped table of 2¹⁶ entries indexed by the 8-bit colour (`num::memo`); a hit returns the value the function gave for that colour, hence the same bits whatever the pixel order. Analysis Oklab planes, palette histogram and labelling, denoising. Same for the nearest palette colour;
-- labelling of the palette's edge pixels: the labels of neighbouring flat pixels via bit masks (horizontal then vertical union) instead of scanning the 7 × 7 window; 3 × 3 mean of the flat-pixel mask as separable integer sums. Palette: 199 → 74 ms at 2 MP;
-- bilateral denoising (R8): window offsets in the outer loops and the pixels of a run of active tiles in the inner loop; each pixel adds its neighbours in the same order (tested against the pixel-by-pixel loop, kept for variable alpha), with no branch and no dependency from one pixel to the next; a zero weight at the end of the table instead of a test. 254 → 205 ms on the noisy scene;
+**Optimizations without any change in result** (bit-identical SVG on the 515 cases, verified by comparing outputs):
+- sRGB → Oklab conversions (three cube roots) once per distinct color: a direct-mapped table of 2¹⁶ entries indexed by the 8-bit color (`num::memo`); a hit returns the value the function gave for that color, hence the same bits whatever the pixel order. Analysis Oklab planes, palette histogram and labeling, denoising. Same for the nearest palette color;
+- labeling of the palette's edge pixels: the labels of neighboring flat pixels via bit masks (horizontal then vertical union) instead of scanning the 7 × 7 window; 3 × 3 mean of the flat-pixel mask as separable integer sums. Palette: 199 → 74 ms at 2 MP;
+- bilateral denoising (R8): window offsets in the outer loops and the pixels of a run of active tiles in the inner loop; each pixel adds its neighbors in the same order (tested against the pixel-by-pixel loop, kept for variable alpha), with no branch and no dependency from one pixel to the next; a zero weight at the end of the table instead of a test. 254 → 205 ms on the noisy scene;
 - sRGB encoding (`encode_u8`): a 1,024-entry table gives a nearby code, a few comparisons correct it (tested on all thresholds).
 
 Per-point analysis of photos (§14.2) has not been revisited: the scenes above have only 15,000 to 30,000 points.
 
-**Local thresholds (§5.4, §12.2 point 1).** The M2 factor is read on λ−, which noise along a single colour direction leaves at zero: this is the case of luminance noise saved as JPEG, whose blocks are genuine lightness patterns (P2: 10⁵ false points per MP). The tensor now samples λ+ at one pixel in four per 32 px tile; each tile's median, divided by the median of the model distribution, gives a local factor; the factor at a point is the larger of the global factor and the bilinear interpolation of the tiles. It multiplies both thresholds, the position variances and the Steger ridge threshold. It is applied only to images recognised as JPEG: applied everywhere, it also raises the tiles full of edge feet (small text, hatching). Measurements:
+**Local thresholds (§5.4, §12.2 point 1).** The M2 factor is read on λ−, which noise along a single color direction leaves at zero: this is the case of luminance noise saved as JPEG, whose blocks are genuine lightness patterns (P2: 10⁵ false points per MP). The tensor now samples λ+ at one pixel in four per 32 px tile; each tile's median, divided by the median of the model distribution, gives a local factor; the factor at a point is the larger of the global factor and the bilinear interpolation of the tiles. It multiplies both thresholds, the position variances and the Steger ridge threshold. It is applied only to images recognized as JPEG: applied everywhere, it also raises the tiles full of edge feet (small text, hatching). Measurements:
 
 | Variant | benchmark ΔE / p95 / nodes | false points per MP, 10-code noise + JPEG q50 | 2 MP noise + JPEG scene |
 |---|---|---|---|
@@ -1039,9 +1039,9 @@ Per-point analysis of photos (§14.2) has not been revisited: the scenes above h
 | quantile 0.25, JPEG only | +0.000 / +0.001 / −0.6% | — | 50,649 points |
 | **quantile 0.5, JPEG only (retained)** | **+0.000 / +0.002 / −2.1%** | **5,087** | **30,815 points, 1.07 s** |
 
-Edge accuracy does not change (`openvectorizer edges`: sharp 0.0057 px, JPEG q50 + blur 1 0.119 px, recall 100%); JPEG q50: 366 false points per MP (374 in P2), q30: 876 (899). The 5,087 remaining points per MP make 967 chains per MP, 166 of which have at least 8 points: the "≤ 1 guide per MP" target applies to stage D. Limitation: an unrecognised JPEG (49%) does not benefit.
+Edge accuracy does not change (`openvectorizer edges`: sharp 0.0057 px, JPEG q50 + blur 1 0.119 px, recall 100%); JPEG q50: 366 false points per MP (374 in P2), q30: 876 (899). The 5,087 remaining points per MP make 967 chains per MP, 166 of which have at least 8 points: the "≤ 1 guide per MP" target applies to stage D. Limitation: an unrecognized JPEG (49%) does not benefit.
 
-**Quality/time setting (§12.5).** `Options` gains `quality` (Fast, Balanced, Precise) and `max_pixels` (0 = the mode's cap for the web: 1, 4 and 8 Mi px, 2²⁰ pixels per "MP"). Beyond it, the image is downscaled by area resampling (exact mean of the covered area, premultiplied colours), and **the whole** pipeline runs on the downscaled image; the SVG keeps the downscaled coordinates under a `viewBox` at the original size (`preserveAspectRatio="none"`), corners and guides are scaled back and edits converted. Fast additionally removes the erf fit from the localiser choice, free ellipses from the segmentation, repetitions and symmetries. Balanced keeps everything. **Deviations**: no Gaussian blur before downscaling (area averaging already filters; not measured); classification (JPEG) comes from the original image but **noise is measured on the downscaled image**, the one being analysed, since downscaling averages it (pixel art is ignored beyond the cap); Precise differs from Balanced only by its cap (neither geometric LM nor hyper-renormalisation of ellipses). The interface offers the three modes (except in Photo), with help text per mode; the desktop application doubles the caps (2, 8 and 16 Mi px), not measured on WebKitGTK; the interface itself now downscales only beyond 16 MP (the engine's limit). Session key: mode and cap.
+**Quality/time setting (§12.5).** `Options` gains `quality` (Fast, Balanced, Precise) and `max_pixels` (0 = the mode's cap for the web: 1, 4 and 8 Mi px, 2²⁰ pixels per "MP"). Beyond it, the image is downscaled by area resampling (exact mean of the covered area, premultiplied colors), and **the whole** pipeline runs on the downscaled image; the SVG keeps the downscaled coordinates under a `viewBox` at the original size (`preserveAspectRatio="none"`), corners and guides are scaled back and edits converted. Fast additionally removes the erf fit from the localizer choice, free ellipses from the segmentation, repetitions and symmetries. Balanced keeps everything. **Deviations**: no Gaussian blur before downscaling (area averaging already filters; not measured); classification (JPEG) comes from the original image but **noise is measured on the downscaled image**, the one being analyzed, since downscaling averages it (pixel art is ignored beyond the cap); Precise differs from Balanced only by its cap (neither geometric LM nor hyper-renormalization of ellipses). The interface offers the three modes (except in Photo), with help text per mode; the desktop application doubles the caps (2, 8 and 16 Mi px), not measured on WebKitGTK; the interface itself now downscales only beyond 16 MP (the engine's limit). Session key: mode and cap.
 
 Benchmark (images ≤ 1 MP: only the methods differ): Balanced and Precise identical; Fast ΔE +0.001, p95 +0.017, nodes +1.7%. Downscaling (`openvectorizer perf --caps`, random scene of 160 shapes, native, ΔE against the sharp scene):
 
@@ -1052,13 +1052,13 @@ Benchmark (images ≤ 1 MP: only the methods differ): Balanced and Precise ident
 | 16 MP sharp | 0.92, 0.7 s | 0.91, 1.2 s | 1.05, 2.3 s | 1.14, 4.3 s | 2.11, 7.2 s |
 | 16 MP blurred, noisy, JPEG | 0.90, 1.1 s | 0.93, 1.7 s | 0.92, 3.1 s | 0.98, 5.8 s | 1.01, 8.2 s |
 
-Downscaling costs nothing in ΔE on these scenes; quite the opposite: at full resolution, the palette of at most 24 sources and the relative size thresholds (minimum area of a colour at one ten-thousandth of the image) lose small shapes (P8: it is the palette, raised to 64 sources, §12.7). The default caps are therefore kept. Memory was not isolated (the process peak, 1.9 GB, includes rendering the synthetic scene in f64).
+Downscaling costs nothing in ΔE on these scenes; quite the opposite: at full resolution, the palette of at most 24 sources and the relative size thresholds (minimum area of a color at one ten-thousandth of the image) lose small shapes (P8: it is the palette, raised to 64 sources, §12.7). The default caps are therefore kept. Memory was not isolated (the process peak, 1.9 GB, includes rendering the synthetic scene in f64).
 
 **SIMD and determinism (§13.6, §14.4).** Golden test `scripts/golden-wasm.sh` (run by `scripts/check.sh`): five small scenes (sharp, noisy, JPEG, noise + JPEG, transparent background) × Logo and Illustration, FNV-1a hash of the SVG; **identical** natively on x86-64, in WASM `simd128` and in scalar WASM (measured once with a build without `simd128`). The desktop application's WebView (WebKitGTK) has not been verified.
 
-**Noise-indexed denoising (M11): not adopted.** Benchmark by filter strength and radius (ΔE sharp / JPEG q35 / noise, nodes): radius 2 and σ_c 0.03 (default) 0.788 / 0.743 / 0.793; without denoising, 0.778 / 0.732 / 0.817 but nodes +19.8%; σ_c 0.045: 0.779 / 0.736 / 0.793, nodes −2.7%; radius 3: 0.787 / 0.738 / 0.788 for twice the time. The benchmark's noise (±16 codes) is absorbed by the palette: raising it or indexing it on σ_n gains nothing, and a poorly recognised JPEG would not trigger it. The "JPEG artifacts" case (petals in JPEG q50, `perf --jpeg-case`) gives 14 shapes like the PNG at all strengths and at both Scale values (no spurious region); ΔE 0.42 to 0.44 versus 0.03 to 0.06 for the PNG, **whatever the strength**: the "≤ 1.1 × the PNG" criterion is not met, but the gap comes from the colour shift of flat areas caused by compression, not from the artifacts. A separable approximation of the bilateral filter (1.6 times faster) gives ΔE +0.003, nodes +3.4%: not retained. The Clean-up setting keeps its meaning: no conversion table.
+**Noise-indexed denoising (M11): not adopted.** Benchmark by filter strength and radius (ΔE sharp / JPEG q35 / noise, nodes): radius 2 and σ_c 0.03 (default) 0.788 / 0.743 / 0.793; without denoising, 0.778 / 0.732 / 0.817 but nodes +19.8%; σ_c 0.045: 0.779 / 0.736 / 0.793, nodes −2.7%; radius 3: 0.787 / 0.738 / 0.788 for twice the time. The benchmark's noise (±16 codes) is absorbed by the palette: raising it or indexing it on σ_n gains nothing, and a poorly recognized JPEG would not trigger it. The "JPEG artifacts" case (petals in JPEG q50, `perf --jpeg-case`) gives 14 shapes like the PNG at all strengths and at both Scale values (no spurious region); ΔE 0.42 to 0.44 versus 0.03 to 0.06 for the PNG, **whatever the strength**: the "≤ 1.1 × the PNG" criterion is not met, but the gap comes from the color shift of flat areas caused by compression, not from the artifacts. A separable approximation of the bilateral filter (1.6 times faster) gives ΔE +0.003, nodes +3.4%: not retained. The Clean-up setting keeps its meaning: no conversion table.
 
-**Local complexity (§12.2 point 3, M10): mechanism done, not enabled.** The law λ·(1 + log(1 + κ_loc)) does not remove geometry from foliage: even λ × 10 on the textured half only brings followed guides from 581 down to 457 (the type priors then favour lines). What works: an extra cost of 20·λ·κ_loc for each geometric primitive (line, arc, ellipse, guide), with κ_loc = max(0, d / max(0.047 px⁻¹, median) − 1), d the density of edge points over a 32 px tile and its neighbours, and no whole shape (circle, symmetry, repetition) for isolated shapes in busy areas. "Local adaptation" case (contour-line foliage next to the "progressive simplification" badge): 26 guides followed on the foliage side versus 57 on the logo side (logo alone: 55): **passed**, tested. But on the benchmark, edge density also mistakes striped logos (IBM) and small lettering for texture: ΔE +0.035, p95 +0.075 (nodes −7.2%). The `busy` switch therefore stays off; a better discriminant than density is needed (chain length and curvature): P8.
+**Local complexity (§12.2 point 3, M10): mechanism done, not enabled.** The law λ·(1 + log(1 + κ_loc)) does not remove geometry from foliage: even λ × 10 on the textured half only brings followed guides from 581 down to 457 (the type priors then favor lines). What works: an extra cost of 20·λ·κ_loc for each geometric primitive (line, arc, ellipse, guide), with κ_loc = max(0, d / max(0.047 px⁻¹, median) − 1), d the density of edge points over a 32 px tile and its neighbors, and no whole shape (circle, symmetry, repetition) for isolated shapes in busy areas. "Local adaptation" case (contour-line foliage next to the "progressive simplification" badge): 26 guides followed on the foliage side versus 57 on the logo side (logo alone: 55): **passed**, tested. But on the benchmark, edge density also mistakes striped logos (IBM) and small lettering for texture: ΔE +0.035, p95 +0.075 (nodes −7.2%). The `busy` switch therefore stays off; a better discriminant than density is needed (chain length and curvature): P8.
 
 **G–J re-run** (`eval --retrace`): median 14 ms, p95 70 ms; engravings 0.82 s (Alice) and 0.75 s (Dürer): **300 ms target still not met**, nothing has been done for it (planning costs 273 ms there despite the memo, verification 173 ms, isolated shapes 116 ms).
 
@@ -1083,7 +1083,7 @@ Downscaling costs nothing in ΔE on these scenes; quite the opposite: at full re
 - the `openvectorizer migrate` command (measurement of edit migration from the legacy tracer to the new one, 99.4% in P5a: there is no longer a legacy tracer to migrate from);
 - the "no geometry" fallback (Geometry = 0) goes through `fit::fit_plain`: Béziers and corners only, without arcs or forced lines.
 
-**Region contours.** Contours of regions with several boundaries still went through the old regularisation (§11.5, P6a deviation). They now go through the statistical symmetry of `regular::symmetry` (switch `symmetries`): ΔE 0.8061 → **0.8044**, p95 2.600 → 2.594, nodes 1,128,959 → 1,128,121; four cases degraded by more than 10% (the worst: noisy thin strokes, +0.23), nine better (blurred IBM −0.52). The German eagle's feather defect (P6a) does not come back.
+**Region contours.** Contours of regions with several boundaries still went through the old regularization (§11.5, P6a deviation). They now go through the statistical symmetry of `regular::symmetry` (switch `symmetries`): ΔE 0.8061 → **0.8044**, p95 2.600 → 2.594, nodes 1,128,959 → 1,128,121; four cases degraded by more than 10% (the worst: noisy thin strokes, +0.23), nine better (blurred IBM −0.52). The German eagle's feather defect (P6a) does not come back.
 
 **Constants.** Each of the engine's 282 constants (excluding the `libm` port, synthetic scenes, generated tables and measurement tools) carries its nature in its comment, in the form `\[nature]`:
 
@@ -1091,7 +1091,7 @@ Downscaling costs nothing in ΔE on these scenes; quite the opposite: at full re
 |---|---|---|
 | `theory` | follows from a model (degrees of freedom, variance of a box, exact quantile) | 26 |
 | `probability` | false-alarm probability or chosen quantile | 6 |
-| `perception` | perceptual threshold (ΔE_min, τ_abs, colour budget) | 6 |
+| `perception` | perceptual threshold (ΔE_min, τ_abs, color budget) | 6 |
 | `calibration` | measured on ground truth or the benchmark, with the measurement cited | 14 |
 | `taste` | **hand-tuned** (thresholds from M1–M3, priors, margins) | 85 |
 | `budget` | cost bound; may affect the result when reached | 49 |
@@ -1110,9 +1110,9 @@ Downscaling costs nothing in ΔE on these scenes; quite the opposite: at full re
 | Earth ×4, 3.7 MP | 3.35 / 13.3 / 24.4 MB / 17.1 s, 450 MB | 3.49 / 12.3 / 19.0 MB / 6.8 s, **1.26 GB** | — |
 | Hokusai ×4, 2.5 MP | 5.15 / 21.6 / 13.6 MB / 15.3 s | 5.06 / 15.3 / 7.4 MB / 6.0 s | — |
 
-At equal size, the new pipeline wins on both photos (VTracer at Detail 0.3: Earth 4.31 for 4.1 MB, Hokusai 5.90 for 1.9 MB; at Detail 1: 3.09 for 8.6 MB, 4.61 for 6.7 MB, versus 3.21 for 8.8 MB and 4.68 for 3.2 MB), its p95 is clearly better (fewer blotches of wrong colour), and it is two to three times faster. The number of colours (64), the source cap, Geometry 0, Fast mode and Smoothing change nothing measurable on these photos; the minimum area and Detail control the fidelity / size trade-off. **Decision: the Photo preset goes through the new pipeline, with no settings of its own; VTracer and its dependency are removed.** The interface shows all settings in Photo (Corners, Quality, `Analysis` cache). WASM (node, SIMD): Earth 1.9 s, Hokusai 1.7 s, Earth ×4 7.6 s. **Shortfall: memory.** Earth ×4 climbs to 1.26 GB natively (1.4 GB for the node process in WASM): analysis takes 166 MB, topology 357 MB, then the fitting loop grows to 1.2 GB, of which ~210 MB for the span memo (1.0 GB without); the "≤ 300 MB at 4 MP" objective (§14.5) is not met on photos (it is on the 2 MP scenes: 211 MB for the process). Cap of 1 Mi px: 406 MB, ΔE 4.33; 2 Mi px: 707 MB, 3.91. Limitation: only two photos in the corpus.
+At equal size, the new pipeline wins on both photos (VTracer at Detail 0.3: Earth 4.31 for 4.1 MB, Hokusai 5.90 for 1.9 MB; at Detail 1: 3.09 for 8.6 MB, 4.61 for 6.7 MB, versus 3.21 for 8.8 MB and 4.68 for 3.2 MB), its p95 is clearly better (fewer blotches of wrong color), and it is two to three times faster. The number of colors (64), the source cap, Geometry 0, Fast mode and Smoothing change nothing measurable on these photos; the minimum area and Detail control the fidelity / size trade-off. **Decision: the Photo preset goes through the new pipeline, with no settings of its own; VTracer and its dependency are removed.** The interface shows all settings in Photo (Corners, Quality, `Analysis` cache). WASM (node, SIMD): Earth 1.9 s, Hokusai 1.7 s, Earth ×4 7.6 s. **Shortfall: memory.** Earth ×4 climbs to 1.26 GB natively (1.4 GB for the node process in WASM): analysis takes 166 MB, topology 357 MB, then the fitting loop grows to 1.2 GB, of which ~210 MB for the span memo (1.0 GB without); the "≤ 300 MB at 4 MP" objective (§14.5) is not met on photos (it is on the 2 MP scenes: 211 MB for the process). Cap of 1 Mi px: 406 MB, ΔE 4.33; 2 Mi px: 707 MB, 3.91. Limitation: only two photos in the corpus.
 
-**Full resolution (16 MP, §12.6).** The loss at full resolution came mostly from the palette, limited to 24 sources: a 160-shape scene has more, and the palette merged genuine colours. No benchmark image reaches 24 sources (benchmark bit-identical); the cap goes up to **64** (the palette editor follows). `perf --caps`, ΔE against the sharp scene:
+**Full resolution (16 MP, §12.6).** The loss at full resolution came mostly from the palette, limited to 24 sources: a 160-shape scene has more, and the palette merged genuine colors. No benchmark image reaches 24 sources (benchmark bit-identical); the cap goes up to **64** (the palette editor follows). `perf --caps`, ΔE against the sharp scene:
 
 | Image | 1 Mi px | 2 Mi px | 4 Mi px | 8 Mi px | none |
 |---|---|---|---|---|---|
@@ -1137,9 +1137,9 @@ This is the only way to measure sub-pixel accuracy [R5 §4.2]. A generator (test
 
 - **Shapes**: lines, polygons with angles from 30° to 170°, rounded corners of known radius, circles, ellipses (extents from 30° to 360°), Béziers, strokes from 0.75 to 4 px, dots from 2 to 8 px, text from 8 to 24 px (OFL-licensed font, rendered in the test), background gradients and fill gradients.
 - **Rendering**: analytic anti-aliasing or 16×16 supersampling.
-- **Degradations**: blur σ_b ∈ {0, 0.5, 1, 2}, noise (SNR from 10 to 40 dB), JPEG quality {30, 50, 75, 90}, nearest-neighbour and bilinear upscaling, sizes {32, 64, 128, 512, 4096}.
+- **Degradations**: blur σ_b ∈ {0, 0.5, 1, 2}, noise (SNR from 10 to 40 dB), JPEG quality {30, 50, 75, 90}, nearest-neighbor and bilinear upscaling, sizes {32, 64, 128, 512, 4096}.
 
-Fixed seeds; images of at most 256² for fast tests; the test profile compiles `core` with optimisations (set in P2 in `Cargo.toml`: the 107 tests of `core` take less than a second). Nothing is stored in the repository except the code.
+Fixed seeds; images of at most 256² for fast tests; the test profile compiles `core` with optimizations (set in P2 in `Cargo.toml`: the 107 tests of `core` take less than a second). Nothing is stored in the repository except the code.
 
 **Calibration**: this corpus sets σ_sys, the tables (Devernay, c(φ), Steger, κ_c), ε and the priors π. The calibration corpus and the measurement corpus are distinct (different seeds). Since P2, `openvectorizer calibrate --write` regenerates `crates/core/src/calib/tables.rs` in 30 s (seeds from 10,000, 160 px scenes for σ₀ = 1 and 112 px for σ₀ = 0.7): blur map, Devernay bias, curvature residual, σ_sys with and without JPEG, variance ratio, correlation length, Steger tables. Each measurement uses the tables from the previous measurements and the identity for the subsequent ones; re-running the tool on its own tables yields the same file.
 
@@ -1150,12 +1150,12 @@ Fixed seeds; images of at most 256² for fast tests; the test profile compiles `
 | C | error on σ_b | < 15% or < 0.1 px | < 25% |
 | D | segments: recall, endpoint error | > 95%, < 0.5 px | > 85%, < 1 px |
 | D | corners: detection, position, sharp/rounded correct, radius | > 95%, < 0.2 px, > 95%, ± 10% | > 85%, < 0.5 px, > 85%, ± 20% |
-| D | circles / ellipses (arc ≥ 120°): centre, axes, angle | < 0.1 px, < 1%, < 1° | < 0.3 px, < 3%, < 3° |
+| D | circles / ellipses (arc ≥ 120°): center, axes, angle | < 0.1 px, < 1%, < 1° | < 0.3 px, < 3%, < 3° |
 | D | **false detections** (significant guides per MP on pure noise, texture, JPEG blocks, gradients) | ≤ 1 | ≤ 1 |
 | F′ | thin strokes, text, dots: correct connected components, width | 100%, ± 0.2 px | > 95%, ± 0.4 px |
 | G–I | primitives recovered with the right type | > 90% | > 75% |
 
-**Stage C measurements (P2)**, via `openvectorizer edges`: 12 scenes of 256 px per condition, each with a polygon, a disc, an ellipse and a rounded-corner polygon in randomly drawn colours (sRGB distance 0.35 to 0.9 from the background). The error is the distance from each detected point to the exact contour; points within 4 + 2.5 σ_b px of a sharp corner are detected but not measured (a blurred corner is no longer on its contour). The signal-to-noise ratio is 20 log₁₀(contrast / noise σ) for the weakest edge in the scene. Recall is 100% in all conditions.
+**Stage C measurements (P2)**, via `openvectorizer edges`: 12 scenes of 256 px per condition, each with a polygon, a disc, an ellipse and a rounded-corner polygon in randomly drawn colors (sRGB distance 0.35 to 0.9 from the background). The error is the distance from each detected point to the exact contour; points within 4 + 2.5 σ_b px of a sharp corner are detected but not measured (a blurred corner is no longer on its contour). The signal-to-noise ratio is 20 log₁₀(contrast / noise σ) for the weakest edge in the scene. Recall is 100% in all conditions.
 
 | Condition | RMS error (px) | predicted (px) | estimated σ_b (mean ± RMS error) | False points per MP |
 |---|---|---|---|---|
@@ -1181,7 +1181,7 @@ Fixed seeds; images of at most 256² for fast tests; the test profile compiles `
 
 **Stage D measurements (P4)**, via `openvectorizer detect`: the same 12 scenes of 256 px per condition (12 polygons, 12 circles, 12 ellipses, 12 polygons with rounded corners of radius 7 to 14 px; 113 sides of at least 15 px, 113 sharp or rounded corners). A segment is recovered if it covers half of the side (within 3° and 1.5 px); the endpoint error is measured at the vertex (sharp corner) or at the tangent point (fillet), hence after segments are attached to corners. A corner is found if within 3 px + r/2 of the vertex.
 
-| Condition | Segments: recall, endpoints RMS | Corners: found, position, sharp/rounded correct, radius error | Circles: centre, radius | Ellipses: found, centre, axes, angle |
+| Condition | Segments: recall, endpoints RMS | Corners: found, position, sharp/rounded correct, radius error | Circles: center, radius | Ellipses: found, center, axes, angle |
 |---|---|---|---|---|
 | sharp | 100%, 0.016 px | 100%, 0.006 px, 100%, 0.3% | 0.001 px, 0.00% | 12/12, 0.001 px, 0.00%, 0.00° |
 | sharp, 30 dB | 99%, 0.54 px | 97%, 0.024 px, 100%, 0.8% | 0.005 px, 0.00% | 12/12, 0.004 px, 0.01%, 0.02° |
@@ -1209,12 +1209,12 @@ One generator per defect reported during testing, with a pass/fail criterion, ru
 | Long lines and circles missed | circle with diameter 60% of the image side, contrast ΔE = 0.05, + small details | large circle followed |
 | Interrupted lines | a line cut by 3 shapes | a single shared line (deviation < 0.1 px) |
 | Unfollowed ellipse | circle cut by 2 to 4 bands | a single circle shared by all the pieces, to within 0.1 px |
-| Seams | adjacent dark shapes; blue/grey with a fringe | excess colour difference on shared boundaries, relative to the interior of the regions (definition of §8.3), < ΔE_min, rendered at 1× and 4× |
-| JPEG artifacts | coloured petals in JPEG q50, at Scale = 0 and 0.3 | no spurious region (echoes removed by the perceptual floor, denoising and blending-region merging); mean ΔE ≤ 1.1 × that obtained on the PNG |
+| Seams | adjacent dark shapes; blue/gray with a fringe | excess color difference on shared boundaries, relative to the interior of the regions (definition of §8.3), < ΔE_min, rendered at 1× and 4× |
+| JPEG artifacts | colored petals in JPEG q50, at Scale = 0 and 0.3 | no spurious region (echoes removed by the perceptual floor, denoising and blending-region merging); mean ΔE ≤ 1.1 × that obtained on the PNG |
 | Small detail breaking the symmetry | **sharp** symmetric shape, notch of depth 0.5 τ_perc then 2 τ_perc | symmetry recovered at 0.5 τ_perc; notch kept at 2 τ_perc |
-| Thin shapes | 300 × 3 px stroke; 8 px text; 1 px grey rule between white and black | stroke width within ± 0.2 px; legible letters, no filled-in counter; rule kept |
+| Thin shapes | 300 × 3 px stroke; 8 px text; 1 px gray rule between white and black | stroke width within ± 0.2 px; legible letters, no filled-in counter; rule kept |
 | Pixel art | sprite with a native 4 px grid; aliased logo with no grid | sprite detected and warned; logo **not** classified as pixel art |
-| Small neighbouring element of a large shape | dot of an "i" 2 px from a large circle | the dot is kept at every Scale value |
+| Small neighboring element of a large shape | dot of an "i" 2 px from a large circle | the dot is kept at every Scale value |
 | Progressive simplification | logo tested at Scale = 0, 0.25, 0.5, 0.75, 1 | node count decreasing (rank correlation ≤ −0.9, §3.5) |
 | Icons on a transparent background | anti-aliased icons on alpha | no fringe; edge at the 50% alpha crossing, within 0.1 px |
 | Local adaptation | half texture, half logo | guides followed per unit area on the texture side ≤ 50% of those on the logo side; on the logo side, result identical to that of the logo alone |
@@ -1235,7 +1235,7 @@ This benchmark consists mostly of synthetic renders. It is not enough for real i
   - Chamfer and Hausdorff distances of the contours;
   - corner precision and recall at 1–2 px;
   - node count;
-  - share of regularised primitives.
+  - share of regularized primitives.
 - The data are downloaded on demand and never committed. The research datasets (YorkUrban, Prasad, Fornaciari, BIPED) are used occasionally, locally.
 - **Comparison with open-source vectorizers** (VTracer, Potrace for black and white, AutoTrace), locally: some twenty freely licensed images. Measurements: ΔE, segments, time, visual A/B comparison. Objective: ΔE and segments at least as good on 60% of the images, and no image noticeably worse to the eye. Detailed protocol: [`COMPARISON.md`](COMPARISON.md) (P8; not yet run).
 
@@ -1259,13 +1259,13 @@ Golden test: hash of the SVG on a small corpus, **bit-identical** natively and i
 
 ### 14.1 Modules and dependencies
 
-The layer order is num → raster → edges → topo → detect → guides → repair → trace → regular → svg, with no reverse dependency. Topology (posterization) comes before the detectors, since they use the topological junctions; the F′ repair comes after the guides. The coverage rasteriser is in `raster/`, and the J verification loop (which may re-run a tracing) in `trace/`, so that `svg/` does not depend on `trace/`.
+The layer order is num → raster → edges → topo → detect → guides → repair → trace → regular → svg, with no reverse dependency. Topology (posterization) comes before the detectors, since they use the topological junctions; the F′ repair comes after the guides. The coverage rasterizer is in `raster/`, and the J verification loop (which may re-run a tracing) in `trace/`, so that `svg/` does not depend on `trace/`.
 
 | Module (crate `core`) | Content |
 |---|---|
 | `num/` | Own transcendental functions (§14.4), erf, inverse normal CDF; deterministic selection (fixed-pivot quickselect) for medians; fixed-size matrices; closed-form 2×2 eigenvalues, symmetric 3×3 (Jacobi), non-symmetric 3×3 (cubic + inverse iteration); Cholesky and LDLᵀ (banded or not); Householder QR; generic `lm`; stable roots; ln Γ (Lanczos); log binomial tail (recurrence on the term ratio, never computing 1 − tail); FFT; union-find; PCG32; total ordering. Each solver arrives in the phase that first uses it, with its tests. |
-| `raster/` | `Plane<T>`, Oklab and Jacobian, Gaussian and derivative filters, bands, pyramid, noise model, input classification; **coverage rasteriser** (flattened lines, arcs and Béziers, analytic per-pixel coverage, shape-by-shape compositing) for J verification, seam measurement and tests |
-| `edges/` | generalised tensor, NMS, Devernay, chaining, hysteresis, per-point analysis, partial area, erf, Steger |
+| `raster/` | `Plane<T>`, Oklab and Jacobian, Gaussian and derivative filters, bands, pyramid, noise model, input classification; **coverage rasterizer** (flattened lines, arcs and Béziers, analytic per-pixel coverage, shape-by-shape compositing) for J verification, seam measurement and tests |
+| `edges/` | generalized tensor, NMS, Devernay, chaining, hysteresis, per-point analysis, partial area, erf, Steger |
 | `detect/` | segments, Förstner, junctions, fillets, arcs, circles, ellipses, grouping, blobs, NFA |
 | `guides/` | guide arena, merging, statuses, edit migration; the exported type stays in `guide.rs` |
 | `topo/` | posterization, regions, shared boundaries (extracted from `planar.rs`) |
@@ -1273,7 +1273,7 @@ The layer order is num → raster → edges → topo → detect → guides → r
 | `trace/` | association, dynamic programming, Béziers, joint fitting |
 | `regular/` | relations, per-component solving, repetitions (takes over `shape.rs`, `repeat.rs`, `align.rs`) |
 | `svg/` | output, anti-seam, `<use>` (extracted from `planar.rs`) |
-| `calib/` | calibration tables (Devernay, c(φ), Steger, κ_c, σ_sys, blurred corner) **generated** by a fixed-seed tool in the repository, and committed as Rust code; the tool is re-run when a localiser changes. Since the localisers themselves use these tables, the tool runs them in "identity tables" mode (no correction) to avoid circularity |
+| `calib/` | calibration tables (Devernay, c(φ), Steger, κ_c, σ_sys, blurred corner) **generated** by a fixed-seed tool in the repository, and committed as Rust code; the tool is re-run when a localizer changes. Since the localizers themselves use these tables, the tool runs them in "identity tables" mode (no correction) to avoid circularity |
 
 ### 14.2 Time budget
 
@@ -1301,7 +1301,7 @@ G–J breakdown for a 2 MP image with N ≈ 10⁵ boundary points (photo case; a
 | Joint fitting | 10⁵ points × bandwidth² (≈ 36) × 10 iterations | ~0.04 G |
 | Association and J verification | pixel bands around the boundaries | ~0.05 G |
 
-**Objectives** (Balanced mode, 2 MP, excluding Clean-up): ≤ 1.2 s with SIMD and ≤ 2.5 s scalar. For re-running G–J after a slider move (§14.6): ≤ 300 ms on the Logo and Illustration corpus, whose boundaries are 10 to 20 times shorter than those of a photo. The current bilateral denoising (up to 7×7 with exponentials, of the order of 500 operations per pixel) alone costs about 1 G operations when enabled. It will need optimising (separable approximation, exponential table), or enabling by default only when the measured noise justifies it. These figures are estimates, replaced by measurements from phase P1 onward.
+**Objectives** (Balanced mode, 2 MP, excluding Clean-up): ≤ 1.2 s with SIMD and ≤ 2.5 s scalar. For re-running G–J after a slider move (§14.6): ≤ 300 ms on the Logo and Illustration corpus, whose boundaries are 10 to 20 times shorter than those of a photo. The current bilateral denoising (up to 7×7 with exponentials, of the order of 500 operations per pixel) alone costs about 1 G operations when enabled. It will need optimizing (separable approximation, exponential table), or enabling by default only when the measured noise justifies it. These figures are estimates, replaced by measurements from phase P1 onward.
 
 **Measured in P2** (native, single thread, 1920×1080 scene with 60 shapes, best of three passes):
 
@@ -1314,11 +1314,11 @@ G–J breakdown for a 2 MP image with N ≈ 10⁵ boundary points (photo case; a
 | C: thin strokes | 24 ms | 84 ms | 46 ms |
 | **C total** | **88 ms** | **223 ms** | **142 ms** |
 
-Per-point analysis costs 3 to 5 µs per point (about 400 pixel reads, plus the erf fit when chosen): ten times the 300-operation estimate, and the first item to optimise in P7 for photos (10⁵ points and more). Noise estimation (P1) is the heaviest item overall.
+Per-point analysis costs 3 to 5 µs per point (about 400 pixel reads, plus the erf fit when chosen): ten times the 300-operation estimate, and the first item to optimize in P7 for photos (10⁵ points and more). Noise estimation (P1) is the heaviest item overall.
 
 **Measured in P4** (same 2 MP scene, best of three passes; the measurement machine is noisy, ±20%): stage D 75 ms on the sharp image (orientations 5, whole conics 17, segments 1, corners 2, arcs and grouping 17, blobs 33), 48 ms in JPEG q60. Full vectorization of this scene takes 665 ms, of which 75 ms for stage D and the junctions (+12%). On the 515-case benchmark, stage D (with the junctions) takes 1.6 s out of the 11.7 s of the sharp renders (14%). On hatched drawings (10⁵ to 2·10⁵ edge points at 0.75 MP), 100 to 300 ms: arc grouping dominates there. Memory: 22 bytes per edge point (weight, orientation, flags, grid) and, for blobs, two f32 planes per scale of level 0 (Laplacian and smoothed plane), i.e. about 40 MB transient at 2 MP, freed before posterization; process peak 148 MB on the measurement above.
 
-**Measured in P7**: 577 ms natively and **717 ms in WASM SIMD** for the sharp scene, 1.1 to 1.2 s in WASM SIMD for the noisy or JPEG scenes; breakdown and optimisations in §12.6.
+**Measured in P7**: 577 ms natively and **717 ms in WASM SIMD** for the sharp scene, 1.1 to 1.2 s in WASM SIMD for the noisy or JPEG scenes; breakdown and optimizations in §12.6.
 
 ### 14.3 Explicit bounds
 
@@ -1338,7 +1338,7 @@ Every pairwise or dynamic-programming stage has a cap. Beyond it, it degrades gr
 ### 14.4 Determinism
 
 - **Transcendental functions** (exp, ln, ln1p, atan2, sin, cos, cbrt, pow, hypot, ln Γ): `num/` provides its own pure-Rust versions. They are ported from the sources of the `libm` crate (MIT, derived from musl and FreeBSD) and credited in `THIRD_PARTY.md`. The `std` versions and `mul_add` are banned in `core` by the clippy rule `disallowed-methods`, active from phase P0. Otherwise, a one-bit difference between the native maths library and the WASM one would flip discrete decisions: thresholds, NFAs, the dynamic-programming minimum, the greedy order.
-- **SIMD**: filters are written as element-wise loops ("shifted axpys", §18.1, R3). Rust does not reassociate floats and never contracts them into FMAs, so the compiler can vectorise these loops without changing a single bit: there is only one code path, and enabling `simd128` does not change the result. Explicit intrinsics are used only as a last resort, with a bit-exact equality test against the plain loop. No relaxed-SIMD.
+- **SIMD**: filters are written as element-wise loops ("shifted axpys", §18.1, R3). Rust does not reassociate floats and never contracts them into FMAs, so the compiler can vectorize these loops without changing a single bit: there is only one code path, and enabling `simd128` does not change the result. Explicit intrinsics are used only as a last resort, with a bit-exact equality test against the plain loop. No relaxed-SIMD.
 - **Order**: every greedy or sorted stage uses `total_cmp` + an index as a tie-breaker. NaNs are excluded before any sort (debug assertion). No `std` `HashMap` in `core`: sorted arrays, `BTreeMap` or fixed hashing.
 - **Bands and tiles**: no effect on the result. Chaining and hysteresis are done on the global list.
 - **Randomness** (k-means, possible RANSAC): PCG32 seeded from the image and the settings.
@@ -1359,17 +1359,17 @@ A 2 MP f32 plane = 8 MB. WASM memory never shrinks: the peak is permanent for th
 
 These figures are measured from phase P2 onward (§13.5). The per-mode resolution caps (§12.5) bound the case of very large images.
 
-**Measured in P2** at 2 MP: source 8 MB; Oklab and smoothed Oklab 50 MB; pyramid 8 MB; stage C transient 27 to 30 MB, of which 25 MB for the three stabilised detection planes (M1), freed before per-point analysis; result 1.1 MB for 14,600 points (74 bytes per point). That is about 95 MB at peak for stages A to C, within budget.
+**Measured in P2** at 2 MP: source 8 MB; Oklab and smoothed Oklab 50 MB; pyramid 8 MB; stage C transient 27 to 30 MB, of which 25 MB for the three stabilized detection planes (M1), freed before per-point analysis; result 1.1 MB for 14,600 points (74 bytes per point). That is about 95 MB at peak for stages A to C, within budget.
 
 ### 14.6 Stage cache
 
-The WASM module exposes an `Analysis` object that keeps stages A to F″. Its **key** is explicit: image hash, Clean-up, Detail, palette (number of colours and edits), stacking and quality mode. Everything that depends on other settings is outside the cache:
+The WASM module exposes an `Analysis` object that keeps stages A to F″. Its **key** is explicit: image hash, Clean-up, Detail, palette (number of colors and edits), stacking and quality mode. Everything that depends on other settings is outside the cache:
 - small-region merges (§3.5), which depend on Scale, are done in G–J on a copy of the topology;
 - the F′ repair is accepted by a slider-independent criterion (§8.2) and stored as per-guide overlays. Disabling or forcing a guide only applies or removes its overlay.
 
 A change of Geometry, Scale or Smoothing, or a corner or guide edit, only re-runs G–J. Without this cache, interaction would be slower than today. The cache is designed from phase P5a, so that P6 does not break it. The worker explicitly frees the previous `Analysis` object (`free()`) when the image changes, since WASM memory is never returned.
 
-**Done in P5a.** `core::Session` keeps stages A to F″ (image, analysis, edges, guide arena with the junctions, cleaned image, palette and label map); `Session::trace` runs G to J; `vectorize` is the composition of the two (test: bit-identical SVG to a fresh computation after a change of Geometry, Scale or Smoothing). Key: Clean-up, Detail, minimum area, number of colours and palette edit (those the palette reads); stacking and seam filling only affect output, outside the key. The WASM module exposes the `Analysis` class (`new`, `reusable`, `vectorize`); the worker keeps the latest one, reuses it for the same image (identified by `ImageData`) and an equal key, and calls `free()` on the old one before creating another. The Photo preset remains uncached (P8: it has the cache like the others, §12.7). The association (index of edge points) is redone on every tracing: a few milliseconds.
+**Done in P5a.** `core::Session` keeps stages A to F″ (image, analysis, edges, guide arena with the junctions, cleaned image, palette and label map); `Session::trace` runs G to J; `vectorize` is the composition of the two (test: bit-identical SVG to a fresh computation after a change of Geometry, Scale or Smoothing). Key: Clean-up, Detail, minimum area, number of colors and palette edit (those the palette reads); stacking and seam filling only affect output, outside the key. The WASM module exposes the `Analysis` class (`new`, `reusable`, `vectorize`); the worker keeps the latest one, reuses it for the same image (identified by `ImageData`) and an equal key, and calls `free()` on the old one before creating another. The Photo preset remains uncached (P8: it has the cache like the others, §12.7). The association (index of edge points) is redone on every tracing: a few milliseconds.
 
 **Done in P5b.** The span-cost memo (R7, §10.7) is stored in `Session` (two generations, hash of each span); a second tracing after a Geometry change gives a bit-identical SVG to a fresh computation (`eval --retrace`).
 
@@ -1377,7 +1377,7 @@ A change of Geometry, Scale or Smoothing, or a corner or guide edit, only re-run
 
 ### 14.7 Numerical robustness
 
-- Hartley normalisation before any conic; denormalisation afterwards.
+- Hartley normalization before any conic; denormalization afterwards.
 - 2×2 eigenvalues: closed form with the stable eigenvector (choose the pair with the larger norm), with no division when Sxx ≈ Syy and Sxy ≈ 0.
 - Polynomial roots in stable form, q = −½(b + sign(b)√Δ).
 - Guard on every division by a denominator that may vanish (Devernay, Schneider, Halíř–Flusser), with a documented fallback.
@@ -1385,7 +1385,7 @@ A change of Geometry, Scale or Smoothing, or a corner or guide edit, only re-run
 
 ---
 
-## 15. Licences and sources
+## 15. Licenses and sources
 
 Rule: **permissive** code may be read and translated, citing the source in `THIRD_PARTY.md` and at the top of the file. For **copyleft** and unlicensed code, we implement from the paper only, without having the code open, and cite the paper in a comment [R5 §2].
 
@@ -1401,7 +1401,7 @@ Rule: **permissive** code may be read and translated, citing the source in `THIR
 | Blobs | scikit-image blob_log/doh, VLFeat `mser.c` | — |
 | Tracing, posterization | VTracer and visioncortex (MIT), ImageTracer.js (Unlicense) | Potrace 2003 (GPL) |
 | Béziers, arcs | curve-fit-nd (BSD-3), kurbo (MIT/Apache), lyon_geom (MIT/Apache), FitCurves.c (Graphics Gems) | — |
-| Regularisation | — | GlobFit 2011 (unlicensed), Hoshyari 2018, CGAL regularisation (GPL-3) |
+| Regularization | — | GlobFit 2011 (unlicensed), Hoshyari 2018, CGAL regularization (GPL-3) |
 
 **Pitfalls noted** [R5 §1–2]:
 - `pytlsd`: MIT-licensed repository, but it includes `lsd.cpp` under AGPL;
@@ -1427,13 +1427,13 @@ Phases P3 onward improve the existing pipeline piece by piece, instead of buildi
 | P0 | `Plane`, conversions, transcendental functions + clippy rule, PCG32, total ordering, scene generator, build settings and width rules (R10), table-based bilateral filter (R8); new `baseline.json` reference recorded after switching to our own transcendental functions (the last bits change) | unit tests; clippy rule active |
 | P1 | Oklab and Jacobian, noise model, input classification, band-wise Gaussians, pyramid, timers | σ_n within 10%; filters matching the analytic reference; times measured |
 | P2 | Sub-pixel edges, chaining, per-point analysis, variance, Steger; σ_sys calibration; debug output | C targets; memory measured |
-| P3 | Association and real edge / posterization edge status, **wired into the current pipeline** in place of `edges.rs` (SOFT_EDGE); coverage rasteriser and seam measurement | "gradients" battery case: no old-fitter geometry on the bands; no ΔE regression |
+| P3 | Association and real edge / posterization edge status, **wired into the current pipeline** in place of `edges.rs` (SOFT_EDGE); coverage rasterizer and seam measurement | "gradients" battery case: no old-fitter geometry on the bands; no ΔE regression |
 | P4 | Segments, corners, fillets, arcs, circles, ellipses, blobs; guide arena; all displayed as Candidates | D targets, including false detections |
 | P5a | §3 criterion (dead zone included), dynamic programming (lines, arcs, "on-guide", linear then Schneider Béziers), Followed/Candidate statuses in the interface, edit migration, design of the `Analysis` cache | "interrupted lines", "unfollowed ellipse" and "small detail" cases (notch at 0.5 τ_perc on a sharp shape); ΔE ≤ reference; migration ≥ 95% |
 | P5b | Ellipses in the dynamic programming, SDM, G1 joint fitting (Schur, shared components), bridging | G targets; G–J re-run ≤ 300 ms |
-| P6a | Global regularisation, `<use>` repetitions | I targets; "symmetry" and "progressive simplification" cases; SVG size decreasing |
-| P6b | F′ topology repair (overlays), small-region merging | F′ targets; "small neighbouring element" case |
-| P7 | Local thresholds, Quality/time setting, SIMD, denoising optimisation | 2 MP ≤ 1.2 s with SIMD (Balanced) |
+| P6a | Global regularization, `<use>` repetitions | I targets; "symmetry" and "progressive simplification" cases; SVG size decreasing |
+| P6b | F′ topology repair (overlays), small-region merging | F′ targets; "small neighboring element" case |
+| P7 | Local thresholds, Quality/time setting, SIMD, denoising optimization | 2 MP ≤ 1.2 s with SIMD (Balanced) |
 | P8 | Removal of the old code and the replaced constants; evaluation on photos (Photo preset); comparison with open-source vectorizers | no unlabelled constant; decision on the Photo preset |
 
 ---
@@ -1441,17 +1441,17 @@ Phases P3 onward improve the existing pipeline piece by piece, instead of buildi
 ## 17. Risks and open questions
 
 1. **NFA background model on flat images**: on flat areas, posterization or JPEG blocks, orientations are neither independent nor uniform. Block alignments may appear significant. Remedies: calibrating ε on such images, empirical distribution, perceptual floor. Target: ≤ 1 false detection per MP (§13.1).
-2. **Localisation space** (§5.5, point 4): confirmed in P2 for edges blended in gamma sRGB (0.006 px versus 0.042 px in Oklab). Still open for optical blur in linear light (0.09 px in both spaces).
+2. **Localization space** (§5.5, point 4): confirmed in P2 for edges blended in gamma sRGB (0.006 px versus 0.042 px in Oklab). Still open for optical blur in linear light (0.09 px in both spaces).
 3. **Variance formula** (§5.6): measured in P2. It underestimates the Devernay variance by a factor of 1.63; the factor is tabulated, and the corrected prediction then follows the measurement to within 1% at 30 and 20 dB. For JPEG, it does not describe the error: a JPEG-specific σ_sys replaces it.
-4. **1D profile analysis** (§5.1): measured in P2 on discs of radius 4 to 35 px. Reading along the axis adds a term κ s² tan²φ, modelled and subtracted; the tabulated residual is 0.16 κ px² for Devernay (0.016 px on a disc of radius 10 px).
+4. **1D profile analysis** (§5.1): measured in P2 on discs of radius 4 to 35 px. Reading along the axis adds a term κ s² tan²φ, modeled and subtracted; the tabulated residual is 0.16 κ px² for Devernay (0.016 px on a disc of radius 10 px).
 5. **Local complexity law** (§12.2): no reference, to be calibrated.
 6. **Cost on photos**: bounds of §14.3 and Bézier fallback; the Photo preset is switched only after measurement (P8). **P8**: switched; time and size better than VTracer, but memory exceeds the objective (1.26 GB at 3.7 MP, §12.7).
-7. **Topology repair** (§8.2): the newest of the stages, with no direct reference in the literature. The ΔE acceptance criterion is simple; its side effects on neighbouring boundaries need watching.
+7. **Topology repair** (§8.2): the newest of the stages, with no direct reference in the literature. The ΔE acceptance criterion is simple; its side effects on neighboring boundaries need watching.
 8. **Seams**: the current strategy (gap-filling strokes) remains necessary. Its measurement (§13.2) will tell whether stacked mode should become the default.
 9. **Gradients**: the "posterization edge" status prevents false geometry; rendering gradients in SVG remains a separate step.
 10. **Downscaling beyond the cap** (§12.5): decision taken, the whole pipeline runs on the downscaled image. The per-platform caps (web and desktop) remain to be set using the §13.5 test.
 11. **Blurred sharp corner** (§6.3): the observed-locus model of a blurred corner is tabulated by simulation; its validity for non-Gaussian blurs (JPEG, rescaling) remains to be measured.
-12. **Dead zone** (§3.5): it makes deviations below τ_perc free. The per-shape colour budget and the protection of significant guides limit abuse; their default setting is calibrated on the corpus.
+12. **Dead zone** (§3.5): it makes deviations below τ_perc free. The per-shape color budget and the protection of significant guides limit abuse; their default setting is calibrated on the corpus.
 
 ---
 
@@ -1459,7 +1459,7 @@ Phases P3 onward improve the existing pipeline piece by piece, instead of buildi
 
 The final review (Fable agent) proposed 22 leads, detailed in [`docs/research/06-improvement-ideas.md`](research/06-improvement-ideas.md). They fall into two groups.
 
-### 18.1 Adopted optimisations
+### 18.1 Adopted optimizations
 
 They do not change the method. Some change the last bits of a computation (order of operations, table instead of a function): they are then adopted **as the definition** of the computation, and the result remains identical between native and WASM.
 
@@ -1482,7 +1482,7 @@ Each is compared with the document's method, in the indicated phase, on the grou
 
 | Lead | Alternative | Current method | Decision test | Phase |
 |---|---|---|---|---|
-| M1 | Detection in a variance-stabilised space: S_c(v) = Σ_{u<v} 1/σ_c(u), a 256-entry table per channel; noise estimated in integers. The whitened tensor reduces to first order to ∇Iᵀ D⁻¹ ∇I, with no Oklab or Jacobian | Oklab + Jacobian + per-pixel whitening (§4.3, §5.2) | C targets and false detections; time and memory. **P1**: the "noise estimated on encoded values, free curve per class" half is adopted (§4.3); the detection space remains to be settled in P2 | P1–P2 |
+| M1 | Detection in a variance-stabilized space: S_c(v) = Σ_{u<v} 1/σ_c(u), a 256-entry table per channel; noise estimated in integers. The whitened tensor reduces to first order to ∇Iᵀ D⁻¹ ∇I, with no Oklab or Jacobian | Oklab + Jacobian + per-pixel whitening (§4.3, §5.2) | C targets and false detections; time and memory. **P1**: the "noise estimated on encoded values, free curve per class" half is adopted (§4.3); the detection space remains to be settled in P2 | P1–P2 |
 | M2 | Threshold scale factor measured on the thresholded statistic trace(G), per pyramid level, from two low quantiles, with a consistency check | thresholds derived from white noise (§5.4) | false detections per MP on JPEG, upscaling, correlated noise | P1–P2 |
 | M3 | Closed-form distribution of the largest eigenvalue, P(λ+/σ_g² > x) = x e^{−x/2} + e^{−x} for C = 3 (formula derived by the agent) | simulated table (§5.4) | Monte Carlo test of the formula; to be redone for C = 2 and 4 | P2 |
 | M4 | Devernay on ln λ+, exact for a Gaussian step, which also gives the per-point blur at a single scale | parabola on λ+ and bias table; two-scale blur (§5.3, §5.5) | position and σ_b error; fallback at low SNR | P2 |
@@ -1499,16 +1499,16 @@ Each is compared with the document's method, in the indicated phase, on the grou
 
 | Lead | Decision | Measurements |
 |---|---|---|
-| M1 | **Adopted**: detection on the variance-stabilised encoded channels | Versus per-pixel whitened Oklab: sharp 0.0057 / 0.0049; 30 dB 0.023 / 0.027; 20 dB 0.062 / 0.063; JPEG q50 + blur 1: 0.119 / 0.138; simulated 4:2:0: 0.131 / 0.167; false points at 20 dB: 51 / 1,300 per MP; time: 26 / 26 ms (sharp), 85 / 112 ms (20 dB). Same targets or better, cheaper under noise, and no more per-pixel Jacobian. Cost: 25 MB of transient planes at 2 MP |
+| M1 | **Adopted**: detection on the variance-stabilized encoded channels | Versus per-pixel whitened Oklab: sharp 0.0057 / 0.0049; 30 dB 0.023 / 0.027; 20 dB 0.062 / 0.063; JPEG q50 + blur 1: 0.119 / 0.138; simulated 4:2:0: 0.131 / 0.167; false points at 20 dB: 51 / 1,300 per MP; time: 26 / 26 ms (sharp), 85 / 112 ms (20 dB). Same targets or better, cheaper under noise, and no more per-pixel Jacobian. Cost: 25 MB of transient planes at 2 MP |
 | M2 | **Adopted in a different form**: median of the smallest eigenvalue λ−, exactly exponentially distributed for C = 3 (§5.4) | False points on edge-free images: 12,700 per MP with it, 82,800 without; accuracy unchanged on the scenes. The proposed form (two low quantiles of trace(G)) is discarded: on a clean logo, the non-zero pixels are the feet of edges |
 | M3 | **Adopted**: closed form for C = 3 (and C = 1), trace bound for C = 4 | Formula confirmed by simulation (4·10⁵ draws, deviations below 4 standard deviations at x = 2, 6, 12, 18). The thresholds then match the stated probabilities: 30% more false points than with the bound (12,700 versus 9,800 per MP), identical accuracy |
 | M4, position | **Discarded**: parabola on E kept | Parabola on ln: sharp 0.0067 versus 0.0057; identical elsewhere. The parabola on E is exact on a sharp grid-aligned step (§5.3); the one on ln is exact only for a Gaussian profile |
 | M4, blur | **Discarded**: two-scale blur kept | Curvature of ln at a single scale: sharp edge 0.06 ± 0.10 px versus 0.04 ± 0.09; equal at 0.5, 1 and 2 px; better in JPEG 4:2:0 (1.15 ± 0.23 versus 1.23 ± 0.29). No measurable time gain (25.8 versus 25.7 ms): no reason to change |
 | R5 | **Adopted**: windows along the dominant axis | Versus the interpolated normal: sharp 0.0057 / 0.0084; σ_b of a sharp edge 0.04 ± 0.09 / 0.10 ± 0.14; 20 dB 0.062 / 0.057 (interpolation smooths the noise); time 26 / 39 ms. On small circles, the κ s² tan²φ term is corrected (§5.5) |
-| Localisation space (§5.5) | gamma sRGB confirmed | Oklab: sharp 0.042; blur 1: 0.142; time 76 ms |
+| Localization space (§5.5) | gamma sRGB confirmed | Oklab: sharp 0.042; blur 1: 0.142; time 76 ms |
 | JPEG on L only (§5.5) | **Discarded**: three channels | L only: 0.150 versus 0.119 (JPEG q50 + blur 1); 0.159 versus 0.131 (simulated 4:2:0) |
 | R2 | Adopted (simple exact form) | 26 ms versus 30 ms without tile skipping, bit-identical result |
-| Localiser choice (§5.5) | By predicted variance | Devernay alone: 20 dB 0.072; blur 1 at 30 dB 0.056; JPEG 0.216. Partial area alone: sharp 0.004; 30 dB 0.066. Erf alone: sharp 0.019. Choosing by variance picks the best everywhere (0.0057, 0.023, 0.062, 0.034, 0.119) |
+| Localizer choice (§5.5) | By predicted variance | Devernay alone: 20 dB 0.072; blur 1 at 30 dB 0.056; JPEG 0.216. Partial area alone: sharp 0.004; 30 dB 0.066. Erf alone: sharp 0.019. Choosing by variance picks the best everywhere (0.0057, 0.023, 0.062, 0.034, 0.119) |
 
 **Results of phase P5a** (515-case benchmark, segmented tracer; details in §10.6).
 
@@ -1524,7 +1524,7 @@ Each is compared with the document's method, in the indicated phase, on the grou
 | Lead | Decision | Measurements |
 |---|---|---|
 | M9 | **Adopted** for the segmentation's free ellipses (Eberly kept for flat ellipses, b < 0.2 a, and for drawing) | ΔE 0.8584 in both cases, nodes within 0.003%; tracing stage 21 s instead of 25 s |
-| M7 | Not addressed | The guides' Occam term remains that of P5a; to be revisited with regularisation (P6a) |
+| M7 | Not addressed | The guides' Occam term remains that of P5a; to be revisited with regularization (P6a) |
 | R7 | Done | Memo in `Session`; G–J re-run after a Geometry change: median 21 → 18 ms, p95 106 → 103 ms; bit-identity verified on 513 cases |
 
 **Results of phase P6a** (details in §11.5).
@@ -1540,7 +1540,7 @@ Each is compared with the document's method, in the indicated phase, on the grou
 | Lead | Decision | Measurements |
 |---|---|---|
 | M10 | **Mechanism done, not enabled** (`--experiment busy`) | The λ_local law does not remove geometry from foliage (λ × 10: 581 → 457 followed guides). A cost of 20·λ·κ_loc per geometric primitive and no whole shapes in busy areas pass the "local adaptation" case (26 versus 57), but cost ΔE +0.035 on the benchmark (striped logos and small lettering taken for texture) |
-| M11 | **Not adopted** | Filter strength and radius: ±0.01 ΔE per variant, ΔE / nodes trade-off with no gain; benchmark noise absorbed by the palette; "JPEG artifacts" case: no spurious region, identical ΔE at all strengths (0.42 versus 0.04 for the PNG, colour shift of flat areas) |
+| M11 | **Not adopted** | Filter strength and radius: ±0.01 ΔE per variant, ΔE / nodes trade-off with no gain; benchmark noise absorbed by the palette; "JPEG artifacts" case: no spurious region, identical ΔE at all strengths (0.42 versus 0.04 for the PNG, color shift of flat areas) |
 | R10 (measurement) | Confirmed | Same SVGs natively, in WASM `simd128` and in scalar WASM; SIMD gains 15% |
 
 **Results of phase P8** (details in §12.7). No new lead: P8 removes what the adopted leads replaced.
@@ -1572,10 +1572,10 @@ The engine is now entirely the one described in this document, for all three pre
 | G–J re-run (cache) | ≤ 300 ms | median 13 ms, p95 69 ms; engravings 0.94 and 0.75 s | **missed** on engravings |
 | Memory | ≤ 200 MB at 2 MP; ≤ 300 MB at 4 MP | 211 MB for the process (scene rendering included); 3.7 MP photo: 1.26 GB | **missed** on photos |
 | Determinism | native = WASM, bit-identical | 15 golden-test SVGs, three presets | met |
-| Constants | none without a nature | 282 labelled, checked by script (85 "taste") | met |
+| Constants | none without a nature | 282 labeled, checked by script (85 "taste") | met |
 | Photo preset | measured decision | new pipeline: better p95, smaller SVGs, 2–3 × faster than VTracer | done |
 | Comparison with open-source vectorizers | ≥ 60% of images at least as good | protocol and measurement tool ready (`COMPARISON.md`), **not run** | to do |
-| Battery cases (§13.2) | all passed | passed except "JPEG artifacts" (ΔE 0.42 versus 0.04 for the PNG: colour shift of flat areas) and "local adaptation" passed only with `busy`, which is off | partly |
+| Battery cases (§13.2) | all passed | passed except "JPEG artifacts" (ΔE 0.42 versus 0.04 for the PNG: color shift of flat areas) and "local adaptation" passed only with `busy`, which is off | partly |
 
 **Open questions**, in order of expected impact:
 1. **Memory on photos**: the fitting loop keeps the points and the memo of every boundary; free per boundary or cap the memo.
@@ -1592,15 +1592,15 @@ The engine is now entirely the one described in this document, for all three pre
 ## Appendix A — Glossary
 
 - **a contrario, NFA (number of false alarms)**: a structure is declared real if, in a pure-noise image of the same size, one would expect to see fewer than one by chance. NFA = number of structures tested × probability of seeing one as clear-cut by chance.
-- **χ² (chi-squared)**: sum of squared normalised deviations; used to measure whether residuals are consistent with the expected noise.
+- **χ² (chi-squared)**: sum of squared normalized deviations; used to measure whether residuals are consistent with the expected noise.
 - **MDL (minimum description length)**: we prefer the model that describes the data with the least total information, residual data included. An extra parameter must "pay for itself" through a sufficient reduction of the residuals.
 - **G-AIC, G-MDL (Kanatani)**: "geometric" versions of these criteria, suited to curve fitting with little noise and many points; they set the price λ of a parameter.
-- **Di Zenzo (tensor)**: a way of computing the gradient of a colour image by combining the channels, with a single direction and strength.
+- **Di Zenzo (tensor)**: a way of computing the gradient of a color image by combining the channels, with a single direction and strength.
 - **NMS (non-maximum suppression)**: across an edge, only the pixel where the gradient is maximal is kept.
 - **Devernay**: sub-pixel position of the maximum via a parabola through three values.
 - **Scale selection (Lindeberg)**: finding the smoothing scale at which a structure responds most strongly; it reveals its size or its blur.
 - **Pyramid**: increasingly small copies of the image (÷2 at each level), to detect large structures quickly.
-- **Steger**: thin-stroke (ridge) detector that gives the centre line and the width.
+- **Steger**: thin-stroke (ridge) detector that gives the center line and the width.
 - **Förstner**: precise position of a corner, as the point closest to all the tangent lines of the nearby edges.
 - **Dynamic programming**: a method that finds the best split of a curve into pieces by reusing the best splits of its prefixes.
 - **PELT**: a pruning rule that speeds up this dynamic programming.
@@ -1610,10 +1610,10 @@ The engine is now entirely the one described in this document, for all three pre
 - **Union-find**: a structure that groups elements into classes ("all these lines are parallel").
 - **Šidák**: correction of a threshold when testing many points at once, so as not to wrongly reject a good line because one of its 500 points deviates slightly by chance.
 - **Mahalanobis (distance)**: distance between two estimates, measured in units of their uncertainty.
-- **Oklab**: a colour space in which the distance between two colours matches the perceived difference well.
+- **Oklab**: a color space in which the distance between two colors matches the perceived difference well.
 - **Inter-pixel edges (crack edges)**: the sides of pixels; region contours run along them before being smoothed.
-- **κ_c (correlation factor)**: number of neighbouring points that effectively share the same noise; we divide by it so as not to count the same information several times.
-- **σ_sys (systematic error)**: actual accuracy of the localiser, measured on synthetic images; it prevents believing points to be more precise than they are.
+- **κ_c (correlation factor)**: number of neighboring points that effectively share the same noise; we divide by it so as not to count the same information several times.
+- **σ_sys (systematic error)**: actual accuracy of the localizer, measured on synthetic images; it prevents believing points to be more precise than they are.
 - **τ_perc (perception scale)**: size below which a deviation is deemed invisible for a given shape; set by the Scale setting.
 - **Dead zone**: zero loss as long as the deviation stays below τ_perc, increasing beyond.
 
@@ -1621,16 +1621,16 @@ The engine is now entirely the one described in this document, for all three pre
 
 *A logo: an orange circle cut into three by a white word, on a blue gradient background, saved as JPEG quality 70, 1200×800 px.*
 
-1. **A**: JPEG detected. The noise level function gives stronger noise in the dark blue. The noise floor is raised for JPEG, and localisation will be done on L only.
+1. **A**: JPEG detected. The noise level function gives stronger noise in the dark blue. The noise floor is raised for JPEG, and localization will be done on L only.
 2. **C**: edge chains are found on the circle's contour (high strength, blur σ_b ≈ 0.6 px), on the letters, and almost nothing in the background gradient: the gradient there is weak and everywhere below threshold H.
 3. **D**:
-   - the circle's three arcs (about 100° each) are grouped, since their centres are compatible, and yield a Circle guide with a very low NFA;
+   - the circle's three arcs (about 100° each) are grouped, since their centers are compatible, and yield a Circle guide with a very low NFA;
    - the letter stems yield segments; their angles, sharp corners;
    - the rounded strokes yield arcs.
 4. **F**: posterization produces the background as 4 blue bands, the circle in 3 pieces, and the letters.
 5. **F″**:
    - the boundaries between blue bands find no matched edge point: they are **posterization edges**, traced as smooth Béziers, with no guide at all;
-   - the circle's contour is a **real edge**, matched all along; the contrast test uses the local colours, which works despite the gradient behind.
+   - the circle's contour is a **real edge**, matched all along; the contrast test uses the local colors, which works despite the gradient behind.
 6. **G**:
    - on each of the three pieces of the circle's contour, the "on-guide" model (0 parameters, cost = deviations from the global circle) beats the free arc and the Bézier;
    - the letters are split into lines and arcs, with sharp corners at the serifs;
@@ -1642,7 +1642,7 @@ The engine is now entirely the one described in this document, for all three pre
    - letters of the same height share their baseline and top lines (collinearity, even when interrupted between letters);
    - the two identical "o"s become one path and a `<use>`.
 9. **J**:
-   - verification: colour difference below ΔE_min, except for the tolerated smudge, which falls under the circle's colour budget;
+   - verification: color difference below ΔE_min, except for the tolerated smudge, which falls under the circle's color budget;
    - output: a true circle as SVG arcs (`A`), letters as `L` and `A`, a background as Béziers;
    - the gap-filling strokes remove the seams.
 

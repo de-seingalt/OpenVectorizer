@@ -1,9 +1,9 @@
-//! Stage C of the custom algorithm (docs/ALGORITHM.md §5): sub-pixel colour edges.
+//! Stage C of the custom algorithm (docs/ALGORITHM.md §5): sub-pixel color edges.
 //!
-//! [`detect`] runs, in order: the whitened colour tensor and its non-maximum suppression row by
+//! [`detect`] runs, in order: the whitened color tensor and its non-maximum suppression row by
 //! row ([`tensor`]); thresholds from the noise model ([`thresholds`]); chaining and hysteresis
 //! on the global list of points ([`chain`]); the analysis of each point — blur, final position
-//! in the localisation channels, variance ([`local`]); and thin strokes ([`steger`]).
+//! in the localization channels, variance ([`local`]); and thin strokes ([`steger`]).
 //!
 //! [`crate::vectorize`] runs it on the source image (Logo and Illustration presets, without the
 //! thin strokes) and associates its points with the boundaries ([`crate::assoc`]). Measured by
@@ -35,7 +35,7 @@ pub enum Detection {
     /// Oklab derivatives whitened by the noise covariance propagated through the Jacobian
     /// (§5.2).
     Oklab,
-    /// Variance-stabilised encoded channels (§18.2, M1).
+    /// Variance-stabilized encoded channels (§18.2, M1).
     Stabilized,
 }
 
@@ -97,9 +97,9 @@ pub struct EdgeConfig {
     pub axis_profiles: bool,
     /// Skip flat tiles (R2).
     pub tile_skip: bool,
-    /// Always use this localiser (calibration and comparisons).
+    /// Always use this localizer (calibration and comparisons).
     pub force_localizer: Option<Localizer>,
-    /// Offer the blurred-step fit to the choice of the localiser (off in the Fast mode, §12.5).
+    /// Offer the blurred-step fit to the choice of the localizer (off in the Fast mode, §12.5).
     pub erf: bool,
     /// Detect thin strokes (§5.7).
     pub ridges: bool,
@@ -136,7 +136,7 @@ pub const MAX_BLUR: f64 = 4.0;
 
 /// The point has no usable profile: its position is the detection's.
 pub const FLAG_NO_PROFILE: u8 = 1;
-/// The chosen localiser failed; a simpler one answered.
+/// The chosen localizer failed; a simpler one answered.
 pub const FLAG_FALLBACK: u8 = 2;
 /// Another edge crosses the point's window (thin shape, junction).
 pub const FLAG_CROWDED: u8 = 4;
@@ -155,17 +155,17 @@ pub struct EdgePoints {
     /// Contrast across the edge in Oklab (brighter side minus darker side).
     pub contrast: Vec<[f32; 3]>,
     /// Step of opacity across the edge (opaque side minus transparent side; 0 on an opaque
-    /// image). Next to transparency the colour contrast only counts what is visible.
+    /// image). Next to transparency the color contrast only counts what is visible.
     pub alpha: Vec<f32>,
     /// E = √λ+, in units of noise.
     pub strength: Vec<f32>,
     /// Blur of the edge (px).
     pub sigma_b: Vec<f32>,
-    /// Scale of the localisation across the edge (px).
+    /// Scale of the localization across the edge (px).
     pub sigma_loc: Vec<f32>,
     /// Variance of the position along the normal due to noise (px²).
     pub var_n: Vec<f32>,
-    /// Systematic error of the localiser (px), to add in quadrature (§3.1).
+    /// Systematic error of the localizer (px), to add in quadrature (§3.1).
     pub sigma_sys: Vec<f32>,
     /// Junction indicator λ−/λ+.
     pub rho: Vec<f32>,
@@ -202,7 +202,7 @@ pub struct Chain {
     pub closed: bool,
     /// Mean spacing of its points (px).
     pub spacing: f32,
-    /// Inflation factor of the errors of neighbouring points, `κ_c` (§3.2).
+    /// Inflation factor of the errors of neighboring points, `κ_c` (§3.2).
     pub kappa_c: f32,
 }
 
@@ -217,7 +217,7 @@ impl Chain {
 pub struct EdgeStats {
     /// Active channels C.
     pub channels: u32,
-    /// The image was analysed as a decoded JPEG (§4.1).
+    /// The image was analyzed as a decoded JPEG (§4.1).
     pub jpeg: bool,
     /// Factor applied to the thresholds (M2), 1 if not measured.
     pub threshold_scale: f64,
@@ -335,7 +335,7 @@ fn provisional(
             let (gx, gy) = central(a, ch, c.x, c.y);
             *d = gx * nx + gy * ny;
         }
-        // With transparency: the colours count as far as the pixel is opaque (what lies under
+        // With transparency: the colors count as far as the pixel is opaque (what lies under
         // a transparent pixel is arbitrary), and alpha has a derivative of its own.
         let mut da = 0.0f32;
         if let Some(image) = alpha {
@@ -394,13 +394,13 @@ const ECHO_RATIO: f32 = 0.25;
 const BLOCK_DISTANCE: f64 = 0.75;
 const BLOCK_CONTRAST: f64 = 3.0;
 
-/// JPEG: drop the chains made mostly of compression artefacts (§5.4).
-/// - Echoes: quantisation rings inside the blocks crossed by a strong edge, in parallel ghost
+/// JPEG: drop the chains made mostly of compression artifacts (§5.4).
+/// - Echoes: quantization rings inside the blocks crossed by a strong edge, in parallel ghost
 ///   edges whose amplitude is a fraction of that edge's contrast, often above the perceptual
 ///   floor.
 /// - Block boundaries: on a gradient, each 8 px block gets its own approximation, and weak
 ///   straight edges appear on the block grid.
-fn drop_jpeg_artefacts(
+fn drop_jpeg_artifacts(
     raw: Vec<RawChain>,
     prov: &[Prov],
     config: &EdgeConfig,
@@ -443,8 +443,8 @@ fn position(seed: &Seed, offset: f64) -> (f64, f64) {
     if seed.horizontal { (x + offset, y) } else { (x, y + offset) }
 }
 
-/// Signed curvature at each point of a chain from its neighbours three points away, positive
-/// when the centre of curvature is on the side of the normal.
+/// Signed curvature at each point of a chain from its neighbors three points away, positive
+/// when the center of curvature is on the side of the normal.
 fn curvatures(pos: &[(f64, f64)], normal: &[(f32, f32)], closed: bool, out: &mut Vec<f64>) {
     const SPAN: i64 = 3;
     const MAX: f64 = 0.3;
@@ -468,7 +468,7 @@ fn curvatures(pos: &[(f64, f64)], normal: &[(f32, f32)], closed: bool, out: &mut
             out.push(0.0);
             continue;
         }
-        // Circle through the three points: κ = 2·cross/(|u||v||w|); the centre is on the side of
+        // Circle through the three points: κ = 2·cross/(|u||v||w|); the center is on the side of
         // the left normal (−w_y, w_x) of the chord when the cross product is positive.
         let kappa = 2.0 * (ux * vy - uy * vx) / den;
         let nrm = normal[i as usize];
@@ -477,7 +477,7 @@ fn curvatures(pos: &[(f64, f64)], normal: &[(f32, f32)], closed: bool, out: &mut
     }
 }
 
-/// Detect the edges of `image`, analysed as `analysis`. `clock` is only read (ms).
+/// Detect the edges of `image`, analyzed as `analysis`. `clock` is only read (ms).
 #[allow(clippy::too_many_lines)]
 pub fn detect(
     image: &RgbaImage,
@@ -534,14 +534,14 @@ pub fn detect(
     let mut raw =
         chain::chains(&links, |_| true, |p| f64::from(prov[p as usize].lam) >= high(&prov[p as usize]), 2);
     if analysis.info.jpeg {
-        raw = drop_jpeg_artefacts(raw, &prov, config, image.width(), image.height());
+        raw = drop_jpeg_artifacts(raw, &prov, config, image.width(), image.height());
     }
-    // Transient memory: the stabilised planes of the detection (M1), the candidates, the points
+    // Transient memory: the stabilized planes of the detection (M1), the candidates, the points
     // before the analysis with their links.
     let detection_planes = match config.detection {
         Detection::Oklab => 0,
         Detection::Stabilized => {
-            (if layout.grey { 1 } else { 3 }) * image.width() as usize * image.height() as usize * 4
+            (if layout.gray { 1 } else { 3 }) * image.width() as usize * image.height() as usize * 4
         }
     };
     let transient_bytes = (detection_planes
@@ -624,7 +624,7 @@ pub fn detect(
                 continue;
             }
             // Known curvature bias (§5.5): smoothing along the edge and optical blur pull the
-            // point towards the centre of curvature; the residual is tabulated.
+            // point towards the center of curvature; the residual is tabulated.
             let model = match l.localizer {
                 // The maximum of the axis derivative is also pushed outwards, by κ·s²·tan²φ:
                 // along the axis, the normal of a curved edge turns towards the axis (R5).
@@ -675,7 +675,7 @@ pub fn detect(
                 .sqrt();
         }
         c.spacing = (length / f64::from(c.len - 1)) as f32;
-        // κ_c = ℓ/Δs with the correlation length of the chain's most frequent localiser.
+        // κ_c = ℓ/Δs with the correlation length of the chain's most frequent localizer.
         let mut counts = [0u32; 3];
         for l in &points.localizer[r] {
             counts[*l as usize] += 1;

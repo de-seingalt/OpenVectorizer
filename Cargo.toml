@@ -57,6 +57,6 @@ opt-level = "s"
 opt-level = 2
 
 # The engine's tests run the detection on synthetic scenes (docs/ALGORITHM.md §13.1): keep it
-# optimised in debug builds too (debug assertions stay on).
+# optimized in debug builds too (debug assertions stay on).
 [profile.dev.package.openvectorizer-core]
 opt-level = 2

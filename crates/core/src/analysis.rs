@@ -34,7 +34,7 @@ pub struct Analysis {
 /// Duration of each stage, in the unit of the clock given to [`analyze`].
 pub type Timings = Vec<(&'static str, f64)>;
 
-/// Analyse `image`. `clock` returns the current time (ms); it is only read, so passing a
+/// Analyze `image`. `clock` returns the current time (ms); it is only read, so passing a
 /// constant is fine when timings are not wanted (the engine has no clock of its own).
 pub fn analyze(image: &RgbaImage, clock: &mut dyn FnMut() -> f64) -> (Analysis, Timings) {
     analyze_levels(image, true, clock)

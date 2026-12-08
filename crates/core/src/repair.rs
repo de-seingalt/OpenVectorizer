@@ -1,17 +1,17 @@
 //! Stage F′: topology repair proposed by the raster guides (docs/ALGORITHM.md §8.2).
 //!
 //! The posterization breaks a thin stroke into dashes, loses a small dot, or keeps the
-//! anti-aliasing of an edge as a band of its own colour. No geometric guide can mend that once the
+//! anti-aliasing of an edge as a band of its own color. No geometric guide can mend that once the
 //! regions exist, so the label map is repaired before the regions are built:
 //!
-//! - **Stroke** (Steger ridge, §5.7): the pixels along its centre line that lie in a gap of the
+//! - **Stroke** (Steger ridge, §5.7): the pixels along its center line that lie in a gap of the
 //!   stroke's region take its label, so the dashes join;
 //! - **Blob** (§6.5) without a region: a round region is inserted;
-//! - **Blend band**: a thin region of intermediate colour along an edge between two others (an
-//!   echo of the anti-aliasing or of the compression) goes to its two neighbours.
+//! - **Blend band**: a thin region of intermediate color along an edge between two others (an
+//!   echo of the anti-aliasing or of the compression) goes to its two neighbors.
 //!
 //! Each change is accepted when it brings the label map closer to the source (§8.2): the source
-//! pixels are compared with what the tracing will draw, the colour of their label before, the
+//! pixels are compared with what the tracing will draw, the color of their label before, the
 //! anti-aliased blend of the model after (the tracing places the boundaries by coverage, §9.1),
 //! and the mean gain over the changed pixels must reach `ΔE_min`. Nothing here depends on the
 //! settings of stages G–J, so the result stays in the cache of a session (§14.6).
@@ -38,7 +38,7 @@ const SAMPLE_STEP: f64 = 0.25;
 const MAX_STROKE_WIDTH: f64 = 3.0;
 /// \[taste] Largest blob inserted (radius, px).
 const MAX_BLOB_RADIUS: f64 = 6.0;
-/// \[budget] Largest blend region merged (pixels), and how far (px) its neighbours are looked for.
+/// \[budget] Largest blend region merged (pixels), and how far (px) its neighbors are looked for.
 const MAX_BLEND_PIXELS: usize = 4096;
 const BLEND_REACH: i64 = 2;
 /// \[budget] Passes of the blend merging.
@@ -102,7 +102,7 @@ pub struct RepairStats {
     pub strokes: u32,
     pub blobs: u32,
     pub blends: u32,
-    /// Pixels relabelled.
+    /// Pixels relabeled.
     pub pixels: u32,
 }
 
@@ -131,7 +131,7 @@ impl Repair {
     }
 }
 
-/// The source in Oklab and the palette, for the colour criterion.
+/// The source in Oklab and the palette, for the color criterion.
 struct Colors<'a> {
     w: usize,
     h: usize,
@@ -185,7 +185,7 @@ fn components(labels: &[u16], w: usize, h: usize) -> (Vec<u32>, Vec<u32>, Vec<u3
         while k < pixels.len() {
             let i = pixels[k] as usize;
             k += 1;
-            for j in neighbours(i, w, h).into_iter().flatten() {
+            for j in neighbors(i, w, h).into_iter().flatten() {
                 if comp[j] == u32::MAX && labels[j] == labels[i] {
                     comp[j] = n;
                     pixels.push(j as u32);
@@ -197,8 +197,8 @@ fn components(labels: &[u16], w: usize, h: usize) -> (Vec<u32>, Vec<u32>, Vec<u3
     (comp, start, pixels)
 }
 
-/// The 4-neighbours of pixel `i` inside the image.
-fn neighbours(i: usize, w: usize, h: usize) -> [Option<usize>; 4] {
+/// The 4-neighbors of pixel `i` inside the image.
+fn neighbors(i: usize, w: usize, h: usize) -> [Option<usize>; 4] {
     let (x, y) = (i % w, i / w);
     [(x > 0).then(|| i - 1), (x + 1 < w).then(|| i + 1), (y > 0).then(|| i - w), (y + 1 < h).then(|| i + w)]
 }
@@ -206,14 +206,14 @@ fn neighbours(i: usize, w: usize, h: usize) -> [Option<usize>; 4] {
 /// A choice of ink for a stroke: its total gain, its label and the pixels it takes.
 type Choice = (f32, u16, Vec<(u32, u16)>);
 
-/// Coverage of a pixel whose centre is at signed distance `d` from the centre line of a stroke of
+/// Coverage of a pixel whose center is at signed distance `d` from the center line of a stroke of
 /// width `w` (overlap of the pixel's span across the stroke with the stroke).
 fn stroke_coverage(d: f64, w: f64) -> f64 {
     let (lo, hi) = ((d - 0.5).max(-0.5 * w), (d + 0.5).min(0.5 * w));
     (hi - lo).max(0.0)
 }
 
-/// A pixel near a stroke: its signed distance to the centre line, the stroke's width there, and
+/// A pixel near a stroke: its signed distance to the center line, the stroke's width there, and
 /// the position of the nearest sample along the chain (for the order of the gaps).
 #[derive(Debug, Clone, Copy)]
 struct Near {
@@ -222,11 +222,11 @@ struct Near {
     /// Lightness contrast of the stroke there (Oklab L).
     c: f64,
     s: u32,
-    /// The centre line passes through the pixel, or it joins two diagonal ones of the line.
+    /// The center line passes through the pixel, or it joins two diagonal ones of the line.
     path: bool,
 }
 
-/// Propose the overlays of stage F′ on `labels` (the posterized map of `image`, colours
+/// Propose the overlays of stage F′ on `labels` (the posterized map of `image`, colors
 /// `palette`), from the thin strokes and the blobs of the raster. The overlays are applied to
 /// `labels` on the way.
 pub fn repair(
@@ -282,10 +282,10 @@ pub fn repair(
     out
 }
 
-/// Thin regions of intermediate colour between two others (anti-aliasing or compression echoes
-/// taken for a colour, §8.2): each pixel goes to the neighbour it is closer to, where the blend
-/// of the two neighbours explains the source better than the region's own colour. A thin region
-/// of a real colour (a grey rule between black and white) matches its source and stays.
+/// Thin regions of intermediate color between two others (anti-aliasing or compression echoes
+/// taken for a color, §8.2): each pixel goes to the neighbor it is closer to, where the blend
+/// of the two neighbors explains the source better than the region's own color. A thin region
+/// of a real color (a gray rule between black and white) matches its source and stays.
 fn blends(colors: &mut Colors, labels: &[u16]) -> Vec<Overlay> {
     let (w, h) = (colors.w, colors.h);
     let (comp, start, pixels) = components(labels, w, h);
@@ -293,7 +293,7 @@ fn blends(colors: &mut Colors, labels: &[u16]) -> Vec<Overlay> {
     let thin: Vec<bool> = (0..start.len() - 1)
         .map(|c| {
             pixels[start[c] as usize..start[c + 1] as usize].iter().all(|&i| {
-                neighbours(i as usize, w, h).iter().any(|j| j.is_some_and(|j| comp[j] as usize != c))
+                neighbors(i as usize, w, h).iter().any(|j| j.is_some_and(|j| comp[j] as usize != c))
             })
         })
         .collect();
@@ -329,7 +329,7 @@ fn blends(colors: &mut Colors, labels: &[u16]) -> Vec<Overlay> {
                 ok = false;
                 break;
             }
-            // The blend of two neighbours (or one neighbour alone) nearest to the source.
+            // The blend of two neighbors (or one neighbor alone) nearest to the source.
             let src = colors.src(i);
             let mut best: Option<(f32, u16)> = None;
             for (ai, &a) in around.iter().enumerate() {
@@ -357,7 +357,7 @@ fn blends(colors: &mut Colors, labels: &[u16]) -> Vec<Overlay> {
         let distinct = {
             let mut all: Vec<u16> = Vec::new();
             for &i in members {
-                for j in neighbours(i as usize, w, h).into_iter().flatten() {
+                for j in neighbors(i as usize, w, h).into_iter().flatten() {
                     if comp[j] as usize != c && !all.contains(&labels[j]) {
                         all.push(labels[j]);
                     }
@@ -394,7 +394,7 @@ fn blend(a: [u8; 3], b: [u8; 3], rgba: &[u8], i: usize) -> (f64, [u8; 3]) {
     (t, std::array::from_fn(|c| (f64::from(b[c]) + t * d[c]).round() as u8))
 }
 
-/// The pixels near the centre line `pts` (points and widths, lightness `contrast`) of a stroke in
+/// The pixels near the center line `pts` (points and widths, lightness `contrast`) of a stroke in
 /// an image of `w` × `h` pixels, by row-major index, and the 4-connected pixels the line passes
 /// through, with the index of their sample along it.
 fn trace_stroke(
@@ -490,7 +490,7 @@ fn stroke(
         return None;
     }
     let (near, path) = trace_stroke(&pts, &contrast, colors.w as i64, colors.h as i64);
-    // The stroke's label: the one along the centre line whose colour explains the source best.
+    // The stroke's label: the one along the center line whose color explains the source best.
     let mut candidates: Vec<u16> =
         path.iter().map(|&(i, _)| labels[i as usize]).filter(|&l| l != TRANSPARENT).collect();
     candidates.sort_unstable();
@@ -516,7 +516,7 @@ fn stroke(
     };
     let mut best: Option<Choice> = None;
     for &ink in &candidates {
-        // Gaps: runs of the centre line without the label, between two pixels with it.
+        // Gaps: runs of the center line without the label, between two pixels with it.
         let mut pixels = Vec::new();
         let mut total = 0.0f32;
         let mut last_ink: Option<usize> = None;
@@ -544,7 +544,7 @@ fn stroke(
         }
     }
     // A stroke without a region of its own (lost by the posterization, or left as a few specks):
-    // drawn along its whole length, with the palette colour that explains the source best.
+    // drawn along its whole length, with the palette color that explains the source best.
     let mut counts: Vec<(usize, u16)> = candidates
         .iter()
         .map(|&l| (path.iter().filter(|&&(i, _)| labels[i as usize] == l).count(), l))
@@ -577,7 +577,7 @@ fn stroke(
     Some(Overlay { kind: OverlayKind::Stroke, key: mid, d, guide: None, pixels })
 }
 
-/// Coverage of a pixel whose centre is at distance `d` from the centre of a disc of radius `r`.
+/// Coverage of a pixel whose center is at distance `d` from the center of a disc of radius `r`.
 fn disc_coverage(d: f64, r: f64) -> f64 {
     (r - d + 0.5).clamp(0.0, 1.0)
 }
@@ -649,16 +649,16 @@ fn blob(colors: &mut Colors, labels: &[u16], c: P, r: f64) -> Option<Overlay> {
     })
 }
 
-/// A small region that may merge with its neighbour under the perception scale (§3.5 point 3).
+/// A small region that may merge with its neighbor under the perception scale (§3.5 point 3).
 #[derive(Debug, Clone)]
 struct SmallZone {
-    /// Its pixels and the label of the neighbour it shares the longest boundary with.
+    /// Its pixels and the label of the neighbor it shares the longest boundary with.
     pixels: Vec<u32>,
     into: u16,
-    /// Its thickness 2 × area / perimeter, and the diagonal and thickness of that neighbour.
+    /// Its thickness 2 × area / perimeter, and the diagonal and thickness of that neighbor.
     thickness: f64,
     diag: f64,
-    neighbour_thickness: f64,
+    neighbor_thickness: f64,
 }
 
 /// The small regions of a label map that the Scale setting may merge (§3.5 point 3): thin ones
@@ -688,7 +688,7 @@ impl SmallZones {
             lo[c] = (lo[c].0.min(x), lo[c].1.min(y));
             hi[c] = (hi[c].0.max(x + 1), hi[c].1.max(y + 1));
             perimeter[c] +=
-                neighbours(i, w, h).iter().filter(|j| j.is_none_or(|j| comp[j] as usize != c)).count() as u32;
+                neighbors(i, w, h).iter().filter(|j| j.is_none_or(|j| comp[j] as usize != c)).count() as u32;
         }
         let area_of = |c: usize| f64::from(start[c + 1] - start[c]);
         let thickness = |c: usize| 2.0 * area_of(c) / f64::from(perimeter[c].max(1));
@@ -717,7 +717,7 @@ impl SmallZones {
             contacts.clear();
             let mut frame = false;
             for &i in members {
-                for j in neighbours(i as usize, w, h) {
+                for j in neighbors(i as usize, w, h) {
                     match j {
                         None => frame = true,
                         Some(j) if comp[j] as usize != c => {
@@ -754,18 +754,18 @@ impl SmallZones {
                 into: labels[pixels[start[o] as usize] as usize],
                 thickness: thickness(c),
                 diag: (dx * dx + dy * dy).sqrt(),
-                neighbour_thickness: thickness(o),
+                neighbor_thickness: thickness(o),
             });
         }
         SmallZones { zones }
     }
 
     /// The merges for the Scale setting `scale`: the pixels of each
-    /// region thinner than the perception scale of its main neighbour, with that neighbour's label.
+    /// region thinner than the perception scale of its main neighbor, with that neighbor's label.
     pub fn merges(&self, scale: f64) -> Vec<(u32, u16)> {
         let mut out = Vec::new();
         for z in &self.zones {
-            let tau = crate::trace::criterion::tau_perc(scale, z.diag, z.neighbour_thickness);
+            let tau = crate::trace::criterion::tau_perc(scale, z.diag, z.neighbor_thickness);
             if z.thickness <= tau {
                 out.extend(z.pixels.iter().map(|&i| (i, z.into)));
             }
@@ -781,7 +781,7 @@ mod tests {
     use crate::synth::{Geom, Scene, Shape};
     use crate::{Options, Session, vectorize};
 
-    /// A dark stroke of 0.75 px on light paper, with a thick one that puts its colour in the
+    /// A dark stroke of 0.75 px on light paper, with a thick one that puts its color in the
     /// palette.
     fn faint_stroke() -> crate::RgbaImage {
         let ink = [0.15, 0.12, 0.2];

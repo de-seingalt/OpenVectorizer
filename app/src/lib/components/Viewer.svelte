@@ -234,7 +234,7 @@
         aria-label={t('viewer.vector')}
         style:clip-path={mode === 'compare' ? `inset(0 0 0 ${Math.max(0, tx + width * scale * split)}px)` : 'none'}
       >
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- engine output: paths with fill colours only -->
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- engine output: paths with fill colors only -->
         {@html inner}
       </svg>
     {/if}

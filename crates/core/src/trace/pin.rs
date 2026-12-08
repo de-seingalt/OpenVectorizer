@@ -51,7 +51,7 @@ pub(crate) fn circle_through(pts: &[P], w: &[f64], init: CircleFit, a: P, b: Opt
     };
     let mut c = init.center;
     if let Some(b) = b {
-        // Centre on the bisector of ab: c = m + s·n, one parameter.
+        // Center on the bisector of ab: c = m + s·n, one parameter.
         let m = (a + b) * 0.5;
         let d = b - a;
         if d.len() <= 1e-9 {

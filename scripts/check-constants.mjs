@@ -86,6 +86,6 @@ if (missing.length > 0) {
 if (!list) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   console.log(
-    `Constants: ${total}, all labelled (${NATURES.map((n) => `${n} ${counts[n]}`).join(", ")})`,
+    `Constants: ${total}, all labeled (${NATURES.map((n) => `${n} ${counts[n]}`).join(", ")})`,
   );
 }

@@ -3,13 +3,13 @@
 //!
 //! Everything runs on the global list of points, sorted by row then column, so the result does
 //! not depend on how the rows were computed. Links are accepted shortest first; equal
-//! (quantised) lengths keep the order of the point indices: no step depends on a traversal
+//! (quantized) lengths keep the order of the point indices: no step depends on a traversal
 //! order.
 
 /// \[technique] No point.
 pub const NONE: u32 = u32::MAX;
 
-/// \[technique] Link lengths are quantised to 1/16 px for the bucket sort.
+/// \[technique] Link lengths are quantized to 1/16 px for the bucket sort.
 const QUANTUM: f64 = 16.0;
 
 /// Points sorted by (row, column), with the start of each row: the lookup of a pixel's point
@@ -70,7 +70,7 @@ pub struct Links {
 /// on the same hand.
 pub fn link(index: &PixelIndex, pixel: &[(u32, u32)], pos: &[(f64, f64)], normal: &[(f32, f32)]) -> Links {
     let n = pixel.len();
-    // Candidate links, counted then placed by quantised length (bucket sort, stable: within a
+    // Candidate links, counted then placed by quantized length (bucket sort, stable: within a
     // bucket the links stay in generation order, i.e. by A then by B).
     let mut cand: Vec<(u32, u32, u8)> = Vec::new();
     for a in 0..n {
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_and_its_opposite_neighbour_make_two_chains() {
+    fn a_line_and_its_opposite_neighbor_make_two_chains() {
         // A horizontal edge (bright below: normal +y) and, two rows under it, the opposite edge.
         let mut pts: Vec<(u32, u32, f32, f32)> = (2..10).map(|x| (x, 4, 0.0, 1.0)).collect();
         pts.extend((2..10).map(|x| (x, 6, 0.0, -1.0)));

@@ -157,7 +157,7 @@ struct Runs {
 }
 
 /// A piece drawn by the segmented tracer: its kind, its boundary points and its parameters (a
-/// line's point and direction angle, a circle's centre and radius; NaN otherwise; see
+/// line's point and direction angle, a circle's center and radius; NaN otherwise; see
 /// [`AssocReport::pieces_log`]).
 pub type LoggedPiece = (u8, Vec<(f64, f64)>, [f64; 3]);
 
@@ -187,7 +187,7 @@ pub struct AssocReport {
     pub exact_costs: u64,
     /// Exact costs found in the memo of the session instead (R7).
     pub memo_hits: u64,
-    /// Runs traced a second time after failing the verification, or over their colour budget.
+    /// Runs traced a second time after failing the verification, or over their color budget.
     pub retraced: u64,
     pub over_budget: u64,
     pub pieces: [u64; 5],
@@ -198,7 +198,7 @@ pub struct AssocReport {
     /// Relations between primitives accepted by stage I (§11).
     pub relations: crate::trace::relations::RelationStats,
     /// Stage F′ (§8.2): strokes joined or drawn, blobs inserted, blend bands merged, pixels
-    /// relabelled; and the small regions merged under the perception scale (§3.5).
+    /// relabeled; and the small regions merged under the perception scale (§3.5).
     pub repair: [u64; 5],
 }
 
@@ -681,7 +681,7 @@ fn write_svg(
     order.sort_by(|&a, &b| outer_area(&cycles[b]).total_cmp(&outer_area(&cycles[a])));
 
     // Gap filler: where a region meets one drawn after it, it gets a thin stroke of its own
-    // colour along that boundary. The later region hides it, except on the seam itself, where
+    // color along that boundary. The later region hides it, except on the seam itself, where
     // anti-aliasing would otherwise let the background show through (light or dark lines
     // between two shapes).
     let mut position = vec![usize::MAX; cycles.len()];
@@ -819,7 +819,7 @@ fn repeated_regions(
     (defs, uses)
 }
 
-/// What the segmented tracer reads for every run: perception scales, colour budgets, raster
+/// What the segmented tracer reads for every run: perception scales, color budgets, raster
 /// guides and the local busyness.
 type SegmentedInputs<'a> =
     (&'a [f64], &'a [f64], &'a [crate::trace::attach::GuideModel], Option<&'a crate::edges::busy::Busy>);
@@ -890,7 +890,7 @@ fn fit_runs(
             let corners = plan.corner_moves(models);
             plan.emit(models, (None, None), &corners, &mut scratch, &mut SegmentedReport::default())
         };
-        // Colour budget (§3.5): the area tolerated under the perception scale stays within
+        // Color budget (§3.5): the area tolerated under the perception scale stays within
         // 2 % × Scale of the shapes' area (pro rata of the run's length); beyond, the run is
         // traced again once with τ halved.
         let length = run.pts().len() as f64;
@@ -1009,7 +1009,7 @@ fn fit_runs(
         replaced[i] = true;
         curves[i] = fit_plain(run, &styles[i], params, &Guides::default());
         if !run.closed {
-            // Its junctions may have moved with the neighbouring runs (stage H).
+            // Its junctions may have moved with the neighboring runs (stage H).
             let pts = run.pts();
             let (a, b) = (pts[0], pts[pts.len() - 1]);
             curves[i].set_ends(junction_at(a).unwrap_or(a), junction_at(b).unwrap_or(b));
@@ -1108,7 +1108,7 @@ const COVERAGE_VAR: f64 = 0.01;
 /// \[numeric] Variance (px²) of a point on the image frame (exact).
 const FRAME_VAR: f64 = 0.02 * 0.02;
 /// \[taste] Systematic error (px) of a coverage point on a measured edge, added to the edge point's
-/// variance (the palette colours are not exactly those of the two sides).
+/// variance (the palette colors are not exactly those of the two sides).
 const COVERAGE_SYS: f64 = 0.05;
 
 /// The settings of the segmented tracer for one run (§3.3): λ from the Geometry setting between
@@ -1148,11 +1148,11 @@ const BUSY_COST: f64 = 20.0;
 const BRIDGE_SHARE: f64 = 0.1;
 
 /// \[perception] Share of a shape's area that the tolerated deviations may move, at Scale = 1 (§3.5).
-const COLOUR_BUDGET: f64 = 0.02;
+const COLOR_BUDGET: f64 = 0.02;
 
 /// Perception scale `τ_perc` of every run (§3.5): each region gets
 /// `min(ρ · min(diagonal, 20 × thickness), τ_abs)`, thickness = 2 × area / perimeter; a run takes
-/// the smaller value of the regions on its two sides. Also the colour budget of each run, in px²
+/// the smaller value of the regions on its two sides. Also the color budget of each run, in px²
 /// per unit of length: 2 % × Scale of the region's area over its perimeter.
 fn perception_scales(cycles: &[Vec<Cycle>], prepared: &[Prepared], scale: f64) -> (Vec<f64>, Vec<f64>) {
     let mut taus = vec![f64::INFINITY; prepared.len()];
@@ -1178,7 +1178,7 @@ fn perception_scales(cycles: &[Vec<Cycle>], prepared: &[Prepared], scale: f64) -
         }
         let diag = if hi.x >= lo.x { (hi - lo).len() } else { 0.0 };
         let tau = crate::trace::criterion::tau_perc(scale, diag, 2.0 * area.max(0.0) / perimeter);
-        let budget = COLOUR_BUDGET * scale * area.max(0.0) / perimeter;
+        let budget = COLOR_BUDGET * scale * area.max(0.0) / perimeter;
         for cycle in region {
             for &(idx, _) in &cycle.runs {
                 taus[idx] = taus[idx].min(tau);
@@ -1230,7 +1230,7 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: crate::Experimental
         return;
     }
     // The points to compare: the matched edge point where the coverage is not measured
-    // (transparency, a third colour), as stage G takes them (§9.4); their variances.
+    // (transparency, a third color), as stage G takes them (§9.4); their variances.
     let mut subst: Vec<Vec<bool>> = Vec::with_capacity(isolated.len());
     let mut loops: Vec<Vec<P>> = Vec::with_capacity(isolated.len());
     let mut var_lists: Vec<Vec<f64>> = Vec::with_capacity(isolated.len());
@@ -1307,7 +1307,7 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: crate::Experimental
     relate_whole_circles(runs, &index);
 }
 
-/// Whole circles among the isolated shapes `index`: common centres and equal radii (§11.1).
+/// Whole circles among the isolated shapes `index`: common centers and equal radii (§11.1).
 fn relate_whole_circles(runs: &mut Runs, index: &[usize]) {
     let round: Vec<usize> = index.iter().copied().filter(|&i| runs.prepared[i].circle().is_some()).collect();
     let fallback: Vec<Vec<f64>> = round
@@ -1334,7 +1334,7 @@ fn relate_whole_circles(runs: &mut Runs, index: &[usize]) {
     }
 }
 
-/// Symmetries of region outlines made of several runs (shapes that touch other colours, §11.1):
+/// Symmetries of region outlines made of several runs (shapes that touch other colors, §11.1):
 /// the outline is made symmetric as a whole; each run takes its part, its end junctions staying in
 /// place, and is prepared again. A run shared by two symmetric outlines follows the first one.
 fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size: (f64, f64)) {
@@ -1492,7 +1492,7 @@ fn region_shapes(cycles: &[Vec<Cycle>], runs: &mut Runs) -> Vec<Option<Curve>> {
     }
     // The junctions of a shape's runs move onto the shape (the first shape that reaches a
     // junction places it), and every run that ends there follows: the outline is exact all
-    // the way round, and neighbours stay watertight.
+    // the way round, and neighbors stay watertight.
     let key = |p: P| (p.x.to_bits(), p.y.to_bits());
     let mut moves: BTreeMap<(u64, u64), P> = BTreeMap::new();
     for (ellipse, mine) in &claims {
@@ -1630,7 +1630,7 @@ fn point_statistics(
                 let (e, ev) =
                     if s.abs() <= MAX_EDGE_SHIFT { (crack_mid + axis * s, ev) } else { (p, f64::NAN) };
                 // A measured coverage point: the edge point's noise (capped: the flanks of a thin
-                // stroke are poorly localised by the edge detector, not by the coverage) and
+                // stroke are poorly localized by the edge detector, not by the coverage) and
                 // the coverage's own systematic error.
                 let v = points.variance(q as usize).min(COVERAGE_VAR) + sq(COVERAGE_SYS);
                 (if ok { v } else { UNMEASURED_VAR }, e, ev)
@@ -2131,7 +2131,7 @@ mod tests {
         let lines: Vec<&str> = svg.lines().filter(|l| l.starts_with("<path")).collect();
         assert_eq!(lines.len(), 3, "{svg}");
         assert!(lines[1].contains("stroke=") && lines[1].contains("M10 "), "{svg}");
-        // Same colour as the shape it belongs to (the one just before it).
+        // Same color as the shape it belongs to (the one just before it).
         let fill = &lines[0][lines[0].find("fill=").expect("fill")..][6..13];
         assert!(lines[1].contains(&format!("stroke=\"{fill}")), "{svg}");
         // Off: no stroke.

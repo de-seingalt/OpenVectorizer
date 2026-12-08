@@ -1,8 +1,8 @@
 //! Per-point analysis (docs/ALGORITHM.md §5.5, §5.6): blur, final position, variance.
 //!
 //! Everything is computed on a small window of raw pixels around the point, in the
-//! localisation channels (gamma-encoded sRGB by default, Oklab L alone for JPEG), projected on
-//! the colour difference across the edge weighted by the noise (a matched filter): one scalar
+//! localization channels (gamma-encoded sRGB by default, Oklab L alone for JPEG), projected on
+//! the color difference across the edge weighted by the noise (a matched filter): one scalar
 //! image whose noise variance is 1 and whose step is the signal-to-noise ratio.
 //!
 //! The window is read along the dominant axis, without interpolation (§18.1, R5): `k` runs
@@ -24,17 +24,17 @@ use crate::raster::plane::mirror;
 pub const BOX_VAR: f64 = 1.0 / 12.0;
 pub const DIFF_VAR: f64 = 1.0 / 3.0;
 
-/// \[calibration] Edges blurrier than this are localised by the erf fit, sharper ones by the partial-area
+/// \[calibration] Edges blurrier than this are localized by the erf fit, sharper ones by the partial-area
 /// effect or Devernay (§5.5).
 pub const SHARP_MAX_BLUR: f64 = 0.7;
 
-/// \[taste] A JPEG edge is localised on lightness alone only if its signal-to-noise ratio there is at
-/// least this, and this share of the ratio on the three colour channels.
+/// \[taste] A JPEG edge is localized on lightness alone only if its signal-to-noise ratio there is at
+/// least this, and this share of the ratio on the three color channels.
 const MIN_LIGHTNESS_SNR: f64 = 4.0;
 const LIGHTNESS_SHARE: f64 = 0.5;
 
 /// \[budget] The erf fit uses 2·cols + 1 columns: as few as give a predicted error under `ERF_TARGET` px
-/// (a wider window averages more noise, but rounds corners and correlates neighbours more).
+/// (a wider window averages more noise, but rounds corners and correlates neighbors more).
 const ERF_MIN_COLS: i32 = 2;
 const ERF_MAX_COLS: i32 = 4;
 const ERF_TARGET: f64 = 0.03;
@@ -73,7 +73,7 @@ pub struct Measure {
     pub ok: bool,
     /// Pixel of the maximum along the axis, relative to the seed pixel (−2..=2).
     pub shift: i8,
-    /// Offset of the edge from that pixel's centre along the axis (|η| ≤ ½), uncorrected.
+    /// Offset of the edge from that pixel's center along the axis (|η| ≤ ½), uncorrected.
     pub eta: f32,
     /// `|n_axis|`.
     pub cos: f32,
@@ -82,7 +82,7 @@ pub struct Measure {
     pub peak_b: f32,
     /// −½ × second difference of ln D²: 1/s² along the axis at the first scale.
     pub inv_s2: f32,
-    /// Another edge crosses the window within the reach of the localisers.
+    /// Another edge crosses the window within the reach of the localizers.
     pub crowded: bool,
     /// The response does not decay away from its maximum: a ramp, not an edge.
     pub ramp: bool,
@@ -106,19 +106,19 @@ impl Measure {
 /// Final values of a point.
 #[derive(Debug, Clone, Copy)]
 pub struct Located {
-    /// Offset along the axis from the seed pixel's centre.
+    /// Offset along the axis from the seed pixel's center.
     pub offset: f64,
     pub localizer: Localizer,
-    /// The chosen localiser failed and a simpler one answered.
+    /// The chosen localizer failed and a simpler one answered.
     pub fallback: bool,
     pub sigma_loc: f32,
     /// Noise variance along the normal (px²).
     pub var_n: f32,
-    /// Signal-to-noise ratio of the step in the localisation channels.
+    /// Signal-to-noise ratio of the step in the localization channels.
     pub snr: f32,
 }
 
-/// Where the localisers read the image.
+/// Where the localizers read the image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Space {
     /// R, G, B encoded (premultiplied when the image has transparency, then alpha).
@@ -211,7 +211,7 @@ fn parabola(a: f64, b: f64, c: f64) -> Option<(f64, f64)> {
     Some(((0.5 * (a - c) / den).clamp(-0.5, 0.5), -den))
 }
 
-/// Projection of the localisation channels on one scalar: weights, and the contrast of the
+/// Projection of the localization channels on one scalar: weights, and the contrast of the
 /// step in that scalar, which is the signal-to-noise ratio (the weights give unit noise).
 #[derive(Debug, Clone, Copy)]
 struct Projection {
@@ -308,7 +308,7 @@ impl<'a> Local<'a> {
                 }
             }
             Some([kx, ky, ix, iy]) => {
-                // Bilinear interpolation between pixel centres.
+                // Bilinear interpolation between pixel centers.
                 let x = f.cx as f64 + f64::from(k) * kx + f64::from(i) * ix;
                 let y = f.cy as f64 + f64::from(k) * ky + f64::from(i) * iy;
                 let (x0, y0) = (x.floor(), y.floor());
@@ -364,7 +364,7 @@ impl<'a> Local<'a> {
                 s * s
             }
             Space::Oklab | Space::Lightness => {
-                // Propagated from the encoded noise at the pixel's colour (diagonal terms).
+                // Propagated from the encoded noise at the pixel's color (diagonal terms).
                 let (px, py) = (mirror(f.cx, self.w) as usize, mirror(f.cy, self.h) as usize);
                 let p = &self.image.data()[(py * self.w as usize + px) * 4..][..4];
                 let lut = linear_lut();
@@ -383,14 +383,14 @@ impl<'a> Local<'a> {
         (f64::midpoint(a, b), b - a)
     }
 
-    /// Matched projection from the colours on both sides, read from row `near` outwards.
+    /// Matched projection from the colors on both sides, read from row `near` outwards.
     /// `None` if there is no usable step. Also returns the worst relative slope of the sides.
     fn projection(&self, f: &Frame, near: i32) -> Option<(Projection, f64)> {
         let first = self.projection_in(f, self.space, near);
         if self.space != Space::Lightness {
             return first;
         }
-        // Lightness alone cannot carry an edge between two colours of similar lightness: it is
+        // Lightness alone cannot carry an edge between two colors of similar lightness: it is
         // used only when it holds a fair share of the signal.
         let all = self.projection_in(f, Space::Srgb, near);
         match (first, all) {
@@ -459,8 +459,8 @@ impl<'a> Local<'a> {
         v
     }
 
-    /// Whether another edge point lies on the centre column within `reach` pixels (beyond the
-    /// point's own neighbours).
+    /// Whether another edge point lies on the center column within `reach` pixels (beyond the
+    /// point's own neighbors).
     fn other_edge(&self, f: &Frame, reach: i32) -> bool {
         (2..=reach).any(|k| {
             [-k, k].into_iter().any(|k| {
@@ -502,7 +502,7 @@ impl<'a> Local<'a> {
         };
         let da: [f64; 7] = std::array::from_fn(|n| derive(d0, n as i32 - 3));
         // The maximum within two pixels of the detection, which ran in another space (the
-        // centre, then the nearer positions, win ties).
+        // center, then the nearer positions, win ties).
         let mut best = 3;
         for n in [2, 4, 1, 5] {
             if da[n] > da[best] {
@@ -642,7 +642,7 @@ impl<'a> Local<'a> {
             * f64::from(self.tables.variance_ratio[Localizer::Devernay as usize])
     }
 
-    /// Second pass: choose the localiser and compute the final offset and its variance.
+    /// Second pass: choose the localizer and compute the final offset and its variance.
     pub fn locate(&self, s: &Seed, m: &Measure, sigma_b: f64, scratch: &mut Scratch) -> Located {
         let s0 = self.analysis.sigma0;
         let fallback = |snr: f64, failed: bool| {
@@ -715,7 +715,7 @@ impl<'a> Local<'a> {
     /// Half-width (columns on each side) of the erf fit and its predicted noise variance along
     /// the normal: the narrowest window whose predicted error is below [`ERF_TARGET`], at most
     /// [`ERF_MAX_COLS`]. Per column, the matched filter of a step of scale s has variance
-    /// 2√π·s/SNR²; the value at the centre of a parabola fitted to n columns has
+    /// 2√π·s/SNR²; the value at the center of a parabola fitted to n columns has
     /// 3(3n² − 7)/(4n(n² − 4)) times that.
     fn erf_plan(&self, s_axis: f64, cos: f64, snr: f64) -> (i32, f64) {
         let per_column = 2.0 * std::f64::consts::PI.sqrt() * s_axis / (snr * snr)
@@ -809,7 +809,7 @@ impl<'a> Local<'a> {
         let at =
             |i: i32, k: i32| f64::from(scratch.window[((i + cols) * (2 * rows + 1) + k + rows) as usize]);
         let mean = |k: i32| (-1..=1).map(|i| at(i, k)).sum::<f64>() / 3.0;
-        // Parameters: a (relative to the window centre), b, c, A, B.
+        // Parameters: a (relative to the window center), b, c, A, B.
         let mut p = [eta, f.slope, 0.0, mean(rows), mean(-rows)];
         let mut cov_aa = f64::NAN;
         for _ in 0..4 {
@@ -817,9 +817,9 @@ impl<'a> Local<'a> {
             let mut jtr = [0.0f64; 5];
             for i in -cols..=cols {
                 let fi = f64::from(i);
-                let centre = p[0] + p[1] * fi + p[2] * fi * fi;
+                let center = p[0] + p[1] * fi + p[2] * fi * fi;
                 for k in -rows..=rows {
-                    let (cdf, pdf) = phi((f64::from(k) - centre) * w);
+                    let (cdf, pdf) = phi((f64::from(k) - center) * w);
                     let h = p[3] - p[4];
                     let da = -h * pdf * w;
                     let jac = [da, da * fi, da * fi * fi, cdf, 1.0 - cdf];

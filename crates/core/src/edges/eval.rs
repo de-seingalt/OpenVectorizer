@@ -29,7 +29,7 @@ pub struct Truth {
     /// Sharp corners (and tight fillets), with the radius around them left out of the
     /// accuracy measure: a blurred corner is not on its outline.
     pub corners: Vec<Pt>,
-    /// Centre lines of the thin strokes: (from, to, width).
+    /// Center lines of the thin strokes: (from, to, width).
     pub strokes: Vec<(Pt, Pt, f64)>,
 }
 
@@ -122,7 +122,7 @@ impl Truth {
         self.corners.iter().any(|c| (c.0 - p.0) * (c.0 - p.0) + (c.1 - p.1) * (c.1 - p.1) < radius * radius)
     }
 
-    /// Whether `p` is within `radius` of a thin stroke's centre line.
+    /// Whether `p` is within `radius` of a thin stroke's center line.
     pub fn near_stroke(&self, p: Pt, radius: f64) -> bool {
         self.strokes.iter().any(|&(a, b, w)| segment_distance(p, a, b) < 0.5 * w + radius)
     }
@@ -162,7 +162,7 @@ pub struct Accuracy {
     pub found: usize,
     /// Sum of the predicted variances (noise + systematic) of the measured points.
     var_sum: f64,
-    /// Points by localiser.
+    /// Points by localizer.
     pub by_localizer: [usize; 3],
 }
 
@@ -245,11 +245,11 @@ pub fn accuracy(edges: &Edges, truth: &Truth, corner_radius: f64) -> Accuracy {
 }
 
 /// Accuracy of the detected ridges against the thin strokes of the scene: RMS distance of the
-/// centres to the centre lines, RMS width error, and the share of the centre lines found.
+/// centers to the center lines, RMS width error, and the share of the center lines found.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct RidgeAccuracy {
     pub points: usize,
-    pub centre_rms: f64,
+    pub center_rms: f64,
     pub width_rms: f64,
     pub recall: f64,
     /// Ridge points away from every stroke.
@@ -283,7 +283,7 @@ pub fn ridge_accuracy(edges: &Edges, truth: &Truth) -> RidgeAccuracy {
         }
     }
     let n = acc.points.max(1) as f64;
-    acc.centre_rms = (c2 / n).sqrt();
+    acc.center_rms = (c2 / n).sqrt();
     acc.width_rms = (w2 / n).sqrt();
     let (mut samples, mut found) = (0usize, 0usize);
     for &(a, b, _) in &truth.strokes {
@@ -319,7 +319,7 @@ pub enum Content {
 /// Smallest and largest sRGB distance between a shape and the background.
 pub const CONTRAST: (f64, f64) = (0.35, 0.9);
 
-fn colours(rng: &mut Pcg32) -> (Rgb, Rgb) {
+fn colors(rng: &mut Pcg32) -> (Rgb, Rgb) {
     loop {
         let a: Rgb = [rng.next_f64(), rng.next_f64(), rng.next_f64()];
         let b: Rgb = [rng.next_f64(), rng.next_f64(), rng.next_f64()];
@@ -333,12 +333,12 @@ fn colours(rng: &mut Pcg32) -> (Rgb, Rgb) {
 /// A measurement scene of side `size`, fully determined by `seed`.
 pub fn scene(seed: u64, size: u32, content: Content, blend: Blend) -> Scene {
     let mut rng = Pcg32::new(seed, 0x0065_6467_6573);
-    let (bg, fg) = colours(&mut rng);
+    let (bg, fg) = colors(&mut rng);
     let mut scene = Scene::new(size, size, bg);
     scene.blend = blend;
     let s = f64::from(size);
     let fill = |rng: &mut Pcg32| {
-        // Same background for all: each shape takes a colour of its own at a valid distance.
+        // Same background for all: each shape takes a color of its own at a valid distance.
         loop {
             let c: Rgb = [rng.next_f64(), rng.next_f64(), rng.next_f64()];
             let d = (0..3).map(|i| (c[i] - bg[i]) * (c[i] - bg[i])).sum::<f64>().sqrt();
@@ -374,7 +374,7 @@ pub fn scene(seed: u64, size: u32, content: Content, blend: Blend) -> Scene {
         Content::Shapes => {
             let cell = 0.5 * s;
             let r = 0.36 * cell;
-            let centre = |k: u32, rng: &mut Pcg32| {
+            let center = |k: u32, rng: &mut Pcg32| {
                 (
                     (f64::from(k % 2) + 0.5) * cell + rng.range(-0.04, 0.04) * cell,
                     (f64::from(k / 2) + 0.5) * cell + rng.range(-0.04, 0.04) * cell,
@@ -392,17 +392,17 @@ pub fn scene(seed: u64, size: u32, content: Content, blend: Blend) -> Scene {
                     })
                     .collect()
             };
-            let c0 = centre(0, &mut rng);
+            let c0 = center(0, &mut rng);
             let p0 = polygon(&mut rng, c0);
             scene.shapes.push(Shape::solid(Geom::Polygon(p0), fill(&mut rng)));
-            let c1 = centre(1, &mut rng);
+            let c1 = center(1, &mut rng);
             scene
                 .shapes
                 .push(Shape::solid(Geom::Circle { center: c1, r: rng.range(0.5 * r, r) }, fill(&mut rng)));
-            let c2 = centre(2, &mut rng);
+            let c2 = center(2, &mut rng);
             let (a, b, angle) = (r, r * rng.range(0.45, 0.9), rng.range(0.0, PI));
             scene.shapes.push(Shape::solid(Geom::Ellipse { center: c2, a, b, angle }, fill(&mut rng)));
-            let c3 = centre(3, &mut rng);
+            let c3 = center(3, &mut rng);
             let vertices = polygon(&mut rng, c3);
             let radii = vertices.iter().map(|_| rng.range(0.15 * r, 0.3 * r)).collect();
             scene.shapes.push(Shape::solid(Geom::Rounded { vertices, radii }, fill(&mut rng)));

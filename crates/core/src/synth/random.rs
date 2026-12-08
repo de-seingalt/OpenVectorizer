@@ -21,7 +21,7 @@ fn color(rng: &mut Pcg32) -> Rgb {
     [rng.next_f64(), rng.next_f64(), rng.next_f64()]
 }
 
-/// A colour far enough from `other` (sRGB distance ≥ 0.35) to give a clear edge.
+/// A color far enough from `other` (sRGB distance ≥ 0.35) to give a clear edge.
 fn contrasting(rng: &mut Pcg32, other: Rgb) -> Rgb {
     loop {
         let c = color(rng);
@@ -53,7 +53,7 @@ pub fn relation_scene(seed: u64, size: u32) -> Scene {
     let background = color(&mut rng);
     let mut scene = Scene::new(size, size, background);
     let cell = f64::from(size) / 3.0;
-    let centre = |k: usize, rng: &mut Pcg32| {
+    let center = |k: usize, rng: &mut Pcg32| {
         let (i, j) = ((k % 3) as f64, (k / 3) as f64);
         (cell * (i + 0.5) + rng.range(-0.05, 0.05) * cell, cell * (j + 0.5) + rng.range(-0.05, 0.05) * cell)
     };
@@ -68,7 +68,7 @@ pub fn relation_scene(seed: u64, size: u32) -> Scene {
     let other = rng.range(0.8, 1.3);
     let r1 = rng.range(0.22, 0.3) * cell;
     for k in 0..9 {
-        let c = centre(k, &mut rng);
+        let c = center(k, &mut rng);
         let fill = contrasting(&mut rng, background);
         let (w, h) = (rng.range(0.2, 0.3) * cell, rng.range(0.12, 0.2) * cell);
         let geom = match k {

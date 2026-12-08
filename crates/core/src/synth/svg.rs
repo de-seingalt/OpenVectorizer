@@ -3,9 +3,9 @@
 //!
 //! Browsers anti-alias each shape on its own and then compose it over what is already drawn:
 //! where two shapes share a boundary, the boundary pixel is covered at, say, 75 % then 25 %,
-//! and the colour beneath shows through (about 19 % of it here). [`composite`] reproduces that
-//! composition, shape by shape. [`tiled`] is the same geometry without that artefact: each
-//! pixel takes the colours of the filled paths in proportion to the area they cover (exact for
+//! and the color beneath shows through (about 19 % of it here). [`composite`] reproduces that
+//! composition, shape by shape. [`tiled`] is the same geometry without that artifact: each
+//! pixel takes the colors of the filled paths in proportion to the area they cover (exact for
 //! the cut-out output, whose paths tile the plane). A seam is the difference between the two
 //! on the pixels of shared boundaries.
 //!
@@ -270,7 +270,7 @@ pub fn composite(doc: &Document, scale: u32) -> [Plane<f64>; 4] {
 }
 
 /// The filled paths of the document at `scale`, each pixel the area-weighted sum of their
-/// colours (premultiplied, as [`composite`]), and the number of paths that cover part of it.
+/// colors (premultiplied, as [`composite`]), and the number of paths that cover part of it.
 pub fn tiled(doc: &Document, scale: u32) -> ([Plane<f64>; 4], Plane<u8>) {
     let (w, h) = (doc.width * scale, doc.height * scale);
     let mut out = [0, 1, 2, 3].map(|_| Plane::new(w, h, 0.0));
@@ -299,7 +299,7 @@ pub fn tiled(doc: &Document, scale: u32) -> ([Plane<f64>; 4], Plane<u8>) {
 /// Coverage under which a path does not count as touching a pixel.
 const PARTIAL: f64 = 0.01;
 
-/// Colour error on the pixels of shared boundaries.
+/// Color error on the pixels of shared boundaries.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Seams {
     /// Pixels covered in part by two filled paths or more (at the scale of the render).

@@ -27,7 +27,7 @@ pub struct Segment {
     /// The line, oriented along the walk.
     pub line: Line,
     /// Unit normal of the canonical orientation (towards the brighter side, or the opposite
-    /// when the fragment's own orientation is flipped against its colour pair).
+    /// when the fragment's own orientation is flipped against its color pair).
     pub bright: Pt,
     /// Ends: projections of the first and last points.
     pub a: Pt,
@@ -72,11 +72,11 @@ impl Segment {
 fn finish(ctx: &Ctx, support: Vec<(u32, u32)>, moments: Moments, gaps: u32) -> Option<Segment> {
     let line = moments.line()?;
     // Canonical orientation: the brighter side by the point normals, the sign fixed by the
-    // colour pair (mean contrast and opacity step on a fixed axis). The walk of a chain keeps
+    // color pair (mean contrast and opacity step on a fixed axis). The walk of a chain keeps
     // the brighter side on one hand, but on a weak, noisy edge the orientation of a fragment can
     // flip with its contrast; fragments of one edge must agree for the fusion and the corners.
     let mut side = 0.0;
-    let mut colour = 0.0;
+    let mut color = 0.0;
     let mut kappa: f64 = 1.0;
     let mut n = 0u32;
     let p = &ctx.edges.points;
@@ -85,14 +85,14 @@ fn finish(ctx: &Ctx, support: Vec<(u32, u32)>, moments: Moments, gaps: u32) -> O
             let nn = ctx.normal(i);
             side += nn.0 * line.n().0 + nn.1 * line.n().1;
             let c = p.contrast[i];
-            colour +=
+            color +=
                 f64::from(c[0]) + 0.3 * f64::from(c[1]) + 0.1 * f64::from(c[2]) + 2.0 * f64::from(p.alpha[i]);
             kappa = kappa.max(ctx.kappa(i));
             n += 1;
         }
     }
     let bright = if side < 0.0 { (-line.n().0, -line.n().1) } else { line.n() };
-    let normal = if colour < 0.0 { (-bright.0, -bright.1) } else { bright };
+    let normal = if color < 0.0 { (-bright.0, -bright.1) } else { bright };
     // Walk convention of the chains: t = (−n_y, n_x).
     let mut line = line;
     line.t = (-normal.1, normal.0);

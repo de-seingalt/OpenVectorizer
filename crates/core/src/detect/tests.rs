@@ -88,7 +88,7 @@ fn no_guides_on_noise_or_gradients() {
 
 #[test]
 fn an_occluded_circle_is_grouped() {
-    // A disc cut by a bar of another colour: two arcs of one circle, found as one.
+    // A disc cut by a bar of another color: two arcs of one circle, found as one.
     let bar = Geom::Polygon(vec![(0.0, 90.0), (200.0, 90.0), (200.0, 110.0), (0.0, 110.0)]);
     let sc = Scene::new(200, 200, [0.95, 0.93, 0.9])
         .with(Shape::solid(Geom::Circle { center: (100.3, 99.6), r: 60.0 }, [0.2, 0.35, 0.7]))
@@ -132,7 +132,7 @@ fn small_dots_are_blobs_or_circles() {
 
 #[test]
 fn topological_junctions_are_typed() {
-    // Top: colour A; bottom left: B; bottom right: C. A T at (100, 80).
+    // Top: color A; bottom left: B; bottom right: C. A T at (100, 80).
     let left = Geom::Polygon(vec![(0.0, 80.0), (100.0, 80.0), (100.0, 160.0), (0.0, 160.0)]);
     let right = Geom::Polygon(vec![(100.0, 80.0), (200.0, 80.0), (200.0, 160.0), (100.0, 160.0)]);
     let sc = Scene::new(200, 160, [0.9, 0.85, 0.3])

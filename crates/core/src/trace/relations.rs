@@ -1,6 +1,6 @@
 //! Stage I of docs/ALGORITHM.md §11 (phase P6a): relations between the primitives of the whole
 //! image, once every run is segmented (G) and before the drawing (H). Lines become parallel,
-//! orthogonal or aligned on the axes, then collinear; arcs get equal radii or a common centre.
+//! orthogonal or aligned on the axes, then collinear; arcs get equal radii or a common center.
 //! Raster guides that several boundaries follow are one element, refitted on all their points.
 //!
 //! A relation that removes q degrees of freedom by putting an element in a class is accepted if
@@ -34,7 +34,7 @@ const MIN_POINTS: usize = 4;
 /// \[probability] A point farther than this many standard deviations (beyond τ) from its piece's primitive is
 /// left out of the element's statistics (a bridged detail).
 const INLIER_Z: f64 = 4.0;
-/// \[calibration] Error (px) common to all the points of a primitive: the systematic error of the localisation
+/// \[calibration] Error (px) common to all the points of a primitive: the systematic error of the localization
 /// (§3.1), correlated along a boundary, which the number of points does not average out. It
 /// bounds the precision of the parameters of the relations (calibration: targets I, P6a).
 const SIGMA_COMMON: f64 = 0.08;
@@ -79,7 +79,7 @@ pub struct RelationStats {
     pub concentric: u64,
 }
 
-/// Weighted sums of a circle's points, its normal matrix, centre and radius.
+/// Weighted sums of a circle's points, its normal matrix, center and radius.
 type CircleSums = (Sums, [[f64; 3]; 3], P, f64);
 
 /// Where an element's points are.
@@ -139,7 +139,7 @@ struct LineElem {
     var: f64,
 }
 
-/// A circle element: centre, radius, normal matrix of (cx, cy, r).
+/// A circle element: center, radius, normal matrix of (cx, cy, r).
 #[derive(Debug, Clone)]
 struct CircleElem {
     owner: Owner,
@@ -477,7 +477,7 @@ pub(crate) fn regularize(plans: &mut [Option<RunPlan>], models: &mut [GuideModel
     let new_theta = orientations(&lines, g, &mut stats);
     // 3. Collinearity among lines of one direction.
     let new_offset = offsets(&lines, &new_theta, g, &mut stats);
-    // 4. Circles: common centres, then equal radii.
+    // 4. Circles: common centers, then equal radii.
     let new_circles = circles_solved(&circles, g, &mut stats);
 
     // 5. Apply.
@@ -535,7 +535,7 @@ fn orientations(lines: &[LineElem], g: f64, stats: &mut RelationStats) -> Vec<Op
     let boxes: Vec<(P, P, f64)> = lines.iter().map(|e| (e.lo, e.hi, e.var)).collect();
     let mut classes = Classes::new(value.clone(), prec.clone(), &boxes, Some(QUARTER));
     let n = lines.len();
-    // Candidates: neighbours in orientation, and the axes (0 = horizontal and vertical, π/4).
+    // Candidates: neighbors in orientation, and the axes (0 = horizontal and vertical, π/4).
     let mut pairs = pairs_1d(&value, &prec, &|_| ANGLE_WINDOW, Some(QUARTER));
     let axes = [classes.attractor(0.0), classes.attractor(QUARTER / 2.0)];
     for (i, &v) in value.iter().enumerate() {
@@ -593,10 +593,10 @@ fn offsets(lines: &[LineElem], theta: &[Option<f64>], g: f64, stats: &mut Relati
     out
 }
 
-/// Centre and radius of every circle in a class of concentric circles or of equal radii, `None`
+/// Center and radius of every circle in a class of concentric circles or of equal radii, `None`
 /// for a circle left alone.
-/// Stage I on whole circles (isolated shapes drawn as one circle): `(centre, radius, points,
-/// variances)` of each; the centre and radius of those that join a class of concentric circles
+/// Stage I on whole circles (isolated shapes drawn as one circle): `(center, radius, points,
+/// variances)` of each; the center and radius of those that join a class of concentric circles
 /// or of equal radii.
 pub(crate) fn whole_circles(
     circles: &[(P, f64, &[P], &[f64])],
@@ -635,8 +635,8 @@ pub(crate) fn whole_circles(
 #[allow(clippy::too_many_lines)] // concentric classes, then radius classes
 fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> Vec<Option<(P, f64)>> {
     let n = circles.len();
-    // Schur complements: precision of the centre with the radius free, of the radius with the
-    // centre free.
+    // Schur complements: precision of the center with the radius free, of the radius with the
+    // center free.
     let schur_c = |h: &[[f64; 3]; 3]| {
         let k = if h[2][2] > 0.0 { 1.0 / h[2][2] } else { 0.0 };
         [
@@ -659,8 +659,8 @@ fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> 
             None => 0.0,
         }
     };
-    let mut centre: Vec<Option<P>> = vec![None; n];
-    // Concentric: greedy on 2-D centres, q = 2.
+    let mut center: Vec<Option<P>> = vec![None; n];
+    // Concentric: greedy on 2-D centers, q = 2.
     {
         let s: Vec<[[f64; 2]; 2]> = circles.iter().map(|e| schur_c(&e.h)).collect();
         let mut order: Vec<usize> = (0..n).collect();
@@ -689,7 +689,7 @@ fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> 
             }
             i
         };
-        // Mean centre and cost of a set of circles.
+        // Mean center and cost of a set of circles.
         let solve = |set: &[usize]| -> Option<(P, f64)> {
             let (mut a, mut b) = ([[0.0; 2]; 2], [0.0; 2]);
             for &m in set {
@@ -740,28 +740,28 @@ fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> 
                 members[b].clear();
             }
         }
-        for (i, slot) in centre.iter_mut().enumerate() {
+        for (i, slot) in center.iter_mut().enumerate() {
             let a = find(&mut parent, i);
             if members[a].len() >= 2 {
                 *slot = solve(&members[a]).map(|x| x.0);
             }
         }
     }
-    // The radius of each circle once its centre is settled: r = r̂ − H_rr⁻¹ H_rc δc.
+    // The radius of each circle once its center is settled: r = r̂ − H_rr⁻¹ H_rc δc.
     let follow = |i: usize, c: P| {
         let e = &circles[i];
         let d = c - e.c;
         let k = if e.h[2][2] > 0.0 { 1.0 / e.h[2][2] } else { 0.0 };
         e.r - k * (e.h[2][0] * d.x + e.h[2][1] * d.y)
     };
-    let radius: Vec<f64> = (0..n).map(|i| centre[i].map_or(circles[i].r, |c| follow(i, c))).collect();
+    let radius: Vec<f64> = (0..n).map(|i| center[i].map_or(circles[i].r, |c| follow(i, c))).collect();
     // Equal radii: a radius class per relative window (log of the radius), q = 1. The precision of
-    // the radius is conditional on the centre: fixed for a concentric circle, free otherwise.
+    // the radius is conditional on the center: fixed for a concentric circle, free otherwise.
     let value: Vec<f64> = radius.iter().map(|r| ln(r.max(1e-9))).collect();
     let prec: Vec<f64> = (0..n)
         .map(|i| {
             let h = &circles[i].h;
-            (if centre[i].is_some() { h[2][2] } else { schur_r(h) }) * sq(radius[i])
+            (if center[i].is_some() { h[2][2] } else { schur_r(h) }) * sq(radius[i])
         })
         .collect();
     let boxes: Vec<(P, P, f64)> = circles.iter().map(|e| (e.lo, e.hi, e.var)).collect();
@@ -773,12 +773,12 @@ fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> 
         .map(|i| {
             let e = &circles[i];
             let r_new = classes.solved(i).map(|x| crate::num::math::exp(x.1));
-            match (centre[i], r_new) {
+            match (center[i], r_new) {
                 (None, None) => None,
                 (Some(c), Some(r)) => Some((c, r)),
                 (Some(c), None) => Some((c, radius[i])),
                 (None, Some(r)) => {
-                    // The centre follows the radius: δc = −H_cc⁻¹ H_cr δr.
+                    // The center follows the radius: δc = −H_cc⁻¹ H_cr δr.
                     let dr = r - e.r;
                     let cc = [[e.h[0][0], e.h[0][1]], [e.h[1][0], e.h[1][1]]];
                     let shift = inv2(cc).map_or(P::default(), |i| {

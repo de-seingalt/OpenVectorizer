@@ -82,7 +82,7 @@ pub enum Geometry {
 pub struct RasterGuide {
     pub kind: Kind,
     pub geometry: Geometry,
-    /// Parameters and their covariance (row-major, × `κ_c)`: segment (θ, offset at the centre);
+    /// Parameters and their covariance (row-major, × `κ_c)`: segment (θ, offset at the center);
     /// corner, junction (x, y); circle (cx, cy, r); ellipse (cx, cy, a, b, angle); blob (x, y, r).
     pub params: Vec<f64>,
     pub cov: Vec<f64>,
@@ -114,7 +114,7 @@ fn topmost_circle(c: &Circle) -> Pt {
 }
 
 fn topmost_ellipse(e: &Ellipse) -> Pt {
-    // Topmost point: minimise y(t) = cy + a sinθ cos t + b cosθ sin t.
+    // Topmost point: minimize y(t) = cy + a sinθ cos t + b cosθ sin t.
     let (s, c) = sin_cos(e.angle);
     let t = atan2(-e.b * c, -e.a * s);
     let (st, ct) = sin_cos(t);
@@ -672,12 +672,12 @@ pub(crate) fn path(g: &RasterGuide) -> String {
             // The two sides near the vertex, and the fillet when rounded.
             let leg = 6.0f64.max(2.0 * radius);
             let c = super::fit::Composite { v: *vertex, u1: *u1, u2: *u2 };
-            let (t1, t2, centre) = c.fillet(*radius);
+            let (t1, t2, center) = c.fillet(*radius);
             let a = (t1.0 + u1.0 * leg, t1.1 + u1.1 * leg);
             let b = (t2.0 + u2.0 * leg, t2.1 + u2.1 * leg);
             let mut d = guide::segment(p(a), p(t1));
             if *radius > 0.0 {
-                let (x, y) = ((t1.0 - centre.0, t1.1 - centre.1), (t2.0 - centre.0, t2.1 - centre.1));
+                let (x, y) = ((t1.0 - center.0, t1.1 - center.1), (t2.0 - center.0, t2.1 - center.1));
                 guide::arc_to(&mut d, p(t2), *radius, x.0 * y.1 - x.1 * y.0 > 0.0);
             }
             guide::line_to(&mut d, p(b));

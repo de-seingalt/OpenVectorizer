@@ -147,7 +147,7 @@ const LOCAL_MIN_SAMPLES: usize = 64;
 
 /// Local factor of the thresholds (P7, §12.2 point 1): per tile of [`LOCAL_TILE`] px, the
 /// [`LOCAL_QUANTILE`] of λ+ over the tile, divided by the same quantile of the model's law. The
-/// global factor (M2) reads the smaller eigenvalue, which noise of one colour direction leaves
+/// global factor (M2) reads the smaller eigenvalue, which noise of one color direction leaves
 /// at zero: luminance noise saved as JPEG, whose blocks are contrasted patterns of lightness,
 /// passes it unseen. λ+ sees any noise; a low quantile keeps the edges out of the estimate. The
 /// factor at a point is the larger of the global factor and the bilinear interpolation of the
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(calm.raised(), 0);
         assert!((calm.at(40, 40) - 1.5).abs() < 1e-12);
         // One noisy tile, eight times the model: raised there, interpolated towards its
-        // neighbours, and never under the global factor.
+        // neighbors, and never under the global factor.
         let tiles = [model * 8.0, model, model, model];
         let noisy = LocalScale::new(1.5, 2, 2, &tiles, 3, true);
         assert_eq!(noisy.raised(), 1);

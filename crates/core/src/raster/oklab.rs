@@ -88,13 +88,13 @@ fn mul(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
 }
 
-/// Oklab (L, a, b) of a linear RGB colour.
+/// Oklab (L, a, b) of a linear RGB color.
 pub fn to_oklab(rgb: [f64; 3]) -> [f64; 3] {
     let lms = mul(&M1, rgb);
     mul(&M2, lms.map(cbrt))
 }
 
-/// Jacobian ∂(L, a, b)/∂(R, G, B) at a linear RGB colour: M2 · diag(1/(3·lms^{2/3})) · M1.
+/// Jacobian ∂(L, a, b)/∂(R, G, B) at a linear RGB color: M2 · diag(1/(3·lms^{2/3})) · M1.
 pub fn jacobian(rgb: [f64; 3]) -> [[f64; 3]; 3] {
     let lms = mul(&M1, rgb).map(|v| v.max(LMS_FLOOR));
     let slope = lms.map(|v| {
@@ -110,8 +110,8 @@ pub fn jacobian(rgb: [f64; 3]) -> [[f64; 3]; 3] {
     j
 }
 
-/// L, a, b planes of the colours of `image` (alpha ignored), from the linear values of its
-/// codes; each distinct colour is converted once ([`ColorMemo`]).
+/// L, a, b planes of the colors of `image` (alpha ignored), from the linear values of its
+/// codes; each distinct color is converted once ([`ColorMemo`]).
 ///
 /// # Panics
 /// Never: the planes have the image's size.

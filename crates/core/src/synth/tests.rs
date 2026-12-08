@@ -87,7 +87,7 @@ fn scenes_render_shape_by_shape() {
     assert_eq!(px(0, 0), &[0, 0, 255, 255]);
     let edge = px(16, 10); // pixel [16, 17] half covered at y ≈ 10.5
     assert!(edge[0] > 60 && edge[0] < 200 && edge[2] > 60, "{edge:?}");
-    // Transparent background: the shape's edge is in the alpha channel, colour stays red.
+    // Transparent background: the shape's edge is in the alpha channel, color stays red.
     let mut t = s.clone();
     t.background_alpha = 0.0;
     let planes = t.render();

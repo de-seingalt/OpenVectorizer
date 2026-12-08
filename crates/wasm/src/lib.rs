@@ -39,7 +39,7 @@ pub struct Analysis {
 
 #[wasm_bindgen]
 impl Analysis {
-    /// Analyse an RGBA buffer with `options` (a partial `Options` object).
+    /// Analyze an RGBA buffer with `options` (a partial `Options` object).
     ///
     /// # Errors
     /// Throws a JS `Error` on invalid input.

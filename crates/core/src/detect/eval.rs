@@ -1,6 +1,6 @@
 //! Measurement of stage D against synthetic ground truth (docs/ALGORITHM.md §13.1): segments
 //! (recall, error at the ends), corners (detection, position, sharp or rounded, radius),
-//! circles and ellipses (centre, axes, angle), and the guides found on images without any
+//! circles and ellipses (center, axes, angle), and the guides found on images without any
 //! structure. Used by the tests and by `openvectorizer detect`.
 
 use super::{DetectConfig, Detections, Geometry, Kind, detect};

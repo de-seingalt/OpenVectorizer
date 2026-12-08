@@ -53,7 +53,7 @@ pub(crate) const CONDITIONS: [Condition; 14] = [
     Condition { subsample: true, ..cond("JPEG q50 4:2:0, blur 1", 1.0, None, Some(50)) },
 ];
 
-/// What a 4:2:0 JPEG does to the colours, since the encoder at hand keeps the chroma at full
+/// What a 4:2:0 JPEG does to the colors, since the encoder at hand keeps the chroma at full
 /// resolution: Cb and Cr (BT.601) are averaged over 2×2 blocks and repeated.
 fn subsample_chroma(image: &RgbaImage) -> Result<RgbaImage> {
     let (w, h) = (image.width() as usize, image.height() as usize);
@@ -167,7 +167,7 @@ fn accuracy_table(scenes: u32, size: u32, config: &EdgeConfig) -> Result<()> {
     Ok(())
 }
 
-/// Planes of a uniform grey image with white Gaussian noise of `sigma` codes.
+/// Planes of a uniform gray image with white Gaussian noise of `sigma` codes.
 fn noise_planes(size: u32, sigma: f64, seed: u64) -> [Plane<f64>; 4] {
     let mut rng = Pcg32::new(seed, 99);
     let mut plane = || {
@@ -254,7 +254,7 @@ fn false_edge_table(config: &EdgeConfig) -> Result<()> {
 fn ridge_table(scenes: u32, size: u32, config: &EdgeConfig) {
     println!(
         "\n{:<12} {:>7} {:>10} {:>11} {:>7} {:>6}",
-        "stroke (px)", "points", "centre RMS", "width RMS", "recall", "false"
+        "stroke (px)", "points", "center RMS", "width RMS", "recall", "false"
     );
     for width in [0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0] {
         let (mut n, mut c2, mut w2, mut recall, mut false_points) = (0usize, 0.0, 0.0, 0.0, 0usize);
@@ -263,7 +263,7 @@ fn ridge_table(scenes: u32, size: u32, config: &EdgeConfig) {
             let edges = run(&sc.image(), config);
             let a = ridge_accuracy(&edges, &Truth::of(&sc));
             n += a.points;
-            c2 += a.centre_rms * a.centre_rms * a.points as f64;
+            c2 += a.center_rms * a.center_rms * a.points as f64;
             w2 += a.width_rms * a.width_rms * a.points as f64;
             recall += a.recall / f64::from(scenes);
             false_points += a.false_points;
@@ -427,7 +427,7 @@ fn comparison(scenes: u32, size: u32) -> Result<()> {
         }
         println!(" {:>10.1} {:>10.1} {:>9.1}", false_per_mp, times[0], times[1]);
     }
-    // The localisation space on scenes blended in linear light (an optical system).
+    // The localization space on scenes blended in linear light (an optical system).
     for (name, space) in [("sRGB gamma", LocSpace::Srgb), ("Oklab", LocSpace::Oklab)] {
         let config = EdgeConfig { loc_space: space, ..base.clone() };
         let sharp = measure(CONDITIONS[0], Content::Shapes, Blend::Linear, scenes, size, &config)?;

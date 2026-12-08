@@ -37,7 +37,7 @@ pub struct Corner {
     pub log_nfa: f64,
     /// Points of the corner's zone (between and near the branches).
     pub zone: Vec<u32>,
-    /// Total scale s of the localisation at the corner.
+    /// Total scale s of the localization at the corner.
     pub scale: f64,
 }
 
@@ -453,7 +453,7 @@ pub(crate) fn forstner(ctx: &mut Ctx, analysis: &Analysis, found: &[Corner]) -> 
     let mut out = Vec::new();
     for m in cands {
         let (px, py) = (m.0.floor() as i64, m.1.floor() as i64);
-        // Noise of the Oklab channels at the local colour.
+        // Noise of the Oklab channels at the local color.
         let (w, h) = (analysis.oklab[0].width(), analysis.oklab[0].height());
         let rgb = {
             let x = crate::raster::plane::mirror(px, w);
@@ -517,7 +517,7 @@ pub(crate) fn forstner(ctx: &mut Ctx, analysis: &Analysis, found: &[Corner]) -> 
     out
 }
 
-/// Linear sRGB of an Oklab colour (inverse of `raster::oklab`), for the noise model.
+/// Linear sRGB of an Oklab color (inverse of `raster::oklab`), for the noise model.
 fn oklab_to_linear(lab: [f64; 3]) -> [f64; 3] {
     let [l, a, b] = lab;
     let l_ = l + 0.396_337_777_4 * a + 0.215_803_757_3 * b;

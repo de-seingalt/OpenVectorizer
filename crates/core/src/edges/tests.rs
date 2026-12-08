@@ -109,7 +109,7 @@ fn a_disc_is_one_closed_chain_with_the_light_side_on_its_normals() {
 
 #[test]
 fn the_contrast_and_the_perceptual_floor() {
-    // An edge of 3 codes of grey (Oklab contrast ≈ 0.01) is statistically there but invisible;
+    // An edge of 3 codes of gray (Oklab contrast ≈ 0.01) is statistically there but invisible;
     // one of 12 codes is kept, with its contrast.
     let disc = |step: f64| {
         let bg = [0.5, 0.5, 0.5];
@@ -123,7 +123,7 @@ fn the_contrast_and_the_perceptual_floor() {
     let mean =
         visible.points.contrast.iter().map(|c| f64::from(c[0])).sum::<f64>() / visible.points.len() as f64;
     assert!((0.03..0.05).contains(&mean), "contrast {mean}");
-    // A grey image is read as one channel.
+    // A gray image is read as one channel.
     assert_eq!(visible.stats.channels, 1);
 }
 
@@ -140,7 +140,7 @@ fn images_without_edges_give_almost_nothing() {
     });
     let e = run(&sc.image(), &cfg);
     assert!(e.points.is_empty(), "{} points on a gradient", e.points.len());
-    // White noise of 6 codes on mid-grey, 256² pixels: the thresholds allow a few points per
+    // White noise of 6 codes on mid-gray, 256² pixels: the thresholds allow a few points per
     // megapixel (p_H = 10⁻⁵ per pixel), not hundreds.
     let mut rng = Pcg32::new(5, 5);
     let data: Vec<u8> = (0..256 * 256 * 4)
@@ -184,7 +184,7 @@ fn thin_strokes_are_ridges_and_wide_ones_are_two_edges() {
         let e = run(&sc.image(), &cfg);
         let a = ridge_accuracy(&e, &Truth::of(&sc));
         assert!(a.recall > 0.95, "width {width}: recall {}", a.recall);
-        assert!(a.centre_rms < 0.1, "width {width}: centre {}", a.centre_rms);
+        assert!(a.center_rms < 0.1, "width {width}: center {}", a.center_rms);
         assert!(a.width_rms < 0.4, "width {width}: width {}", a.width_rms);
         assert_eq!(a.false_points, 0);
     }
@@ -196,7 +196,7 @@ fn thin_strokes_are_ridges_and_wide_ones_are_two_edges() {
 }
 
 #[test]
-fn the_localisation_space_matches_the_blending_of_the_edges() {
+fn the_localization_space_matches_the_blending_of_the_edges() {
     // §5.5, point 4: edges blended in gamma-encoded sRGB (the anti-aliasing of an SVG renderer)
     // are found where they were drawn when the position is computed on the encoded channels;
     // in Oklab the cube root moves strong edges.
