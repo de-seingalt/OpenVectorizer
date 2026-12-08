@@ -24,7 +24,6 @@ Chaque étape doit l'améliorer, ou au moins ne pas le dégrader.
 - [x] Éditeur de palette : teintes d'origine regroupées en couleurs de sortie ; glisser une teinte vers une autre couleur, dans le vide (nouvelle couleur), fusionner deux couleurs, changer une couleur ; réglette du nombre maximal de couleurs
 - [ ] Palette : retirer une couleur du résultat (transparence), afficher la sélection dans l'aperçu
 
-
 ## M2 — Bords sous-pixel et coins
 - [x] Bords placés au point de transition à 50 % entre couleurs voisines (anticrénelage) ; tangentes de découpe sur une fenêtre large et pas de facettes droites dans les courbes : fin des ondulations
 - [x] Jonctions placées entre les pixels (moyenne des points des arêtes qui s'y rejoignent)
@@ -229,7 +228,7 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       aplats) ; Précis sans méthode d'ellipse propre.
       Restent pour P8 : vitesse de G–J sur les gravures, discriminant de texture pour M10, traits JPEG multi-teintes,
       points de 2 px, traits par l'opacité, analyse par point des photos
-- [x] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire (§12.7, bilan au §19).
+- [x] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec les vectoriseurs open source (§12.7, bilan au §19).
       Ancien tracé mesuré une dernière fois (code de P7, avec F′) : ΔE 0,909, 1 018 148 nœuds ; le −20,4 % de P6b
       comparait le nouveau tracé avec F′ à l'ancien sans F′ (F′ retire ~29 % des nœuds aux deux tracés). Retirés, aux
       mêmes SVG près au bit : l'ancien tracé (`align.rs`, `repeat.rs`, ajustement de M1–M3 hors coins et congés,
@@ -239,13 +238,13 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       nouveau pipeline, **VTracer retiré** : Terre 3,43 / p95 12,2 / 4,6 Mo / 1,7 s contre VTracer 3,33 / 13,3 /
       6,1 Mo / 2,4 s, Hokusai 5,48 / 15,6 / 1,2 Mo contre 5,06 / 21,8 / 3,2 Mo (meilleur à taille égale) ; tous les
       réglages et le cache en Photo. Palette jusqu'à 64 sources (16 MP sans plafond ΔE 2,11 → 1,44, à 1 Mi px 0,92 →
-      0,83 ; benchmark inchangé). Commande `openvectorizer score` et protocole de comparaison avec un outil propriétaire
-      (`docs/COMPARAISON.md`, exécution manuelle).
+      0,83 ; benchmark inchangé). Commande `openvectorizer score` et protocole de comparaison avec les vectoriseurs
+      open source (`docs/COMPARAISON.md`).
       Mesures : benchmark ΔE 0,8044, p95 2,594, nœuds 1 128 121, SVG 25,12 Mo ; 2 MP WASM SIMD 0,72 à 1,20 s ; test
       doré sur les trois préréglages (15 SVG).
       **Non tenus** : nœuds +10,8 % et 12 images dégradées de plus de 10 % par rapport à l'ancien tracé ; mémoire sur
       les photos (1,26 Go à 3,7 MP pour 300 Mo visés à 4 MP) ; relance de G–J sur les gravures (0,94 s) ; cibles F′ ;
-      écart inexpliqué à 16 MP sans plafond ; comparaison avec un outil propriétaire non exécutée
+      écart inexpliqué à 16 MP sans plafond ; comparaison avec les vectoriseurs open source non exécutée
 
 ## M4 — Édition
 - [ ] Palette : opacité, exclure une couleur (transparence), sélection visible dans l'aperçu

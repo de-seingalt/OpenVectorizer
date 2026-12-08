@@ -1123,7 +1123,7 @@ La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à
 
 L'aire minimale relative (un dix-millième de l'image) n'y est pour rien (sans elle, même résultat). L'écart restant à 16 MP nette sans plafond (1,44 contre 0,83 à 1 Mi px) n'est **pas expliqué** ; les plafonds par défaut restent donc en place, et la pleine résolution n'est pas conseillée au-delà de 8 MP.
 
-**Comparaison avec un outil propriétaire.** Protocole dans [`COMPARAISON.md`](COMPARAISON.md) : vingt images du domaine public du corpus, mesures du benchmark par la nouvelle commande `openvectorizer score` (n'importe quel SVG contre une image de référence, avec un compte de segments commun à tous les outils), comparaison A/B à l'aveugle. Le service n'a pas été contacté : la comparaison reste à faire par l'opérateur.
+**Comparaison avec les vectoriseurs open source.** Protocole dans [`COMPARAISON.md`](COMPARAISON.md) : vingt images du domaine public du corpus, mesures du benchmark par la nouvelle commande `openvectorizer score` (n'importe quel SVG contre une image de référence, avec un compte de segments commun à tous les outils), comparaison A/B à l'aveugle. La comparaison reste à exécuter.
 
 **Temps (fin de P8).** `perf`, 2 MP, meilleur de 3 : natif 585 / 999 / 722 / 1 078 ms ; WASM SIMD 724 / 1 124 / 899 / **1 200 ms** (critère ≤ 1,2 s tenu, à la limite). Relance de G–J (`eval --retrace`) : médiane 13 ms, p95 69 ms ; premier tracé : médiane 15 ms, p95 84 ms ; gravures 0,94 s (Alice) et 0,75 s (Dürer) : **cible de 300 ms non tenue**. Test doré : 15 SVG (cinq scènes × trois préréglages) identiques en natif et en WASM.
 
@@ -1237,7 +1237,7 @@ Ce benchmark est surtout fait de rendus synthétiques. Il ne suffit pas pour les
   - nombre de nœuds ;
   - part des primitives régularisées.
 - Les données sont téléchargées à la demande et jamais commitées. Les jeux de recherche (YorkUrban, Prasad, Fornaciari, BIPED) sont utilisés ponctuellement, en local.
-- **Comparaison avec un outil propriétaire**, en local uniquement : une vingtaine d'images libres, avec leurs résultats un outil propriétaire conservés hors du dépôt. Mesures : ΔE, nombre de nœuds, comparaison visuelle A/B. Objectif de fin de chantier (P8) : ΔE et nombre de nœuds au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil. Protocole détaillé : [`COMPARAISON.md`](COMPARAISON.md) (P8 ; exécution manuelle, pas encore faite).
+- **Comparaison avec les vectoriseurs open source** (VTracer, Potrace pour le noir et blanc, AutoTrace), en local : une vingtaine d'images libres. Mesures : ΔE, segments, temps, comparaison visuelle A/B. Objectif : ΔE et segments au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil. Protocole détaillé : [`COMPARAISON.md`](COMPARAISON.md) (P8 ; pas encore exécuté).
 
 ### 13.5 Performance, mémoire, robustesse
 
@@ -1434,7 +1434,7 @@ Les phases P3 et suivantes améliorent le pipeline existant pièce par pièce, a
 | P6a | Régularisation globale, répétitions `<use>` | cibles I ; cas « symétrie » et « simplification progressive » ; taille du SVG en baisse |
 | P6b | Réparation de topologie F′ (surcouches), fusion des petites zones | cibles F′ ; cas « petit élément voisin » |
 | P7 | Seuils locaux, réglage Qualité/temps, SIMD, optimisation du débruitage | 2 MP ≤ 1,2 s en SIMD (Équilibré) |
-| P8 | Retrait de l'ancien code et des constantes remplacées ; évaluation sur photos (préréglage Photo) ; comparaison avec un outil propriétaire | aucune constante non étiquetée ; décision sur le préréglage Photo |
+| P8 | Retrait de l'ancien code et des constantes remplacées ; évaluation sur photos (préréglage Photo) ; comparaison avec les vectoriseurs open source | aucune constante non étiquetée ; décision sur le préréglage Photo |
 
 ---
 
@@ -1573,7 +1573,7 @@ Le moteur est maintenant entièrement celui de ce document, pour les trois prér
 | Déterminisme | natif = WASM au bit près | 15 SVG du test doré, trois préréglages | tenu |
 | Constantes | aucune sans nature | 282 étiquetées, vérifiées par script (85 « goût ») | tenu |
 | Préréglage Photo | décision mesurée | nouveau pipeline : meilleur p95, SVG plus petits, 2–3 × plus rapide que VTracer | fait |
-| Comparaison avec un outil propriétaire | ≥ 60 % des images au moins aussi bonnes | protocole et outil de mesure prêts (`COMPARAISON.md`), **non exécutée** | à faire |
+| Comparaison avec les vectoriseurs open source | ≥ 60 % des images au moins aussi bonnes | protocole et outil de mesure prêts (`COMPARAISON.md`), **non exécutée** | à faire |
 | Cas de la batterie (§13.2) | tous réussis | réussis sauf « artefacts JPEG » (ΔE 0,42 contre 0,04 pour le PNG : décalage de couleur des aplats) et « adaptation locale » réussi seulement avec `busy`, éteint | en partie |
 
 **Questions ouvertes**, par ordre d'effet attendu :
@@ -1583,7 +1583,7 @@ Le moteur est maintenant entièrement celui de ce document, pour les trois prér
 4. **Cibles F′** : traits très fins, points de 2 px, traits JPEG multi-teintes, traits par l'opacité.
 5. **Pleine résolution** : écart inexpliqué à 16 MP sans plafond.
 6. **Constantes « goût »** : les seuils de l'ancien ajusteur (coins, congés) et de la palette, à recalibrer ou remplacer.
-7. **Comparaison avec un outil propriétaire** et corpus photo plus large (deux photos seulement).
+7. **Comparaison avec les vectoriseurs open source** et corpus photo plus large (deux photos seulement).
 8. M7, M8, M10 et les ajustements d'ellipse propres à Précis.
 
 ---

@@ -32,7 +32,7 @@
     "targets": ["appimage", "nsis", "dmg"],
     "category": "Graphics",
     "shortDescription": "Convert raster images to clean SVG, offline.",
-    "licenseFile": "../../LICENSE-MIT",
+    "licenseFile": "../../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

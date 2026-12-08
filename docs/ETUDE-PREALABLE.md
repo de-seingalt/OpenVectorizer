@@ -1,5 +1,9 @@
 # Étude préalable — Vectoriseur hors ligne (2026-11-26)
 
+## 1. Objectif
+
+Un vectoriseur **open source, multiplateforme et hors ligne**, au moteur solide et à l'interface moderne et simple, qui fasse **mieux et plus simple** que les outils open source de vectorisation actuels, et que les développeurs puissent intégrer facilement à leurs propres logiciels (licence MIT).
+
 ## 2. Algorithmes open source
 
 ### Traceurs existants

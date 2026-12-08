@@ -1,6 +1,6 @@
 # Cas d'usage et couverture du banc d'essai
 
-Fréquence estimée d'après les services du marché et leurs pages d'exemples (outils de découpe) :
+Fréquence estimée d'après les usages courants de la vectorisation (impression, découpe, gravure, web) :
 ★★★ très courant, ★★ courant, ★ occasionnel.
 
 | # | Cas d'usage | Fréq. | Exemple concret | Ce qui est difficile | Corpus |

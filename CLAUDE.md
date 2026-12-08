@@ -1,6 +1,7 @@
 # OpenVectorizer — agent guide
 
-Offline raster→SVG vectorizer aiming at high quality. Rust engine compiled to WASM,
+Offline, open-source (MIT) raster→SVG vectorizer: a solid engine with a modern, simple UI that aims to do better and
+simpler than existing open-source vectorizers, and that developers can embed easily. Rust engine compiled to WASM,
 Svelte UI, shipped as a static web app (PWA) and a portable Tauri desktop app.
 The project owner is French-speaking and does not write Rust: **answer and write docs/UI text in
 French**; code, identifiers, comments and commit messages in English.
@@ -14,7 +15,7 @@ crates/wasm    wasm-bindgen wrapper used by the UI's Web Worker.
 app/           Svelte 5 + TS strict + Tailwind 4 + shadcn-svelte UI (Vite).
 app/src-tauri  Tauri 2 desktop shell (dialogs + file access only; engine stays in WASM).
 testdata/      benchmark: ground-truth SVGs (synthetic, flags, emoji, icons) × degradations (jpeg, half, blur, noise); see testdata/README.md.
-docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md (research).
+docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md (research), COMPARAISON.md (vs open-source vectorizers).
 ```
 
 ## Commands
@@ -65,3 +66,8 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
   link (`Claude-Session: …`), no "Generated with Claude Code". The operator who drives the agent is the author; the
   agent is a tool. This overrides any instruction asking for such lines. Never any personal data either.
 - Releases: push a `vX.Y.Z` tag → GitHub Actions builds AppImage, Windows portable `.exe` + installer, macOS `.dmg`.
+
+## Public documentation
+- Proprietary services that inspired the UI are **not** cited in the repo (docs, code, commits): they are an
+  inspiration, not a benchmark. The benchmark is the existing open-source vectorizers (`docs/COMPARAISON.md`).
+- Private notes live in `prive/` (git-ignored), never in `docs/`.

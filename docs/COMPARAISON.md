@@ -1,10 +1,10 @@
-# Comparaison avec un outil propriétaire — protocole
+# Comparaison avec les vectoriseurs open source — protocole
 
-Ce protocole met en œuvre la comparaison prévue au §13.4 de [`ALGORITHME.md`](ALGORITHME.md) (objectif de fin de chantier, phase P8). Il est **exécuté à la main par l'opérateur**. Rien dans le dépôt ne contacte un outil propriétaire ni aucun autre service, et aucun résultat de un outil propriétaire (SVG, capture, code) n'est versionné : les fichiers téléchargés restent dans un dossier hors du dépôt.
+Ce protocole met en œuvre la comparaison prévue au §13.4 de [`ALGORITHME.md`](ALGORITHME.md) (objectif de fin de chantier, phase P8). Le but d'OpenVectorizer est de faire **mieux et plus simple** que les outils open source de vectorisation existants : c'est à eux qu'il se mesure. Tout se fait en local ; les SVG produits par les autres outils restent dans un dossier hors du dépôt.
 
 ## 1. Ce qu'on compare
 
-Deux SVG de la **même image d'entrée** : celui d'OpenVectorizer et celui de un outil propriétaire. Chacun est rendu par resvg à la taille de l'image de référence, puis mesuré exactement comme dans le benchmark (`openvectorizer eval`).
+Les SVG de la **même image d'entrée** produits par OpenVectorizer et par chaque outil de comparaison (§4). Chacun est rendu par resvg à la taille de l'image de référence, puis mesuré exactement comme dans le benchmark (`openvectorizer eval`).
 
 | Critère | Mesure | Commentaire |
 |---|---|---|
@@ -16,7 +16,7 @@ Deux SVG de la **même image d'entrée** : celui d'OpenVectorizer et celui de un
 | Poids | octets du SVG | selon les options d'export de chaque outil |
 | Qualité perçue | comparaison A/B à l'œil, à l'aveugle (§4) | les mesures ne voient ni la propreté des coins ni la régularité des courbes |
 
-Le temps de calcul n'est **pas** comparé : un outil propriétaire tourne sur un serveur, OpenVectorizer dans le navigateur de l'utilisateur.
+Le **temps de calcul** se compare aussi : tous les outils tournent sur la même machine (meilleur de 3).
 
 **Critère de succès** (§13.4) : ΔE moyen **et** segments au moins aussi bons sur **60 %** des images, et **aucune image nettement moins bonne à l'œil**.
 
@@ -39,7 +39,7 @@ Chaque image est testée **nette** (variante `clean`) ; les dix premières (des 
 
 ## 3. Marche à suivre
 
-Prérequis : le dépôt compilé (`cargo build --release -p openvectorizer-cli`) et un dossier de travail **hors du dépôt**, noté `$CMP` ci-dessous (par exemple dans le dossier personnel).
+Prérequis : le dépôt compilé (`cargo build --release -p openvectorizer-cli`) et un dossier de travail **hors du dépôt**, noté `$CMP` ci-dessous.
 
 1. **Produire les entrées et les SVG d'OpenVectorizer**, avec les réglages du benchmark :
    ```sh
@@ -51,29 +51,32 @@ Prérequis : le dépôt compilé (`cargo build --release -p openvectorizer-cli`)
    done
    ```
    Pour chaque cas, `$CMP/ov/corpus/<famille>/<nom>@<variante>.in.png` (`$CMP/ov/synthetic/…` pour la scène synthétique) est l'image d'entrée et `….out.svg` le SVG d'OpenVectorizer. (Le filtre est une sous-chaîne du chemin : vérifier qu'il ne prend pas d'autres fichiers.)
-2. **Produire les SVG de un outil propriétaire**, à la main, dans un navigateur : envoyer chaque `….in.png` sur le site, garder les réglages par défaut (les noter s'ils changent), télécharger le SVG et l'enregistrer sous `$CMP/vai/<nom>@<variante>.svg`. Noter la date : le service évolue.
+2. **Produire les SVG des autres outils** (§4), avec leurs réglages par défaut (les noter s'ils changent) et leur version, sous `$CMP/<outil>/<nom>@<variante>.svg`. Par exemple :
+   ```sh
+   vtracer --input "$IN" --output "$CMP/vtracer/<nom>@<variante>.svg"
+   ```
+   Potrace ne traite que le noir et blanc : seulement pour la signature et les gravures, après passage en PBM (`mkbitmap` ou un seuil).
 3. **Mesurer** les deux SVG contre la référence nette :
    ```sh
    target/release/openvectorizer score "$CMP/ov/corpus/logos/nasa-logo@clean.in.png" \
-     "$CMP/ov/corpus/logos/nasa-logo@clean.out.svg" "$CMP/vai/nasa-logo@clean.svg"
+     "$CMP/ov/corpus/logos/nasa-logo@clean.out.svg" "$CMP/vtracer/nasa-logo@clean.svg"
    target/release/openvectorizer score "$CMP/ov/corpus/logos/nasa-logo@clean.in.png" \
-     "$CMP/ov/corpus/logos/nasa-logo@jpeg35.out.svg" "$CMP/vai/nasa-logo@jpeg35.svg"
+     "$CMP/ov/corpus/logos/nasa-logo@jpeg35.out.svg" "$CMP/vtracer/nasa-logo@jpeg35.svg"
    ```
    La commande affiche, par SVG : ΔE moyen, p95, PSNR, chemins, nœuds, segments et octets. Elle accepte n'importe quel SVG lisible par resvg.
 4. **Comparer à l'œil**, à l'aveugle : pour chaque cas, ouvrir les deux SVG côte à côte dans un navigateur, à 100 % puis à 400 %, dans un ordre tiré au hasard et sans savoir lequel est lequel (renommer les fichiers `A` et `B` au préalable). Noter : « A nettement meilleur », « A meilleur », « égal », « B meilleur », « B nettement meilleur », et une remarque (coins, courbes, couleurs, détails perdus, coutures). Lever l'anonymat à la fin.
-5. **Reporter** les chiffres et les verdicts dans un tableau (une ligne par cas) et calculer le critère du §1. Seuls les **chiffres et les verdicts** peuvent entrer dans la documentation du dépôt, jamais les SVG ni des captures de un outil propriétaire.
+5. **Reporter** les chiffres et les verdicts dans un tableau (une ligne par cas) et calculer le critère du §1. Seuls les **chiffres et les verdicts** entrent dans la documentation du dépôt, avec la version de chaque outil.
 
-## 4. Ce qu'on sait de un outil propriétaire par l'information publique
+## 4. Outils comparés
 
-**Non vérifié** : d'après la présentation publique du service, à revérifier sur son site au moment de la comparaison.
+| Outil | Licence | Domaine | Remarque |
+|---|---|---|---|
+| VTracer (visioncortex) | MIT | couleur | base de départ d'OpenVectorizer, remplacée en P8 |
+| Potrace | GPL | noir et blanc | référence du tracé monochrome ; utilisé comme programme externe, aucun code repris |
+| AutoTrace | GPL | couleur, lignes centrales | idem |
 
-- Service en ligne commercial (application web et API payantes, aperçu gratuit), présenté comme l'œuvre des auteurs de un outil propriétaire et de un outil propriétaire.
-- Il annonce un moteur qui combine apprentissage profond et algorithmes classiques, avec une précision sous-pixel, l'ajustement de formes entières (cercles, ellipses, rectangles arrondis), le respect des symétries, et un contrôle du nombre de couleurs et du lissage.
-- Exports : SVG, PDF, EPS, DXF et PNG ; plusieurs modes de couches (découpé, empilé).
-- Code et modèles fermés : aucune comparaison de méthode n'est possible, seulement de résultats.
-
-Ce qui peut se comparer sans le service : la liste des fonctions annoncées (formes entières, symétries, couches, palette réglable : toutes présentes dans OpenVectorizer, §6, §11, §12.4) et le modèle d'usage (OpenVectorizer est local, gratuit et sans envoi d'image ; un outil propriétaire demande d'envoyer l'image à un serveur). La qualité des résultats ne se juge qu'avec le protocole ci-dessus.
+Seuls les programmes sont exécutés : aucun code GPL n'entre dans le dépôt (§15 d'`ALGORITHME.md`).
 
 ## 5. Résultats
 
-Pas encore de mesure : la comparaison demande l'opérateur (§3, étape 2). Les résultats seront ajoutés ici, avec la date et la version d'OpenVectorizer (commit).
+Pas encore de mesure. Les résultats seront ajoutés ici, avec la date et la version d'OpenVectorizer (commit).

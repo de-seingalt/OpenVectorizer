@@ -11,7 +11,7 @@
 | Moteur dans Tauri | **Même WASM que le web** | Un seul chemin de code ; moteur natif multithread possible plus tard derrière la même interface. |
 | Qualité | `crates/eval` (resvg + ΔE Oklab) | Score objectif pour faire progresser l'algorithme sans juger « à l'œil ». |
 | Tests | cargo test, Vitest, Playwright | Tout s'exécute sans écran, en CI comme en local. |
-| Licence | **MIT OR Apache-2.0** | Standard Rust, compatible avec VTracer et kurbo ; **aucun code GPL**. |
+| Licence | **MIT** | Courte et permissive : tout projet, libre ou propriétaire, peut intégrer le moteur ; **aucun code GPL**. |
 
 Écartés : Godot (pas de rendu SVG vectoriel, web lourd, Rust sur le web expérimental), egui (aperçu rastérisé,
 rendu moins soigné), Dioxus/Leptos (jeunes, peu de composants), Electron (×10 en taille).

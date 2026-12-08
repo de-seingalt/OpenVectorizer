@@ -3,6 +3,10 @@
 Convertissez vos images (PNG, JPG, WebP, GIF, BMP) en **SVG propres**, **hors ligne** : rien n'est envoyé sur
 un serveur. Disponible en application web et en application de bureau portable (Linux, Windows, macOS).
 
+**Objectif** : un vectoriseur open source au moteur solide, à l'interface moderne et simple, qui fasse mieux et
+plus simplement que les outils open source de vectorisation actuels, et que les développeurs peuvent intégrer
+facilement à leurs propres logiciels (moteur Rust, utilisable en natif ou en WebAssembly).
+
 > 🚧 En développement actif. Le moteur est un algorithme propre au projet, décrit dans
 > [docs/ALGORITHME.md](docs/ALGORITHME.md), pour les trois types d'image (Logo, Illustration, Photo) ;
 > VTracer, qui lui a servi de point de départ, n'est plus utilisé (voir [la feuille de route](docs/ROADMAP.md)).
@@ -15,7 +19,7 @@ un serveur. Disponible en application web et en application de bureau portable (
   - macOS : `.dmg`
 - **Ligne de commande** : `openvectorizer convert logo.png -o logo.svg`
   (`openvectorizer score ref.png a.svg b.svg` mesure des SVG de n'importe quel outil contre l'image de départ :
-  [protocole de comparaison](docs/COMPARAISON.md))
+  [comparaison avec les vectoriseurs open source](docs/COMPARAISON.md))
 
 ## Développer
 Prérequis : Rust (stable), Node 22+ avec pnpm (`corepack enable pnpm`), et
@@ -35,4 +39,4 @@ cd .. && scripts/check.sh   # toutes les vérifications de la CI
 Architecture et conventions : [CLAUDE.md](CLAUDE.md) · Choix techniques : [docs/STACK.md](docs/STACK.md)
 
 ## Licence
-Au choix : [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE).
+[MIT](LICENSE) : utilisable librement dans tout projet, libre ou propriétaire, en gardant la mention de copyright.
