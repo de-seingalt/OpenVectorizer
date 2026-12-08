@@ -1,125 +1,125 @@
 {
   "overall": {
     "cases": 515,
-    "mean_delta_e": 0.8043698314285468,
-    "mean_p95": 2.5936268209320534,
-    "total_nodes": 1128121,
-    "total_bytes": 25124026
+    "mean_delta_e": 0.8045402001871226,
+    "mean_p95": 2.5975404352346647,
+    "total_nodes": 1128237,
+    "total_bytes": 25129886
   },
   "by_variant": {
     "blur": {
       "cases": 85,
-      "mean_delta_e": 0.8658318714645739,
-      "mean_p95": 3.240171349396567,
-      "total_nodes": 125796,
-      "total_bytes": 2774161
+      "mean_delta_e": 0.8670483834931334,
+      "mean_p95": 3.2644781642654275,
+      "total_nodes": 125847,
+      "total_bytes": 2776386
     },
     "clean": {
       "cases": 90,
-      "mean_delta_e": 0.7881447630327607,
-      "mean_p95": 2.7216870801178836,
-      "total_nodes": 632250,
-      "total_bytes": 14134194
+      "mean_delta_e": 0.7882129639084361,
+      "mean_p95": 2.721690780123418,
+      "total_nodes": 632290,
+      "total_bytes": 14135825
     },
     "half": {
       "cases": 85,
-      "mean_delta_e": 1.0282895818250768,
-      "mean_p95": 3.9797507086100006,
-      "total_nodes": 54719,
-      "total_bytes": 1161337
+      "mean_delta_e": 1.0282855259976855,
+      "mean_p95": 3.9796134760080637,
+      "total_nodes": 54732,
+      "total_bytes": 1161863
     },
     "jpeg35": {
       "cases": 85,
-      "mean_delta_e": 0.7430189771073707,
-      "mean_p95": 1.9928673040303309,
-      "total_nodes": 109133,
-      "total_bytes": 2465373
+      "mean_delta_e": 0.742651426097148,
+      "mean_p95": 1.993159841535567,
+      "total_nodes": 109159,
+      "total_bytes": 2466424
     },
     "jpeg75": {
       "cases": 85,
-      "mean_delta_e": 0.6068207592426021,
-      "mean_p95": 1.7565559223169567,
-      "total_nodes": 103507,
-      "total_bytes": 2329534
+      "mean_delta_e": 0.606819914116896,
+      "mean_p95": 1.7552088096676712,
+      "total_nodes": 103519,
+      "total_bytes": 2329532
     },
     "noise": {
       "cases": 85,
-      "mean_delta_e": 0.7950674516868842,
-      "mean_p95": 1.8631956046978715,
-      "total_nodes": 102716,
-      "total_bytes": 2259427
+      "mean_delta_e": 0.7951834131728897,
+      "mean_p95": 1.8637885783437855,
+      "total_nodes": 102690,
+      "total_bytes": 2259856
     }
   },
   "by_category": {
     "drawings": {
       "cases": 3,
-      "mean_delta_e": 9.315528301657167,
+      "mean_delta_e": 9.31559903754262,
       "mean_p95": 35.21822140580688,
-      "total_nodes": 287509,
-      "total_bytes": 6388116
+      "total_nodes": 287513,
+      "total_bytes": 6388202
     },
     "emblems": {
       "cases": 36,
-      "mean_delta_e": 2.1725379944716745,
-      "mean_p95": 10.218083369307386,
-      "total_nodes": 439818,
-      "total_bytes": 9534101
+      "mean_delta_e": 2.1725661576904454,
+      "mean_p95": 10.218597436110155,
+      "total_nodes": 439793,
+      "total_bytes": 9533623
     },
     "flags": {
       "cases": 60,
-      "mean_delta_e": 0.36193304249480157,
+      "mean_delta_e": 0.3619094210527549,
       "mean_p95": 0.5218336027217289,
-      "total_nodes": 10427,
-      "total_bytes": 255815
+      "total_nodes": 10453,
+      "total_bytes": 257011
     },
     "icons": {
       "cases": 66,
-      "mean_delta_e": 0.8978468374863977,
+      "mean_delta_e": 0.897697606848011,
       "mean_p95": 1.6523615512104928,
-      "total_nodes": 3984,
-      "total_bytes": 101911
+      "total_nodes": 3981,
+      "total_bytes": 101870
     },
     "illustrations": {
       "cases": 108,
-      "mean_delta_e": 0.7695030383574197,
-      "mean_p95": 2.530794990745427,
-      "total_nodes": 37774,
-      "total_bytes": 910084
+      "mean_delta_e": 0.7694923982603685,
+      "mean_p95": 2.5303929363132904,
+      "total_nodes": 37797,
+      "total_bytes": 910494
     },
     "lettering": {
       "cases": 36,
-      "mean_delta_e": 0.6651245481136977,
+      "mean_delta_e": 0.6652189887759513,
       "mean_p95": 1.9514647380789674,
       "total_nodes": 21603,
-      "total_bytes": 532242
+      "total_bytes": 532304
     },
     "logos": {
       "cases": 90,
-      "mean_delta_e": 0.5065052219908549,
+      "mean_delta_e": 0.5064291648293526,
       "mean_p95": 1.1010626881287362,
       "total_nodes": 49275,
-      "total_bytes": 1174800
+      "total_bytes": 1175335
     },
     "photos": {
       "cases": 2,
-      "mean_delta_e": 4.458619262194407,
-      "mean_p95": 13.870403792787979,
+      "mean_delta_e": 4.458631254584894,
+      "mean_p95": 13.870570293037023,
       "total_nodes": 257349,
-      "total_bytes": 5781215
+      "total_bytes": 5781297
     },
     "pictograms": {
       "cases": 30,
-      "mean_delta_e": 0.3373057757155204,
+      "mean_delta_e": 0.3372590367853666,
       "mean_p95": 0.3644177481018982,
-      "total_nodes": 1904,
-      "total_bytes": 47908
+      "total_nodes": 1913,
+      "total_bytes": 48185
     },
     "pixelart": {
       "cases": 18,
-      "mean_delta_e": 0.4694859892964469,
-      "mean_p95": 1.2995575258211942,
-      "total_nodes": 6972,
-      "total_bytes": 132854
+      "mean_delta_e": 0.47504697296094484,
+      "mean_p95": 1.4128960724388637,
+      "total_nodes": 7055,
+      "total_bytes": 136599
     },
     "signatures": {
       "cases": 24,
@@ -130,44 +130,44 @@
     },
     "synthetic": {
       "cases": 42,
-      "mean_delta_e": 0.4529057785180511,
+      "mean_delta_e": 0.452992807663981,
       "mean_p95": 1.6276036691336933,
-      "total_nodes": 2679,
-      "total_bytes": 61885
+      "total_nodes": 2678,
+      "total_bytes": 61871
     }
   },
   "cases": {
     "corpus/drawings/alice-par-john-tenniel-21.png@clean": {
-      "delta_e_mean": 9.199012894583886,
+      "delta_e_mean": 9.199108047150082,
       "delta_e_p95": 30.968302017160358,
-      "psnr": 16.305853344432144,
+      "psnr": 16.305810280096285,
       "paths": 4312,
-      "nodes": 43798,
-      "bytes": 1156736,
-      "ms": 2307.941071,
-      "trace_ms": 943.8271030000003,
+      "nodes": 43794,
+      "bytes": 1156601,
+      "ms": 2305.574767,
+      "trace_ms": 949.5844510000002,
       "retrace_ms": 0.0
     },
     "corpus/drawings/cheshire-cat-tenniel.png@clean": {
-      "delta_e_mean": 11.400827818385892,
+      "delta_e_mean": 11.400919751320354,
       "delta_e_p95": 43.105069701884794,
-      "psnr": 13.810198281669152,
+      "psnr": 13.810164751173277,
       "paths": 1617,
-      "nodes": 18331,
-      "bytes": 432919,
-      "ms": 387.05424999999997,
-      "trace_ms": 138.694887,
+      "nodes": 18334,
+      "bytes": 433036,
+      "ms": 385.55561700000004,
+      "trace_ms": 139.35530200000002,
       "retrace_ms": 0.0
     },
     "corpus/drawings/d-rer-s-rhinoceros-1515.png@clean": {
-      "delta_e_mean": 7.3467441920017205,
+      "delta_e_mean": 7.346769314157425,
       "delta_e_p95": 31.581292498375475,
-      "psnr": 16.46407961497593,
+      "psnr": 16.4640831717143,
       "paths": 26088,
-      "nodes": 225380,
-      "bytes": 4798461,
-      "ms": 2399.843567,
-      "trace_ms": 787.0081450000002,
+      "nodes": 225385,
+      "bytes": 4798565,
+      "ms": 2402.685735,
+      "trace_ms": 790.9765629999999,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@blur": {
@@ -177,8 +177,8 @@
       "paths": 7,
       "nodes": 335,
       "bytes": 7853,
-      "ms": 51.275020999999995,
-      "trace_ms": 23.530267,
+      "ms": 51.265541999999996,
+      "trace_ms": 23.574356000000005,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@clean": {
@@ -188,8 +188,8 @@
       "paths": 7,
       "nodes": 317,
       "bytes": 7644,
-      "ms": 55.45991,
-      "trace_ms": 21.006650999999998,
+      "ms": 55.634341,
+      "trace_ms": 21.112113000000008,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@half": {
@@ -199,8 +199,8 @@
       "paths": 30,
       "nodes": 533,
       "bytes": 11120,
-      "ms": 19.988885,
-      "trace_ms": 9.374244000000004,
+      "ms": 20.074872,
+      "trace_ms": 9.406619999999998,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@jpeg35": {
@@ -210,8 +210,8 @@
       "paths": 10,
       "nodes": 656,
       "bytes": 15345,
-      "ms": 64.64059499999999,
-      "trace_ms": 22.934736000000008,
+      "ms": 64.000693,
+      "trace_ms": 23.110783999999995,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@jpeg75": {
@@ -221,8 +221,8 @@
       "paths": 10,
       "nodes": 780,
       "bytes": 17525,
-      "ms": 69.88098099999999,
-      "trace_ms": 22.965604000000006,
+      "ms": 70.271894,
+      "trace_ms": 23.122657999999994,
       "retrace_ms": 0.0
     },
     "corpus/emblems/bundesadler-bundesorgane.svg@noise": {
@@ -232,8 +232,8 @@
       "paths": 7,
       "nodes": 316,
       "bytes": 7654,
-      "ms": 106.92965,
-      "trace_ms": 20.79012999999999,
+      "ms": 106.759041,
+      "trace_ms": 20.904867999999993,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@blur": {
@@ -243,19 +243,19 @@
       "paths": 116,
       "nodes": 2129,
       "bytes": 47937,
-      "ms": 112.434249,
-      "trace_ms": 41.95828800000001,
+      "ms": 113.74748,
+      "trace_ms": 43.090277000000015,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@clean": {
-      "delta_e_mean": 0.6827914991920429,
+      "delta_e_mean": 0.6814518749918947,
       "delta_e_p95": 3.1836968037978677,
-      "psnr": 29.25175233477288,
+      "psnr": 29.26120473919278,
       "paths": 19,
-      "nodes": 424,
-      "bytes": 9305,
-      "ms": 117.805188,
-      "trace_ms": 54.00137799999999,
+      "nodes": 423,
+      "bytes": 9287,
+      "ms": 118.68082700000001,
+      "trace_ms": 54.480644,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@half": {
@@ -265,52 +265,52 @@
       "paths": 70,
       "nodes": 920,
       "bytes": 19921,
-      "ms": 46.559885,
-      "trace_ms": 18.978490999999995,
+      "ms": 46.649288999999996,
+      "trace_ms": 19.031577000000002,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@jpeg35": {
-      "delta_e_mean": 0.7805316830270278,
+      "delta_e_mean": 0.7803373493065495,
       "delta_e_p95": 2.3726128281461416,
-      "psnr": 30.44813066245546,
+      "psnr": 30.44921766674381,
       "paths": 34,
       "nodes": 583,
-      "bytes": 13100,
-      "ms": 125.608262,
-      "trace_ms": 50.07132999999999,
+      "bytes": 13101,
+      "ms": 125.147384,
+      "trace_ms": 50.344241,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@jpeg75": {
-      "delta_e_mean": 0.6600466718542795,
+      "delta_e_mean": 0.6598911515336399,
       "delta_e_p95": 1.7339932657009838,
-      "psnr": 32.111344677132905,
+      "psnr": 32.11540507803261,
       "paths": 21,
-      "nodes": 450,
-      "bytes": 9578,
-      "ms": 115.879339,
-      "trace_ms": 47.81792800000001,
+      "nodes": 452,
+      "bytes": 9632,
+      "ms": 123.079421,
+      "trace_ms": 48.028099999999995,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-germany.svg@noise": {
-      "delta_e_mean": 1.2575983631236272,
+      "delta_e_mean": 1.2576420895595088,
       "delta_e_p95": 3.595425103160549,
-      "psnr": 28.305543539489232,
+      "psnr": 28.30616689461189,
       "paths": 20,
-      "nodes": 447,
-      "bytes": 9751,
-      "ms": 133.164957,
-      "trace_ms": 52.271523,
+      "nodes": 448,
+      "bytes": 9822,
+      "ms": 132.722364,
+      "trace_ms": 52.433374000000015,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@blur": {
-      "delta_e_mean": 2.3606077829290832,
-      "delta_e_p95": 12.236990541600969,
-      "psnr": 23.51773391895545,
+      "delta_e_mean": 2.3606003215003253,
+      "delta_e_p95": 12.236442206493939,
+      "psnr": 23.517875450329132,
       "paths": 1743,
       "nodes": 20296,
-      "bytes": 450350,
-      "ms": 303.695343,
-      "trace_ms": 95.84633,
+      "bytes": 450348,
+      "ms": 305.38604200000003,
+      "trace_ms": 96.91145100000003,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@clean": {
@@ -320,8 +320,8 @@
       "paths": 1305,
       "nodes": 16390,
       "bytes": 376550,
-      "ms": 332.365193,
-      "trace_ms": 99.10797899999997,
+      "ms": 335.248946,
+      "trace_ms": 101.80037899999999,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@half": {
@@ -331,19 +331,19 @@
       "paths": 839,
       "nodes": 8657,
       "bytes": 180654,
-      "ms": 109.989874,
-      "trace_ms": 31.73474499999999,
+      "ms": 110.52281599999999,
+      "trace_ms": 32.267421999999996,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@jpeg35": {
-      "delta_e_mean": 2.013490749257119,
-      "delta_e_p95": 9.912287380865843,
-      "psnr": 24.372601852119132,
+      "delta_e_mean": 2.0152809620913095,
+      "delta_e_p95": 9.930216802710303,
+      "psnr": 24.36589009791726,
       "paths": 1514,
-      "nodes": 21213,
-      "bytes": 477129,
-      "ms": 340.622938,
-      "trace_ms": 78.34866700000003,
+      "nodes": 21219,
+      "bytes": 477252,
+      "ms": 339.661324,
+      "trace_ms": 78.75243799999998,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@jpeg75": {
@@ -353,30 +353,30 @@
       "paths": 1289,
       "nodes": 18355,
       "bytes": 419716,
-      "ms": 336.576068,
-      "trace_ms": 83.68795,
+      "ms": 337.18691099999995,
+      "trace_ms": 84.61520999999999,
       "retrace_ms": 0.0
     },
     "corpus/emblems/coat-of-arms-of-mexico.svg@noise": {
-      "delta_e_mean": 1.5834897521103677,
+      "delta_e_mean": 1.5834789828635036,
       "delta_e_p95": 7.234175132370735,
-      "psnr": 26.14330116979601,
+      "psnr": 26.143326707444693,
       "paths": 1490,
-      "nodes": 18110,
-      "bytes": 403410,
-      "ms": 350.916449,
-      "trace_ms": 93.888337,
+      "nodes": 18107,
+      "bytes": 403452,
+      "ms": 354.461085,
+      "trace_ms": 96.20297,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@blur": {
-      "delta_e_mean": 3.732610356185963,
-      "delta_e_p95": 20.523012850516064,
-      "psnr": 20.024590953800615,
+      "delta_e_mean": 3.7325779741821736,
+      "delta_e_p95": 20.52048095682528,
+      "psnr": 20.02476146796566,
       "paths": 3533,
       "nodes": 33968,
       "bytes": 716649,
-      "ms": 398.69615699999997,
-      "trace_ms": 132.009682,
+      "ms": 400.532842,
+      "trace_ms": 132.792802,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@clean": {
@@ -384,10 +384,10 @@
       "delta_e_p95": 13.647700397470459,
       "psnr": 22.324502012154074,
       "paths": 2071,
-      "nodes": 21502,
-      "bytes": 446380,
-      "ms": 379.087829,
-      "trace_ms": 113.12557100000004,
+      "nodes": 21503,
+      "bytes": 446393,
+      "ms": 382.654733,
+      "trace_ms": 115.90256099999999,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@half": {
@@ -397,41 +397,41 @@
       "paths": 1868,
       "nodes": 15057,
       "bytes": 296295,
-      "ms": 144.398483,
-      "trace_ms": 39.51378799999998,
+      "ms": 145.568261,
+      "trace_ms": 40.79924200000001,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@jpeg35": {
-      "delta_e_mean": 2.4061773736733882,
-      "delta_e_p95": 13.729353470260424,
-      "psnr": 21.911077963451415,
+      "delta_e_mean": 2.407644211240258,
+      "delta_e_p95": 13.739829218445571,
+      "psnr": 21.909251903214763,
       "paths": 2592,
-      "nodes": 25265,
-      "bytes": 532453,
-      "ms": 434.84059,
-      "trace_ms": 159.216202,
+      "nodes": 25277,
+      "bytes": 532624,
+      "ms": 443.905204,
+      "trace_ms": 162.83991199999997,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@jpeg75": {
-      "delta_e_mean": 2.1909891667126664,
+      "delta_e_mean": 2.1909884013498893,
       "delta_e_p95": 13.157461132587677,
-      "psnr": 21.449612202448137,
+      "psnr": 21.44966872893207,
       "paths": 2360,
-      "nodes": 23179,
-      "bytes": 468751,
-      "ms": 441.893974,
-      "trace_ms": 162.817073,
+      "nodes": 23170,
+      "bytes": 468556,
+      "ms": 448.630524,
+      "trace_ms": 167.40159900000003,
       "retrace_ms": 0.0
     },
     "corpus/emblems/escudo-de-espa-a-mazonado.svg@noise": {
-      "delta_e_mean": 2.0096158959325767,
-      "delta_e_p95": 12.76963159747378,
-      "psnr": 22.652299443787154,
+      "delta_e_mean": 2.009664025645787,
+      "delta_e_p95": 12.77047987359324,
+      "psnr": 22.652459020863457,
       "paths": 2628,
-      "nodes": 25920,
-      "bytes": 535890,
-      "ms": 412.90286199999997,
-      "trace_ms": 123.39862499999998,
+      "nodes": 25917,
+      "bytes": 535834,
+      "ms": 413.933176,
+      "trace_ms": 126.02941399999997,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@blur": {
@@ -441,8 +441,8 @@
       "paths": 351,
       "nodes": 5479,
       "bytes": 129115,
-      "ms": 386.285242,
-      "trace_ms": 138.65688200000002,
+      "ms": 383.75038500000005,
+      "trace_ms": 139.56446599999998,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@clean": {
@@ -452,8 +452,8 @@
       "paths": 783,
       "nodes": 9479,
       "bytes": 223242,
-      "ms": 475.620943,
-      "trace_ms": 174.88692199999997,
+      "ms": 479.966574,
+      "trace_ms": 177.62881700000003,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@half": {
@@ -463,52 +463,52 @@
       "paths": 241,
       "nodes": 3178,
       "bytes": 75007,
-      "ms": 160.315809,
-      "trace_ms": 58.77241000000001,
+      "ms": 161.026524,
+      "trace_ms": 58.95761300000001,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@jpeg35": {
-      "delta_e_mean": 2.5811735142816095,
-      "delta_e_p95": 9.889260233263954,
-      "psnr": 24.26575180557836,
+      "delta_e_mean": 2.580726270321935,
+      "delta_e_p95": 9.885075316459682,
+      "psnr": 24.266934070495342,
       "paths": 1248,
-      "nodes": 13906,
-      "bytes": 334497,
-      "ms": 301.087218,
-      "trace_ms": 101.51889599999998,
+      "nodes": 13911,
+      "bytes": 334659,
+      "ms": 303.9647,
+      "trace_ms": 103.645129,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@jpeg75": {
-      "delta_e_mean": 2.316703591223008,
+      "delta_e_mean": 2.3167191169782395,
       "delta_e_p95": 9.947427967940522,
-      "psnr": 24.298641488077372,
+      "psnr": 24.298614272514346,
       "paths": 2128,
       "nodes": 20936,
-      "bytes": 487926,
-      "ms": 360.28108599999996,
-      "trace_ms": 116.80319499999996,
+      "bytes": 487905,
+      "ms": 364.410142,
+      "trace_ms": 118.99348,
       "retrace_ms": 0.0
     },
     "corpus/emblems/great-seal-of-the-united-states-obverse.svg@noise": {
-      "delta_e_mean": 2.4615037833927635,
-      "delta_e_p95": 8.92248577430058,
-      "psnr": 25.365962109326496,
+      "delta_e_mean": 2.4617336638048926,
+      "delta_e_p95": 8.922700593378007,
+      "psnr": 25.36511591480917,
       "paths": 1268,
-      "nodes": 16210,
-      "bytes": 345714,
-      "ms": 459.472329,
-      "trace_ms": 161.005363,
+      "nodes": 16192,
+      "bytes": 345392,
+      "ms": 460.25584299999997,
+      "trace_ms": 162.38498999999996,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@blur": {
-      "delta_e_mean": 3.1246265611185993,
+      "delta_e_mean": 3.1246392193076598,
       "delta_e_p95": 12.936892265150583,
-      "psnr": 20.76040051598879,
+      "psnr": 20.760397729274107,
       "paths": 1900,
-      "nodes": 21672,
-      "bytes": 465557,
-      "ms": 335.023321,
-      "trace_ms": 88.37479899999997,
+      "nodes": 21669,
+      "bytes": 465515,
+      "ms": 338.982771,
+      "trace_ms": 89.952584,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@clean": {
@@ -518,8 +518,8 @@
       "paths": 1721,
       "nodes": 21583,
       "bytes": 460723,
-      "ms": 404.464827,
-      "trace_ms": 107.79448799999994,
+      "ms": 411.19827599999996,
+      "trace_ms": 111.18779700000005,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@half": {
@@ -529,41 +529,41 @@
       "paths": 650,
       "nodes": 7523,
       "bytes": 154422,
-      "ms": 124.249507,
-      "trace_ms": 33.3172,
+      "ms": 125.329092,
+      "trace_ms": 33.66885499999999,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@jpeg35": {
-      "delta_e_mean": 3.0152094408087438,
-      "delta_e_p95": 10.008320232864913,
-      "psnr": 21.78340950013716,
+      "delta_e_mean": 3.0150158272245475,
+      "delta_e_p95": 10.007281173122935,
+      "psnr": 21.783603703873492,
       "paths": 1859,
-      "nodes": 22736,
-      "bytes": 489155,
-      "ms": 349.647288,
-      "trace_ms": 97.31982899999997,
+      "nodes": 22740,
+      "bytes": 489133,
+      "ms": 352.17844199999996,
+      "trace_ms": 99.11513499999998,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@jpeg75": {
-      "delta_e_mean": 2.8251003535973047,
-      "delta_e_p95": 9.552042680196289,
-      "psnr": 22.122203438212047,
+      "delta_e_mean": 2.824899097589871,
+      "delta_e_p95": 9.548771477439132,
+      "psnr": 22.122143321282493,
       "paths": 1610,
-      "nodes": 20093,
-      "bytes": 431609,
-      "ms": 427.02664899999996,
-      "trace_ms": 105.55076000000003,
+      "nodes": 20089,
+      "bytes": 431395,
+      "ms": 433.927999,
+      "trace_ms": 109.63441199999994,
       "retrace_ms": 0.0
     },
     "corpus/emblems/uk-royal-coat-of-arms.svg@noise": {
-      "delta_e_mean": 2.433772197606228,
-      "delta_e_p95": 9.22633691168748,
-      "psnr": 22.665659328709925,
+      "delta_e_mean": 2.433762072410175,
+      "delta_e_p95": 9.226950459461861,
+      "psnr": 22.66493298059956,
       "paths": 1668,
-      "nodes": 21221,
-      "bytes": 456174,
-      "ms": 405.09754799999996,
-      "trace_ms": 107.51551299999994,
+      "nodes": 21206,
+      "bytes": 455951,
+      "ms": 409.090733,
+      "trace_ms": 110.313694,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@blur": {
@@ -573,8 +573,8 @@
       "paths": 103,
       "nodes": 1083,
       "bytes": 28003,
-      "ms": 64.13018500000001,
-      "trace_ms": 27.772678000000013,
+      "ms": 64.776227,
+      "trace_ms": 27.957141000000007,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@clean": {
@@ -584,8 +584,8 @@
       "paths": 55,
       "nodes": 537,
       "bytes": 14585,
-      "ms": 58.801795,
-      "trace_ms": 21.510984,
+      "ms": 59.454451999999996,
+      "trace_ms": 21.599964999999997,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@half": {
@@ -595,8 +595,8 @@
       "paths": 17,
       "nodes": 127,
       "bytes": 3124,
-      "ms": 21.506951,
-      "trace_ms": 7.774578999999999,
+      "ms": 21.563326,
+      "trace_ms": 7.822036000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@jpeg35": {
@@ -606,8 +606,8 @@
       "paths": 117,
       "nodes": 831,
       "bytes": 22034,
-      "ms": 71.260492,
-      "trace_ms": 24.99548999999999,
+      "ms": 71.88991999999999,
+      "trace_ms": 25.037869,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@jpeg75": {
@@ -617,8 +617,8 @@
       "paths": 54,
       "nodes": 521,
       "bytes": 15134,
-      "ms": 68.934147,
-      "trace_ms": 26.60240799999999,
+      "ms": 69.693882,
+      "trace_ms": 26.74295199999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/br.svg@noise": {
@@ -628,8 +628,8 @@
       "paths": 56,
       "nodes": 531,
       "bytes": 14817,
-      "ms": 78.97739,
-      "trace_ms": 24.277963,
+      "ms": 79.524595,
+      "trace_ms": 24.339301999999996,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@blur": {
@@ -639,8 +639,8 @@
       "paths": 5,
       "nodes": 86,
       "bytes": 2128,
-      "ms": 30.308066,
-      "trace_ms": 9.162164999999998,
+      "ms": 31.270628000000002,
+      "trace_ms": 9.274725,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@clean": {
@@ -650,8 +650,8 @@
       "paths": 5,
       "nodes": 68,
       "bytes": 1455,
-      "ms": 28.978977,
-      "trace_ms": 7.841411000000001,
+      "ms": 29.64162,
+      "trace_ms": 8.137668999999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@half": {
@@ -661,8 +661,8 @@
       "paths": 5,
       "nodes": 64,
       "bytes": 1372,
-      "ms": 10.152011,
-      "trace_ms": 2.6784250000000007,
+      "ms": 10.312971000000001,
+      "trace_ms": 2.6903659999999983,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@jpeg35": {
@@ -672,8 +672,8 @@
       "paths": 9,
       "nodes": 105,
       "bytes": 2358,
-      "ms": 37.537777,
-      "trace_ms": 11.305952000000001,
+      "ms": 38.327884,
+      "trace_ms": 11.395791,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@jpeg75": {
@@ -683,8 +683,8 @@
       "paths": 5,
       "nodes": 68,
       "bytes": 1583,
-      "ms": 33.918766000000005,
-      "trace_ms": 8.889558999999995,
+      "ms": 34.352674,
+      "trace_ms": 8.987315000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/ca.svg@noise": {
@@ -694,41 +694,41 @@
       "paths": 5,
       "nodes": 67,
       "bytes": 1394,
-      "ms": 45.429388,
-      "trace_ms": 7.516668000000003,
+      "ms": 45.991967,
+      "trace_ms": 7.592647000000007,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@blur": {
-      "delta_e_mean": 0.0868461704531704,
+      "delta_e_mean": 0.087769897051987,
       "delta_e_p95": 0.24569579087047522,
-      "psnr": 41.61579897380199,
+      "psnr": 40.90802413770671,
       "paths": 2,
-      "nodes": 31,
-      "bytes": 780,
-      "ms": 27.054105,
-      "trace_ms": 11.151208,
+      "nodes": 35,
+      "bytes": 938,
+      "ms": 26.835214999999998,
+      "trace_ms": 10.859042,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@clean": {
-      "delta_e_mean": 0.02673813076497024,
+      "delta_e_mean": 0.02793259198770863,
       "delta_e_p95": 0.02766584463471567,
-      "psnr": 45.293565856252364,
+      "psnr": 43.683887421084044,
       "paths": 2,
-      "nodes": 33,
-      "bytes": 781,
-      "ms": 26.516141,
-      "trace_ms": 12.281648999999998,
+      "nodes": 39,
+      "bytes": 1041,
+      "ms": 26.328557999999997,
+      "trace_ms": 12.003907,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@half": {
-      "delta_e_mean": 0.08403335260290944,
+      "delta_e_mean": 0.07850336102411694,
       "delta_e_p95": 0.030587939808778095,
-      "psnr": 35.13252773055636,
+      "psnr": 35.26674916656747,
       "paths": 2,
-      "nodes": 34,
-      "bytes": 774,
-      "ms": 10.655536999999999,
-      "trace_ms": 5.332960999999999,
+      "nodes": 36,
+      "bytes": 911,
+      "ms": 10.271994,
+      "trace_ms": 5.211189999999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@jpeg35": {
@@ -738,30 +738,30 @@
       "paths": 2,
       "nodes": 20,
       "bytes": 362,
-      "ms": 26.973054,
-      "trace_ms": 7.371604999999999,
+      "ms": 27.194756,
+      "trace_ms": 7.368079000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@jpeg75": {
-      "delta_e_mean": 0.17479884208300497,
+      "delta_e_mean": 0.17643352643910923,
       "delta_e_p95": 0.20192104565506455,
-      "psnr": 45.799946660007926,
+      "psnr": 43.61769717955767,
       "paths": 2,
-      "nodes": 31,
-      "bytes": 713,
-      "ms": 30.987455,
-      "trace_ms": 12.194586000000001,
+      "nodes": 39,
+      "bytes": 1049,
+      "ms": 30.833164999999997,
+      "trace_ms": 11.848023000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/ch.svg@noise": {
-      "delta_e_mean": 0.8393454005273934,
+      "delta_e_mean": 0.8404544840366047,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 35.67065328069479,
+      "psnr": 35.465619249653216,
       "paths": 2,
-      "nodes": 33,
-      "bytes": 781,
-      "ms": 47.042655,
-      "trace_ms": 12.165605000000006,
+      "nodes": 39,
+      "bytes": 1041,
+      "ms": 46.859156,
+      "trace_ms": 11.810535000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@blur": {
@@ -771,8 +771,8 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 476,
-      "ms": 19.8703,
-      "trace_ms": 3.8028949999999995,
+      "ms": 20.371865,
+      "trace_ms": 3.867909000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@clean": {
@@ -782,8 +782,8 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 476,
-      "ms": 19.513659999999998,
-      "trace_ms": 3.793085999999999,
+      "ms": 20.056354,
+      "trace_ms": 3.8134820000000005,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@half": {
@@ -793,8 +793,8 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 513,
-      "ms": 6.314469,
-      "trace_ms": 1.2865100000000007,
+      "ms": 6.555949999999999,
+      "trace_ms": 1.3167599999999995,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@jpeg35": {
@@ -804,8 +804,8 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 476,
-      "ms": 19.459149,
-      "trace_ms": 3.7933790000000034,
+      "ms": 20.075832,
+      "trace_ms": 3.822493999999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@jpeg75": {
@@ -815,8 +815,8 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 476,
-      "ms": 19.612436,
-      "trace_ms": 3.758784000000002,
+      "ms": 20.238741,
+      "trace_ms": 3.812303,
       "retrace_ms": 0.0
     },
     "corpus/flags/fr.svg@noise": {
@@ -826,19 +826,19 @@
       "paths": 5,
       "nodes": 22,
       "bytes": 476,
-      "ms": 76.02465699999999,
-      "trace_ms": 3.8189909999999827,
+      "ms": 77.30930099999999,
+      "trace_ms": 3.8405839999999927,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@blur": {
-      "delta_e_mean": 0.6907960828686198,
+      "delta_e_mean": 0.6906471143498263,
       "delta_e_p95": 0.7550659731222165,
-      "psnr": 31.925624048867192,
+      "psnr": 31.928094913241235,
       "paths": 22,
       "nodes": 301,
-      "bytes": 5681,
-      "ms": 61.593503,
-      "trace_ms": 23.130962999999994,
+      "bytes": 5726,
+      "ms": 61.557413,
+      "trace_ms": 23.310659,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@clean": {
@@ -848,19 +848,19 @@
       "paths": 22,
       "nodes": 235,
       "bytes": 3707,
-      "ms": 51.402638,
-      "trace_ms": 14.360620999999995,
+      "ms": 51.611615,
+      "trace_ms": 14.610005000000008,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@half": {
-      "delta_e_mean": 0.45041949806683884,
+      "delta_e_mean": 0.4498192159547553,
       "delta_e_p95": 0.5299877063274329,
-      "psnr": 35.83943476784596,
+      "psnr": 35.8537415166767,
       "paths": 22,
       "nodes": 235,
       "bytes": 3855,
-      "ms": 20.019672,
-      "trace_ms": 4.979832999999999,
+      "ms": 19.633657,
+      "trace_ms": 4.993172999999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@jpeg35": {
@@ -870,8 +870,8 @@
       "paths": 25,
       "nodes": 268,
       "bytes": 4633,
-      "ms": 66.31424299999999,
-      "trace_ms": 17.969966999999997,
+      "ms": 66.449771,
+      "trace_ms": 18.011362000000013,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@jpeg75": {
@@ -881,8 +881,8 @@
       "paths": 22,
       "nodes": 238,
       "bytes": 3907,
-      "ms": 62.326175,
-      "trace_ms": 15.347717000000003,
+      "ms": 62.883022,
+      "trace_ms": 15.34585899999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/gb.svg@noise": {
@@ -892,8 +892,8 @@
       "paths": 22,
       "nodes": 232,
       "bytes": 3643,
-      "ms": 71.679428,
-      "trace_ms": 15.285703999999996,
+      "ms": 72.053763,
+      "trace_ms": 15.299877000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@blur": {
@@ -903,8 +903,8 @@
       "paths": 2,
       "nodes": 12,
       "bytes": 357,
-      "ms": 24.952236,
-      "trace_ms": 7.084554000000001,
+      "ms": 25.7581,
+      "trace_ms": 7.101450000000003,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@clean": {
@@ -914,8 +914,8 @@
       "paths": 2,
       "nodes": 12,
       "bytes": 360,
-      "ms": 26.572295,
-      "trace_ms": 7.537055000000002,
+      "ms": 27.106391000000002,
+      "trace_ms": 7.642490000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@half": {
@@ -925,8 +925,8 @@
       "paths": 2,
       "nodes": 12,
       "bytes": 339,
-      "ms": 9.521471,
-      "trace_ms": 2.877713,
+      "ms": 9.629795999999999,
+      "trace_ms": 2.8591429999999995,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@jpeg35": {
@@ -936,8 +936,8 @@
       "paths": 5,
       "nodes": 32,
       "bytes": 916,
-      "ms": 30.227161,
-      "trace_ms": 7.733928000000002,
+      "ms": 30.851074,
+      "trace_ms": 7.957718999999997,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@jpeg75": {
@@ -947,8 +947,8 @@
       "paths": 2,
       "nodes": 12,
       "bytes": 360,
-      "ms": 29.138873,
-      "trace_ms": 7.5542799999999986,
+      "ms": 29.855406000000002,
+      "trace_ms": 7.564805,
       "retrace_ms": 0.0
     },
     "corpus/flags/jp.svg@noise": {
@@ -958,8 +958,8 @@
       "paths": 2,
       "nodes": 12,
       "bytes": 357,
-      "ms": 41.15918,
-      "trace_ms": 7.552106000000009,
+      "ms": 41.931016,
+      "trace_ms": 7.735686000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@blur": {
@@ -969,8 +969,8 @@
       "paths": 16,
       "nodes": 177,
       "bytes": 5068,
-      "ms": 72.938812,
-      "trace_ms": 35.946092,
+      "ms": 73.740652,
+      "trace_ms": 36.167342999999995,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@clean": {
@@ -980,8 +980,8 @@
       "paths": 17,
       "nodes": 127,
       "bytes": 3272,
-      "ms": 53.463186,
-      "trace_ms": 18.106633000000002,
+      "ms": 54.373222999999996,
+      "trace_ms": 18.261126000000004,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@half": {
@@ -991,8 +991,8 @@
       "paths": 17,
       "nodes": 114,
       "bytes": 2925,
-      "ms": 23.179242,
-      "trace_ms": 6.630596999999998,
+      "ms": 23.456824,
+      "trace_ms": 6.666903000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@jpeg35": {
@@ -1002,8 +1002,8 @@
       "paths": 17,
       "nodes": 126,
       "bytes": 3200,
-      "ms": 59.710348,
-      "trace_ms": 16.425401,
+      "ms": 60.065353,
+      "trace_ms": 16.500321,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@jpeg75": {
@@ -1013,8 +1013,8 @@
       "paths": 17,
       "nodes": 123,
       "bytes": 3197,
-      "ms": 61.643268,
-      "trace_ms": 16.434411999999995,
+      "ms": 62.721605,
+      "trace_ms": 16.709801,
       "retrace_ms": 0.0
     },
     "corpus/flags/kr.svg@noise": {
@@ -1024,8 +1024,8 @@
       "paths": 17,
       "nodes": 124,
       "bytes": 3179,
-      "ms": 68.82904099999999,
-      "trace_ms": 18.425972,
+      "ms": 69.302382,
+      "trace_ms": 18.53340700000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@blur": {
@@ -1035,8 +1035,8 @@
       "paths": 4,
       "nodes": 118,
       "bytes": 2680,
-      "ms": 51.167141,
-      "trace_ms": 20.898011999999994,
+      "ms": 51.673196999999995,
+      "trace_ms": 21.037877999999996,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@clean": {
@@ -1046,8 +1046,8 @@
       "paths": 4,
       "nodes": 107,
       "bytes": 2041,
-      "ms": 49.100196,
-      "trace_ms": 19.858031000000004,
+      "ms": 49.140552,
+      "trace_ms": 19.969481000000002,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@half": {
@@ -1057,8 +1057,8 @@
       "paths": 4,
       "nodes": 87,
       "bytes": 1546,
-      "ms": 19.338441000000003,
-      "trace_ms": 8.570478,
+      "ms": 19.3593,
+      "trace_ms": 8.612066999999998,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@jpeg35": {
@@ -1068,8 +1068,8 @@
       "paths": 11,
       "nodes": 162,
       "bytes": 3082,
-      "ms": 57.371555,
-      "trace_ms": 20.133088,
+      "ms": 57.675498999999995,
+      "trace_ms": 20.229578999999994,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@jpeg75": {
@@ -1079,8 +1079,8 @@
       "paths": 8,
       "nodes": 132,
       "bytes": 2782,
-      "ms": 57.050487,
-      "trace_ms": 21.416036,
+      "ms": 57.297709000000005,
+      "trace_ms": 21.512363,
       "retrace_ms": 0.0
     },
     "corpus/flags/np.svg@noise": {
@@ -1090,8 +1090,8 @@
       "paths": 4,
       "nodes": 110,
       "bytes": 2175,
-      "ms": 60.443714,
-      "trace_ms": 19.666427,
+      "ms": 60.444465,
+      "trace_ms": 19.779832999999996,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@blur": {
@@ -1101,8 +1101,8 @@
       "paths": 55,
       "nodes": 391,
       "bytes": 8528,
-      "ms": 81.341284,
-      "trace_ms": 36.898748999999995,
+      "ms": 82.372424,
+      "trace_ms": 36.995342000000015,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@clean": {
@@ -1112,8 +1112,8 @@
       "paths": 29,
       "nodes": 186,
       "bytes": 7908,
-      "ms": 63.19124800000001,
-      "trace_ms": 16.920179000000005,
+      "ms": 64.15726099999999,
+      "trace_ms": 17.128658999999992,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@half": {
@@ -1123,8 +1123,8 @@
       "paths": 63,
       "nodes": 417,
       "bytes": 8176,
-      "ms": 23.704783,
-      "trace_ms": 6.775434999999998,
+      "ms": 24.176215,
+      "trace_ms": 7.010649000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@jpeg35": {
@@ -1134,8 +1134,8 @@
       "paths": 141,
       "nodes": 1006,
       "bytes": 24876,
-      "ms": 82.044525,
-      "trace_ms": 22.341978000000005,
+      "ms": 83.03605,
+      "trace_ms": 22.545015000000006,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@jpeg75": {
@@ -1145,8 +1145,8 @@
       "paths": 28,
       "nodes": 178,
       "bytes": 8539,
-      "ms": 72.960431,
-      "trace_ms": 16.805448,
+      "ms": 74.141393,
+      "trace_ms": 17.016847999999996,
       "retrace_ms": 0.0
     },
     "corpus/flags/us.svg@noise": {
@@ -1156,8 +1156,8 @@
       "paths": 29,
       "nodes": 184,
       "bytes": 8089,
-      "ms": 87.808197,
-      "trace_ms": 19.538008000000005,
+      "ms": 88.04815500000001,
+      "trace_ms": 19.379164000000017,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@blur": {
@@ -1167,8 +1167,8 @@
       "paths": 11,
       "nodes": 105,
       "bytes": 2103,
-      "ms": 47.021136,
-      "trace_ms": 17.030046,
+      "ms": 47.32584,
+      "trace_ms": 16.915189999999996,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@clean": {
@@ -1178,8 +1178,8 @@
       "paths": 11,
       "nodes": 90,
       "bytes": 1847,
-      "ms": 41.809824,
-      "trace_ms": 12.335612999999992,
+      "ms": 41.998174999999996,
+      "trace_ms": 12.361766,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@half": {
@@ -1189,8 +1189,8 @@
       "paths": 11,
       "nodes": 93,
       "bytes": 1779,
-      "ms": 15.786973,
-      "trace_ms": 4.0485099999999985,
+      "ms": 15.791394,
+      "trace_ms": 4.077113000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@jpeg35": {
@@ -1200,8 +1200,8 @@
       "paths": 11,
       "nodes": 87,
       "bytes": 1782,
-      "ms": 55.284417000000005,
-      "trace_ms": 18.137257000000005,
+      "ms": 55.58304,
+      "trace_ms": 18.13575999999999,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@jpeg75": {
@@ -1211,8 +1211,8 @@
       "paths": 11,
       "nodes": 90,
       "bytes": 1935,
-      "ms": 49.257289,
-      "trace_ms": 14.527738,
+      "ms": 49.627584,
+      "trace_ms": 14.559809000000001,
       "retrace_ms": 0.0
     },
     "corpus/flags/za.svg@noise": {
@@ -1222,8 +1222,8 @@
       "paths": 11,
       "nodes": 90,
       "bytes": 1920,
-      "ms": 67.001381,
-      "trace_ms": 14.178995,
+      "ms": 67.268145,
+      "trace_ms": 14.420651,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@blur": {
@@ -1233,8 +1233,8 @@
       "paths": 3,
       "nodes": 60,
       "bytes": 1738,
-      "ms": 17.400523,
-      "trace_ms": 9.646738999999997,
+      "ms": 17.704221,
+      "trace_ms": 9.877501000000002,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@clean": {
@@ -1244,8 +1244,8 @@
       "paths": 3,
       "nodes": 63,
       "bytes": 1734,
-      "ms": 17.222576999999998,
-      "trace_ms": 9.325688,
+      "ms": 17.316281,
+      "trace_ms": 9.376543999999999,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@half": {
@@ -1255,8 +1255,8 @@
       "paths": 3,
       "nodes": 59,
       "bytes": 1694,
-      "ms": 6.7587,
-      "trace_ms": 3.537791,
+      "ms": 6.879645,
+      "trace_ms": 3.556724,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@jpeg35": {
@@ -1266,8 +1266,8 @@
       "paths": 5,
       "nodes": 70,
       "bytes": 1919,
-      "ms": 17.629872000000002,
-      "trace_ms": 7.699778,
+      "ms": 17.869352000000003,
+      "trace_ms": 7.734867999999999,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@jpeg75": {
@@ -1277,8 +1277,8 @@
       "paths": 3,
       "nodes": 63,
       "bytes": 1759,
-      "ms": 17.320577,
-      "trace_ms": 8.101815000000002,
+      "ms": 17.605302,
+      "trace_ms": 8.170813,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-anchor.svg@noise": {
@@ -1288,8 +1288,8 @@
       "paths": 3,
       "nodes": 64,
       "bytes": 1734,
-      "ms": 19.036322000000002,
-      "trace_ms": 9.314398000000002,
+      "ms": 19.404446999999998,
+      "trace_ms": 9.383265,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@blur": {
@@ -1299,8 +1299,8 @@
       "paths": 7,
       "nodes": 62,
       "bytes": 1702,
-      "ms": 16.67793,
-      "trace_ms": 5.054216000000002,
+      "ms": 16.641298,
+      "trace_ms": 5.082631000000001,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@clean": {
@@ -1310,8 +1310,8 @@
       "paths": 6,
       "nodes": 54,
       "bytes": 1621,
-      "ms": 16.278114,
-      "trace_ms": 4.870034,
+      "ms": 16.156887,
+      "trace_ms": 4.881836999999997,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@half": {
@@ -1321,8 +1321,8 @@
       "paths": 6,
       "nodes": 46,
       "bytes": 1362,
-      "ms": 6.357635,
-      "trace_ms": 1.9472600000000009,
+      "ms": 6.433058,
+      "trace_ms": 1.9563510000000006,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@jpeg35": {
@@ -1332,8 +1332,8 @@
       "paths": 7,
       "nodes": 63,
       "bytes": 1725,
-      "ms": 19.343791999999997,
-      "trace_ms": 5.692253000000001,
+      "ms": 19.493072,
+      "trace_ms": 5.709343000000004,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@jpeg75": {
@@ -1343,8 +1343,8 @@
       "paths": 6,
       "nodes": 59,
       "bytes": 1681,
-      "ms": 18.346009,
-      "trace_ms": 5.1900590000000015,
+      "ms": 18.168361,
+      "trace_ms": 5.103813000000001,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-bike.svg@noise": {
@@ -1354,8 +1354,8 @@
       "paths": 6,
       "nodes": 56,
       "bytes": 1684,
-      "ms": 18.435586999999998,
-      "trace_ms": 4.929045999999998,
+      "ms": 18.335699,
+      "trace_ms": 4.946156,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@blur": {
@@ -1365,8 +1365,8 @@
       "paths": 5,
       "nodes": 60,
       "bytes": 1471,
-      "ms": 20.547466,
-      "trace_ms": 9.105246,
+      "ms": 20.278361,
+      "trace_ms": 9.168242999999999,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@clean": {
@@ -1376,8 +1376,8 @@
       "paths": 5,
       "nodes": 63,
       "bytes": 1545,
-      "ms": 19.66439,
-      "trace_ms": 8.563178,
+      "ms": 19.578951,
+      "trace_ms": 8.756372999999996,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@half": {
@@ -1387,8 +1387,8 @@
       "paths": 5,
       "nodes": 62,
       "bytes": 1496,
-      "ms": 8.707243,
-      "trace_ms": 3.4249549999999997,
+      "ms": 8.562033,
+      "trace_ms": 3.4409590000000003,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@jpeg35": {
@@ -1398,8 +1398,8 @@
       "paths": 5,
       "nodes": 63,
       "bytes": 1594,
-      "ms": 20.945265000000003,
-      "trace_ms": 8.385563,
+      "ms": 20.68759,
+      "trace_ms": 8.426635999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@jpeg75": {
@@ -1409,8 +1409,8 @@
       "paths": 5,
       "nodes": 62,
       "bytes": 1546,
-      "ms": 21.261381,
-      "trace_ms": 8.452200000000001,
+      "ms": 20.955548,
+      "trace_ms": 8.448607999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-camera.svg@noise": {
@@ -1420,8 +1420,8 @@
       "paths": 5,
       "nodes": 60,
       "bytes": 1486,
-      "ms": 21.580701,
-      "trace_ms": 7.933563999999999,
+      "ms": 21.611171,
+      "trace_ms": 7.9737919999999995,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@blur": {
@@ -1431,8 +1431,8 @@
       "paths": 3,
       "nodes": 41,
       "bytes": 995,
-      "ms": 22.672553,
-      "trace_ms": 11.116886,
+      "ms": 22.692130000000002,
+      "trace_ms": 11.126343000000002,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@clean": {
@@ -1442,8 +1442,8 @@
       "paths": 3,
       "nodes": 39,
       "bytes": 894,
-      "ms": 22.052358,
-      "trace_ms": 9.388779,
+      "ms": 22.151726,
+      "trace_ms": 9.424801999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@half": {
@@ -1453,8 +1453,8 @@
       "paths": 3,
       "nodes": 40,
       "bytes": 950,
-      "ms": 8.128858,
-      "trace_ms": 2.8602940000000006,
+      "ms": 8.478248,
+      "trace_ms": 2.8892700000000007,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@jpeg35": {
@@ -1464,8 +1464,8 @@
       "paths": 3,
       "nodes": 38,
       "bytes": 914,
-      "ms": 26.08761,
-      "trace_ms": 11.858675000000002,
+      "ms": 26.48503,
+      "trace_ms": 11.900631,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@jpeg75": {
@@ -1475,8 +1475,8 @@
       "paths": 3,
       "nodes": 38,
       "bytes": 865,
-      "ms": 26.451627,
-      "trace_ms": 11.024064000000001,
+      "ms": 26.539876,
+      "trace_ms": 11.068095000000001,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-heart.svg@noise": {
@@ -1486,19 +1486,19 @@
       "paths": 3,
       "nodes": 41,
       "bytes": 952,
-      "ms": 25.063161,
-      "trace_ms": 10.475752000000004,
+      "ms": 24.951231,
+      "trace_ms": 10.476214999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@blur": {
-      "delta_e_mean": 1.231170567171654,
+      "delta_e_mean": 1.2316452424303448,
       "delta_e_p95": 2.0116479237952674,
-      "psnr": 31.923269632240952,
+      "psnr": 31.917044963353597,
       "paths": 4,
       "nodes": 64,
-      "bytes": 1581,
-      "ms": 25.03518,
-      "trace_ms": 11.703695,
+      "bytes": 1582,
+      "ms": 24.032004999999998,
+      "trace_ms": 11.792815000000003,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@clean": {
@@ -1508,30 +1508,30 @@
       "paths": 4,
       "nodes": 51,
       "bytes": 1108,
-      "ms": 23.678155,
-      "trace_ms": 8.171572,
+      "ms": 23.522718,
+      "trace_ms": 8.434995,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@half": {
-      "delta_e_mean": 2.743230168103232,
+      "delta_e_mean": 2.7318225817785993,
       "delta_e_p95": 6.677889747952125,
-      "psnr": 24.702751403750494,
+      "psnr": 24.764927108030655,
       "paths": 4,
-      "nodes": 61,
-      "bytes": 1239,
-      "ms": 8.173519,
-      "trace_ms": 3.163596,
+      "nodes": 59,
+      "bytes": 1226,
+      "ms": 7.8450619999999995,
+      "trace_ms": 3.186730999999999,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@jpeg35": {
-      "delta_e_mean": 0.5570203137202124,
+      "delta_e_mean": 0.5587669780983723,
       "delta_e_p95": 0.297480831878383,
-      "psnr": 32.6356068969142,
+      "psnr": 32.59909120533812,
       "paths": 17,
       "nodes": 144,
-      "bytes": 2655,
-      "ms": 25.970092,
-      "trace_ms": 7.808696000000001,
+      "bytes": 2648,
+      "ms": 25.895212,
+      "trace_ms": 7.841017999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@jpeg75": {
@@ -1541,19 +1541,19 @@
       "paths": 4,
       "nodes": 50,
       "bytes": 1106,
-      "ms": 27.131385,
-      "trace_ms": 8.546448000000002,
+      "ms": 26.952095,
+      "trace_ms": 8.550466000000004,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-house.svg@noise": {
-      "delta_e_mean": 1.2958203192783884,
+      "delta_e_mean": 1.2941717392093233,
       "delta_e_p95": 1.4896348172306795,
-      "psnr": 33.73885847921876,
+      "psnr": 33.74655966770638,
       "paths": 4,
       "nodes": 52,
-      "bytes": 1113,
-      "ms": 21.993257,
-      "trace_ms": 8.372257,
+      "bytes": 1114,
+      "ms": 21.543249,
+      "trace_ms": 8.405534,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@blur": {
@@ -1563,8 +1563,8 @@
       "paths": 5,
       "nodes": 86,
       "bytes": 2478,
-      "ms": 24.934181,
-      "trace_ms": 12.646315999999999,
+      "ms": 25.135859,
+      "trace_ms": 12.732232,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@clean": {
@@ -1574,8 +1574,8 @@
       "paths": 5,
       "nodes": 79,
       "bytes": 2426,
-      "ms": 24.160241999999997,
-      "trace_ms": 11.421970000000004,
+      "ms": 24.370813000000002,
+      "trace_ms": 11.471068999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@half": {
@@ -1585,8 +1585,8 @@
       "paths": 5,
       "nodes": 73,
       "bytes": 2226,
-      "ms": 9.378618,
-      "trace_ms": 3.9856979999999993,
+      "ms": 9.487895,
+      "trace_ms": 4.0133600000000005,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@jpeg35": {
@@ -1596,8 +1596,8 @@
       "paths": 10,
       "nodes": 121,
       "bytes": 3248,
-      "ms": 27.306338999999998,
-      "trace_ms": 10.838673,
+      "ms": 27.505129,
+      "trace_ms": 10.904944,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@jpeg75": {
@@ -1607,8 +1607,8 @@
       "paths": 5,
       "nodes": 79,
       "bytes": 2477,
-      "ms": 28.924823999999997,
-      "trace_ms": 12.352236000000001,
+      "ms": 29.191052,
+      "trace_ms": 12.593162999999997,
       "retrace_ms": 0.0
     },
     "corpus/icons/lucide-settings.svg@noise": {
@@ -1618,8 +1618,8 @@
       "paths": 5,
       "nodes": 79,
       "bytes": 2417,
-      "ms": 26.620226,
-      "trace_ms": 11.419775000000003,
+      "ms": 26.828082,
+      "trace_ms": 11.44609,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@blur": {
@@ -1629,8 +1629,8 @@
       "paths": 2,
       "nodes": 43,
       "bytes": 1090,
-      "ms": 13.514296,
-      "trace_ms": 6.209878000000001,
+      "ms": 13.227996000000001,
+      "trace_ms": 6.2398359999999995,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@clean": {
@@ -1640,8 +1640,8 @@
       "paths": 2,
       "nodes": 43,
       "bytes": 1038,
-      "ms": 12.986933,
-      "trace_ms": 6.0151840000000005,
+      "ms": 13.035443,
+      "trace_ms": 6.05976,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@half": {
@@ -1651,8 +1651,8 @@
       "paths": 2,
       "nodes": 38,
       "bytes": 817,
-      "ms": 4.004068999999999,
-      "trace_ms": 1.6205180000000001,
+      "ms": 4.068235,
+      "trace_ms": 1.627383,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@jpeg35": {
@@ -1662,8 +1662,8 @@
       "paths": 2,
       "nodes": 39,
       "bytes": 958,
-      "ms": 12.947769,
-      "trace_ms": 5.6376550000000005,
+      "ms": 13.187237,
+      "trace_ms": 5.681005,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@jpeg75": {
@@ -1673,8 +1673,8 @@
       "paths": 2,
       "nodes": 41,
       "bytes": 954,
-      "ms": 13.543005,
-      "trace_ms": 5.094142,
+      "ms": 13.551065,
+      "trace_ms": 5.148135,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-airplane-fill.svg@noise": {
@@ -1684,8 +1684,8 @@
       "paths": 2,
       "nodes": 42,
       "bytes": 1002,
-      "ms": 16.268266,
-      "trace_ms": 6.302355000000002,
+      "ms": 16.304606999999997,
+      "trace_ms": 6.318042000000002,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@blur": {
@@ -1695,8 +1695,8 @@
       "paths": 5,
       "nodes": 55,
       "bytes": 1459,
-      "ms": 17.908646,
-      "trace_ms": 7.125845,
+      "ms": 17.637928000000002,
+      "trace_ms": 7.1877340000000025,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@clean": {
@@ -1706,8 +1706,8 @@
       "paths": 5,
       "nodes": 54,
       "bytes": 1366,
-      "ms": 17.675593,
-      "trace_ms": 6.564413999999999,
+      "ms": 17.272723,
+      "trace_ms": 6.582947000000004,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@half": {
@@ -1717,8 +1717,8 @@
       "paths": 5,
       "nodes": 60,
       "bytes": 1540,
-      "ms": 7.072102,
-      "trace_ms": 3.1144169999999995,
+      "ms": 7.016172,
+      "trace_ms": 3.1428210000000005,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@jpeg35": {
@@ -1728,8 +1728,8 @@
       "paths": 13,
       "nodes": 91,
       "bytes": 2292,
-      "ms": 20.415637,
-      "trace_ms": 7.976746,
+      "ms": 20.429289999999998,
+      "trace_ms": 8.037087,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@jpeg75": {
@@ -1739,8 +1739,8 @@
       "paths": 5,
       "nodes": 51,
       "bytes": 1296,
-      "ms": 19.649841000000002,
-      "trace_ms": 6.647220999999998,
+      "ms": 19.437183,
+      "trace_ms": 6.711440000000003,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-camera-duotone.svg@noise": {
@@ -1750,8 +1750,8 @@
       "paths": 5,
       "nodes": 52,
       "bytes": 1285,
-      "ms": 18.729102,
-      "trace_ms": 6.819479999999999,
+      "ms": 18.503412,
+      "trace_ms": 6.848481000000001,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@blur": {
@@ -1761,8 +1761,8 @@
       "paths": 4,
       "nodes": 52,
       "bytes": 1348,
-      "ms": 12.073178,
-      "trace_ms": 5.891914,
+      "ms": 12.178443000000001,
+      "trace_ms": 5.90782,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@clean": {
@@ -1772,8 +1772,8 @@
       "paths": 4,
       "nodes": 44,
       "bytes": 1320,
-      "ms": 10.601835000000001,
-      "trace_ms": 4.414257000000001,
+      "ms": 10.730282,
+      "trace_ms": 4.444249999999999,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@half": {
@@ -1783,8 +1783,8 @@
       "paths": 4,
       "nodes": 34,
       "bytes": 973,
-      "ms": 7.089994,
-      "trace_ms": 1.907316999999999,
+      "ms": 7.1651620000000005,
+      "trace_ms": 1.925097,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@jpeg35": {
@@ -1794,8 +1794,8 @@
       "paths": 4,
       "nodes": 47,
       "bytes": 1353,
-      "ms": 11.800919,
-      "trace_ms": 4.439510000000001,
+      "ms": 12.030791,
+      "trace_ms": 4.479692000000001,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@jpeg75": {
@@ -1805,8 +1805,8 @@
       "paths": 4,
       "nodes": 45,
       "bytes": 1370,
-      "ms": 11.582066000000001,
-      "trace_ms": 4.630767,
+      "ms": 11.658807,
+      "trace_ms": 4.67181,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-coffee-fill.svg@noise": {
@@ -1816,19 +1816,19 @@
       "paths": 4,
       "nodes": 46,
       "bytes": 1381,
-      "ms": 14.180297,
-      "trace_ms": 4.576027,
+      "ms": 14.443836,
+      "trace_ms": 4.613488,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@blur": {
-      "delta_e_mean": 2.233205866773389,
+      "delta_e_mean": 2.2339347940463345,
       "delta_e_p95": 9.024609621056582,
-      "psnr": 26.34912901393953,
+      "psnr": 26.347987167987018,
       "paths": 7,
       "nodes": 91,
-      "bytes": 2181,
-      "ms": 21.553765,
-      "trace_ms": 11.120784000000002,
+      "bytes": 2182,
+      "ms": 21.255080999999997,
+      "trace_ms": 11.120542,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@clean": {
@@ -1838,8 +1838,8 @@
       "paths": 7,
       "nodes": 69,
       "bytes": 1568,
-      "ms": 19.814966,
-      "trace_ms": 9.513601999999999,
+      "ms": 19.898617,
+      "trace_ms": 9.597564,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@half": {
@@ -1849,8 +1849,8 @@
       "paths": 7,
       "nodes": 59,
       "bytes": 1378,
-      "ms": 6.633047,
-      "trace_ms": 3.0759559999999997,
+      "ms": 6.897499,
+      "trace_ms": 3.091339,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@jpeg35": {
@@ -1860,8 +1860,8 @@
       "paths": 14,
       "nodes": 127,
       "bytes": 2962,
-      "ms": 18.480297999999998,
-      "trace_ms": 8.451008999999999,
+      "ms": 18.656558,
+      "trace_ms": 8.502319,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@jpeg75": {
@@ -1871,8 +1871,8 @@
       "paths": 10,
       "nodes": 94,
       "bytes": 2219,
-      "ms": 21.041010999999997,
-      "trace_ms": 9.130863000000002,
+      "ms": 21.226221,
+      "trace_ms": 9.166918999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-rocket-duotone.svg@noise": {
@@ -1882,8 +1882,8 @@
       "paths": 9,
       "nodes": 86,
       "bytes": 1992,
-      "ms": 21.212632,
-      "trace_ms": 9.418529000000001,
+      "ms": 21.120182,
+      "trace_ms": 9.443144999999998,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@blur": {
@@ -1893,8 +1893,8 @@
       "paths": 3,
       "nodes": 50,
       "bytes": 1257,
-      "ms": 16.589992000000002,
-      "trace_ms": 8.669284999999999,
+      "ms": 16.716046,
+      "trace_ms": 8.736323000000002,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@clean": {
@@ -1904,8 +1904,8 @@
       "paths": 3,
       "nodes": 48,
       "bytes": 1200,
-      "ms": 17.015457,
-      "trace_ms": 7.469520000000001,
+      "ms": 17.006048,
+      "trace_ms": 7.454117,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@half": {
@@ -1915,8 +1915,8 @@
       "paths": 3,
       "nodes": 48,
       "bytes": 1084,
-      "ms": 5.591288,
-      "trace_ms": 1.7569869999999996,
+      "ms": 5.636099000000001,
+      "trace_ms": 1.7645959999999996,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@jpeg35": {
@@ -1926,19 +1926,19 @@
       "paths": 6,
       "nodes": 75,
       "bytes": 1663,
-      "ms": 18.206631,
-      "trace_ms": 6.9465140000000005,
+      "ms": 18.291738,
+      "trace_ms": 6.976220999999997,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@jpeg75": {
-      "delta_e_mean": 0.43326204306259614,
+      "delta_e_mean": 0.43351872041297496,
       "delta_e_p95": 0.297480831878383,
-      "psnr": 35.778748468683006,
+      "psnr": 35.74497600946482,
       "paths": 3,
-      "nodes": 47,
-      "bytes": 1168,
-      "ms": 18.870966,
-      "trace_ms": 7.89124,
+      "nodes": 46,
+      "bytes": 1144,
+      "ms": 18.816039999999997,
+      "trace_ms": 7.8209430000000015,
       "retrace_ms": 0.0
     },
     "corpus/icons/phosphor-tree-fill.svg@noise": {
@@ -1948,8 +1948,8 @@
       "paths": 3,
       "nodes": 48,
       "bytes": 1262,
-      "ms": 17.671108,
-      "trace_ms": 6.597792,
+      "ms": 17.766278,
+      "trace_ms": 6.649948999999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@blur": {
@@ -1959,8 +1959,8 @@
       "paths": 42,
       "nodes": 496,
       "bytes": 12805,
-      "ms": 41.211965000000006,
-      "trace_ms": 12.315584000000005,
+      "ms": 41.860403,
+      "trace_ms": 12.617102999999997,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@clean": {
@@ -1970,8 +1970,8 @@
       "paths": 24,
       "nodes": 277,
       "bytes": 7237,
-      "ms": 43.221418,
-      "trace_ms": 13.013247000000003,
+      "ms": 43.370340999999996,
+      "trace_ms": 13.023554999999995,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@half": {
@@ -1981,8 +1981,8 @@
       "paths": 27,
       "nodes": 266,
       "bytes": 7120,
-      "ms": 16.138613,
-      "trace_ms": 3.979047999999997,
+      "ms": 16.313039,
+      "trace_ms": 4.020747,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@jpeg35": {
@@ -1992,19 +1992,19 @@
       "paths": 33,
       "nodes": 443,
       "bytes": 10103,
-      "ms": 46.329374,
-      "trace_ms": 12.921133000000005,
+      "ms": 47.894386999999995,
+      "trace_ms": 13.209671,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@jpeg75": {
-      "delta_e_mean": 0.6122718087684043,
-      "delta_e_p95": 4.028588308695677,
-      "psnr": 35.907099152524296,
+      "delta_e_mean": 0.6096152434348516,
+      "delta_e_p95": 3.9173549362635507,
+      "psnr": 35.995430933431074,
       "paths": 27,
-      "nodes": 308,
-      "bytes": 8027,
-      "ms": 47.460508,
-      "trace_ms": 12.783771999999999,
+      "nodes": 301,
+      "bytes": 7856,
+      "ms": 47.618322,
+      "trace_ms": 12.888043000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-bicycle-flat.svg@noise": {
@@ -2014,8 +2014,8 @@
       "paths": 24,
       "nodes": 306,
       "bytes": 7324,
-      "ms": 42.232664,
-      "trace_ms": 10.187352999999995,
+      "ms": 42.509847,
+      "trace_ms": 10.192844000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@blur": {
@@ -2025,41 +2025,41 @@
       "paths": 13,
       "nodes": 180,
       "bytes": 4829,
-      "ms": 83.106277,
-      "trace_ms": 29.057580999999992,
+      "ms": 83.057266,
+      "trace_ms": 29.235107999999997,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@clean": {
-      "delta_e_mean": 2.298930677921516,
+      "delta_e_mean": 2.2992284344321354,
       "delta_e_p95": 7.106633866685817,
-      "psnr": 25.568208559176036,
+      "psnr": 25.56720067526554,
       "paths": 12,
-      "nodes": 159,
-      "bytes": 4559,
-      "ms": 79.712343,
-      "trace_ms": 24.659225000000006,
+      "nodes": 160,
+      "bytes": 4600,
+      "ms": 78.823925,
+      "trace_ms": 24.881167000000012,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@half": {
-      "delta_e_mean": 2.114168088685718,
-      "delta_e_p95": 7.037633496167407,
-      "psnr": 27.7414017178439,
+      "delta_e_mean": 2.112944326573099,
+      "delta_e_p95": 7.025968725002743,
+      "psnr": 27.746096552851455,
       "paths": 12,
       "nodes": 149,
-      "bytes": 4036,
-      "ms": 27.61481,
-      "trace_ms": 8.793320999999999,
+      "bytes": 4038,
+      "ms": 27.458609,
+      "trace_ms": 8.873260000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@jpeg35": {
-      "delta_e_mean": 2.4264147503026683,
+      "delta_e_mean": 2.42604509846803,
       "delta_e_p95": 7.235982756335021,
-      "psnr": 25.379535968769357,
+      "psnr": 25.379965042484596,
       "paths": 13,
       "nodes": 174,
-      "bytes": 4653,
-      "ms": 84.526185,
-      "trace_ms": 35.285118,
+      "bytes": 4655,
+      "ms": 85.916204,
+      "trace_ms": 35.882271999999986,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@jpeg75": {
@@ -2069,41 +2069,41 @@
       "paths": 13,
       "nodes": 174,
       "bytes": 4784,
-      "ms": 81.82453000000001,
-      "trace_ms": 33.61269199999999,
+      "ms": 81.995856,
+      "trace_ms": 34.331434,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-butterfly-color.svg@noise": {
-      "delta_e_mean": 2.3022098862824847,
-      "delta_e_p95": 7.113415487801207,
-      "psnr": 25.50903399032951,
+      "delta_e_mean": 2.301514801135572,
+      "delta_e_p95": 7.110319311071324,
+      "psnr": 25.511258176608198,
       "paths": 12,
-      "nodes": 157,
-      "bytes": 4622,
-      "ms": 78.730114,
-      "trace_ms": 26.623221000000008,
+      "nodes": 155,
+      "bytes": 4541,
+      "ms": 78.677783,
+      "trace_ms": 27.035207,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@blur": {
-      "delta_e_mean": 0.4141519226368356,
+      "delta_e_mean": 0.41478181481468734,
       "delta_e_p95": 0.8745052906520421,
-      "psnr": 32.65730203915477,
+      "psnr": 32.65697007929369,
       "paths": 27,
-      "nodes": 380,
-      "bytes": 8461,
-      "ms": 39.567997,
-      "trace_ms": 11.247857000000007,
+      "nodes": 378,
+      "bytes": 8428,
+      "ms": 39.422252,
+      "trace_ms": 11.334482000000005,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@clean": {
-      "delta_e_mean": 0.175641733841947,
+      "delta_e_mean": 0.1760796576649015,
       "delta_e_p95": 1.4529882934021323,
-      "psnr": 39.19225143972442,
+      "psnr": 39.09549857404451,
       "paths": 11,
       "nodes": 154,
-      "bytes": 4234,
-      "ms": 31.900118,
-      "trace_ms": 10.872785999999998,
+      "bytes": 4268,
+      "ms": 31.999189999999995,
+      "trace_ms": 10.961557000000006,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@half": {
@@ -2113,8 +2113,8 @@
       "paths": 12,
       "nodes": 160,
       "bytes": 3683,
-      "ms": 13.477315,
-      "trace_ms": 4.7825109999999995,
+      "ms": 13.05775,
+      "trace_ms": 4.817773000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@jpeg35": {
@@ -2124,8 +2124,8 @@
       "paths": 15,
       "nodes": 221,
       "bytes": 5701,
-      "ms": 46.15682,
-      "trace_ms": 16.201055000000004,
+      "ms": 45.298851,
+      "trace_ms": 16.303884999999998,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@jpeg75": {
@@ -2135,8 +2135,8 @@
       "paths": 12,
       "nodes": 182,
       "bytes": 4558,
-      "ms": 46.76421800000001,
-      "trace_ms": 16.981222999999996,
+      "ms": 46.18457900000001,
+      "trace_ms": 17.017961,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-cat_face-flat.svg@noise": {
@@ -2146,8 +2146,8 @@
       "paths": 11,
       "nodes": 177,
       "bytes": 4711,
-      "ms": 39.867025,
-      "trace_ms": 11.876575999999996,
+      "ms": 39.871518,
+      "trace_ms": 11.958639999999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@blur": {
@@ -2157,8 +2157,8 @@
       "paths": 8,
       "nodes": 161,
       "bytes": 4663,
-      "ms": 35.876837,
-      "trace_ms": 8.464976999999998,
+      "ms": 36.026605,
+      "trace_ms": 8.541134,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@clean": {
@@ -2168,8 +2168,8 @@
       "paths": 8,
       "nodes": 158,
       "bytes": 4411,
-      "ms": 35.70288600000001,
-      "trace_ms": 8.481252999999999,
+      "ms": 36.042228,
+      "trace_ms": 8.473448999999995,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@half": {
@@ -2179,8 +2179,8 @@
       "paths": 8,
       "nodes": 130,
       "bytes": 3329,
-      "ms": 11.621737,
-      "trace_ms": 3.0232469999999996,
+      "ms": 11.554770000000001,
+      "trace_ms": 3.0461459999999985,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@jpeg35": {
@@ -2190,8 +2190,8 @@
       "paths": 10,
       "nodes": 177,
       "bytes": 4684,
-      "ms": 48.843449,
-      "trace_ms": 12.479166999999997,
+      "ms": 48.61964,
+      "trace_ms": 12.427832000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@jpeg75": {
@@ -2201,19 +2201,19 @@
       "paths": 9,
       "nodes": 148,
       "bytes": 4111,
-      "ms": 50.971069,
-      "trace_ms": 12.899333999999996,
+      "ms": 50.843087000000004,
+      "trace_ms": 13.113927000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-fox-flat.svg@noise": {
-      "delta_e_mean": 0.6057133382133509,
-      "delta_e_p95": 1.3227853338687718,
-      "psnr": 35.8762188557806,
+      "delta_e_mean": 0.606600082341181,
+      "delta_e_p95": 1.374607627530091,
+      "psnr": 35.85545950318327,
       "paths": 8,
-      "nodes": 169,
-      "bytes": 4754,
-      "ms": 43.070176000000004,
-      "trace_ms": 8.794545000000006,
+      "nodes": 175,
+      "bytes": 4826,
+      "ms": 43.161426000000006,
+      "trace_ms": 8.844241999999994,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@blur": {
@@ -2223,8 +2223,8 @@
       "paths": 2,
       "nodes": 113,
       "bytes": 3403,
-      "ms": 32.652685,
-      "trace_ms": 13.913794,
+      "ms": 33.085577,
+      "trace_ms": 14.219418000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@clean": {
@@ -2234,8 +2234,8 @@
       "paths": 2,
       "nodes": 109,
       "bytes": 3207,
-      "ms": 34.636897,
-      "trace_ms": 15.202148999999999,
+      "ms": 34.908268,
+      "trace_ms": 15.312314999999998,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@half": {
@@ -2245,8 +2245,8 @@
       "paths": 2,
       "nodes": 83,
       "bytes": 2326,
-      "ms": 12.356934,
-      "trace_ms": 5.439070000000001,
+      "ms": 12.426288000000001,
+      "trace_ms": 5.466325,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@jpeg35": {
@@ -2256,8 +2256,8 @@
       "paths": 30,
       "nodes": 305,
       "bytes": 9042,
-      "ms": 44.968854,
-      "trace_ms": 14.433547999999995,
+      "ms": 45.281844,
+      "trace_ms": 14.513715999999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@jpeg75": {
@@ -2267,8 +2267,8 @@
       "paths": 5,
       "nodes": 109,
       "bytes": 3334,
-      "ms": 49.894384,
-      "trace_ms": 19.874331999999995,
+      "ms": 50.281937,
+      "trace_ms": 19.907450000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-guitar-high-contrast.svg@noise": {
@@ -2278,8 +2278,8 @@
       "paths": 2,
       "nodes": 107,
       "bytes": 3154,
-      "ms": 38.358973,
-      "trace_ms": 15.264668999999998,
+      "ms": 38.64772000000001,
+      "trace_ms": 15.350086000000005,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@blur": {
@@ -2289,8 +2289,8 @@
       "paths": 58,
       "nodes": 583,
       "bytes": 11075,
-      "ms": 45.07773,
-      "trace_ms": 12.642148000000006,
+      "ms": 45.428906999999995,
+      "trace_ms": 12.621922000000005,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@clean": {
@@ -2300,8 +2300,8 @@
       "paths": 12,
       "nodes": 161,
       "bytes": 4093,
-      "ms": 45.78562,
-      "trace_ms": 11.353003999999999,
+      "ms": 46.621942,
+      "trace_ms": 11.382355999999994,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@half": {
@@ -2311,8 +2311,8 @@
       "paths": 15,
       "nodes": 177,
       "bytes": 3666,
-      "ms": 17.034153,
-      "trace_ms": 4.223972999999999,
+      "ms": 17.197547,
+      "trace_ms": 4.233854999999998,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@jpeg35": {
@@ -2322,8 +2322,8 @@
       "paths": 22,
       "nodes": 178,
       "bytes": 4522,
-      "ms": 44.504335999999995,
-      "trace_ms": 14.508204,
+      "ms": 44.186503,
+      "trace_ms": 14.834100000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@jpeg75": {
@@ -2333,8 +2333,8 @@
       "paths": 10,
       "nodes": 87,
       "bytes": 2430,
-      "ms": 83.959825,
-      "trace_ms": 18.230155999999994,
+      "ms": 85.078528,
+      "trace_ms": 18.443003999999988,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-hot_beverage-flat.svg@noise": {
@@ -2344,8 +2344,8 @@
       "paths": 11,
       "nodes": 157,
       "bytes": 3993,
-      "ms": 49.634531,
-      "trace_ms": 11.418351999999999,
+      "ms": 50.144785999999996,
+      "trace_ms": 11.509802,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@blur": {
@@ -2355,8 +2355,8 @@
       "paths": 2,
       "nodes": 85,
       "bytes": 2236,
-      "ms": 38.987813,
-      "trace_ms": 15.815362,
+      "ms": 39.65747,
+      "trace_ms": 15.910018,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@clean": {
@@ -2366,8 +2366,8 @@
       "paths": 2,
       "nodes": 84,
       "bytes": 2238,
-      "ms": 35.828759000000005,
-      "trace_ms": 13.370491999999999,
+      "ms": 36.139331,
+      "trace_ms": 13.419131000000007,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@half": {
@@ -2377,8 +2377,8 @@
       "paths": 2,
       "nodes": 70,
       "bytes": 1921,
-      "ms": 15.161842,
-      "trace_ms": 5.5919360000000005,
+      "ms": 15.283022,
+      "trace_ms": 5.613632000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@jpeg35": {
@@ -2388,8 +2388,8 @@
       "paths": 9,
       "nodes": 100,
       "bytes": 2622,
-      "ms": 59.544885,
-      "trace_ms": 22.859296,
+      "ms": 60.173479,
+      "trace_ms": 23.114289000000007,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@jpeg75": {
@@ -2399,8 +2399,8 @@
       "paths": 8,
       "nodes": 98,
       "bytes": 2544,
-      "ms": 52.31062,
-      "trace_ms": 18.845132,
+      "ms": 53.047236999999996,
+      "trace_ms": 18.879858,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-owl-high-contrast.svg@noise": {
@@ -2410,8 +2410,8 @@
       "paths": 2,
       "nodes": 84,
       "bytes": 2242,
-      "ms": 40.360439,
-      "trace_ms": 13.326790000000003,
+      "ms": 40.704256,
+      "trace_ms": 13.326922000000007,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@blur": {
@@ -2421,8 +2421,8 @@
       "paths": 39,
       "nodes": 469,
       "bytes": 11378,
-      "ms": 50.826764000000004,
-      "trace_ms": 17.987094000000006,
+      "ms": 51.168282000000005,
+      "trace_ms": 18.148419999999994,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@clean": {
@@ -2432,8 +2432,8 @@
       "paths": 12,
       "nodes": 316,
       "bytes": 9260,
-      "ms": 50.140771,
-      "trace_ms": 16.333949000000004,
+      "ms": 50.68144,
+      "trace_ms": 16.429516999999997,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@half": {
@@ -2443,8 +2443,8 @@
       "paths": 15,
       "nodes": 324,
       "bytes": 8030,
-      "ms": 17.332403,
-      "trace_ms": 4.509741999999999,
+      "ms": 17.380772,
+      "trace_ms": 4.545470999999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@jpeg35": {
@@ -2454,8 +2454,8 @@
       "paths": 39,
       "nodes": 638,
       "bytes": 16352,
-      "ms": 56.163852,
-      "trace_ms": 19.941033000000004,
+      "ms": 55.698153,
+      "trace_ms": 19.849458000000006,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@jpeg75": {
@@ -2465,8 +2465,8 @@
       "paths": 11,
       "nodes": 150,
       "bytes": 4492,
-      "ms": 59.115587,
-      "trace_ms": 24.689358000000006,
+      "ms": 59.259992999999994,
+      "trace_ms": 24.871651000000007,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/fluent-sun_with_face-color.svg@noise": {
@@ -2476,8 +2476,8 @@
       "paths": 104,
       "nodes": 1376,
       "bytes": 31448,
-      "ms": 52.650184,
-      "trace_ms": 16.474514000000006,
+      "ms": 52.977176,
+      "trace_ms": 16.62934,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@blur": {
@@ -2487,8 +2487,8 @@
       "paths": 43,
       "nodes": 978,
       "bytes": 23564,
-      "ms": 52.788635,
-      "trace_ms": 11.656600000000005,
+      "ms": 53.058600999999996,
+      "trace_ms": 11.587241000000006,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@clean": {
@@ -2498,8 +2498,8 @@
       "paths": 22,
       "nodes": 764,
       "bytes": 20283,
-      "ms": 57.202902,
-      "trace_ms": 15.231760000000001,
+      "ms": 57.462709000000004,
+      "trace_ms": 15.276518999999993,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@half": {
@@ -2509,8 +2509,8 @@
       "paths": 38,
       "nodes": 622,
       "bytes": 13827,
-      "ms": 18.848321000000002,
-      "trace_ms": 4.479605999999999,
+      "ms": 19.038098,
+      "trace_ms": 4.53402,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@jpeg35": {
@@ -2520,8 +2520,8 @@
       "paths": 37,
       "nodes": 885,
       "bytes": 22308,
-      "ms": 56.431678999999995,
-      "trace_ms": 21.235874000000003,
+      "ms": 56.716083,
+      "trace_ms": 21.550937999999995,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@jpeg75": {
@@ -2531,8 +2531,8 @@
       "paths": 20,
       "nodes": 661,
       "bytes": 17615,
-      "ms": 56.014320999999995,
-      "trace_ms": 20.046674000000003,
+      "ms": 56.321927,
+      "trace_ms": 20.441421,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f30d.svg@noise": {
@@ -2542,8 +2542,8 @@
       "paths": 60,
       "nodes": 1324,
       "bytes": 30935,
-      "ms": 56.501197000000005,
-      "trace_ms": 14.248686,
+      "ms": 56.61417,
+      "trace_ms": 14.303362999999997,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@blur": {
@@ -2553,8 +2553,8 @@
       "paths": 25,
       "nodes": 333,
       "bytes": 6944,
-      "ms": 39.252923,
-      "trace_ms": 13.153696999999998,
+      "ms": 39.257791,
+      "trace_ms": 13.230935999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@clean": {
@@ -2564,8 +2564,8 @@
       "paths": 14,
       "nodes": 214,
       "bytes": 5166,
-      "ms": 42.023576999999996,
-      "trace_ms": 16.245207,
+      "ms": 42.679071,
+      "trace_ms": 16.325597000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@half": {
@@ -2575,30 +2575,30 @@
       "paths": 14,
       "nodes": 175,
       "bytes": 4072,
-      "ms": 15.923601,
-      "trace_ms": 4.137906000000001,
+      "ms": 16.125844999999998,
+      "trace_ms": 4.142419999999998,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@jpeg35": {
-      "delta_e_mean": 0.4573697008673971,
+      "delta_e_mean": 0.45733032453668715,
       "delta_e_p95": 0.49217250124577866,
-      "psnr": 35.83919520366594,
+      "psnr": 35.84079082339208,
       "paths": 15,
       "nodes": 216,
-      "bytes": 5213,
-      "ms": 48.239812,
-      "trace_ms": 19.237863,
+      "bytes": 5201,
+      "ms": 48.124538,
+      "trace_ms": 19.274781000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@jpeg75": {
-      "delta_e_mean": 0.2509263719878241,
+      "delta_e_mean": 0.25100330687476824,
       "delta_e_p95": 0.3240351765542355,
-      "psnr": 37.26294471607873,
+      "psnr": 37.27796995326622,
       "paths": 16,
-      "nodes": 216,
-      "bytes": 5125,
-      "ms": 49.12247,
-      "trace_ms": 19.573144999999997,
+      "nodes": 220,
+      "bytes": 5179,
+      "ms": 49.277756,
+      "trace_ms": 19.583213000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f34e.svg@noise": {
@@ -2608,52 +2608,52 @@
       "paths": 14,
       "nodes": 209,
       "bytes": 5277,
-      "ms": 47.743255999999995,
-      "trace_ms": 16.150192,
+      "ms": 47.866916,
+      "trace_ms": 16.202934000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@blur": {
-      "delta_e_mean": 0.9552938581955157,
+      "delta_e_mean": 0.9554123020327794,
       "delta_e_p95": 3.203032080071773,
-      "psnr": 30.120026642508464,
+      "psnr": 30.119189709972773,
       "paths": 49,
-      "nodes": 686,
-      "bytes": 15382,
-      "ms": 60.42482,
-      "trace_ms": 18.948787000000003,
+      "nodes": 688,
+      "bytes": 15573,
+      "ms": 58.589888,
+      "trace_ms": 18.548273999999992,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@clean": {
-      "delta_e_mean": 0.5884243608657144,
+      "delta_e_mean": 0.5898983792910862,
       "delta_e_p95": 3.4385734635124567,
-      "psnr": 32.96407388598265,
+      "psnr": 32.950244659920635,
       "paths": 29,
-      "nodes": 392,
-      "bytes": 9172,
-      "ms": 56.165554,
-      "trace_ms": 17.602299000000002,
+      "nodes": 393,
+      "bytes": 9270,
+      "ms": 54.685711,
+      "trace_ms": 17.586828000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@half": {
-      "delta_e_mean": 0.9548418563435394,
+      "delta_e_mean": 0.9545047094102785,
       "delta_e_p95": 3.3835855521711924,
-      "psnr": 29.15913544535867,
+      "psnr": 29.15612501922784,
       "paths": 32,
       "nodes": 363,
-      "bytes": 7806,
-      "ms": 19.207931000000002,
-      "trace_ms": 5.613106,
+      "bytes": 7800,
+      "ms": 19.143289,
+      "trace_ms": 5.666945000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@jpeg35": {
-      "delta_e_mean": 1.6909372331067372,
+      "delta_e_mean": 1.691159609394387,
       "delta_e_p95": 3.1384922882063515,
-      "psnr": 28.883459831764338,
+      "psnr": 28.88141401029427,
       "paths": 29,
-      "nodes": 423,
-      "bytes": 9480,
-      "ms": 64.684167,
-      "trace_ms": 22.29832499999999,
+      "nodes": 426,
+      "bytes": 9524,
+      "ms": 63.68219799999999,
+      "trace_ms": 22.243893,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@jpeg75": {
@@ -2663,8 +2663,8 @@
       "paths": 29,
       "nodes": 422,
       "bytes": 9057,
-      "ms": 62.760692000000006,
-      "trace_ms": 21.701329,
+      "ms": 61.948328,
+      "trace_ms": 21.982239,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f3e0.svg@noise": {
@@ -2674,8 +2674,8 @@
       "paths": 27,
       "nodes": 362,
       "bytes": 8786,
-      "ms": 60.310279,
-      "trace_ms": 17.44527999999999,
+      "ms": 59.882436,
+      "trace_ms": 17.780550999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@blur": {
@@ -2685,8 +2685,8 @@
       "paths": 48,
       "nodes": 657,
       "bytes": 13824,
-      "ms": 40.202259999999995,
-      "trace_ms": 10.990165999999999,
+      "ms": 40.799597999999996,
+      "trace_ms": 11.108855000000009,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@clean": {
@@ -2696,8 +2696,8 @@
       "paths": 16,
       "nodes": 213,
       "bytes": 5741,
-      "ms": 39.842701,
-      "trace_ms": 12.63177,
+      "ms": 40.176062,
+      "trace_ms": 12.691637,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@half": {
@@ -2707,8 +2707,8 @@
       "paths": 15,
       "nodes": 195,
       "bytes": 5146,
-      "ms": 15.203579999999999,
-      "trace_ms": 4.336648,
+      "ms": 15.453473,
+      "trace_ms": 4.422797000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@jpeg35": {
@@ -2718,8 +2718,8 @@
       "paths": 21,
       "nodes": 298,
       "bytes": 7220,
-      "ms": 51.728597,
-      "trace_ms": 19.307868,
+      "ms": 51.304845,
+      "trace_ms": 19.425428000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@jpeg75": {
@@ -2729,8 +2729,8 @@
       "paths": 14,
       "nodes": 205,
       "bytes": 5513,
-      "ms": 49.501577999999995,
-      "trace_ms": 18.280994,
+      "ms": 49.869115,
+      "trace_ms": 18.366701000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f437.svg@noise": {
@@ -2740,8 +2740,8 @@
       "paths": 16,
       "nodes": 236,
       "bytes": 5719,
-      "ms": 48.721785,
-      "trace_ms": 13.486525999999998,
+      "ms": 49.210116,
+      "trace_ms": 13.572261000000005,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@blur": {
@@ -2751,8 +2751,8 @@
       "paths": 63,
       "nodes": 983,
       "bytes": 21111,
-      "ms": 42.082663,
-      "trace_ms": 14.849255999999997,
+      "ms": 42.590621,
+      "trace_ms": 14.960334999999997,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@clean": {
@@ -2762,8 +2762,8 @@
       "paths": 38,
       "nodes": 666,
       "bytes": 16074,
-      "ms": 45.979744000000004,
-      "trace_ms": 19.564227,
+      "ms": 46.340586,
+      "trace_ms": 19.666335,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@half": {
@@ -2773,8 +2773,8 @@
       "paths": 41,
       "nodes": 498,
       "bytes": 11245,
-      "ms": 20.550069,
-      "trace_ms": 5.440790000000002,
+      "ms": 20.933162000000003,
+      "trace_ms": 5.672054000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@jpeg35": {
@@ -2784,19 +2784,19 @@
       "paths": 42,
       "nodes": 681,
       "bytes": 15754,
-      "ms": 53.290938000000004,
-      "trace_ms": 19.841425,
+      "ms": 53.28051000000001,
+      "trace_ms": 19.983939,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@jpeg75": {
-      "delta_e_mean": 0.20103831336211633,
+      "delta_e_mean": 0.2008013423858556,
       "delta_e_p95": 0.5192014236851776,
-      "psnr": 35.525559781248816,
+      "psnr": 35.532111874450464,
       "paths": 36,
       "nodes": 590,
-      "bytes": 14277,
-      "ms": 55.409917,
-      "trace_ms": 23.374849,
+      "bytes": 14280,
+      "ms": 55.444556,
+      "trace_ms": 23.544897999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f4a1.svg@noise": {
@@ -2806,8 +2806,8 @@
       "paths": 41,
       "nodes": 659,
       "bytes": 15761,
-      "ms": 61.486614,
-      "trace_ms": 19.076971999999998,
+      "ms": 62.109718,
+      "trace_ms": 19.359863000000004,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@blur": {
@@ -2817,8 +2817,8 @@
       "paths": 58,
       "nodes": 894,
       "bytes": 20464,
-      "ms": 31.815558,
-      "trace_ms": 7.278983999999998,
+      "ms": 32.053887,
+      "trace_ms": 7.403524000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@clean": {
@@ -2828,8 +2828,8 @@
       "paths": 12,
       "nodes": 266,
       "bytes": 7172,
-      "ms": 31.275434999999998,
-      "trace_ms": 6.751213,
+      "ms": 31.258578000000004,
+      "trace_ms": 6.759237999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@half": {
@@ -2839,8 +2839,8 @@
       "paths": 9,
       "nodes": 134,
       "bytes": 3904,
-      "ms": 11.043449,
-      "trace_ms": 2.120077,
+      "ms": 11.072344,
+      "trace_ms": 2.137412000000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@jpeg35": {
@@ -2850,19 +2850,19 @@
       "paths": 22,
       "nodes": 372,
       "bytes": 9040,
-      "ms": 48.388395,
-      "trace_ms": 16.734777,
+      "ms": 48.183825999999996,
+      "trace_ms": 16.674992000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@jpeg75": {
-      "delta_e_mean": 1.2379875780397063,
+      "delta_e_mean": 1.2378741577781793,
       "delta_e_p95": 5.179487402791564,
-      "psnr": 29.20443750383793,
+      "psnr": 29.210220981284074,
       "paths": 15,
-      "nodes": 162,
-      "bytes": 4412,
-      "ms": 39.285938,
-      "trace_ms": 12.998478000000002,
+      "nodes": 165,
+      "bytes": 4367,
+      "ms": 39.515632000000004,
+      "trace_ms": 13.120473999999994,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f525.svg@noise": {
@@ -2872,8 +2872,8 @@
       "paths": 34,
       "nodes": 676,
       "bytes": 15672,
-      "ms": 56.736562,
-      "trace_ms": 11.308402999999991,
+      "ms": 56.77963,
+      "trace_ms": 11.342339000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@blur": {
@@ -2883,8 +2883,8 @@
       "paths": 26,
       "nodes": 262,
       "bytes": 6448,
-      "ms": 57.242108,
-      "trace_ms": 18.336368,
+      "ms": 57.925011,
+      "trace_ms": 18.532012,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@clean": {
@@ -2894,8 +2894,8 @@
       "paths": 10,
       "nodes": 78,
       "bytes": 2557,
-      "ms": 62.811092,
-      "trace_ms": 23.672553000000008,
+      "ms": 63.526365,
+      "trace_ms": 23.949381000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@half": {
@@ -2905,19 +2905,19 @@
       "paths": 12,
       "nodes": 134,
       "bytes": 3827,
-      "ms": 20.511616,
-      "trace_ms": 6.301067999999999,
+      "ms": 20.794808,
+      "trace_ms": 6.3603999999999985,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@jpeg35": {
-      "delta_e_mean": 1.6932341043282775,
+      "delta_e_mean": 1.693521999953927,
       "delta_e_p95": 5.018966389111255,
-      "psnr": 30.45200329134525,
+      "psnr": 30.448123179313406,
       "paths": 21,
-      "nodes": 364,
-      "bytes": 8513,
-      "ms": 57.105165,
-      "trace_ms": 24.705478,
+      "nodes": 366,
+      "bytes": 8542,
+      "ms": 57.280741000000006,
+      "trace_ms": 24.892226,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@jpeg75": {
@@ -2927,8 +2927,8 @@
       "paths": 15,
       "nodes": 260,
       "bytes": 6732,
-      "ms": 68.393911,
-      "trace_ms": 26.940552000000004,
+      "ms": 69.402362,
+      "trace_ms": 27.046348000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f600.svg@noise": {
@@ -2938,19 +2938,19 @@
       "paths": 23,
       "nodes": 696,
       "bytes": 15797,
-      "ms": 55.151403,
-      "trace_ms": 17.220262000000005,
+      "ms": 54.996185000000004,
+      "trace_ms": 17.405419000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@blur": {
-      "delta_e_mean": 0.6718301569449032,
-      "delta_e_p95": 3.1383102587519196,
-      "psnr": 29.95557467668244,
+      "delta_e_mean": 0.6720945856554047,
+      "delta_e_p95": 3.167375912284838,
+      "psnr": 29.954574771202527,
       "paths": 96,
-      "nodes": 1104,
-      "bytes": 24463,
-      "ms": 50.769397,
-      "trace_ms": 14.807828000000008,
+      "nodes": 1110,
+      "bytes": 24545,
+      "ms": 51.039872,
+      "trace_ms": 14.880556999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@clean": {
@@ -2960,8 +2960,8 @@
       "paths": 56,
       "nodes": 746,
       "bytes": 17842,
-      "ms": 51.133372,
-      "trace_ms": 15.642596999999995,
+      "ms": 51.938627000000004,
+      "trace_ms": 15.848466999999992,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@half": {
@@ -2971,30 +2971,30 @@
       "paths": 53,
       "nodes": 524,
       "bytes": 11901,
-      "ms": 18.287626000000003,
-      "trace_ms": 4.891793,
+      "ms": 18.358687,
+      "trace_ms": 4.902037999999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@jpeg35": {
-      "delta_e_mean": 0.6552431563428149,
-      "delta_e_p95": 2.66596858968969,
-      "psnr": 30.915659198497117,
+      "delta_e_mean": 0.655317172316117,
+      "delta_e_p95": 2.667653084151376,
+      "psnr": 30.91605340011183,
       "paths": 63,
-      "nodes": 779,
-      "bytes": 19162,
-      "ms": 82.835772,
-      "trace_ms": 17.739406000000002,
+      "nodes": 776,
+      "bytes": 19142,
+      "ms": 82.93644499999999,
+      "trace_ms": 17.829530000000005,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@jpeg75": {
-      "delta_e_mean": 0.5855875775587744,
+      "delta_e_mean": 0.5853399956208173,
       "delta_e_p95": 2.5264445082778435,
-      "psnr": 31.63500322419479,
+      "psnr": 31.637934103694555,
       "paths": 58,
-      "nodes": 749,
-      "bytes": 17323,
-      "ms": 71.09019599999999,
-      "trace_ms": 17.197087000000003,
+      "nodes": 758,
+      "bytes": 17449,
+      "ms": 71.727722,
+      "trace_ms": 17.329329,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f680.svg@noise": {
@@ -3004,8 +3004,8 @@
       "paths": 62,
       "nodes": 812,
       "bytes": 18486,
-      "ms": 57.568408,
-      "trace_ms": 15.150058999999999,
+      "ms": 57.542991,
+      "trace_ms": 15.185608000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@blur": {
@@ -3015,8 +3015,8 @@
       "paths": 15,
       "nodes": 233,
       "bytes": 6236,
-      "ms": 45.899106,
-      "trace_ms": 17.283014000000005,
+      "ms": 46.310393999999995,
+      "trace_ms": 17.527861,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@clean": {
@@ -3026,8 +3026,8 @@
       "paths": 9,
       "nodes": 198,
       "bytes": 5082,
-      "ms": 40.705175000000004,
-      "trace_ms": 14.084398000000004,
+      "ms": 41.236492999999996,
+      "trace_ms": 14.230555999999996,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@half": {
@@ -3037,8 +3037,8 @@
       "paths": 9,
       "nodes": 142,
       "bytes": 3794,
-      "ms": 16.491128,
-      "trace_ms": 5.0373680000000025,
+      "ms": 16.56884,
+      "trace_ms": 5.065574,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@jpeg35": {
@@ -3048,8 +3048,8 @@
       "paths": 9,
       "nodes": 189,
       "bytes": 5078,
-      "ms": 60.247242,
-      "trace_ms": 21.481136,
+      "ms": 60.159706,
+      "trace_ms": 21.562642999999994,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@jpeg75": {
@@ -3059,8 +3059,8 @@
       "paths": 10,
       "nodes": 180,
       "bytes": 4876,
-      "ms": 63.229591,
-      "trace_ms": 21.577388999999997,
+      "ms": 63.43407500000001,
+      "trace_ms": 21.69444899999999,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-1f981.svg@noise": {
@@ -3070,8 +3070,8 @@
       "paths": 8,
       "nodes": 187,
       "bytes": 4950,
-      "ms": 52.545161,
-      "trace_ms": 16.782605000000004,
+      "ms": 52.80606,
+      "trace_ms": 16.87491500000001,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@blur": {
@@ -3081,8 +3081,8 @@
       "paths": 89,
       "nodes": 760,
       "bytes": 11973,
-      "ms": 29.080891,
-      "trace_ms": 8.988053,
+      "ms": 28.545568,
+      "trace_ms": 8.982218,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@clean": {
@@ -3092,8 +3092,8 @@
       "paths": 3,
       "nodes": 54,
       "bytes": 1497,
-      "ms": 28.512404,
-      "trace_ms": 11.361636999999998,
+      "ms": 28.558134,
+      "trace_ms": 11.306202000000003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@half": {
@@ -3103,8 +3103,8 @@
       "paths": 16,
       "nodes": 182,
       "bytes": 3093,
-      "ms": 8.296991,
-      "trace_ms": 2.1635279999999986,
+      "ms": 7.729609,
+      "trace_ms": 2.131284,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@jpeg35": {
@@ -3114,8 +3114,8 @@
       "paths": 9,
       "nodes": 108,
       "bytes": 2626,
-      "ms": 36.381934,
-      "trace_ms": 14.489130999999993,
+      "ms": 35.440041,
+      "trace_ms": 14.437003,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@jpeg75": {
@@ -3125,8 +3125,8 @@
       "paths": 4,
       "nodes": 64,
       "bytes": 1627,
-      "ms": 45.049056,
-      "trace_ms": 23.119061,
+      "ms": 44.121131,
+      "trace_ms": 23.588948000000002,
       "retrace_ms": 0.0
     },
     "corpus/illustrations/noto-2b50.svg@noise": {
@@ -3136,30 +3136,30 @@
       "paths": 3,
       "nodes": 70,
       "bytes": 1733,
-      "ms": 47.092115,
-      "trace_ms": 9.857426000000004,
+      "ms": 47.20417,
+      "trace_ms": 9.893703000000002,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@blur": {
-      "delta_e_mean": 0.9565778877369626,
+      "delta_e_mean": 0.9576660030805041,
       "delta_e_p95": 2.783542186452271,
-      "psnr": 32.13042702333747,
+      "psnr": 32.09094833207936,
       "paths": 20,
-      "nodes": 357,
-      "bytes": 9388,
-      "ms": 159.597526,
-      "trace_ms": 75.728385,
+      "nodes": 358,
+      "bytes": 9454,
+      "ms": 165.781601,
+      "trace_ms": 79.59482100000002,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@clean": {
-      "delta_e_mean": 0.1194880963688376,
+      "delta_e_mean": 0.11978572488908303,
       "delta_e_p95": 0.4058923612431147,
-      "psnr": 40.95567399651301,
+      "psnr": 40.92588139824897,
       "paths": 19,
-      "nodes": 261,
-      "bytes": 6094,
-      "ms": 136.814475,
-      "trace_ms": 67.55105400000001,
+      "nodes": 260,
+      "bytes": 6078,
+      "ms": 135.934845,
+      "trace_ms": 67.33458699999998,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@half": {
@@ -3169,19 +3169,19 @@
       "paths": 19,
       "nodes": 224,
       "bytes": 5043,
-      "ms": 60.254872,
-      "trace_ms": 25.526047000000005,
+      "ms": 68.289478,
+      "trace_ms": 27.336233,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@jpeg35": {
-      "delta_e_mean": 0.502178831783655,
+      "delta_e_mean": 0.5022054196565913,
       "delta_e_p95": 0.5403357286017387,
-      "psnr": 38.96411922718717,
+      "psnr": 38.963743808021206,
       "paths": 19,
       "nodes": 280,
-      "bytes": 6657,
-      "ms": 150.268176,
-      "trace_ms": 68.46743500000002,
+      "bytes": 6615,
+      "ms": 150.509429,
+      "trace_ms": 68.851228,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@jpeg75": {
@@ -3191,19 +3191,19 @@
       "paths": 19,
       "nodes": 270,
       "bytes": 6086,
-      "ms": 147.402292,
-      "trace_ms": 68.973625,
+      "ms": 147.295961,
+      "trace_ms": 69.325109,
       "retrace_ms": 0.0
     },
     "corpus/lettering/condensed-sign.svg@noise": {
-      "delta_e_mean": 0.46578048245152276,
+      "delta_e_mean": 0.46576400781662525,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 38.328325069260096,
+      "psnr": 38.3293324303228,
       "paths": 19,
       "nodes": 284,
-      "bytes": 6548,
-      "ms": 170.864601,
-      "trace_ms": 74.788635,
+      "bytes": 6547,
+      "ms": 227.390719,
+      "trace_ms": 97.55107099999998,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@blur": {
@@ -3213,8 +3213,8 @@
       "paths": 30,
       "nodes": 476,
       "bytes": 11489,
-      "ms": 103.096035,
-      "trace_ms": 45.371671,
+      "ms": 103.088413,
+      "trace_ms": 45.447364,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@clean": {
@@ -3224,8 +3224,8 @@
       "paths": 18,
       "nodes": 243,
       "bytes": 5229,
-      "ms": 89.077353,
-      "trace_ms": 38.102608000000004,
+      "ms": 89.124851,
+      "trace_ms": 38.15007200000001,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@half": {
@@ -3235,8 +3235,8 @@
       "paths": 36,
       "nodes": 315,
       "bytes": 6584,
-      "ms": 40.856889,
-      "trace_ms": 13.977563999999994,
+      "ms": 40.921197,
+      "trace_ms": 13.976479000000001,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@jpeg35": {
@@ -3246,8 +3246,8 @@
       "paths": 30,
       "nodes": 327,
       "bytes": 8106,
-      "ms": 130.888284,
-      "trace_ms": 34.04232600000002,
+      "ms": 131.16013700000002,
+      "trace_ms": 33.99008199999999,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@jpeg75": {
@@ -3257,8 +3257,8 @@
       "paths": 18,
       "nodes": 234,
       "bytes": 5165,
-      "ms": 135.197077,
-      "trace_ms": 39.987748999999994,
+      "ms": 145.33727199999998,
+      "trace_ms": 41.408744,
       "retrace_ms": 0.0
     },
     "corpus/lettering/emblem-badge.svg@noise": {
@@ -3268,8 +3268,8 @@
       "paths": 17,
       "nodes": 252,
       "bytes": 5643,
-      "ms": 109.354445,
-      "trace_ms": 37.337614,
+      "ms": 106.76824599999999,
+      "trace_ms": 37.36804000000001,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@blur": {
@@ -3279,8 +3279,8 @@
       "paths": 191,
       "nodes": 1725,
       "bytes": 45313,
-      "ms": 78.88716699999999,
-      "trace_ms": 32.48025599999998,
+      "ms": 80.11928,
+      "trace_ms": 33.006211,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@clean": {
@@ -3290,8 +3290,8 @@
       "paths": 43,
       "nodes": 549,
       "bytes": 16726,
-      "ms": 70.907469,
-      "trace_ms": 25.380623,
+      "ms": 71.840013,
+      "trace_ms": 25.51231700000001,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@half": {
@@ -3301,8 +3301,8 @@
       "paths": 49,
       "nodes": 459,
       "bytes": 12020,
-      "ms": 27.825496,
-      "trace_ms": 9.774094999999999,
+      "ms": 28.043561,
+      "trace_ms": 9.797305000000001,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@jpeg35": {
@@ -3312,8 +3312,8 @@
       "paths": 57,
       "nodes": 600,
       "bytes": 17618,
-      "ms": 76.501103,
-      "trace_ms": 27.256701000000007,
+      "ms": 77.01155299999999,
+      "trace_ms": 27.422285000000002,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@jpeg75": {
@@ -3323,8 +3323,8 @@
       "paths": 45,
       "nodes": 559,
       "bytes": 16857,
-      "ms": 68.64994100000001,
-      "trace_ms": 24.863899000000004,
+      "ms": 69.535465,
+      "trace_ms": 24.953258999999996,
       "retrace_ms": 0.0
     },
     "corpus/lettering/handwritten-note.svg@noise": {
@@ -3334,8 +3334,8 @@
       "paths": 44,
       "nodes": 567,
       "bytes": 17219,
-      "ms": 86.546663,
-      "trace_ms": 25.668228000000006,
+      "ms": 87.662379,
+      "trace_ms": 25.777881,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@blur": {
@@ -3345,8 +3345,8 @@
       "paths": 23,
       "nodes": 472,
       "bytes": 12787,
-      "ms": 88.639304,
-      "trace_ms": 39.232428999999996,
+      "ms": 88.870148,
+      "trace_ms": 39.45529499999999,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@clean": {
@@ -3356,8 +3356,8 @@
       "paths": 10,
       "nodes": 292,
       "bytes": 8271,
-      "ms": 87.54300099999999,
-      "trace_ms": 38.913219000000005,
+      "ms": 87.997041,
+      "trace_ms": 39.155309,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@half": {
@@ -3367,8 +3367,8 @@
       "paths": 17,
       "nodes": 282,
       "bytes": 7438,
-      "ms": 29.265693,
-      "trace_ms": 11.301137000000004,
+      "ms": 29.171658,
+      "trace_ms": 11.352686000000002,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@jpeg35": {
@@ -3378,8 +3378,8 @@
       "paths": 11,
       "nodes": 288,
       "bytes": 8236,
-      "ms": 93.90127700000001,
-      "trace_ms": 37.518293,
+      "ms": 94.553909,
+      "trace_ms": 37.733917,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@jpeg75": {
@@ -3389,8 +3389,8 @@
       "paths": 11,
       "nodes": 290,
       "bytes": 8418,
-      "ms": 105.68163799999999,
-      "trace_ms": 40.30810699999999,
+      "ms": 105.953737,
+      "trace_ms": 40.34307899999999,
       "retrace_ms": 0.0
     },
     "corpus/lettering/script-cafe.svg@noise": {
@@ -3400,8 +3400,8 @@
       "paths": 10,
       "nodes": 287,
       "bytes": 8271,
-      "ms": 112.88270899999999,
-      "trace_ms": 40.268669999999986,
+      "ms": 111.85369100000001,
+      "trace_ms": 40.50152,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@blur": {
@@ -3411,19 +3411,19 @@
       "paths": 87,
       "nodes": 1127,
       "bytes": 25213,
-      "ms": 70.184311,
-      "trace_ms": 23.053833000000004,
+      "ms": 69.600408,
+      "trace_ms": 23.047242000000004,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@clean": {
-      "delta_e_mean": 0.23858263632579324,
+      "delta_e_mean": 0.2401634219360372,
       "delta_e_p95": 0.34530945723575984,
-      "psnr": 31.716013443346448,
+      "psnr": 31.64043816886133,
       "paths": 20,
-      "nodes": 329,
-      "bytes": 8023,
-      "ms": 73.38459,
-      "trace_ms": 24.849917000000005,
+      "nodes": 330,
+      "bytes": 8062,
+      "ms": 72.781283,
+      "trace_ms": 24.894532000000005,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@half": {
@@ -3433,8 +3433,8 @@
       "paths": 37,
       "nodes": 290,
       "bytes": 6914,
-      "ms": 22.612398,
-      "trace_ms": 7.826766000000001,
+      "ms": 22.731904,
+      "trace_ms": 7.735075999999999,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@jpeg35": {
@@ -3444,30 +3444,30 @@
       "paths": 29,
       "nodes": 345,
       "bytes": 8615,
-      "ms": 77.80173599999999,
-      "trace_ms": 24.28469299999999,
+      "ms": 78.111824,
+      "trace_ms": 24.395652000000005,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@jpeg75": {
-      "delta_e_mean": 0.2900223001204623,
+      "delta_e_mean": 0.2905876084373414,
       "delta_e_p95": 0.7060499959263672,
-      "psnr": 31.51731565337414,
+      "psnr": 31.494451073334652,
       "paths": 18,
-      "nodes": 290,
-      "bytes": 7184,
-      "ms": 76.180729,
-      "trace_ms": 24.309040000000003,
+      "nodes": 289,
+      "bytes": 7170,
+      "ms": 76.80607,
+      "trace_ms": 24.46143099999999,
       "retrace_ms": 0.0
     },
     "corpus/lettering/serif-headline.svg@noise": {
-      "delta_e_mean": 1.3537282788459855,
+      "delta_e_mean": 1.3535861916581626,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 30.45860120967946,
+      "psnr": 30.459412502973965,
       "paths": 17,
       "nodes": 300,
-      "bytes": 7633,
-      "ms": 88.80023200000001,
-      "trace_ms": 26.070565000000002,
+      "bytes": 7663,
+      "ms": 88.557287,
+      "trace_ms": 26.072984999999996,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@blur": {
@@ -3477,8 +3477,8 @@
       "paths": 522,
       "nodes": 4053,
       "bytes": 88787,
-      "ms": 61.405519999999996,
-      "trace_ms": 27.663329999999995,
+      "ms": 61.716331,
+      "trace_ms": 27.675224,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@clean": {
@@ -3488,8 +3488,8 @@
       "paths": 105,
       "nodes": 784,
       "bytes": 19907,
-      "ms": 44.189724,
-      "trace_ms": 17.550478000000005,
+      "ms": 44.587224,
+      "trace_ms": 17.539742,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@half": {
@@ -3499,8 +3499,8 @@
       "paths": 219,
       "nodes": 1265,
       "bytes": 27216,
-      "ms": 16.521998999999997,
-      "trace_ms": 5.228936000000003,
+      "ms": 16.664378,
+      "trace_ms": 5.241604999999998,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@jpeg35": {
@@ -3510,8 +3510,8 @@
       "paths": 171,
       "nodes": 1194,
       "bytes": 28992,
-      "ms": 55.662008,
-      "trace_ms": 23.581259000000003,
+      "ms": 56.248826,
+      "trace_ms": 23.606063000000006,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@jpeg75": {
@@ -3521,8 +3521,8 @@
       "paths": 111,
       "nodes": 846,
       "bytes": 20977,
-      "ms": 52.717746000000005,
-      "trace_ms": 23.941446000000006,
+      "ms": 53.491412000000004,
+      "trace_ms": 24.268836,
       "retrace_ms": 0.0
     },
     "corpus/lettering/small-text.svg@noise": {
@@ -3532,8 +3532,8 @@
       "paths": 116,
       "nodes": 887,
       "bytes": 21575,
-      "ms": 63.097559999999994,
-      "trace_ms": 17.980563000000004,
+      "ms": 63.579723,
+      "trace_ms": 17.97426099999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@blur": {
@@ -3543,8 +3543,8 @@
       "paths": 87,
       "nodes": 1086,
       "bytes": 23716,
-      "ms": 85.896563,
-      "trace_ms": 31.83334399999999,
+      "ms": 86.57341100000001,
+      "trace_ms": 32.011882,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@clean": {
@@ -3554,8 +3554,8 @@
       "paths": 8,
       "nodes": 263,
       "bytes": 6837,
-      "ms": 109.645337,
-      "trace_ms": 52.384077999999995,
+      "ms": 110.025482,
+      "trace_ms": 52.57709499999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@half": {
@@ -3565,8 +3565,8 @@
       "paths": 20,
       "nodes": 330,
       "bytes": 7658,
-      "ms": 32.640557,
-      "trace_ms": 12.856351999999998,
+      "ms": 32.830194999999996,
+      "trace_ms": 12.976415,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@jpeg35": {
@@ -3576,8 +3576,8 @@
       "paths": 17,
       "nodes": 357,
       "bytes": 9298,
-      "ms": 164.318784,
-      "trace_ms": 87.55699700000002,
+      "ms": 164.081505,
+      "trace_ms": 87.723458,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@jpeg75": {
@@ -3587,8 +3587,8 @@
       "paths": 17,
       "nodes": 342,
       "bytes": 8576,
-      "ms": 143.658655,
-      "trace_ms": 70.62980300000001,
+      "ms": 143.18762099999998,
+      "trace_ms": 70.666016,
       "retrace_ms": 0.0
     },
     "corpus/logos/coca-cola-logo.svg@noise": {
@@ -3598,85 +3598,85 @@
       "paths": 8,
       "nodes": 265,
       "bytes": 6897,
-      "ms": 109.87986,
-      "trace_ms": 52.149464,
+      "ms": 110.586226,
+      "trace_ms": 52.548856,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@blur": {
-      "delta_e_mean": 0.37038580337426963,
+      "delta_e_mean": 0.36896518786457627,
       "delta_e_p95": 0.18308365785433206,
-      "psnr": 30.854979124595665,
+      "psnr": 30.86943505890874,
       "paths": 51,
-      "nodes": 549,
-      "bytes": 10914,
-      "ms": 59.919868,
-      "trace_ms": 18.642103,
+      "nodes": 548,
+      "bytes": 10905,
+      "ms": 59.558323,
+      "trace_ms": 18.658091,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@clean": {
-      "delta_e_mean": 0.10670503193086792,
+      "delta_e_mean": 0.10663432926229134,
       "delta_e_p95": 0.0,
-      "psnr": 37.50913223677689,
+      "psnr": 37.51104837751822,
       "paths": 10,
       "nodes": 202,
-      "bytes": 4899,
-      "ms": 58.11775,
-      "trace_ms": 17.454037,
+      "bytes": 4907,
+      "ms": 58.005443,
+      "trace_ms": 17.55218,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@half": {
-      "delta_e_mean": 0.5122466748851113,
+      "delta_e_mean": 0.519206378425564,
       "delta_e_p95": 0.1872916548225779,
-      "psnr": 27.1416083545807,
+      "psnr": 27.051067719298953,
       "paths": 17,
-      "nodes": 263,
-      "bytes": 6232,
-      "ms": 24.288298,
-      "trace_ms": 7.323387,
+      "nodes": 262,
+      "bytes": 6220,
+      "ms": 24.282297,
+      "trace_ms": 7.412637,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@jpeg35": {
-      "delta_e_mean": 0.5582750049449934,
+      "delta_e_mean": 0.547923523358249,
       "delta_e_p95": 0.5795076163320079,
-      "psnr": 32.60865549288954,
+      "psnr": 33.22481932039274,
       "paths": 17,
       "nodes": 348,
-      "bytes": 8206,
-      "ms": 76.184058,
-      "trace_ms": 20.945548000000002,
+      "bytes": 8227,
+      "ms": 76.271215,
+      "trace_ms": 21.33375000000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@jpeg75": {
-      "delta_e_mean": 0.4026203376115293,
+      "delta_e_mean": 0.4022406813335429,
       "delta_e_p95": 0.39695983720568234,
-      "psnr": 34.228185358537296,
+      "psnr": 34.24677199462539,
       "paths": 17,
-      "nodes": 343,
-      "bytes": 8619,
-      "ms": 74.32826,
-      "trace_ms": 21.498962000000006,
+      "nodes": 341,
+      "bytes": 8593,
+      "ms": 73.79313,
+      "trace_ms": 21.519788,
       "retrace_ms": 0.0
     },
     "corpus/logos/fedex-express.svg@noise": {
-      "delta_e_mean": 0.3289158990245279,
+      "delta_e_mean": 0.3285752675960802,
       "delta_e_p95": 0.7493995440907709,
-      "psnr": 36.59114403126685,
+      "psnr": 36.59850657262169,
       "paths": 10,
-      "nodes": 206,
-      "bytes": 4973,
-      "ms": 67.858249,
-      "trace_ms": 17.706832000000006,
+      "nodes": 205,
+      "bytes": 4944,
+      "ms": 67.328662,
+      "trace_ms": 17.764114,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@blur": {
-      "delta_e_mean": 0.3382908604406915,
+      "delta_e_mean": 0.33577810578878653,
       "delta_e_p95": 0.0,
-      "psnr": 30.547555749462187,
+      "psnr": 30.61252784607815,
       "paths": 4,
       "nodes": 179,
-      "bytes": 5084,
-      "ms": 86.688476,
-      "trace_ms": 22.777564000000005,
+      "bytes": 5082,
+      "ms": 86.86361,
+      "trace_ms": 22.849193000000007,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@clean": {
@@ -3686,8 +3686,8 @@
       "paths": 4,
       "nodes": 172,
       "bytes": 5084,
-      "ms": 93.57717699999999,
-      "trace_ms": 27.580399999999983,
+      "ms": 94.422209,
+      "trace_ms": 27.711422,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@half": {
@@ -3697,8 +3697,8 @@
       "paths": 4,
       "nodes": 145,
       "bytes": 3866,
-      "ms": 36.957095,
-      "trace_ms": 9.667701999999995,
+      "ms": 36.759892,
+      "trace_ms": 9.684759999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@jpeg35": {
@@ -3708,8 +3708,8 @@
       "paths": 8,
       "nodes": 172,
       "bytes": 4900,
-      "ms": 123.396042,
-      "trace_ms": 42.09384100000001,
+      "ms": 124.672951,
+      "trace_ms": 42.157472999999996,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@jpeg75": {
@@ -3719,8 +3719,8 @@
       "paths": 8,
       "nodes": 170,
       "bytes": 5064,
-      "ms": 123.365818,
-      "trace_ms": 42.403127999999995,
+      "ms": 124.662629,
+      "trace_ms": 42.54342900000002,
       "retrace_ms": 0.0
     },
     "corpus/logos/ford-logo-vector.svg@noise": {
@@ -3730,8 +3730,8 @@
       "paths": 4,
       "nodes": 172,
       "bytes": 5083,
-      "ms": 117.00458599999999,
-      "trace_ms": 27.613208,
+      "ms": 117.169128,
+      "trace_ms": 27.702403000000004,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@blur": {
@@ -3741,8 +3741,8 @@
       "paths": 77,
       "nodes": 778,
       "bytes": 15051,
-      "ms": 61.189029,
-      "trace_ms": 13.872095999999999,
+      "ms": 62.361248,
+      "trace_ms": 14.138541999999994,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@clean": {
@@ -3752,8 +3752,8 @@
       "paths": 6,
       "nodes": 94,
       "bytes": 2670,
-      "ms": 71.54645900000001,
-      "trace_ms": 23.928837,
+      "ms": 72.069456,
+      "trace_ms": 23.986911000000006,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@half": {
@@ -3763,8 +3763,8 @@
       "paths": 33,
       "nodes": 280,
       "bytes": 6557,
-      "ms": 26.762517,
-      "trace_ms": 5.505217000000002,
+      "ms": 26.791657,
+      "trace_ms": 5.520375000000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@jpeg35": {
@@ -3774,8 +3774,8 @@
       "paths": 10,
       "nodes": 110,
       "bytes": 3096,
-      "ms": 92.848299,
-      "trace_ms": 38.931599,
+      "ms": 91.64348,
+      "trace_ms": 39.03294600000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@jpeg75": {
@@ -3785,8 +3785,8 @@
       "paths": 10,
       "nodes": 107,
       "bytes": 3073,
-      "ms": 90.951403,
-      "trace_ms": 32.268243,
+      "ms": 90.732603,
+      "trace_ms": 32.323798000000004,
       "retrace_ms": 0.0
     },
     "corpus/logos/google-2015-logo.svg@noise": {
@@ -3796,8 +3796,8 @@
       "paths": 6,
       "nodes": 100,
       "bytes": 2849,
-      "ms": 76.57897600000001,
-      "trace_ms": 24.24262799999999,
+      "ms": 76.59576,
+      "trace_ms": 24.359146000000003,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@blur": {
@@ -3807,8 +3807,8 @@
       "paths": 163,
       "nodes": 1425,
       "bytes": 26177,
-      "ms": 69.830782,
-      "trace_ms": 30.343024999999997,
+      "ms": 70.333837,
+      "trace_ms": 30.441769000000008,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@clean": {
@@ -3818,8 +3818,8 @@
       "paths": 30,
       "nodes": 254,
       "bytes": 5491,
-      "ms": 62.531452,
-      "trace_ms": 26.421590000000002,
+      "ms": 63.336642,
+      "trace_ms": 26.499666999999995,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@half": {
@@ -3829,8 +3829,8 @@
       "paths": 118,
       "nodes": 715,
       "bytes": 13684,
-      "ms": 32.4526,
-      "trace_ms": 17.319310999999995,
+      "ms": 32.486875999999995,
+      "trace_ms": 17.2793,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@jpeg35": {
@@ -3840,8 +3840,8 @@
       "paths": 95,
       "nodes": 850,
       "bytes": 17968,
-      "ms": 84.09638899999999,
-      "trace_ms": 28.443669,
+      "ms": 84.928269,
+      "trace_ms": 28.531974000000005,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@jpeg75": {
@@ -3851,8 +3851,8 @@
       "paths": 40,
       "nodes": 449,
       "bytes": 10441,
-      "ms": 77.05272500000001,
-      "trace_ms": 24.505307000000002,
+      "ms": 77.842941,
+      "trace_ms": 24.84712600000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/ibm-logo.svg@noise": {
@@ -3862,8 +3862,8 @@
       "paths": 29,
       "nodes": 243,
       "bytes": 5317,
-      "ms": 68.846905,
-      "trace_ms": 25.878007000000004,
+      "ms": 69.44147600000001,
+      "trace_ms": 25.916332999999987,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@blur": {
@@ -3873,8 +3873,8 @@
       "paths": 54,
       "nodes": 832,
       "bytes": 18548,
-      "ms": 65.421664,
-      "trace_ms": 24.47687100000001,
+      "ms": 70.146827,
+      "trace_ms": 26.150571999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@clean": {
@@ -3884,8 +3884,8 @@
       "paths": 7,
       "nodes": 308,
       "bytes": 7414,
-      "ms": 83.72932700000001,
-      "trace_ms": 37.86974300000001,
+      "ms": 84.56031999999999,
+      "trace_ms": 38.175945,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@half": {
@@ -3895,8 +3895,8 @@
       "paths": 12,
       "nodes": 276,
       "bytes": 6649,
-      "ms": 25.845947000000002,
-      "trace_ms": 9.247460999999998,
+      "ms": 26.402164999999997,
+      "trace_ms": 9.491626,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@jpeg35": {
@@ -3906,8 +3906,8 @@
       "paths": 32,
       "nodes": 832,
       "bytes": 20659,
-      "ms": 97.977093,
-      "trace_ms": 40.441365,
+      "ms": 99.576056,
+      "trace_ms": 41.508964999999996,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@jpeg75": {
@@ -3917,8 +3917,8 @@
       "paths": 33,
       "nodes": 795,
       "bytes": 20739,
-      "ms": 100.648608,
-      "trace_ms": 44.01120399999999,
+      "ms": 102.35722,
+      "trace_ms": 45.147992,
       "retrace_ms": 0.0
     },
     "corpus/logos/kellogg-s-logo.svg@noise": {
@@ -3928,8 +3928,8 @@
       "paths": 7,
       "nodes": 306,
       "bytes": 7480,
-      "ms": 87.030247,
-      "trace_ms": 38.080648,
+      "ms": 87.509456,
+      "trace_ms": 38.417754,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@blur": {
@@ -3939,8 +3939,8 @@
       "paths": 1,
       "nodes": 15,
       "bytes": 384,
-      "ms": 21.209984000000002,
-      "trace_ms": 10.688568999999998,
+      "ms": 21.780858,
+      "trace_ms": 10.803051999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@clean": {
@@ -3950,8 +3950,8 @@
       "paths": 3,
       "nodes": 25,
       "bytes": 543,
-      "ms": 27.535276,
-      "trace_ms": 16.800518000000004,
+      "ms": 27.892642,
+      "trace_ms": 16.917136999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@half": {
@@ -3961,8 +3961,8 @@
       "paths": 2,
       "nodes": 25,
       "bytes": 509,
-      "ms": 7.03557,
-      "trace_ms": 2.9730280000000002,
+      "ms": 7.301752,
+      "trace_ms": 3.039855,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@jpeg35": {
@@ -3972,8 +3972,8 @@
       "paths": 5,
       "nodes": 73,
       "bytes": 1540,
-      "ms": 30.523749,
-      "trace_ms": 14.24407,
+      "ms": 30.934445,
+      "trace_ms": 14.271494999999998,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@jpeg75": {
@@ -3983,8 +3983,8 @@
       "paths": 5,
       "nodes": 67,
       "bytes": 1310,
-      "ms": 26.507283,
-      "trace_ms": 10.928483,
+      "ms": 26.799670000000003,
+      "trace_ms": 10.985208,
       "retrace_ms": 0.0
     },
     "corpus/logos/logo-nike.svg@noise": {
@@ -3994,8 +3994,8 @@
       "paths": 3,
       "nodes": 21,
       "bytes": 544,
-      "ms": 74.150777,
-      "trace_ms": 17.305345000000003,
+      "ms": 74.601378,
+      "trace_ms": 17.398255999999996,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@blur": {
@@ -4005,8 +4005,8 @@
       "paths": 60,
       "nodes": 656,
       "bytes": 14904,
-      "ms": 26.264097,
-      "trace_ms": 7.425794,
+      "ms": 26.237663,
+      "trace_ms": 7.434574999999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@clean": {
@@ -4016,8 +4016,8 @@
       "paths": 1,
       "nodes": 37,
       "bytes": 981,
-      "ms": 104.194512,
-      "trace_ms": 85.387195,
+      "ms": 105.032229,
+      "trace_ms": 85.86610300000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@half": {
@@ -4027,8 +4027,8 @@
       "paths": 1,
       "nodes": 45,
       "bytes": 1056,
-      "ms": 24.302731,
-      "trace_ms": 16.192553999999998,
+      "ms": 25.396706000000002,
+      "trace_ms": 17.344729,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@jpeg35": {
@@ -4038,8 +4038,8 @@
       "paths": 9,
       "nodes": 73,
       "bytes": 1724,
-      "ms": 67.225401,
-      "trace_ms": 30.208272,
+      "ms": 67.64613299999999,
+      "trace_ms": 30.508853999999992,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@jpeg75": {
@@ -4049,8 +4049,8 @@
       "paths": 8,
       "nodes": 64,
       "bytes": 1686,
-      "ms": 54.172883999999996,
-      "trace_ms": 17.993184999999997,
+      "ms": 54.419089,
+      "trace_ms": 18.006239,
       "retrace_ms": 0.0
     },
     "corpus/logos/mercedes-benz-free-logo.svg@noise": {
@@ -4060,19 +4060,19 @@
       "paths": 1,
       "nodes": 37,
       "bytes": 982,
-      "ms": 107.133985,
-      "trace_ms": 84.367555,
+      "ms": 108.34688700000001,
+      "trace_ms": 85.453459,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@blur": {
-      "delta_e_mean": 0.8218720717005946,
+      "delta_e_mean": 0.8205628497984153,
       "delta_e_p95": 2.4456617000090315,
-      "psnr": 26.66775332495157,
+      "psnr": 26.675002958004775,
       "paths": 58,
-      "nodes": 1068,
-      "bytes": 24116,
-      "ms": 80.37108900000001,
-      "trace_ms": 20.059331000000007,
+      "nodes": 1077,
+      "bytes": 24155,
+      "ms": 80.490324,
+      "trace_ms": 20.137076999999998,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@clean": {
@@ -4082,52 +4082,52 @@
       "paths": 74,
       "nodes": 996,
       "bytes": 21847,
-      "ms": 79.19255799999999,
-      "trace_ms": 20.275667999999996,
+      "ms": 79.76911100000001,
+      "trace_ms": 20.31754099999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@half": {
-      "delta_e_mean": 0.7833258922951354,
+      "delta_e_mean": 0.7830734783828914,
       "delta_e_p95": 1.45766736579997,
-      "psnr": 25.321570974375977,
+      "psnr": 25.323873832217778,
       "paths": 62,
-      "nodes": 780,
-      "bytes": 15679,
-      "ms": 34.830005,
-      "trace_ms": 6.809733000000001,
+      "nodes": 786,
+      "bytes": 15892,
+      "ms": 34.870625000000004,
+      "trace_ms": 6.819732999999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@jpeg35": {
-      "delta_e_mean": 0.6463804307249754,
+      "delta_e_mean": 0.6452238855479002,
       "delta_e_p95": 0.9541832111844475,
-      "psnr": 30.113978270652126,
+      "psnr": 30.148092494991708,
       "paths": 83,
-      "nodes": 986,
-      "bytes": 22552,
-      "ms": 100.6865,
-      "trace_ms": 32.97827000000001,
+      "nodes": 989,
+      "bytes": 22582,
+      "ms": 100.368522,
+      "trace_ms": 32.998031,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@jpeg75": {
-      "delta_e_mean": 0.5276263552203814,
+      "delta_e_mean": 0.5264689658757185,
       "delta_e_p95": 1.3017632190690527,
-      "psnr": 30.782944115585217,
+      "psnr": 30.814609166605894,
       "paths": 62,
-      "nodes": 842,
-      "bytes": 19195,
-      "ms": 110.801811,
-      "trace_ms": 32.32240900000002,
+      "nodes": 836,
+      "bytes": 19043,
+      "ms": 110.783126,
+      "trace_ms": 32.39215,
       "retrace_ms": 0.0
     },
     "corpus/logos/nasa-logo.svg@noise": {
-      "delta_e_mean": 0.47181567936368485,
+      "delta_e_mean": 0.4726443880128137,
       "delta_e_p95": 1.7651894990368173,
-      "psnr": 31.489014832437054,
+      "psnr": 31.477432649188163,
       "paths": 62,
-      "nodes": 892,
-      "bytes": 20900,
-      "ms": 95.88358600000001,
-      "trace_ms": 27.476704999999995,
+      "nodes": 880,
+      "bytes": 20739,
+      "ms": 96.058039,
+      "trace_ms": 27.508909999999986,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@blur": {
@@ -4137,8 +4137,8 @@
       "paths": 582,
       "nodes": 5736,
       "bytes": 143259,
-      "ms": 187.930344,
-      "trace_ms": 70.26563800000001,
+      "ms": 189.712981,
+      "trace_ms": 70.932454,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@clean": {
@@ -4148,8 +4148,8 @@
       "paths": 80,
       "nodes": 859,
       "bytes": 24563,
-      "ms": 200.122218,
-      "trace_ms": 98.70177100000002,
+      "ms": 201.68772700000002,
+      "trace_ms": 99.13364,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@half": {
@@ -4159,8 +4159,8 @@
       "paths": 256,
       "nodes": 1598,
       "bytes": 38475,
-      "ms": 83.261753,
-      "trace_ms": 43.22209799999999,
+      "ms": 83.73807599999999,
+      "trace_ms": 43.32972899999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@jpeg35": {
@@ -4170,8 +4170,8 @@
       "paths": 107,
       "nodes": 1105,
       "bytes": 30375,
-      "ms": 162.55319300000002,
-      "trace_ms": 61.337992,
+      "ms": 162.872601,
+      "trace_ms": 61.46231200000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@jpeg75": {
@@ -4181,8 +4181,8 @@
       "paths": 82,
       "nodes": 934,
       "bytes": 26528,
-      "ms": 145.83411700000002,
-      "trace_ms": 58.19184799999999,
+      "ms": 146.763539,
+      "trace_ms": 58.25011999999998,
       "retrace_ms": 0.0
     },
     "corpus/logos/noaa-logo.svg@noise": {
@@ -4192,8 +4192,8 @@
       "paths": 86,
       "nodes": 891,
       "bytes": 25404,
-      "ms": 238.587472,
-      "trace_ms": 121.06137600000001,
+      "ms": 239.906169,
+      "trace_ms": 121.88292200000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@blur": {
@@ -4203,8 +4203,8 @@
       "paths": 14,
       "nodes": 239,
       "bytes": 5332,
-      "ms": 108.14315400000001,
-      "trace_ms": 62.796854999999994,
+      "ms": 109.063291,
+      "trace_ms": 63.07030799999998,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@clean": {
@@ -4214,8 +4214,8 @@
       "paths": 14,
       "nodes": 188,
       "bytes": 4313,
-      "ms": 92.17753300000001,
-      "trace_ms": 44.33774900000001,
+      "ms": 92.99636699999999,
+      "trace_ms": 44.56572600000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@half": {
@@ -4225,8 +4225,8 @@
       "paths": 14,
       "nodes": 229,
       "bytes": 5325,
-      "ms": 28.024943999999998,
-      "trace_ms": 8.465610000000002,
+      "ms": 28.306652000000003,
+      "trace_ms": 8.519781000000002,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@jpeg35": {
@@ -4236,8 +4236,8 @@
       "paths": 44,
       "nodes": 437,
       "bytes": 12308,
-      "ms": 108.684523,
-      "trace_ms": 27.699787999999998,
+      "ms": 108.873209,
+      "trace_ms": 28.014566000000002,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@jpeg75": {
@@ -4247,8 +4247,8 @@
       "paths": 44,
       "nodes": 475,
       "bytes": 13236,
-      "ms": 113.843473,
-      "trace_ms": 27.101186,
+      "ms": 114.463859,
+      "trace_ms": 27.278115,
       "retrace_ms": 0.0
     },
     "corpus/logos/olympic-rings-without-rims.svg@noise": {
@@ -4258,8 +4258,8 @@
       "paths": 14,
       "nodes": 229,
       "bytes": 4866,
-      "ms": 95.47180700000001,
-      "trace_ms": 44.064342999999994,
+      "ms": 112.661397,
+      "trace_ms": 48.761369,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@blur": {
@@ -4269,8 +4269,8 @@
       "paths": 193,
       "nodes": 2952,
       "bytes": 70953,
-      "ms": 92.28108399999999,
-      "trace_ms": 30.462922,
+      "ms": 93.51375200000001,
+      "trace_ms": 30.666528999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@clean": {
@@ -4280,8 +4280,8 @@
       "paths": 88,
       "nodes": 1349,
       "bytes": 34112,
-      "ms": 95.663721,
-      "trace_ms": 35.033089999999994,
+      "ms": 105.57946799999999,
+      "trace_ms": 35.483934000000005,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@half": {
@@ -4291,19 +4291,19 @@
       "paths": 111,
       "nodes": 1531,
       "bytes": 35065,
-      "ms": 33.157553,
-      "trace_ms": 10.273205999999998,
+      "ms": 33.499083,
+      "trace_ms": 10.314199000000006,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@jpeg35": {
-      "delta_e_mean": 0.8777191845380106,
+      "delta_e_mean": 0.878148114295589,
       "delta_e_p95": 3.181799789304969,
-      "psnr": 28.79791971768054,
+      "psnr": 28.79332780618755,
       "paths": 111,
       "nodes": 2190,
-      "bytes": 50850,
-      "ms": 95.23915299999999,
-      "trace_ms": 26.725186000000008,
+      "bytes": 50855,
+      "ms": 162.807261,
+      "trace_ms": 32.777975000000026,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@jpeg75": {
@@ -4313,52 +4313,52 @@
       "paths": 89,
       "nodes": 1810,
       "bytes": 43327,
-      "ms": 97.183004,
-      "trace_ms": 28.566895999999986,
+      "ms": 164.695863,
+      "trace_ms": 57.225871000000026,
       "retrace_ms": 0.0
     },
     "corpus/logos/us-nationalparkservice-logo.svg@noise": {
-      "delta_e_mean": 0.5987657033813606,
+      "delta_e_mean": 0.5989316340952977,
       "delta_e_p95": 1.8280413321062252,
-      "psnr": 31.196913083091417,
+      "psnr": 31.19422763694505,
       "paths": 76,
       "nodes": 1267,
-      "bytes": 32328,
-      "ms": 105.239267,
-      "trace_ms": 32.253502,
+      "bytes": 32323,
+      "ms": 105.387663,
+      "trace_ms": 32.50605,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@blur": {
-      "delta_e_mean": 0.611657429112543,
+      "delta_e_mean": 0.6107650520929678,
       "delta_e_p95": 0.443657066741348,
-      "psnr": 27.21074794127601,
+      "psnr": 27.204851726394498,
       "paths": 88,
-      "nodes": 898,
-      "bytes": 14641,
-      "ms": 71.188626,
-      "trace_ms": 28.823017,
+      "nodes": 900,
+      "bytes": 14675,
+      "ms": 70.942181,
+      "trace_ms": 28.87464,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@clean": {
-      "delta_e_mean": 0.17492893901808002,
+      "delta_e_mean": 0.17582316264948447,
       "delta_e_p95": 0.0,
-      "psnr": 34.43020360294736,
+      "psnr": 34.38028056406419,
       "paths": 11,
-      "nodes": 169,
-      "bytes": 3339,
-      "ms": 77.957588,
-      "trace_ms": 35.83718100000001,
+      "nodes": 170,
+      "bytes": 3382,
+      "ms": 78.15211599999999,
+      "trace_ms": 35.947399000000004,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@half": {
-      "delta_e_mean": 0.7361525317400679,
+      "delta_e_mean": 0.7384767255425538,
       "delta_e_p95": 0.17448224828150694,
-      "psnr": 24.28430923183541,
+      "psnr": 24.26177170779113,
       "paths": 11,
-      "nodes": 144,
-      "bytes": 2643,
-      "ms": 30.737591000000002,
-      "trace_ms": 11.346718,
+      "nodes": 146,
+      "bytes": 2722,
+      "ms": 30.867948,
+      "trace_ms": 11.433753,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@jpeg35": {
@@ -4368,8 +4368,8 @@
       "paths": 11,
       "nodes": 166,
       "bytes": 3059,
-      "ms": 109.271999,
-      "trace_ms": 53.136998,
+      "ms": 108.244594,
+      "trace_ms": 52.95625300000001,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@jpeg75": {
@@ -4379,30 +4379,30 @@
       "paths": 11,
       "nodes": 160,
       "bytes": 3014,
-      "ms": 115.482181,
-      "trace_ms": 60.948150999999996,
+      "ms": 116.042597,
+      "trace_ms": 61.18780999999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/usda-logo.svg@noise": {
-      "delta_e_mean": 0.28683488606609,
+      "delta_e_mean": 0.3263625861311172,
       "delta_e_p95": 0.3756968176595124,
-      "psnr": 34.02579854745754,
+      "psnr": 32.59427946249702,
       "paths": 11,
-      "nodes": 170,
-      "bytes": 3360,
-      "ms": 87.621471,
-      "trace_ms": 35.57062,
+      "nodes": 167,
+      "bytes": 3645,
+      "ms": 87.694434,
+      "trace_ms": 35.763602999999996,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@blur": {
-      "delta_e_mean": 0.40526541262566285,
+      "delta_e_mean": 0.4108009453497391,
       "delta_e_p95": 0.1855604560842329,
-      "psnr": 30.58515182644178,
+      "psnr": 30.466650861168564,
       "paths": 1,
-      "nodes": 80,
-      "bytes": 1782,
-      "ms": 70.45372599999999,
-      "trace_ms": 47.217301,
+      "nodes": 78,
+      "bytes": 1827,
+      "ms": 70.032473,
+      "trace_ms": 47.134054000000006,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@clean": {
@@ -4412,30 +4412,30 @@
       "paths": 1,
       "nodes": 61,
       "bytes": 1535,
-      "ms": 76.397144,
-      "trace_ms": 51.149001,
+      "ms": 76.67899200000001,
+      "trace_ms": 51.449586999999994,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@half": {
-      "delta_e_mean": 0.550799288868903,
+      "delta_e_mean": 0.5333219803783262,
       "delta_e_p95": 0.1855604560842329,
-      "psnr": 27.883601025135523,
+      "psnr": 27.84463723095675,
       "paths": 1,
-      "nodes": 60,
-      "bytes": 1270,
-      "ms": 27.998002,
-      "trace_ms": 15.761799,
+      "nodes": 64,
+      "bytes": 1385,
+      "ms": 27.861344,
+      "trace_ms": 15.776332,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@jpeg35": {
-      "delta_e_mean": 0.6874708423511451,
+      "delta_e_mean": 0.6609232766606712,
       "delta_e_p95": 0.3878645581263991,
-      "psnr": 31.601764624929082,
+      "psnr": 32.298161622941166,
       "paths": 9,
-      "nodes": 81,
-      "bytes": 2149,
-      "ms": 71.59857799999999,
-      "trace_ms": 28.335075000000003,
+      "nodes": 82,
+      "bytes": 2162,
+      "ms": 72.466784,
+      "trace_ms": 28.922064000000006,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@jpeg75": {
@@ -4445,19 +4445,19 @@
       "paths": 7,
       "nodes": 88,
       "bytes": 2405,
-      "ms": 68.91083300000001,
-      "trace_ms": 28.346232000000008,
+      "ms": 68.725454,
+      "trace_ms": 28.469499,
       "retrace_ms": 0.0
     },
     "corpus/logos/volkswagen-logo-2019.svg@noise": {
-      "delta_e_mean": 0.3734809253278172,
+      "delta_e_mean": 0.37383952156865596,
       "delta_e_p95": 0.5590733310331369,
-      "psnr": 35.20858243506253,
+      "psnr": 35.19310605220819,
       "paths": 1,
       "nodes": 60,
-      "bytes": 1527,
-      "ms": 75.286455,
-      "trace_ms": 40.063124,
+      "bytes": 1528,
+      "ms": 75.66523699999999,
+      "trace_ms": 40.329229,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@blur": {
@@ -4467,8 +4467,8 @@
       "paths": 10,
       "nodes": 317,
       "bytes": 8050,
-      "ms": 65.66245699999999,
-      "trace_ms": 24.59246199999999,
+      "ms": 65.982956,
+      "trace_ms": 24.69147799999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@clean": {
@@ -4478,8 +4478,8 @@
       "paths": 11,
       "nodes": 304,
       "bytes": 7738,
-      "ms": 67.591876,
-      "trace_ms": 25.4566,
+      "ms": 68.395268,
+      "trace_ms": 25.59509099999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@half": {
@@ -4489,8 +4489,8 @@
       "paths": 10,
       "nodes": 278,
       "bytes": 6449,
-      "ms": 23.580322000000002,
-      "trace_ms": 8.519093999999999,
+      "ms": 23.751984,
+      "trace_ms": 8.532012999999997,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@jpeg35": {
@@ -4500,8 +4500,8 @@
       "paths": 27,
       "nodes": 448,
       "bytes": 11503,
-      "ms": 98.708361,
-      "trace_ms": 37.185601,
+      "ms": 98.984131,
+      "trace_ms": 37.45216899999999,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@jpeg75": {
@@ -4511,8 +4511,8 @@
       "paths": 24,
       "nodes": 444,
       "bytes": 11717,
-      "ms": 87.08701500000001,
-      "trace_ms": 32.18835599999999,
+      "ms": 89.283828,
+      "trace_ms": 32.921659,
       "retrace_ms": 0.0
     },
     "corpus/logos/walt-disney-wordmark.svg@noise": {
@@ -4522,8 +4522,8 @@
       "paths": 11,
       "nodes": 308,
       "bytes": 7779,
-      "ms": 69.147924,
-      "trace_ms": 25.465057999999992,
+      "ms": 69.662709,
+      "trace_ms": 25.623028000000005,
       "retrace_ms": 0.0
     },
     "corpus/photos/the-earth-seen-from-apollo-17.jpg@clean": {
@@ -4533,19 +4533,19 @@
       "paths": 20146,
       "nodes": 203502,
       "bytes": 4564312,
-      "ms": 1548.421507,
-      "trace_ms": 639.9774290000001,
+      "ms": 1561.5959500000001,
+      "trace_ms": 640.1515200000002,
       "retrace_ms": 0.0
     },
     "corpus/photos/tsunami-by-hokusai-19th-century.jpg@clean": {
-      "delta_e_mean": 5.483473670321446,
-      "delta_e_p95": 15.561506888769047,
-      "psnr": 19.058652114163603,
+      "delta_e_mean": 5.48349765510242,
+      "delta_e_p95": 15.561839889267137,
+      "psnr": 19.058604249086212,
       "paths": 6461,
       "nodes": 53847,
-      "bytes": 1216903,
-      "ms": 1349.845462,
-      "trace_ms": 240.9886580000002,
+      "bytes": 1216985,
+      "ms": 1346.9016439999998,
+      "trace_ms": 241.9851769999998,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@blur": {
@@ -4555,8 +4555,8 @@
       "paths": 2,
       "nodes": 39,
       "bytes": 1155,
-      "ms": 20.599754,
-      "trace_ms": 11.194915000000002,
+      "ms": 20.652036,
+      "trace_ms": 11.246336000000001,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@clean": {
@@ -4566,8 +4566,8 @@
       "paths": 2,
       "nodes": 31,
       "bytes": 874,
-      "ms": 19.585326,
-      "trace_ms": 10.206991000000002,
+      "ms": 19.693448999999998,
+      "trace_ms": 10.248261000000001,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@half": {
@@ -4577,8 +4577,8 @@
       "paths": 2,
       "nodes": 33,
       "bytes": 876,
-      "ms": 7.4547989999999995,
-      "trace_ms": 3.768949,
+      "ms": 7.458912,
+      "trace_ms": 3.7658750000000003,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@jpeg35": {
@@ -4588,8 +4588,8 @@
       "paths": 7,
       "nodes": 116,
       "bytes": 2858,
-      "ms": 23.665987,
-      "trace_ms": 8.475779,
+      "ms": 23.704085,
+      "trace_ms": 8.550074999999998,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@jpeg75": {
@@ -4599,8 +4599,8 @@
       "paths": 8,
       "nodes": 127,
       "bytes": 2868,
-      "ms": 23.078497,
-      "trace_ms": 7.729697,
+      "ms": 23.155374,
+      "trace_ms": 7.771533,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/apple-logo-black.svg@noise": {
@@ -4610,8 +4610,8 @@
       "paths": 2,
       "nodes": 28,
       "bytes": 854,
-      "ms": 89.172586,
-      "trace_ms": 10.072353000000007,
+      "ms": 88.579577,
+      "trace_ms": 10.073932999999997,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@blur": {
@@ -4621,8 +4621,8 @@
       "paths": 4,
       "nodes": 57,
       "bytes": 1947,
-      "ms": 36.143629,
-      "trace_ms": 11.942099999999996,
+      "ms": 35.863823000000004,
+      "trace_ms": 11.875523999999999,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@clean": {
@@ -4632,8 +4632,8 @@
       "paths": 4,
       "nodes": 52,
       "bytes": 1804,
-      "ms": 35.35908,
-      "trace_ms": 12.914504999999998,
+      "ms": 35.596672000000005,
+      "trace_ms": 12.968637000000001,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@half": {
@@ -4643,8 +4643,8 @@
       "paths": 2,
       "nodes": 25,
       "bytes": 1320,
-      "ms": 13.009987,
-      "trace_ms": 3.901088999999999,
+      "ms": 13.199676,
+      "trace_ms": 3.9581880000000016,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@jpeg35": {
@@ -4654,8 +4654,8 @@
       "paths": 7,
       "nodes": 89,
       "bytes": 2426,
-      "ms": 64.51236,
-      "trace_ms": 28.106119000000007,
+      "ms": 64.6853,
+      "trace_ms": 28.21458100000001,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@jpeg75": {
@@ -4665,8 +4665,8 @@
       "paths": 5,
       "nodes": 55,
       "bytes": 1692,
-      "ms": 51.458846,
-      "trace_ms": 16.865170999999997,
+      "ms": 51.730602,
+      "trace_ms": 16.919585999999995,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/biohazard-symbol.svg@noise": {
@@ -4676,19 +4676,19 @@
       "paths": 4,
       "nodes": 50,
       "bytes": 1732,
-      "ms": 89.967747,
-      "trace_ms": 12.673195000000007,
+      "ms": 89.879422,
+      "trace_ms": 12.72193,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@blur": {
-      "delta_e_mean": 0.16788991131119707,
+      "delta_e_mean": 0.16712244671205437,
       "delta_e_p95": 0.0,
-      "psnr": 33.19113184524281,
+      "psnr": 33.31262550321448,
       "paths": 1,
       "nodes": 55,
-      "bytes": 1314,
-      "ms": 54.997707999999996,
-      "trace_ms": 36.552987,
+      "bytes": 1311,
+      "ms": 53.463446999999995,
+      "trace_ms": 36.437484999999995,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@clean": {
@@ -4698,8 +4698,8 @@
       "paths": 1,
       "nodes": 42,
       "bytes": 868,
-      "ms": 62.883933000000006,
-      "trace_ms": 48.304307,
+      "ms": 62.72493899999999,
+      "trace_ms": 48.174434999999995,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@half": {
@@ -4709,8 +4709,8 @@
       "paths": 1,
       "nodes": 45,
       "bytes": 922,
-      "ms": 27.432113,
-      "trace_ms": 18.947075,
+      "ms": 27.491485,
+      "trace_ms": 19.191209,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@jpeg35": {
@@ -4720,8 +4720,8 @@
       "paths": 8,
       "nodes": 68,
       "bytes": 2086,
-      "ms": 47.714103,
-      "trace_ms": 17.344894999999998,
+      "ms": 47.542453,
+      "trace_ms": 17.35840599999999,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@jpeg75": {
@@ -4731,8 +4731,8 @@
       "paths": 8,
       "nodes": 69,
       "bytes": 2106,
-      "ms": 44.658158,
-      "trace_ms": 16.213054,
+      "ms": 44.835985,
+      "trace_ms": 16.254346,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/peace-symbol.svg@noise": {
@@ -4742,8 +4742,8 @@
       "paths": 1,
       "nodes": 36,
       "bytes": 802,
-      "ms": 139.122983,
-      "trace_ms": 71.41522800000001,
+      "ms": 138.896027,
+      "trace_ms": 71.44397999999998,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@blur": {
@@ -4753,8 +4753,8 @@
       "paths": 5,
       "nodes": 53,
       "bytes": 1535,
-      "ms": 34.063413000000004,
-      "trace_ms": 17.937383999999998,
+      "ms": 33.705629,
+      "trace_ms": 18.029897,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@clean": {
@@ -4764,8 +4764,8 @@
       "paths": 3,
       "nodes": 18,
       "bytes": 750,
-      "ms": 22.874667000000002,
-      "trace_ms": 7.200445999999998,
+      "ms": 22.98602,
+      "trace_ms": 7.171745,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@half": {
@@ -4775,8 +4775,8 @@
       "paths": 3,
       "nodes": 19,
       "bytes": 743,
-      "ms": 9.225759,
-      "trace_ms": 2.9704320000000006,
+      "ms": 9.054138,
+      "trace_ms": 2.9964270000000015,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@jpeg35": {
@@ -4786,8 +4786,8 @@
       "paths": 5,
       "nodes": 43,
       "bytes": 1202,
-      "ms": 33.926082,
-      "trace_ms": 14.074862999999997,
+      "ms": 33.914287,
+      "trace_ms": 14.100319000000002,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@jpeg75": {
@@ -4797,8 +4797,8 @@
       "paths": 5,
       "nodes": 44,
       "bytes": 1236,
-      "ms": 33.492152999999995,
-      "trace_ms": 14.413597999999997,
+      "ms": 33.306225000000005,
+      "trace_ms": 14.471240999999996,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/radiation-warning-symbol.svg@noise": {
@@ -4808,8 +4808,8 @@
       "paths": 3,
       "nodes": 18,
       "bytes": 746,
-      "ms": 33.765131,
-      "trace_ms": 7.247975,
+      "ms": 33.361292,
+      "trace_ms": 7.273036000000001,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@blur": {
@@ -4819,19 +4819,19 @@
       "paths": 6,
       "nodes": 98,
       "bytes": 2016,
-      "ms": 25.787693,
-      "trace_ms": 11.603911,
+      "ms": 25.235947000000003,
+      "trace_ms": 11.621378,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@clean": {
-      "delta_e_mean": 0.12690743371824798,
+      "delta_e_mean": 0.12521987114595473,
       "delta_e_p95": 0.0,
-      "psnr": 36.295925705778174,
+      "psnr": 36.351369805153226,
       "paths": 6,
-      "nodes": 87,
-      "bytes": 1633,
-      "ms": 23.087508,
-      "trace_ms": 10.046819999999999,
+      "nodes": 91,
+      "bytes": 1740,
+      "ms": 22.973377,
+      "trace_ms": 10.070729000000002,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@half": {
@@ -4841,8 +4841,8 @@
       "paths": 7,
       "nodes": 82,
       "bytes": 1416,
-      "ms": 9.280943,
-      "trace_ms": 3.385923,
+      "ms": 8.831548,
+      "trace_ms": 3.3576690000000013,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@jpeg35": {
@@ -4852,52 +4852,52 @@
       "paths": 8,
       "nodes": 173,
       "bytes": 3017,
-      "ms": 35.646251,
-      "trace_ms": 11.385874999999999,
+      "ms": 35.699904,
+      "trace_ms": 11.381855000000005,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@jpeg75": {
-      "delta_e_mean": 0.3772709190899946,
+      "delta_e_mean": 0.3777052226247986,
       "delta_e_p95": 0.297480831878383,
-      "psnr": 36.033827215993384,
+      "psnr": 36.000848990274704,
       "paths": 8,
-      "nodes": 166,
-      "bytes": 3410,
-      "ms": 35.835710999999996,
-      "trace_ms": 12.970933999999996,
+      "nodes": 168,
+      "bytes": 3488,
+      "ms": 35.870095,
+      "trace_ms": 13.026458000000002,
       "retrace_ms": 0.0
     },
     "corpus/pictograms/recycling-symbol.svg@noise": {
-      "delta_e_mean": 0.543413782396741,
+      "delta_e_mean": 0.5440323381287588,
       "delta_e_p95": 0.945430338833645,
-      "psnr": 34.895780242665154,
+      "psnr": 34.87925968812878,
       "paths": 6,
-      "nodes": 86,
-      "bytes": 1700,
-      "ms": 91.818496,
-      "trace_ms": 10.643047999999993,
+      "nodes": 89,
+      "bytes": 1795,
+      "ms": 91.21855199999999,
+      "trace_ms": 10.655052999999995,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@blur": {
-      "delta_e_mean": 0.32141556010117545,
+      "delta_e_mean": 0.4120772375912186,
       "delta_e_p95": 0.7295573463480953,
-      "psnr": 34.12758997128335,
+      "psnr": 30.289209324932443,
       "paths": 11,
-      "nodes": 213,
-      "bytes": 4627,
-      "ms": 46.842048,
-      "trace_ms": 24.758071,
+      "nodes": 214,
+      "bytes": 4999,
+      "ms": 45.870595,
+      "trace_ms": 26.581729000000006,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@clean": {
-      "delta_e_mean": 0.00442444615944463,
+      "delta_e_mean": 0.004018781613234121,
       "delta_e_p95": 0.0,
-      "psnr": 46.10255388732586,
+      "psnr": 46.73424248549833,
       "paths": 36,
-      "nodes": 279,
-      "bytes": 3631,
-      "ms": 30.88389,
-      "trace_ms": 12.108812,
+      "nodes": 281,
+      "bytes": 3627,
+      "ms": 28.943593,
+      "trace_ms": 12.192309000000002,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@half": {
@@ -4907,173 +4907,173 @@
       "paths": 26,
       "nodes": 341,
       "bytes": 7181,
-      "ms": 13.952582,
-      "trace_ms": 6.531524999999999,
+      "ms": 13.990338,
+      "trace_ms": 6.531739000000001,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@jpeg35": {
-      "delta_e_mean": 0.08867902010430624,
+      "delta_e_mean": 0.08867854731463616,
       "delta_e_p95": 0.19196855781732505,
-      "psnr": 38.44055746926855,
+      "psnr": 38.36702569496448,
       "paths": 46,
-      "nodes": 415,
-      "bytes": 8448,
-      "ms": 34.520101,
-      "trace_ms": 11.6446,
+      "nodes": 418,
+      "bytes": 8918,
+      "ms": 32.746494,
+      "trace_ms": 11.904182000000002,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@jpeg75": {
-      "delta_e_mean": 0.07633440962268435,
+      "delta_e_mean": 0.07547189306571521,
       "delta_e_p95": 0.2200218216352487,
-      "psnr": 38.824984883027305,
+      "psnr": 39.05516737056401,
       "paths": 36,
-      "nodes": 340,
-      "bytes": 6590,
-      "ms": 34.723408,
-      "trace_ms": 12.383637,
+      "nodes": 338,
+      "bytes": 6313,
+      "ms": 32.896664,
+      "trace_ms": 12.541494999999998,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/heart.svg@noise": {
-      "delta_e_mean": 0.8747709902283592,
+      "delta_e_mean": 0.8556427568403792,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 35.58243821111398,
+      "psnr": 36.41998190300605,
       "paths": 36,
-      "nodes": 327,
-      "bytes": 5525,
-      "ms": 44.491039,
-      "trace_ms": 12.240384999999996,
+      "nodes": 334,
+      "bytes": 5747,
+      "ms": 43.095829,
+      "trace_ms": 12.374009999999995,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@blur": {
-      "delta_e_mean": 1.381960277653513,
-      "delta_e_p95": 5.365874584878072,
-      "psnr": 25.01355806852065,
+      "delta_e_mean": 1.395360461417019,
+      "delta_e_p95": 7.4059684239961205,
+      "psnr": 24.9543638512309,
       "paths": 43,
-      "nodes": 930,
-      "bytes": 18696,
-      "ms": 53.868348000000005,
-      "trace_ms": 23.20964,
+      "nodes": 952,
+      "bytes": 19467,
+      "ms": 52.395843,
+      "trace_ms": 23.57589,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@clean": {
-      "delta_e_mean": 0.28666737006077986,
+      "delta_e_mean": 0.2896708909066259,
       "delta_e_p95": 1.5480683228091823,
-      "psnr": 38.48288602025224,
+      "psnr": 38.10442009681116,
       "paths": 23,
-      "nodes": 310,
-      "bytes": 5190,
-      "ms": 33.145566,
-      "trace_ms": 11.722066000000002,
+      "nodes": 321,
+      "bytes": 5993,
+      "ms": 31.912638,
+      "trace_ms": 12.047234000000003,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@half": {
-      "delta_e_mean": 0.5954321856045092,
+      "delta_e_mean": 0.6138724779135046,
       "delta_e_p95": 1.5480683228091823,
-      "psnr": 30.189746621255182,
+      "psnr": 29.587533134882985,
       "paths": 17,
       "nodes": 331,
-      "bytes": 6173,
-      "ms": 14.481256,
-      "trace_ms": 5.475587000000001,
+      "bytes": 6208,
+      "ms": 14.505923000000001,
+      "trace_ms": 5.4921310000000005,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@jpeg35": {
-      "delta_e_mean": 0.4355828674335452,
+      "delta_e_mean": 0.43731231041001434,
       "delta_e_p95": 1.5480683228091823,
-      "psnr": 38.90451721421031,
+      "psnr": 38.56032284793414,
       "paths": 20,
-      "nodes": 317,
-      "bytes": 5890,
-      "ms": 38.348827,
-      "trace_ms": 11.493791999999996,
+      "nodes": 309,
+      "bytes": 6218,
+      "ms": 36.021876,
+      "trace_ms": 11.543574000000003,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@jpeg75": {
-      "delta_e_mean": 0.3101069070736313,
+      "delta_e_mean": 0.3126979928876245,
       "delta_e_p95": 1.5480683228091823,
-      "psnr": 38.08935997756012,
+      "psnr": 37.76868574251431,
       "paths": 23,
-      "nodes": 320,
-      "bytes": 5806,
-      "ms": 37.107569,
-      "trace_ms": 11.786244999999997,
+      "nodes": 330,
+      "bytes": 6424,
+      "ms": 35.200691,
+      "trace_ms": 11.929746999999999,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/mushroom.svg@noise": {
-      "delta_e_mean": 0.7354298821610078,
+      "delta_e_mean": 0.7335077500623833,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 36.37001701897201,
+      "psnr": 36.43002493326327,
       "paths": 23,
-      "nodes": 335,
-      "bytes": 6401,
-      "ms": 46.69143,
-      "trace_ms": 11.74192099999999,
+      "nodes": 345,
+      "bytes": 6741,
+      "ms": 45.137663,
+      "trace_ms": 11.807120999999995,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@blur": {
-      "delta_e_mean": 1.0941067643732179,
+      "delta_e_mean": 1.0907423414408917,
       "delta_e_p95": 4.236422792211861,
-      "psnr": 25.374486959963896,
+      "psnr": 25.405735121683136,
       "paths": 66,
-      "nodes": 1064,
-      "bytes": 20858,
-      "ms": 45.931105,
-      "trace_ms": 17.686802,
+      "nodes": 1077,
+      "bytes": 21384,
+      "ms": 44.365581,
+      "trace_ms": 17.735371,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@clean": {
-      "delta_e_mean": 0.05847807525151689,
+      "delta_e_mean": 0.05870319702278625,
       "delta_e_p95": 0.0,
-      "psnr": 41.00363016617447,
+      "psnr": 40.85877703750022,
       "paths": 39,
-      "nodes": 292,
-      "bytes": 5444,
-      "ms": 31.1146,
-      "trace_ms": 12.023916999999997,
+      "nodes": 302,
+      "bytes": 5499,
+      "ms": 30.03749,
+      "trace_ms": 12.184051,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@half": {
-      "delta_e_mean": 0.35681645451616983,
+      "delta_e_mean": 0.3619417164985697,
       "delta_e_p95": 0.8269132836699359,
-      "psnr": 34.35228928724469,
+      "psnr": 33.959443932758425,
       "paths": 31,
-      "nodes": 278,
-      "bytes": 5536,
-      "ms": 13.954146000000001,
-      "trace_ms": 5.897365000000001,
+      "nodes": 280,
+      "bytes": 5511,
+      "ms": 13.637642,
+      "trace_ms": 5.948845,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@jpeg35": {
-      "delta_e_mean": 0.16036356077725508,
+      "delta_e_mean": 0.1606490463091671,
       "delta_e_p95": 0.5616691288837393,
-      "psnr": 40.20423483722319,
+      "psnr": 40.113364459872535,
       "paths": 39,
-      "nodes": 293,
-      "bytes": 5849,
-      "ms": 35.652147,
-      "trace_ms": 11.690748,
+      "nodes": 291,
+      "bytes": 5604,
+      "ms": 33.967998,
+      "trace_ms": 11.879719000000001,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@jpeg75": {
-      "delta_e_mean": 0.1518542313862225,
+      "delta_e_mean": 0.15221951806662656,
       "delta_e_p95": 0.3597093407366189,
-      "psnr": 40.72979011956413,
+      "psnr": 40.65473985177438,
       "paths": 39,
-      "nodes": 294,
-      "bytes": 5558,
-      "ms": 34.345242,
-      "trace_ms": 11.758546999999997,
+      "nodes": 300,
+      "bytes": 5426,
+      "ms": 32.663089,
+      "trace_ms": 11.849003,
       "retrace_ms": 0.0
     },
     "corpus/pixelart/potion.svg@noise": {
-      "delta_e_mean": 0.8076134183311706,
+      "delta_e_mean": 0.7975672074390766,
       "delta_e_p95": 1.1912597089936867,
-      "psnr": 36.12201139690823,
+      "psnr": 36.377312627197966,
       "paths": 39,
-      "nodes": 293,
-      "bytes": 5451,
-      "ms": 43.927711,
-      "trace_ms": 11.567318,
+      "nodes": 291,
+      "bytes": 5339,
+      "ms": 42.371354,
+      "trace_ms": 11.556079000000004,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@blur": {
@@ -5083,8 +5083,8 @@
       "paths": 16,
       "nodes": 371,
       "bytes": 8164,
-      "ms": 25.011462,
-      "trace_ms": 12.128712000000002,
+      "ms": 25.207086999999998,
+      "trace_ms": 12.186764999999998,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@clean": {
@@ -5094,8 +5094,8 @@
       "paths": 6,
       "nodes": 342,
       "bytes": 7627,
-      "ms": 28.295643,
-      "trace_ms": 12.586032999999999,
+      "ms": 28.190772,
+      "trace_ms": 12.610366000000003,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@half": {
@@ -5105,8 +5105,8 @@
       "paths": 73,
       "nodes": 565,
       "bytes": 10534,
-      "ms": 9.027595,
-      "trace_ms": 3.905451000000002,
+      "ms": 8.965504,
+      "trace_ms": 3.8873599999999993,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@jpeg35": {
@@ -5116,8 +5116,8 @@
       "paths": 16,
       "nodes": 419,
       "bytes": 9807,
-      "ms": 44.049150000000004,
-      "trace_ms": 16.23277,
+      "ms": 44.276935,
+      "trace_ms": 16.240726999999996,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@jpeg75": {
@@ -5127,8 +5127,8 @@
       "paths": 17,
       "nodes": 447,
       "bytes": 10433,
-      "ms": 41.081531999999996,
-      "trace_ms": 15.662021,
+      "ms": 41.514211,
+      "trace_ms": 15.741415999999997,
       "retrace_ms": 0.0
     },
     "corpus/signatures/albert-einstein-signature-1934.svg@noise": {
@@ -5138,8 +5138,8 @@
       "paths": 6,
       "nodes": 343,
       "bytes": 7665,
-      "ms": 59.116728,
-      "trace_ms": 12.556427999999997,
+      "ms": 59.196650000000005,
+      "trace_ms": 12.682103000000005,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@blur": {
@@ -5149,8 +5149,8 @@
       "paths": 13,
       "nodes": 451,
       "bytes": 9614,
-      "ms": 50.225316,
-      "trace_ms": 28.935067000000004,
+      "ms": 50.504972,
+      "trace_ms": 29.161921999999997,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@clean": {
@@ -5160,8 +5160,8 @@
       "paths": 8,
       "nodes": 389,
       "bytes": 8723,
-      "ms": 51.874742000000005,
-      "trace_ms": 31.521661,
+      "ms": 51.870926999999995,
+      "trace_ms": 31.602542,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@half": {
@@ -5171,8 +5171,8 @@
       "paths": 62,
       "nodes": 630,
       "bytes": 11755,
-      "ms": 18.656148,
-      "trace_ms": 8.106252000000001,
+      "ms": 18.552978,
+      "trace_ms": 8.181088,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@jpeg35": {
@@ -5182,8 +5182,8 @@
       "paths": 17,
       "nodes": 417,
       "bytes": 10051,
-      "ms": 86.620632,
-      "trace_ms": 44.112579999999994,
+      "ms": 86.87657899999999,
+      "trace_ms": 44.321368,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@jpeg75": {
@@ -5193,8 +5193,8 @@
       "paths": 17,
       "nodes": 408,
       "bytes": 9724,
-      "ms": 85.781946,
-      "trace_ms": 44.154866,
+      "ms": 86.372671,
+      "trace_ms": 44.490537,
       "retrace_ms": 0.0
     },
     "corpus/signatures/george-washington-signature.svg@noise": {
@@ -5204,8 +5204,8 @@
       "paths": 8,
       "nodes": 388,
       "bytes": 8681,
-      "ms": 95.907747,
-      "trace_ms": 31.495237000000003,
+      "ms": 95.81774999999999,
+      "trace_ms": 31.587686000000005,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@blur": {
@@ -5215,8 +5215,8 @@
       "paths": 1,
       "nodes": 203,
       "bytes": 4642,
-      "ms": 65.199152,
-      "trace_ms": 30.859864999999992,
+      "ms": 65.654499,
+      "trace_ms": 31.013823000000002,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@clean": {
@@ -5226,8 +5226,8 @@
       "paths": 1,
       "nodes": 208,
       "bytes": 4599,
-      "ms": 59.993865,
-      "trace_ms": 24.463278000000003,
+      "ms": 60.307742,
+      "trace_ms": 24.509811999999997,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@half": {
@@ -5237,8 +5237,8 @@
       "paths": 1,
       "nodes": 159,
       "bytes": 3087,
-      "ms": 20.244312,
-      "trace_ms": 9.005946,
+      "ms": 20.254232000000002,
+      "trace_ms": 9.007936999999997,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@jpeg35": {
@@ -5248,8 +5248,8 @@
       "paths": 6,
       "nodes": 205,
       "bytes": 4950,
-      "ms": 103.733168,
-      "trace_ms": 51.51713099999999,
+      "ms": 104.856134,
+      "trace_ms": 51.830269,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@jpeg75": {
@@ -5259,8 +5259,8 @@
       "paths": 6,
       "nodes": 202,
       "bytes": 4585,
-      "ms": 92.849876,
-      "trace_ms": 45.588843999999995,
+      "ms": 93.814983,
+      "trace_ms": 45.747925,
       "retrace_ms": 0.0
     },
     "corpus/signatures/napoleon-signature.svg@noise": {
@@ -5270,8 +5270,8 @@
       "paths": 1,
       "nodes": 208,
       "bytes": 4597,
-      "ms": 77.669579,
-      "trace_ms": 24.537863999999992,
+      "ms": 77.777446,
+      "trace_ms": 24.481237999999998,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@blur": {
@@ -5281,8 +5281,8 @@
       "paths": 8,
       "nodes": 429,
       "bytes": 10614,
-      "ms": 31.758171,
-      "trace_ms": 15.468504,
+      "ms": 32.117814,
+      "trace_ms": 15.509167999999999,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@clean": {
@@ -5292,8 +5292,8 @@
       "paths": 7,
       "nodes": 449,
       "bytes": 11950,
-      "ms": 36.535976999999995,
-      "trace_ms": 21.057997999999998,
+      "ms": 36.775363,
+      "trace_ms": 21.244478,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@half": {
@@ -5303,8 +5303,8 @@
       "paths": 15,
       "nodes": 302,
       "bytes": 6939,
-      "ms": 11.139166000000001,
-      "trace_ms": 5.067036000000001,
+      "ms": 11.188038,
+      "trace_ms": 5.082699,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@jpeg35": {
@@ -5314,8 +5314,8 @@
       "paths": 18,
       "nodes": 424,
       "bytes": 11296,
-      "ms": 53.413605000000004,
-      "trace_ms": 22.410838000000002,
+      "ms": 53.938806,
+      "trace_ms": 22.552271999999995,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@jpeg75": {
@@ -5325,8 +5325,8 @@
       "paths": 18,
       "nodes": 421,
       "bytes": 11151,
-      "ms": 52.845806,
-      "trace_ms": 22.020874999999993,
+      "ms": 53.550138999999994,
+      "trace_ms": 22.283402000000002,
       "retrace_ms": 0.0
     },
     "corpus/signatures/wolfgang-amadeus-mozart-signature.svg@noise": {
@@ -5336,8 +5336,8 @@
       "paths": 7,
       "nodes": 447,
       "bytes": 11907,
-      "ms": 83.4757,
-      "trace_ms": 21.09507,
+      "ms": 83.42783800000001,
+      "trace_ms": 21.183772000000012,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@blur": {
@@ -5347,8 +5347,8 @@
       "paths": 4,
       "nodes": 39,
       "bytes": 1077,
-      "ms": 27.758643,
-      "trace_ms": 11.254622999999999,
+      "ms": 27.757696,
+      "trace_ms": 11.317987000000002,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@clean": {
@@ -5358,8 +5358,8 @@
       "paths": 4,
       "nodes": 36,
       "bytes": 902,
-      "ms": 26.688302,
-      "trace_ms": 10.799781999999999,
+      "ms": 26.586116999999998,
+      "trace_ms": 10.798737,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@half": {
@@ -5369,8 +5369,8 @@
       "paths": 4,
       "nodes": 35,
       "bytes": 837,
-      "ms": 10.710483,
-      "trace_ms": 4.41327,
+      "ms": 10.533085,
+      "trace_ms": 4.432930000000001,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@jpeg35": {
@@ -5380,8 +5380,8 @@
       "paths": 4,
       "nodes": 35,
       "bytes": 925,
-      "ms": 35.463066000000005,
-      "trace_ms": 12.405814999999997,
+      "ms": 35.126314,
+      "trace_ms": 12.449315000000002,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@jpeg75": {
@@ -5391,8 +5391,8 @@
       "paths": 4,
       "nodes": 36,
       "bytes": 940,
-      "ms": 31.468601999999997,
-      "trace_ms": 11.612759,
+      "ms": 31.553777999999998,
+      "trace_ms": 11.693327,
       "retrace_ms": 0.0
     },
     "synthetic/01-shapes.svg@noise": {
@@ -5402,8 +5402,8 @@
       "paths": 4,
       "nodes": 24,
       "bytes": 506,
-      "ms": 35.73929,
-      "trace_ms": 9.754938,
+      "ms": 35.652809,
+      "trace_ms": 9.792295,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@blur": {
@@ -5413,8 +5413,8 @@
       "paths": 5,
       "nodes": 42,
       "bytes": 1115,
-      "ms": 49.353104,
-      "trace_ms": 18.848304,
+      "ms": 49.018429000000005,
+      "trace_ms": 18.970306000000004,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@clean": {
@@ -5424,8 +5424,8 @@
       "paths": 5,
       "nodes": 47,
       "bytes": 1300,
-      "ms": 47.50844,
-      "trace_ms": 17.023574999999994,
+      "ms": 47.202217999999995,
+      "trace_ms": 17.098769999999995,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@half": {
@@ -5435,8 +5435,8 @@
       "paths": 5,
       "nodes": 41,
       "bytes": 1032,
-      "ms": 20.309263,
-      "trace_ms": 7.241828999999997,
+      "ms": 19.907075,
+      "trace_ms": 7.237063999999997,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@jpeg35": {
@@ -5446,8 +5446,8 @@
       "paths": 5,
       "nodes": 48,
       "bytes": 1299,
-      "ms": 57.363156,
-      "trace_ms": 19.053072000000007,
+      "ms": 57.10430100000001,
+      "trace_ms": 19.228218999999996,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@jpeg75": {
@@ -5457,8 +5457,8 @@
       "paths": 5,
       "nodes": 43,
       "bytes": 1162,
-      "ms": 55.479366,
-      "trace_ms": 19.595796999999997,
+      "ms": 55.319165,
+      "trace_ms": 19.765062999999998,
       "retrace_ms": 0.0
     },
     "synthetic/02-rounded-badge.svg@noise": {
@@ -5468,19 +5468,19 @@
       "paths": 5,
       "nodes": 42,
       "bytes": 1127,
-      "ms": 53.540154,
-      "trace_ms": 17.447213000000005,
+      "ms": 52.880181,
+      "trace_ms": 17.506978999999994,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@blur": {
-      "delta_e_mean": 0.3152699681626155,
+      "delta_e_mean": 0.3152908977900342,
       "delta_e_p95": 0.38198566807132256,
-      "psnr": 31.54438925539372,
+      "psnr": 31.54283596443794,
       "paths": 4,
-      "nodes": 46,
-      "bytes": 1120,
-      "ms": 52.355063,
-      "trace_ms": 22.049650999999997,
+      "nodes": 45,
+      "bytes": 1105,
+      "ms": 51.963984999999994,
+      "trace_ms": 21.801479999999994,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@clean": {
@@ -5490,19 +5490,19 @@
       "paths": 4,
       "nodes": 30,
       "bytes": 667,
-      "ms": 45.324577,
-      "trace_ms": 14.881931999999995,
+      "ms": 45.376658,
+      "trace_ms": 14.865455999999998,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@half": {
-      "delta_e_mean": 0.3031843372848272,
+      "delta_e_mean": 0.30681863178645724,
       "delta_e_p95": 0.38198566807132256,
-      "psnr": 32.58488601125749,
+      "psnr": 32.20449594423163,
       "paths": 4,
       "nodes": 33,
-      "bytes": 744,
-      "ms": 19.919598,
-      "trace_ms": 6.2829799999999985,
+      "bytes": 745,
+      "ms": 19.693362,
+      "trace_ms": 6.2510809999999974,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@jpeg35": {
@@ -5512,8 +5512,8 @@
       "paths": 9,
       "nodes": 57,
       "bytes": 1452,
-      "ms": 49.119332,
-      "trace_ms": 13.188975,
+      "ms": 48.254360000000005,
+      "trace_ms": 13.239151,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@jpeg75": {
@@ -5523,8 +5523,8 @@
       "paths": 4,
       "nodes": 30,
       "bytes": 702,
-      "ms": 58.08251,
-      "trace_ms": 14.464799000000006,
+      "ms": 57.926532,
+      "trace_ms": 14.460156999999995,
       "retrace_ms": 0.0
     },
     "synthetic/03-star-ring.svg@noise": {
@@ -5534,8 +5534,8 @@
       "paths": 4,
       "nodes": 30,
       "bytes": 693,
-      "ms": 81.90518900000001,
-      "trace_ms": 14.544765000000012,
+      "ms": 82.305976,
+      "trace_ms": 14.491669999999985,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@blur": {
@@ -5545,8 +5545,8 @@
       "paths": 6,
       "nodes": 64,
       "bytes": 1611,
-      "ms": 35.265773,
-      "trace_ms": 17.170058,
+      "ms": 35.941131,
+      "trace_ms": 17.301812000000005,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@clean": {
@@ -5556,8 +5556,8 @@
       "paths": 6,
       "nodes": 62,
       "bytes": 1520,
-      "ms": 35.049209,
-      "trace_ms": 15.244579000000005,
+      "ms": 35.023596999999995,
+      "trace_ms": 15.244244000000005,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@half": {
@@ -5567,8 +5567,8 @@
       "paths": 6,
       "nodes": 60,
       "bytes": 1551,
-      "ms": 15.234602,
-      "trace_ms": 6.296737,
+      "ms": 15.38716,
+      "trace_ms": 6.416156000000001,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@jpeg35": {
@@ -5578,8 +5578,8 @@
       "paths": 6,
       "nodes": 60,
       "bytes": 1498,
-      "ms": 38.249903,
-      "trace_ms": 14.730145999999998,
+      "ms": 38.65141,
+      "trace_ms": 14.803715999999998,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@jpeg75": {
@@ -5589,8 +5589,8 @@
       "paths": 6,
       "nodes": 58,
       "bytes": 1474,
-      "ms": 35.387081,
-      "trace_ms": 14.863798999999997,
+      "ms": 35.750259,
+      "trace_ms": 14.919765999999996,
       "retrace_ms": 0.0
     },
     "synthetic/04-thin-lines.svg@noise": {
@@ -5600,8 +5600,8 @@
       "paths": 9,
       "nodes": 80,
       "bytes": 1669,
-      "ms": 45.390249,
-      "trace_ms": 15.90248,
+      "ms": 45.548204,
+      "trace_ms": 15.984383999999999,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@blur": {
@@ -5611,8 +5611,8 @@
       "paths": 10,
       "nodes": 106,
       "bytes": 2302,
-      "ms": 17.861176,
-      "trace_ms": 4.192522000000004,
+      "ms": 18.031855999999998,
+      "trace_ms": 4.187150999999998,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@clean": {
@@ -5622,8 +5622,8 @@
       "paths": 10,
       "nodes": 76,
       "bytes": 1768,
-      "ms": 16.575237,
-      "trace_ms": 4.146996999999999,
+      "ms": 16.874465,
+      "trace_ms": 4.138971000000003,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@half": {
@@ -5633,8 +5633,8 @@
       "paths": 10,
       "nodes": 70,
       "bytes": 1620,
-      "ms": 6.305566000000001,
-      "trace_ms": 1.7016030000000004,
+      "ms": 6.36663,
+      "trace_ms": 1.706557,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@jpeg35": {
@@ -5644,8 +5644,8 @@
       "paths": 10,
       "nodes": 64,
       "bytes": 1768,
-      "ms": 21.757008000000003,
-      "trace_ms": 4.010570000000001,
+      "ms": 21.872723,
+      "trace_ms": 3.9658610000000003,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@jpeg75": {
@@ -5655,8 +5655,8 @@
       "paths": 10,
       "nodes": 76,
       "bytes": 1843,
-      "ms": 18.978019,
-      "trace_ms": 4.232333000000001,
+      "ms": 19.384801,
+      "trace_ms": 4.329570000000002,
       "retrace_ms": 0.0
     },
     "synthetic/05-adjacent-colors.svg@noise": {
@@ -5666,8 +5666,8 @@
       "paths": 10,
       "nodes": 76,
       "bytes": 1804,
-      "ms": 26.891209999999997,
-      "trace_ms": 4.105316999999996,
+      "ms": 27.11723,
+      "trace_ms": 4.13964,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@blur": {
@@ -5677,8 +5677,8 @@
       "paths": 2,
       "nodes": 23,
       "bytes": 520,
-      "ms": 2.4472080000000003,
-      "trace_ms": 0.7299750000000003,
+      "ms": 2.469762,
+      "trace_ms": 0.737778,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@clean": {
@@ -5688,8 +5688,8 @@
       "paths": 2,
       "nodes": 24,
       "bytes": 625,
-      "ms": 3.06798,
-      "trace_ms": 1.3842960000000002,
+      "ms": 3.149709,
+      "trace_ms": 1.397644,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@half": {
@@ -5699,8 +5699,8 @@
       "paths": 2,
       "nodes": 23,
       "bytes": 490,
-      "ms": 1.38533,
-      "trace_ms": 0.49437699999999984,
+      "ms": 1.412997,
+      "trace_ms": 0.4985790000000002,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@jpeg35": {
@@ -5710,8 +5710,8 @@
       "paths": 7,
       "nodes": 48,
       "bytes": 797,
-      "ms": 2.786951,
-      "trace_ms": 0.5694080000000001,
+      "ms": 2.8440280000000002,
+      "trace_ms": 0.576139,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@jpeg75": {
@@ -5721,8 +5721,8 @@
       "paths": 7,
       "nodes": 51,
       "bytes": 862,
-      "ms": 3.1574649999999997,
-      "trace_ms": 0.6330240000000003,
+      "ms": 3.2012210000000003,
+      "trace_ms": 0.6328290000000001,
       "retrace_ms": 0.0
     },
     "synthetic/06-small-icon.svg@noise": {
@@ -5732,8 +5732,8 @@
       "paths": 2,
       "nodes": 23,
       "bytes": 590,
-      "ms": 3.299686,
-      "trace_ms": 1.330235,
+      "ms": 3.320922,
+      "trace_ms": 1.350348,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@blur": {
@@ -5743,8 +5743,8 @@
       "paths": 23,
       "nodes": 267,
       "bytes": 5522,
-      "ms": 66.230876,
-      "trace_ms": 22.725829999999995,
+      "ms": 65.52108299999999,
+      "trace_ms": 22.692145000000004,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@clean": {
@@ -5754,8 +5754,8 @@
       "paths": 16,
       "nodes": 151,
       "bytes": 3451,
-      "ms": 64.825525,
-      "trace_ms": 22.060503999999995,
+      "ms": 65.031392,
+      "trace_ms": 22.162956,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@half": {
@@ -5765,8 +5765,8 @@
       "paths": 15,
       "nodes": 132,
       "bytes": 2942,
-      "ms": 24.137477,
-      "trace_ms": 8.383363000000001,
+      "ms": 23.673564000000002,
+      "trace_ms": 8.354488999999997,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@jpeg35": {
@@ -5776,8 +5776,8 @@
       "paths": 15,
       "nodes": 133,
       "bytes": 2589,
-      "ms": 71.707014,
-      "trace_ms": 19.69833700000001,
+      "ms": 71.74932000000001,
+      "trace_ms": 19.628335,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@jpeg75": {
@@ -5787,8 +5787,8 @@
       "paths": 16,
       "nodes": 139,
       "bytes": 2766,
-      "ms": 71.88965,
-      "trace_ms": 21.298829000000012,
+      "ms": 72.236123,
+      "trace_ms": 21.33844100000001,
       "retrace_ms": 0.0
     },
     "synthetic/07-chart.svg@noise": {
@@ -5798,8 +5798,8 @@
       "paths": 15,
       "nodes": 119,
       "bytes": 2703,
-      "ms": 79.667959,
-      "trace_ms": 19.219080999999996,
+      "ms": 80.151336,
+      "trace_ms": 19.297627000000006,
       "retrace_ms": 0.0
     }
   }
