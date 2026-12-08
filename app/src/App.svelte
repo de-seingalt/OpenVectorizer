@@ -74,7 +74,8 @@
   let filter = $state<FilterId>('shapes');
   let view = $state<View>(FILTERS.find((f) => f.id === 'shapes')!.views[0]!);
   let layerOpacity = $state(1);
-  let dimImage = $state(true);
+  // Dimming helps read vectors over the image; a map or a before/after split reads best without.
+  let dimImage = $derived(view === 'shapes');
   let report = $state.raw<ReportResult | null>(null);
   let layerResult = $state.raw<Omit<LayerResult, 'data'> | null>(null);
   let overlay = $state.raw<Overlay | null>(null);
@@ -92,11 +93,6 @@
     if (panel === 'preprocessing') return busyAnalysis.current ? t('viewer.updating') : null;
     if (!busyVector.current) return null;
     return svg ? t('viewer.updating') : t('app.working');
-  });
-
-  // Dimming helps read vectors over the image; a map or a before/after split reads best without.
-  $effect(() => {
-    dimImage = view === 'shapes';
   });
 
   function inspectionFailed(e: unknown) {
