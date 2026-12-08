@@ -61,7 +61,7 @@ jobs:
           tauriScript: pnpm tauri
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: 'OpenVectorizer ${{ github.ref_name }}'
-          releaseBody: 'Linux : AppImage · Windows : .exe portable (ou installateur) · macOS : .dmg'
+          releaseBody: 'Linux: AppImage · Windows: portable .exe (or installer) · macOS: .dmg'
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}

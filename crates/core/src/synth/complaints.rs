@@ -63,7 +63,7 @@ pub fn dark_adjacent() -> Scene {
 }
 
 /// A blue shape and a grey one sharing a slanted boundary from frame to frame, and a light
-/// rim (liseré) between blue and grey on part of it.
+/// rim between blue and grey on part of it.
 pub fn blue_gray() -> Scene {
     Scene::new(200, 140, [0.55, 0.56, 0.58])
         .with(Shape::solid(
@@ -106,7 +106,7 @@ pub const CUT_LINE: (f64, f64) = (35.6 / 240.0, 62.3);
 pub const CUT_DISCS: [f64; 3] = [60.4, 120.2, 180.7];
 pub const CUT_DISC_R: f64 = 11.0;
 
-/// « Lignes interrompues » (§13.2): a dark half-plane under a slanted line, cut by three red
+/// "Interrupted lines" (§13.2): a dark half-plane under a slanted line, cut by three red
 /// discs sitting on it. The four pieces of the line must be one shared line.
 pub fn interrupted_line() -> Scene {
     let (a, b) = CUT_LINE;
@@ -126,7 +126,7 @@ pub fn interrupted_line() -> Scene {
 pub const CUT_CIRCLE: ((f64, f64), f64) = ((120.3, 100.4), 70.2);
 pub const CUT_BANDS: [(f64, f64); 3] = [(78.0, 87.0), (115.5, 124.5), (153.0, 162.0)];
 
-/// « Ellipse non suivie » (§13.2): an orange disc cut by three vertical bands of the
+/// "Unfollowed ellipse" (§13.2): an orange disc cut by three vertical bands of the
 /// background colour. All the arcs between the bands must follow one circle.
 pub fn cut_circle() -> Scene {
     let ((cx, cy), r) = CUT_CIRCLE;
@@ -163,7 +163,7 @@ pub fn notch_tau(scale: f32) -> f64 {
     crate::trace::criterion::tau_perc(f64::from(scale), (w * w + h * h).sqrt(), 2.0 * area.abs() / perimeter)
 }
 
-/// « Petit détail » (§13.2): a sharp dark quadrilateral with a notch of the given depth (px) in
+/// "Small detail" (§13.2): a sharp dark quadrilateral with a notch of the given depth (px) in
 /// the middle of its top side.
 pub fn notched(depth: f64) -> Scene {
     let [p0, p1, p2, p3] = NOTCH_QUAD;
@@ -181,7 +181,7 @@ pub const SYM_AXIS: f64 = 130.3;
 pub const SYM_TRAPEZOID: [(f64, f64); 4] = [(60.3, 50.4), (200.3, 50.4), (230.3, 180.4), (30.3, 180.4)];
 pub const SYM_NOTCH_AT: f64 = 165.3;
 
-/// « Petit détail qui casse la symétrie » (§13.2): a sharp symmetric trapezoid with a notch of the
+/// "small detail breaking the symmetry" (§13.2): a sharp symmetric trapezoid with a notch of the
 /// given depth (px) on the right half of its top side.
 pub fn notched_symmetric(depth: f64) -> Scene {
     let [p0, p1, p2, p3] = SYM_TRAPEZOID;
@@ -206,7 +206,7 @@ pub fn symmetric_tau(scale: f32) -> f64 {
     crate::trace::criterion::tau_perc(f64::from(scale), (w * w + h * h).sqrt(), 2.0 * area.abs() / perimeter)
 }
 
-/// « Symétrie »: the largest distance from the mirror image (about x = [`SYM_AXIS`]) of an output
+/// "Symmetry": the largest distance from the mirror image (about x = [`SYM_AXIS`]) of an output
 /// outline point to the output outline, away from the notch and its mirror; and how far the
 /// output goes into the notch (px below the top side).
 pub fn symmetry_spread(svg: &str) -> (f64, f64) {
@@ -239,13 +239,13 @@ pub fn symmetry_spread(svg: &str) -> (f64, f64) {
     (worst, deepest)
 }
 
-/// « Simplification progressive » (§13.2): a logo-like scene with details of every size: a
+/// "Progressive simplification" (§13.2): a logo-like scene with details of every size: a
 /// badge whose outline carries notches and bumps from 0.3 to 4 px, holes, small dots.
 pub fn detailed_logo() -> Scene {
     detailed_logo_in(Scene::new(260, 250, [0.97, 0.96, 0.93]), 0.0)
 }
 
-/// « Artefacts JPEG » (§13.2): coloured petals around a disc, to be saved as JPEG q50.
+/// "JPEG artifacts" (§13.2): coloured petals around a disc, to be saved as JPEG q50.
 pub fn petals() -> Scene {
     let colours = [
         [0.85, 0.20, 0.25],
@@ -266,10 +266,10 @@ pub fn petals() -> Scene {
     scene.with(Shape::solid(Geom::Circle { center: (cx, cy), r: 38.0 }, [0.35, 0.20, 0.10]))
 }
 
-/// Width of each half of the « adaptation locale » scene.
+/// Width of each half of the "local adaptation" scene.
 pub const HALF: u32 = 260;
 
-/// « Adaptation locale » (§13.2): foliage in the left half — the level sets of a smooth random
+/// "Local adaptation" (§13.2): foliage in the left half — the level sets of a smooth random
 /// field in three greens, irregular shapes without straight lines nor circles — and the
 /// [`detailed_logo`] in the right half (moved by [`HALF`] px).
 pub fn texture_and_logo() -> RgbaImage {
@@ -361,7 +361,7 @@ fn detailed_logo_in(scene: Scene, dx: f64) -> Scene {
     scene
 }
 
-/// « Petit élément voisin d'une grande forme » (§13.2): the dot of an « i » (radius
+/// "Small neighbouring element of a large shape" (§13.2): the dot of an "i" (radius
 /// [`DOT_R`]) 2 px from a large disc of the same colour.
 pub const DOT: Pt = (183.4, 120.3);
 pub const DOT_R: f64 = 2.5;
@@ -370,7 +370,7 @@ pub fn dot_near_disc() -> Scene {
     Scene::new(220, 240, [0.97, 0.96, 0.93])
         .with(Shape::solid(Geom::Circle { center: (100.2, 120.3), r: DOT.0 - DOT_R - 2.0 - 100.2 }, ink))
         .with(Shape::solid(Geom::Circle { center: DOT, r: DOT_R }, ink))
-        // The stem of the « i », 4 px below the dot.
+        // The stem of the "i", 4 px below the dot.
         .with(Shape::solid(
             Geom::Polygon(vec![(181.4, 126.8), (185.4, 126.8), (185.4, 150.8), (181.4, 150.8)]),
             ink,
@@ -404,7 +404,7 @@ pub fn paths_within(svg: &str, c: Pt, reach: f64) -> (usize, f64) {
     (n, area)
 }
 
-/// « Formes fines »: a grey rule of 1 px between white and black, and a white–black edge whose
+/// "Thin shapes": a grey rule of 1 px between white and black, and a white–black edge whose
 /// anti-aliasing passes through the same grey (a blend band, not a rule).
 pub fn rule_and_blend() -> Scene {
     let grey = [0.5, 0.5, 0.5];
@@ -447,7 +447,7 @@ pub fn outline_points(svg: &str) -> Vec<Pt> {
     out
 }
 
-/// « Lignes interrompues »: of the output outlines within 0.6 px of the line, away from the
+/// "Interrupted lines": of the output outlines within 0.6 px of the line, away from the
 /// discs and the frame, the largest distance to their common least-squares line, and how many
 /// points there are.
 pub fn interrupted_line_spread(svg: &str) -> (f64, usize) {
@@ -467,7 +467,7 @@ pub fn interrupted_line_spread(svg: &str) -> (f64, usize) {
 /// Distance (px) from the band edges within which the arcs meet the bands (the corners there).
 const CORNER_ZONE: f64 = 7.0;
 
-/// « Ellipse non suivie »: of the output outlines within 0.8 px of the circle, at least
+/// "Unfollowed ellipse": of the output outlines within 0.8 px of the circle, at least
 /// [`CORNER_ZONE`] from the bands, the largest distance to their common least-squares circle, and how many
 /// points there are.
 pub fn cut_circle_spread(svg: &str) -> (f64, usize) {
@@ -482,7 +482,7 @@ pub fn cut_circle_spread(svg: &str) -> (f64, usize) {
     (near.iter().map(|&p| ((p - c).len() - rr).abs()).fold(0.0, f64::max), near.len())
 }
 
-/// « Petit détail »: how far the output goes into the notch (px below the top side, at the
+/// "Small detail": how far the output goes into the notch (px below the top side, at the
 /// notch's middle), and the largest distance of the output vertices along the top side to that
 /// side, away from the notch and the corners.
 pub fn notch_depth(svg: &str) -> (f64, f64) {
@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn the_pieces_of_an_interrupted_line_share_one_line() {
-        // §13.2 « lignes interrompues »: one shared line (spread < 0.1 px).
+        // §13.2 "interrupted lines": one shared line (spread < 0.1 px).
         for (k, image) in images(&interrupted_line()).iter().enumerate() {
             let (spread, count) = interrupted_line_spread(&traced(image, 0.3));
             eprintln!("interrupted line, image {k}: {spread:.3} px ({count})");
@@ -692,7 +692,7 @@ mod tests {
 
     #[test]
     fn the_arcs_of_a_cut_circle_follow_one_circle() {
-        // §13.2 « ellipse non suivie »: one circle shared by all the pieces (0.1 px).
+        // §13.2 "unfollowed ellipse": one circle shared by all the pieces (0.1 px).
         for (k, image) in images(&cut_circle()).iter().enumerate() {
             let (spread, count) = cut_circle_spread(&traced(image, 0.3));
             eprintln!("cut circle, image {k}: {spread:.3} px ({count})");
@@ -702,7 +702,7 @@ mod tests {
 
     #[test]
     fn a_notch_under_the_perception_scale_is_bridged_and_a_deeper_one_kept() {
-        // §13.2 « petit détail », on a sharp shape: 0.5 τ_perc is not drawn, 2 τ_perc is kept, and
+        // §13.2 "small detail", on a sharp shape: 0.5 τ_perc is not drawn, 2 τ_perc is kept, and
         // so is a notch of 3 px, without tilting the side next to it. In P5a the 2 τ_perc notch was
         // bridged (a line that ended at the notch tilted to take it within the dead zone, at its
         // least-squares parameters); the robust refit of P5b keeps it.
@@ -720,7 +720,7 @@ mod tests {
 
     #[test]
     fn a_notch_under_the_perception_scale_does_not_break_a_symmetry() {
-        // §13.2 « petit détail qui casse la symétrie », on a sharp symmetric shape at Scale = 1:
+        // §13.2 "small detail breaking the symmetry", on a sharp symmetric shape at Scale = 1:
         // a notch of 0.5 τ_perc leaves the shape symmetric (a followed symmetry guide, the outline
         // its own mirror image within 0.15 px) and is not drawn; one of 2 τ_perc is kept. (The
         // symmetric outline is the precision-weighted mean of the points and their images: half
@@ -754,7 +754,7 @@ mod tests {
 
     #[test]
     fn the_dot_of_an_i_next_to_a_large_disc_is_kept_at_every_scale() {
-        // §13.2 « petit élément voisin »: the dot is one region of its own, of about its area, at
+        // §13.2 "small neighbouring element": the dot is one region of its own, of about its area, at
         // every Scale value, on the clean image and on a blurred noisy one.
         let truth = std::f64::consts::PI * DOT_R * DOT_R;
         for (k, image) in images(&dot_near_disc()).iter().enumerate() {
@@ -772,7 +772,7 @@ mod tests {
 
     #[test]
     fn a_grey_rule_is_kept_and_a_grey_blend_band_is_merged() {
-        // §8.2 and §13.2 « formes fines »: the 1 px grey rule between white and black stays; the
+        // §8.2 and §13.2 "thin shapes": the 1 px grey rule between white and black stays; the
         // grey that the blur of the slanted edge takes on goes to its two neighbours.
         let sharp = rule_and_blend().image();
         let blurred = quantize(&degrade::blur(&rule_and_blend().render(), 1.0));
@@ -814,7 +814,7 @@ mod tests {
 
     #[test]
     fn busy_parts_of_the_image_get_less_geometry() {
-        // « Adaptation locale » (§13.2), with the local complexity of §12.2 (M10, off by default):
+        // "Local adaptation" (§13.2), with the local complexity of §12.2 (M10, off by default):
         // the followed guides per unit area on the foliage side are at most half those on the
         // logo side, whose result stays that of the logo alone (within 10 %).
         let mut options = Options::default();
@@ -833,7 +833,7 @@ mod tests {
 
     #[test]
     fn nodes_decrease_as_the_scale_grows() {
-        // §13.2 « simplification progressive »: the number of nodes falls with Scale (Spearman
+        // §13.2 "progressive simplification": the number of nodes falls with Scale (Spearman
         // rank correlation ≤ −0.9 over 0, 0.25, 0.5, 0.75, 1).
         let image = detailed_logo().image();
         let nodes: Vec<f64> = [0.0f32, 0.25, 0.5, 0.75, 1.0]

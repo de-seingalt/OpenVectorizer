@@ -335,20 +335,20 @@ fn gallery(r: &Report) -> String {
     let mut rows: Vec<(&String, &CaseResult)> = r.cases.iter().collect();
     rows.sort_by(|a, b| b.1.metrics.delta_e_mean.total_cmp(&a.1.metrics.delta_e_mean));
     let mut html = String::from(
-        r#"<!doctype html><meta charset="utf-8"><title>OpenVectorizer — banc d'essai</title>
+        r#"<!doctype html><meta charset="utf-8"><title>OpenVectorizer — benchmark</title>
 <style>body{font:14px system-ui;margin:24px;background:#fafafa}table{border-collapse:collapse}
 td,th{padding:6px 10px;border-bottom:1px solid #ddd;text-align:left;vertical-align:middle}
 img{height:120px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px;image-rendering:auto}
 input{padding:6px;width:320px;margin-bottom:12px}.n{text-align:right;font-variant-numeric:tabular-nums}</style>
-<h1>Banc d'essai</h1>"#,
+<h1>Benchmark</h1>"#,
     );
     let _ = write!(
         html,
-        "<p>{} cas · ΔE moyen <b>{:.3}</b> · p95 {:.3} · {} nœuds. Trié du pire au meilleur. Rouge/jaune = erreur.</p>",
+        "<p>{} cases · mean ΔE <b>{:.3}</b> · p95 {:.3} · {} nodes. Sorted from worst to best. Red/yellow = error.</p>",
         r.overall.cases, r.overall.mean_delta_e, r.overall.mean_p95, r.overall.total_nodes
     );
-    html.push_str(r#"<input placeholder="Filtrer (ex. flags, @jpeg35)" oninput="for(const t of document.querySelectorAll('tbody tr'))t.hidden=!t.dataset.k.includes(this.value)">"#);
-    html.push_str("<table><thead><tr><th>Cas</th><th>Entrée</th><th>SVG</th><th>Erreur</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nœuds</th></tr></thead><tbody>");
+    html.push_str(r#"<input placeholder="Filter (e.g. flags, @jpeg35)" oninput="for(const t of document.querySelectorAll('tbody tr'))t.hidden=!t.dataset.k.includes(this.value)">"#);
+    html.push_str("<table><thead><tr><th>Case</th><th>Input</th><th>SVG</th><th>Error</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nodes</th></tr></thead><tbody>");
     for (key, c) in rows {
         let stem = output_stem(key);
         let _ = write!(

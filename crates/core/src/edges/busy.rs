@@ -8,7 +8,7 @@ use super::EdgePoints;
 /// \[technique] Side of the tiles (px).
 const TILE: u32 = 32;
 /// \[calibration] Density of edge points (per px²) at which a part of the image starts to count as busy: an
-/// edge every 21 px (calibration on the « adaptation locale » scene of §13.2: the badge of a logo,
+/// edge every 21 px (calibration on the "local adaptation" scene of §13.2: the badge of a logo,
 /// dots included, stays under it; foliage is 1.5 to 3 times over).
 pub const DENSITY_REF: f64 = 0.047;
 

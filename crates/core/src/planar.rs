@@ -1141,7 +1141,7 @@ fn segmented_settings<'a>(
 }
 
 /// \[calibration] Extra cost of a geometric primitive per unit of local busyness `κ_loc`, in units of λ (§12.2,
-/// M10; calibration on the « adaptation locale » scene of §13.2).
+/// M10; calibration on the "local adaptation" scene of §13.2).
 const BUSY_COST: f64 = 20.0;
 
 /// \[taste] Longest share of a piece that bridged details may cover, at Scale = 1 (§3.5 β).

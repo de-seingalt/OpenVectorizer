@@ -38,7 +38,7 @@ fn print(name: &str, (total, laps, bytes, points): &Best) {
         .map(|(k, ms)| format!("{k} {ms:.0}"))
         .collect();
     println!(
-        "  {name:<28} {total:>6.0} ms  ({}) ; {points} points de bord ; SVG {:.0} ko",
+        "  {name:<28} {total:>6.0} ms  ({}); {points} edge points; SVG {:.0} kB",
         stages.join(", "),
         *bytes as f64 / 1e3
     );
@@ -52,10 +52,10 @@ fn scenes() -> Result<Vec<(&'static str, RgbaImage)>> {
     let compressed = through_jpeg(&clean, 60)?;
     let noisy_jpeg = through_jpeg(&noisy, 50)?;
     Ok(vec![
-        ("nette", clean),
-        ("floue 0,7 + bruit 3 %", noisy),
+        ("sharp", clean),
+        ("blur 0.7 + noise 3%", noisy),
         ("JPEG q60", compressed),
-        ("floue, bruitée, JPEG q50", noisy_jpeg),
+        ("blurred, noisy, JPEG q50", noisy_jpeg),
     ])
 }
 
@@ -104,17 +104,17 @@ pub(crate) fn golden(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// « Artefacts JPEG » (§13.2) and the strength of the clean-up (M11): the petals saved as JPEG
+/// "JPEG artifacts" (§13.2) and the strength of the clean-up (M11): the petals saved as JPEG
 /// q50, at Scale 0 and 0.3, for several clean-up strengths: shapes against the PNG's (a parasite
 /// zone is a shape more), and ΔE against the clean scene, as a ratio to the PNG's.
 pub(crate) fn jpeg_case(options: &Options) -> Result<()> {
     let sc = openvectorizer_core::synth::complaints::petals();
     let png = sc.image();
     let jpeg = through_jpeg(&png, 50)?;
-    println!("« Artefacts JPEG » : pétales en JPEG q50 (formes et ΔE rapportés au PNG)");
+    println!("\"JPEG artifacts\": petals as JPEG q50 (shapes and ΔE relative to the PNG)");
     println!(
         "{:>7} {:>10} {:>11} {:>12} {:>8} {:>9} {:>9}",
-        "échelle", "nettoyage", "formes PNG", "formes JPEG", "ΔE PNG", "ΔE JPEG", "rapport"
+        "scale", "cleanup", "PNG shapes", "JPEG shapes", "ΔE PNG", "ΔE JPEG", "ratio"
     );
     for scale in [0.0f32, 0.3] {
         for denoise in [0.0f32, 0.15, 0.3, 0.5, 0.7, 1.0] {
@@ -146,15 +146,15 @@ pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {
         let clean = sc.image();
         let degraded = through_jpeg(&quantize(&noise(&blur(&sc.render(), 0.7), 0.02, seed)), 75)?;
         let mp = f64::from(w) * f64::from(h) / 1e6;
-        println!("\nScène de {w} × {h} ({mp:.1} MP), 160 formes ; meilleur de {runs}");
-        println!("{:<22} {:>10} {:>8} {:>8} {:>9} {:>9}", "image", "plafond", "ΔE", "p95", "nœuds", "ms");
-        for (name, image) in [("nette", &clean), ("floue, bruitée, JPEG", &degraded)] {
+        println!("\n{w} × {h} scene ({mp:.1} MP), 160 shapes; best of {runs}");
+        println!("{:<22} {:>10} {:>8} {:>8} {:>9} {:>9}", "image", "cap", "ΔE", "p95", "nodes", "ms");
+        for (name, image) in [("sharp", &clean), ("blurred, noisy, JPEG", &degraded)] {
             for cap in caps {
                 let o = Options { max_pixels: cap, ..options.clone() };
                 let (ms, _, _, _) = best_of(image, &o, runs)?;
                 let out = openvectorizer_core::vectorize(image, &o)?;
                 let m = openvectorizer_eval::evaluate(&clean, &out.svg)?;
-                let label = if cap == u32::MAX { "aucun".to_owned() } else { format!("{} Mi px", cap >> 20) };
+                let label = if cap == u32::MAX { "none".to_owned() } else { format!("{} Mi px", cap >> 20) };
                 println!(
                     "{name:<22} {label:>10} {:>8.3} {:>8.2} {:>9} {:>9.0}",
                     m.delta_e_mean, m.delta_e_p95, m.nodes, ms
@@ -163,7 +163,7 @@ pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {
         }
     }
     if let Some(b) = peak_rss_mb() {
-        println!("  pic de mémoire résidente : {b:.0} Mo");
+        println!("  peak resident memory: {b:.0} MB");
     }
     Ok(())
 }
@@ -180,7 +180,7 @@ pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Optio
     }
     let before = peak_rss_mb();
     if images.is_empty() {
-        println!("Images de 1920 × 1080 (2,07 MP), 60 formes ; meilleur de {runs}");
+        println!("1920 × 1080 images (2.07 MP), 60 shapes; best of {runs}");
         for (name, image) in scenes()? {
             print(name, &best_of(&image, options, runs)?);
         }
@@ -192,7 +192,7 @@ pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Optio
         print(&format!("{name} ({mp:.2} MP)"), &best_of(&image, options, runs)?);
     }
     if let (Some(a), Some(b)) = (before, peak_rss_mb()) {
-        println!("  pic de mémoire résidente : {b:.0} Mo (avant : {a:.0} Mo)");
+        println!("  peak resident memory: {b:.0} MB (before: {a:.0} MB)");
     }
     Ok(())
 }

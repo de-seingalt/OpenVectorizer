@@ -19,7 +19,7 @@ use crate::edgebench::{
 };
 
 fn conditions() -> Vec<Condition> {
-    // net, 30 dB, 20 dB, blur 1, blur 2, JPEG q90, JPEG q50, JPEG q50 + blur 1, JPEG q30 + blur 1.
+    // sharp, 30 dB, 20 dB, blur 1, blur 2, JPEG q90, JPEG q50, JPEG q50 + blur 1, JPEG q30 + blur 1.
     [0, 2, 3, 5, 6, 8, 9, 10, 11].iter().map(|&k| CONDITIONS[k]).collect()
 }
 
@@ -28,19 +28,19 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
         "\n{:<20} {:>12} {:>8} | {:>12} {:>8} {:>8} {:>8} | {:>9} {:>8} {:>8} | {:>9} {:>8} {:>8} {:>7} | {:>12}",
         "condition",
         "segments",
-        "bouts px",
-        "coins",
+        "ends px",
+        "corners",
         "pos px",
-        "vif/arr",
-        "rayon",
-        "cercles",
+        "sharp/rnd",
+        "radius",
+        "circles",
         "centre",
-        "rayon",
+        "radius",
         "ellipses",
         "centre",
         "axes",
         "angle°",
-        "en trop s/c/a/t"
+        "extra s/c/a/t"
     );
     for c in conditions() {
         let mut total = Accuracy::default();
@@ -172,10 +172,10 @@ fn primitives(sc: &openvectorizer_core::synth::Scene) -> Vec<(u8, Vec<(f64, f64)
 /// circular arc, an elliptic arc; a whole circle or ellipse (`shape::fit_round`) counts for both) on
 /// at least 80 % of their length.
 fn g_table(scenes: u32, size: u32) -> Result<()> {
-    println!("\nCibles G (§13.1) : primitives tracées avec le bon type sur au moins 80 % de leur longueur");
+    println!("\nG targets (§13.1): primitives traced with the right type over at least 80% of their length");
     println!(
         "{:<20} {:>12} {:>12} {:>12} {:>12} {:>8}",
-        "condition", "droites", "arcs", "ellipses", "total", "taux"
+        "condition", "lines", "arcs", "ellipses", "total", "rate"
     );
     for c in conditions() {
         let mut found = [0u32; 3];
@@ -259,10 +259,10 @@ fn f_table(scenes: u32) -> Result<()> {
     use openvectorizer_core::synth::Geom;
     use openvectorizer_core::synth::complaints::distance_to_outline;
     use openvectorizer_core::synth::svg::parse;
-    println!("\nCibles F′ (§13.1) : traits de 0,75 à 4 px et points de 2 à 8 px, un objet = une région");
+    println!("\nF′ targets (§13.1): strokes of 0.75 to 4 px and dots of 2 to 8 px, one object = one region");
     println!(
         "{:<20} {:<10} {:>10} {:>10} {:>12} {:>12} {:>14}",
-        "condition", "F′", "traits", "points", "taux", "largeur RMS", "diamètre RMS"
+        "condition", "F′", "strokes", "dots", "rate", "width RMS", "diameter RMS"
     );
     for c in [CONDITIONS[0], CONDITIONS[10]] {
         for repair in [false, true] {
@@ -396,7 +396,7 @@ fn f_table(scenes: u32) -> Result<()> {
             println!(
                 "{:<20} {:<10} {:>10} {:>10} {:>11.1}% {:>9.3} px {:>11.3} px",
                 c.name,
-                if repair { "avec" } else { "sans" },
+                if repair { "with" } else { "without" },
                 format!("{}/{}", ok[0], total[0]),
                 format!("{}/{}", ok[1], total[1]),
                 100.0 * f64::from(all) / f64::from((total[0] + total[1]).max(1)),
@@ -404,7 +404,7 @@ fn f_table(scenes: u32) -> Result<()> {
                 (dsum / f64::from(dn.max(1))).sqrt()
             );
             println!(
-                "{:<31} par taille : traits 0,75 / 1 / 1,5 / 2 / 3 / 4 px {:?}, points 2 / 3 / 4 / 6 / 8 px {:?}",
+                "{:<31} by size: strokes 0.75 / 1 / 1.5 / 2 / 3 / 4 px {:?}, dots 2 / 3 / 4 / 6 / 8 px {:?}",
                 "",
                 &found[..6],
                 &found[6..]
@@ -466,10 +466,10 @@ fn i_table(scenes: u32, size: u32) -> Result<()> {
         let m = a.rem_euclid(quarter);
         m.min(quarter - m)
     };
-    println!("\nCibles I (§13.1) : relations tenues exactement par le tracé (vraies / fausses)");
+    println!("\nI targets (§13.1): relations held exactly by the trace (true / false)");
     println!(
         "{:<20} {:>12} {:>12} {:>12} {:>12} {:>9} {:>12} {:>12}",
-        "condition", "parallèles", "axes", "rayons", "centres", "taux", "fausses", "trouvés"
+        "condition", "parallels", "axes", "radii", "centres", "rate", "false", "found"
     );
     for c in conditions() {
         // (true relations held, true relations), per type; false relations held, pairs without.
@@ -564,7 +564,7 @@ fn false_table(config: &DetectConfig) -> Result<()> {
     const IMAGES: u32 = 4;
     println!(
         "\n{:<38} {:>10} {:>10} {:>10} {:>10} {:>10}",
-        "image sans structure (repères par MP)", "segments", "coins", "arcs", "taches", "total"
+        "image without structure (guides per MP)", "segments", "corners", "arcs", "blobs", "total"
     );
     let mut grand = 0usize;
     for kind in 0..EMPTY_KINDS {
@@ -591,19 +591,16 @@ fn false_table(config: &DetectConfig) -> Result<()> {
             total as f64 / mp
         );
     }
-    println!(
-        "toutes images : {:.2} repères par MP",
-        grand as f64 / megapixels(IMAGES * EMPTY_KINDS as u32, SIZE)
-    );
+    println!("all images: {:.2} guides per MP", grand as f64 / megapixels(IMAGES * EMPTY_KINDS as u32, SIZE));
     Ok(())
 }
 
 fn timing_table(config: &DetectConfig) -> Result<()> {
-    println!("\nImage de 1920 × 1080 (2,07 MP), 60 formes ; temps en ms, meilleur de 3");
+    println!("\n1920 × 1080 image (2.07 MP), 60 shapes; times in ms, best of 3");
     let sc = random_scene(5, 1920, 1080, 60, &ALL_KINDS);
     let clean = sc.image();
     let compressed = through_jpeg(&clean, 60)?;
-    for (name, image) in [("nette", &clean), ("JPEG q60", &compressed)] {
+    for (name, image) in [("sharp", &clean), ("JPEG q60", &compressed)] {
         let mut clock = || 0.0;
         let (analysis, _) = analyze(image, &mut clock);
         let (e, _) = edges(image, &analysis, &EdgeConfig::default(), &mut clock);
@@ -619,7 +616,7 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
             }
             let s = d.stats;
             summary = format!(
-                "{} points de bord ; {} segments ({} poussés, {} fusions), {} coins dont {} arrondis, {} arcs/cercles/ellipses ({} regroupements), {} taches ; {} tests par paires{}",
+                "{} edge points; {} segments ({} grown, {} merges), {} corners of which {} rounded, {} arcs/circles/ellipses ({} groupings), {} blobs; {} pairwise tests{}",
                 e.points.len(),
                 s.segments,
                 s.grown,
@@ -630,13 +627,13 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
                 s.grouped,
                 s.blobs,
                 s.pair_tests,
-                if s.capped { " (plafond atteint)" } else { "" }
+                if s.capped { " (cap reached)" } else { "" }
             );
         }
         let t = best.unwrap_or_default();
         let stages: Vec<String> = t.iter().map(|(k, ms)| format!("{k} {ms:.1}")).collect();
         println!(
-            "  {name} : étape D {} — total {:.1} ms\n    {summary}",
+            "  {name}: stage D {} — total {:.1} ms\n    {summary}",
             stages.join(", "),
             t.iter().map(|x| x.1).sum::<f64>()
         );
@@ -661,11 +658,11 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
             let _ = out;
         }
         println!(
-            "  vectorisation complète (nette) : {best:.0} ms, dont étape D {lap:.0} ms et tracé {tracing:.0} ms"
+            "  whole vectorization (sharp): {best:.0} ms, of which stage D {lap:.0} ms and tracing {tracing:.0} ms"
         );
     }
     if let (Some(a), Some(b)) = (before, peak_rss_mb()) {
-        println!("  pic de mémoire résidente du processus : {b:.0} Mo (avant : {a:.0} Mo)");
+        println!("  process peak resident memory: {b:.0} MB (before: {a:.0} MB)");
     }
     Ok(())
 }
@@ -678,7 +675,7 @@ fn dump(k: usize, scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
         let sc = scene(1 + s, size, Content::Shapes, Blend::Srgb);
         let image = degrade(&sc, c, 1 + s)?;
         for line in mismatches(&run(&image, config), &sc) {
-            println!("  scène {} : {line}", 1 + s);
+            println!("  scene {}: {line}", 1 + s);
         }
     }
     Ok(())
@@ -699,12 +696,12 @@ fn on_images(paths: &[std::path::PathBuf], config: &DetectConfig) -> Result<()> 
             let total: f64 = t.iter().map(|x| x.1).sum();
             if best.as_ref().is_none_or(|b| total < b.0) {
                 let stages: Vec<String> = t.iter().map(|(k, ms)| format!("{k} {ms:.1}")).collect();
-                best = Some((total, format!("{} ; {:?}", stages.join(", "), d.stats)));
+                best = Some((total, format!("{}; {:?}", stages.join(", "), d.stats)));
             }
         }
         let (total, line) = best.unwrap_or_default();
         println!(
-            "{} ({}×{}, {} points) : {total:.0} ms — {line}",
+            "{} ({}×{}, {} points): {total:.0} ms — {line}",
             path.display(),
             image.width(),
             image.height(),
@@ -729,7 +726,7 @@ pub fn detect_report(
     if let Some(k) = dump_condition {
         return dump(k, scenes, size, &config);
     }
-    println!("Détecteurs de primitives sur scènes synthétiques ({scenes} scènes de {size} px par condition)");
+    println!("Primitive detectors on synthetic scenes ({scenes} scenes of {size} px per condition)");
     accuracy_table(scenes, size, &config)?;
     g_table(scenes, size)?;
     i_table(scenes, size)?;

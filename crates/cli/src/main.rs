@@ -134,7 +134,7 @@ enum Command {
         /// their SVGs instead (§13.6, scripts/golden-wasm.sh).
         #[arg(long)]
         golden: Option<PathBuf>,
-        /// Measure the « artefacts JPEG » case and the clean-up strength (§13.2, M11) instead.
+        /// Measure the "JPEG artifacts" case and the clean-up strength (§13.2, M11) instead.
         #[arg(long)]
         jpeg_case: bool,
         #[command(flatten)]

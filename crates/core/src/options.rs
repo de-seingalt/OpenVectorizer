@@ -92,7 +92,7 @@ pub const CORNER_EDIT_REACH: f32 = 1.5;
 /// \[budget] Upper bound on the number of corner edits (keeps matching cheap).
 const MAX_CORNER_EDITS: usize = 20_000;
 
-/// Corner settings (the "Coins" tool).
+/// Corner settings (the "Corners" tool).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

@@ -37,20 +37,20 @@ const fn cond(name: &'static str, blur: f64, snr_db: Option<f64>, jpeg: Option<u
 }
 
 pub(crate) const CONDITIONS: [Condition; 14] = [
-    cond("net", 0.0, None, None),
-    cond("net, 40 dB", 0.0, Some(40.0), None),
-    cond("net, 30 dB", 0.0, Some(30.0), None),
-    cond("net, 20 dB", 0.0, Some(20.0), None),
-    cond("flou 0,5", 0.5, None, None),
-    cond("flou 1", 1.0, None, None),
-    cond("flou 2", 2.0, None, None),
-    cond("flou 1, 30 dB", 1.0, Some(30.0), None),
+    cond("sharp", 0.0, None, None),
+    cond("sharp, 40 dB", 0.0, Some(40.0), None),
+    cond("sharp, 30 dB", 0.0, Some(30.0), None),
+    cond("sharp, 20 dB", 0.0, Some(20.0), None),
+    cond("blur 0.5", 0.5, None, None),
+    cond("blur 1", 1.0, None, None),
+    cond("blur 2", 2.0, None, None),
+    cond("blur 1, 30 dB", 1.0, Some(30.0), None),
     cond("JPEG q90", 0.0, None, Some(90)),
     cond("JPEG q50", 0.0, None, Some(50)),
-    cond("JPEG q50, flou 1", 1.0, None, Some(50)),
-    cond("JPEG q30, flou 1", 1.0, None, Some(30)),
+    cond("JPEG q50, blur 1", 1.0, None, Some(50)),
+    cond("JPEG q30, blur 1", 1.0, None, Some(30)),
     Condition { subsample: true, ..cond("JPEG q50 4:2:0", 0.0, None, Some(50)) },
-    Condition { subsample: true, ..cond("JPEG q50 4:2:0, flou 1", 1.0, None, Some(50)) },
+    Condition { subsample: true, ..cond("JPEG q50 4:2:0, blur 1", 1.0, None, Some(50)) },
 ];
 
 /// What a 4:2:0 JPEG does to the colours, since the encoder at hand keeps the chroma at full
@@ -142,8 +142,8 @@ pub(crate) fn megapixels(scenes: u32, size: u32) -> f64 {
 
 fn accuracy_table(scenes: u32, size: u32, config: &EdgeConfig) -> Result<()> {
     println!(
-        "\n{:<24} {:>7} {:>8} {:>8} {:>7} {:>8} {:>7} {:>9}  localisateurs (Devernay/surface/erf)",
-        "condition", "points", "RMS px", "prédit", "max", "σ_b", "rappel", "faux/MP"
+        "\n{:<24} {:>7} {:>8} {:>8} {:>7} {:>8} {:>7} {:>9}  localizers (Devernay/area/erf)",
+        "condition", "points", "RMS px", "predicted", "max", "σ_b", "recall", "false/MP"
     );
     for c in CONDITIONS {
         let a = measure(c, Content::Shapes, Blend::Srgb, scenes, size, config)?;
@@ -198,19 +198,20 @@ pub(crate) fn empty_image(kind: usize, size: u32, seed: u64) -> Result<(&'static
         sc.image()
     };
     Ok(match kind {
-        0 => ("bruit blanc, σ = 2 codes", quantize(&noise_planes(size, 2.0, seed))),
-        1 => ("bruit blanc, σ = 10 codes", quantize(&noise_planes(size, 10.0, seed))),
+        0 => ("white noise, σ = 2 codes", quantize(&noise_planes(size, 2.0, seed))),
+        1 => ("white noise, σ = 10 codes", quantize(&noise_planes(size, 10.0, seed))),
         2 => (
-            "bruit σ = 10 agrandi ×2 (bilinéaire)",
+            "noise σ = 10 upscaled ×2 (bilinear)",
             quantize(&upscale_bilinear(&noise_planes(size / 2, 10.0, seed), 2)),
         ),
-        3 => {
-            ("texture (bruit σ = 20 flouté à 1,2 px)", quantize(&blur(&noise_planes(size, 20.0, seed), 1.2)))
-        }
-        4 => ("bruit σ = 10, JPEG q50", through_jpeg(&quantize(&noise_planes(size, 10.0, seed)), 50)?),
-        5 => ("dégradé", gradient()),
-        6 => ("dégradé, JPEG q50", through_jpeg(&gradient(), 50)?),
-        _ => ("dégradé, JPEG q30", through_jpeg(&gradient(), 30)?),
+        3 => (
+            "texture (noise σ = 20 blurred at 1.2 px)",
+            quantize(&blur(&noise_planes(size, 20.0, seed), 1.2)),
+        ),
+        4 => ("noise σ = 10, JPEG q50", through_jpeg(&quantize(&noise_planes(size, 10.0, seed)), 50)?),
+        5 => ("gradient", gradient()),
+        6 => ("gradient, JPEG q50", through_jpeg(&gradient(), 50)?),
+        _ => ("gradient, JPEG q30", through_jpeg(&gradient(), 30)?),
     })
 }
 
@@ -221,7 +222,7 @@ fn false_edge_table(config: &EdgeConfig) -> Result<()> {
     const IMAGES: u32 = 4;
     println!(
         "\n{:<38} {:>10} {:>10} {:>12} {:>10} {:>8}",
-        "image sans bord", "points/MP", "chaînes/MP", "chaînes ≥ 8", "crêtes/MP", "échelle"
+        "image without edges", "points/MP", "chains/MP", "chains ≥ 8", "ridges/MP", "scale"
     );
     for kind in 0..EMPTY_KINDS {
         let (mut points, mut chains, mut long, mut ridges, mut scale) = (0, 0, 0, 0, 0.0);
@@ -253,7 +254,7 @@ fn false_edge_table(config: &EdgeConfig) -> Result<()> {
 fn ridge_table(scenes: u32, size: u32, config: &EdgeConfig) {
     println!(
         "\n{:<12} {:>7} {:>10} {:>11} {:>7} {:>6}",
-        "trait (px)", "points", "centre RMS", "largeur RMS", "rappel", "faux"
+        "stroke (px)", "points", "centre RMS", "width RMS", "recall", "false"
     );
     for width in [0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0] {
         let (mut n, mut c2, mut w2, mut recall, mut false_points) = (0usize, 0.0, 0.0, 0.0, 0usize);
@@ -289,12 +290,12 @@ pub(crate) fn peak_rss_mb() -> Option<f64> {
 }
 
 fn large_image_table(config: &EdgeConfig) -> Result<()> {
-    println!("\nImage de 1920 × 1080 (2,07 MP), 60 formes ; temps en ms, meilleur de 3");
+    println!("\n1920 × 1080 image (2.07 MP), 60 shapes; times in ms, best of 3");
     let sc = random_scene(5, 1920, 1080, 60, &ALL_KINDS);
     let clean = sc.image();
     let noisy = quantize(&noise(&blur(&sc.render(), 0.7), 0.03, 5));
     let compressed = through_jpeg(&clean, 60)?;
-    for (name, image) in [("nette", &clean), ("floue 0,7 + bruit 3 %", &noisy), ("JPEG q60", &compressed)] {
+    for (name, image) in [("sharp", &clean), ("blur 0.7 + noise 3%", &noisy), ("JPEG q60", &compressed)] {
         let before = peak_rss_mb();
         let mut best: Option<Vec<(&'static str, f64)>> = None;
         let mut summary = String::new();
@@ -318,9 +319,9 @@ fn large_image_table(config: &EdgeConfig) -> Result<()> {
                 * 12.0
                 / 1e6;
             summary = format!(
-                "{} points, {} chaînes, {} points de crête, {:.0} % de tuiles sautées, échelle des seuils {:.2}\n    \
-                 mémoire : source {:.0} Mo, Oklab + lissé {:.0} Mo, pyramide {:.0} Mo, transitoire des bords {:.1} Mo, \
-                 résultat {:.1} Mo",
+                "{} points, {} chains, {} ridge points, {:.0}% of tiles skipped, threshold scale {:.2}\n    \
+                 memory: source {:.0} MB, Oklab + smoothed {:.0} MB, pyramid {:.0} MB, edge transients {:.1} MB, \
+                 result {:.1} MB",
                 edges.points.len(),
                 edges.chains.len(),
                 edges.ridges.len(),
@@ -336,12 +337,12 @@ fn large_image_table(config: &EdgeConfig) -> Result<()> {
         let timings = best.context("no run")?;
         let stages: Vec<String> = timings.iter().map(|(k, ms)| format!("{k} {ms:.0}")).collect();
         println!(
-            "  {name} : {} — total {:.0} ms\n    {summary}",
+            "  {name}: {} — total {:.0} ms\n    {summary}",
             stages.join(", "),
             timings.iter().map(|t| t.1).sum::<f64>()
         );
         if let (Some(a), Some(b)) = (before, peak_rss_mb()) {
-            println!("    pic de mémoire résidente du processus : {b:.0} Mo (avant : {a:.0} Mo)");
+            println!("    process peak resident memory: {b:.0} MB (before: {a:.0} MB)");
         }
     }
     Ok(())
@@ -351,32 +352,32 @@ fn large_image_table(config: &EdgeConfig) -> Result<()> {
 fn comparison(scenes: u32, size: u32) -> Result<()> {
     let base = EdgeConfig::default();
     let variants: Vec<(&str, EdgeConfig, bool)> = vec![
-        ("défaut", base.clone(), false),
+        ("default", base.clone(), false),
         (
-            "détection Oklab blanchi (doc §5.2)",
+            "whitened Oklab detection (doc §5.2)",
             EdgeConfig { detection: Detection::Oklab, ..base.clone() },
             true,
         ),
-        ("détection stabilisée (M1)", EdgeConfig { detection: Detection::Stabilized, ..base.clone() }, true),
-        ("sans échelle mesurée (M2 off)", EdgeConfig { calibrate_thresholds: false, ..base.clone() }, false),
-        ("borne par la trace (M3 off)", EdgeConfig { exact_tail: false, ..base.clone() }, false),
-        ("Devernay sur ln (M4, position)", EdgeConfig { log_devernay: true, ..base.clone() }, true),
+        ("stabilized detection (M1)", EdgeConfig { detection: Detection::Stabilized, ..base.clone() }, true),
+        ("no measured scale (M2 off)", EdgeConfig { calibrate_thresholds: false, ..base.clone() }, false),
+        ("trace bound (M3 off)", EdgeConfig { exact_tail: false, ..base.clone() }, false),
+        ("Devernay on ln (M4, position)", EdgeConfig { log_devernay: true, ..base.clone() }, true),
         (
-            "flou par la courbure de ln (M4, flou)",
+            "blur from the curvature of ln (M4, blur)",
             EdgeConfig { blur: BlurMethod::LogParabola, ..base.clone() },
             false,
         ),
-        ("profils le long de la normale (R5 off)", EdgeConfig { axis_profiles: false, ..base.clone() }, true),
-        ("localisation en Oklab", EdgeConfig { loc_space: LocSpace::Oklab, ..base.clone() }, true),
-        ("sans saut de tuiles (R2 off)", EdgeConfig { tile_skip: false, ..base.clone() }, false),
-        ("JPEG : position sur L seul (doc §5.5)", EdgeConfig { jpeg_lightness: true, ..base.clone() }, false),
-        ("Devernay seul", EdgeConfig { force_localizer: Some(Localizer::Devernay), ..base.clone() }, false),
+        ("profiles along the normal (R5 off)", EdgeConfig { axis_profiles: false, ..base.clone() }, true),
+        ("localization in Oklab", EdgeConfig { loc_space: LocSpace::Oklab, ..base.clone() }, true),
+        ("no tile skipping (R2 off)", EdgeConfig { tile_skip: false, ..base.clone() }, false),
+        ("JPEG: position on L only (doc §5.5)", EdgeConfig { jpeg_lightness: true, ..base.clone() }, false),
+        ("Devernay only", EdgeConfig { force_localizer: Some(Localizer::Devernay), ..base.clone() }, false),
         (
-            "surface partielle seule",
+            "partial area only",
             EdgeConfig { force_localizer: Some(Localizer::PartialArea), ..base.clone() },
             false,
         ),
-        ("erf seul", EdgeConfig { force_localizer: Some(Localizer::ErfFit), ..base.clone() }, false),
+        ("erf only", EdgeConfig { force_localizer: Some(Localizer::ErfFit), ..base.clone() }, false),
     ];
     let conditions = [
         CONDITIONS[0],
@@ -387,11 +388,11 @@ fn comparison(scenes: u32, size: u32) -> Result<()> {
         CONDITIONS[10],
         CONDITIONS[13],
     ];
-    print!("\n{:<40}", "variante (RMS px | σ_b)");
+    print!("\n{:<40}", "variant (RMS px | σ_b)");
     for c in conditions {
         print!(" {:>22}", c.name);
     }
-    println!(" {:>10} {:>10} {:>9}", "faux/MP", "ms/MP net", "ms/MP 20dB");
+    println!(" {:>10} {:>10} {:>9}", "false/MP", "ms/MP sharp", "ms/MP 20dB");
     for (name, mut config, recalibrate) in variants {
         if recalibrate {
             // Tables measured with the variant itself, at reduced effort.
@@ -432,7 +433,7 @@ fn comparison(scenes: u32, size: u32) -> Result<()> {
         let sharp = measure(CONDITIONS[0], Content::Shapes, Blend::Linear, scenes, size, &config)?;
         let soft = measure(CONDITIONS[5], Content::Shapes, Blend::Linear, scenes, size, &config)?;
         println!(
-            "scènes mélangées en lumière linéaire, localisation {name} : net {:.4} px, flou 1 {:.4} px",
+            "scenes blended in linear light, localization {name}: sharp {:.4} px, blur 1 {:.4} px",
             sharp.rms(),
             soft.rms()
         );
@@ -443,7 +444,7 @@ fn comparison(scenes: u32, size: u32) -> Result<()> {
 /// `openvectorizer edges`.
 pub fn edges(scenes: u32, size: u32, compare: bool) -> Result<()> {
     let config = EdgeConfig::default();
-    println!("Bords sous-pixel sur scènes synthétiques ({scenes} scènes de {size} px par condition)");
+    println!("Sub-pixel edges on synthetic scenes ({scenes} scenes of {size} px per condition)");
     accuracy_table(scenes, size, &config)?;
     false_edge_table(&config)?;
     ridge_table(scenes, size, &config);
