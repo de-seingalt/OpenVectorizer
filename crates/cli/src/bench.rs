@@ -16,7 +16,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use openvectorizer_core::{AssocReport, Options, RgbaImage, Session, vectorize, vectorize_traced};
+use openvectorizer_core::{AssocReport, Options, Preset, RgbaImage, Session, vectorize, vectorize_traced};
 use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
@@ -168,6 +168,9 @@ pub struct CaseResult {
     /// With `--retrace`: the whole of a second tracing after a change of Geometry (ms).
     #[serde(default)]
     pub retrace_ms: f64,
+    /// With `--per-type`: the image type whose settings the case was traced with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<Preset>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
@@ -219,6 +222,110 @@ pub struct EvalArgs<'a> {
     /// Also time a second tracing after a change of Geometry, with the memo of the session (R7),
     /// and check it against a fresh vectorization.
     pub retrace: bool,
+    /// Settings per image type, applied over `options` (docs/research/07-image-type-evaluation.md).
+    pub per_type: Option<&'a PerType>,
+    /// Write only report.json (no SVG, input or heatmap per case): parameter sweeps.
+    pub report_only: bool,
+}
+
+/// Where the image type of a case comes from, for `--per-type`.
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypeFrom {
+    /// The type intended for the benchmark folder (an oracle).
+    Folder,
+    /// The engine's automatic choice (`Session::auto_preset`), made with `options`.
+    Detector,
+}
+
+/// Settings per image type: partial `Options` in JSON (camelCase, as saved by the app), keyed
+/// `logo`, `illustration`, `photo`; a type without an entry keeps the base options.
+pub struct PerType {
+    pub settings: Vec<(Preset, serde_json::Value)>,
+    pub from: TypeFrom,
+}
+
+impl PerType {
+    /// Read a JSON file `{"logo": {...}, "illustration": {...}, "photo": {...}}`.
+    ///
+    /// # Errors
+    /// Returns an error for an unreadable file or an unknown type.
+    pub fn load(path: &Path, from: TypeFrom) -> Result<Self> {
+        let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        let raw: BTreeMap<String, serde_json::Value> =
+            serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+        let mut settings = Vec::new();
+        for (name, value) in raw {
+            let preset: Preset = serde_json::from_value(serde_json::Value::String(name.clone()))
+                .with_context(|| format!("{}: unknown image type {name}", path.display()))?;
+            settings.push((preset, value));
+        }
+        Ok(Self { settings, from })
+    }
+
+    /// `base` with the settings of `preset` over it, and the preset set.
+    fn options(&self, base: &Options, preset: Preset) -> Result<Options> {
+        let mut value = serde_json::to_value(base)?;
+        if let Some((_, over)) = self.settings.iter().find(|(p, _)| *p == preset) {
+            merge(&mut value, over);
+        }
+        let mut o: Options = serde_json::from_value(value).context("per-type settings")?;
+        o.experimental = base.experimental; // not serialized
+        o.preset = Some(preset);
+        Ok(o)
+    }
+}
+
+/// Recursive merge of JSON objects: `over`'s fields replace `base`'s.
+fn merge(base: &mut serde_json::Value, over: &serde_json::Value) {
+    match (base, over) {
+        (serde_json::Value::Object(b), serde_json::Value::Object(o)) => {
+            for (k, v) in o {
+                match b.get_mut(k) {
+                    Some(slot) => merge(slot, v),
+                    None => {
+                        b.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (b, o) => *b = o.clone(),
+    }
+}
+
+/// Vectorize one case: with the base options, or with those of its image type (`--per-type`).
+fn trace_case(
+    args: &EvalArgs,
+    input: &RgbaImage,
+    category: &str,
+    clock: &mut dyn FnMut() -> f64,
+) -> Result<(openvectorizer_core::Output, openvectorizer_core::Trace, Option<Preset>)> {
+    if let Some(p) = args.per_type {
+        let (r, t, preset) = vectorize_per_type(input, args.options, p, category, clock)?;
+        Ok((r, t, Some(preset)))
+    } else {
+        let (r, t) = vectorize_traced(input, args.options, false, clock)?;
+        Ok((r, t, None))
+    }
+}
+
+/// Vectorize `input` with the settings of its image type: the type from the folder or from the
+/// automatic choice on a session with the base options, which is then renewed for the type's.
+fn vectorize_per_type(
+    input: &RgbaImage,
+    base: &Options,
+    per_type: &PerType,
+    category: &str,
+    clock: &mut dyn FnMut() -> f64,
+) -> Result<(openvectorizer_core::Output, openvectorizer_core::Trace, Preset)> {
+    let session = Session::new(input, &base.validated()?, clock)?;
+    let preset = match per_type.from {
+        TypeFrom::Folder => intended_preset(category),
+        TypeFrom::Detector => session.auto_preset().preset,
+    };
+    let options = per_type.options(base, preset)?;
+    let session = session.renew(input, &options, clock)?;
+    let (output, trace) = session.trace(&options, false, clock)?;
+    Ok((output, trace, preset))
 }
 
 pub fn run(args: &EvalArgs) -> Result<()> {
@@ -263,8 +370,8 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             let input = variant.apply(&reference)?;
             let t = Instant::now();
             let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
-            let (result, trace) =
-                vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
+            let (result, trace, preset) =
+                trace_case(args, &input, &src.category, &mut clock).with_context(|| key.clone())?;
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
             let st = stages.entry(variant.name()).or_default();
@@ -274,7 +381,9 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             st.1.add(&trace.association);
             let metrics =
                 evaluate(&reference, &result.svg).with_context(|| format!("evaluating output of {key}"))?;
-            write_outputs(args.out, &key, &input, &reference, &result.svg)?;
+            if !args.report_only {
+                write_outputs(args.out, &key, &input, &reference, &result.svg)?;
+            }
             println!(
                 "{:<40} {:>8.2} {:>8.2} {:>7.2} {:>6} {:>7} {:>6.0}",
                 key,
@@ -288,7 +397,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             categories.entry(src.category.clone()).or_default().push(key.clone());
             let retrace_ms =
                 if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
-            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms });
+            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms, preset });
         }
     }
 
@@ -312,16 +421,27 @@ pub fn run(args: &EvalArgs) -> Result<()> {
     if args.retrace {
         print_retrace(&report, |c| c.retrace_ms, "Second tracing after a change of Geometry (memo R7)");
     }
-    fs::write(args.out.join("report.json"), serde_json::to_string_pretty(&report)?)?;
-    fs::write(args.out.join("index.html"), gallery(&report))?;
-    println!("\nOutputs (input / SVG / error heatmap per case): {}", args.out.display());
-    println!("Visual report: {}", args.out.join("index.html").display());
+    write_report(args, &report)?;
 
     if let Some(path) = args.baseline {
         let base: Report = serde_json::from_str(&fs::read_to_string(path)?).with_context(|| {
             format!("parsing baseline {} (regenerate it if the format changed)", path.display())
         })?;
         compare(&report, &base, args.max_regression)?;
+    }
+    Ok(())
+}
+
+/// report.json, and the visual report unless `report_only`.
+fn write_report(args: &EvalArgs, report: &Report) -> Result<()> {
+    fs::create_dir_all(args.out)?;
+    fs::write(args.out.join("report.json"), serde_json::to_string_pretty(report)?)?;
+    if args.report_only {
+        println!("\nReport: {}", args.out.join("report.json").display());
+    } else {
+        fs::write(args.out.join("index.html"), gallery(report))?;
+        println!("\nOutputs (input / SVG / error heatmap per case): {}", args.out.display());
+        println!("Visual report: {}", args.out.join("index.html").display());
     }
     Ok(())
 }
@@ -660,8 +780,7 @@ pub struct PresetArgs<'a> {
 }
 
 /// The image type intended for a benchmark folder.
-fn intended_preset(category: &str) -> openvectorizer_core::Preset {
-    use openvectorizer_core::Preset;
+fn intended_preset(category: &str) -> Preset {
     match category {
         "photos" => Preset::Photo,
         "illustrations" | "drawings" | "emblems" => Preset::Illustration,
@@ -672,7 +791,6 @@ fn intended_preset(category: &str) -> openvectorizer_core::Preset {
 /// The automatic choice of the image type on the benchmark (docs/UI.md, step 1): each case's
 /// features and choice, the confusion matrix and the accuracy, overall and on the clean inputs.
 pub fn presets(args: &PresetArgs) -> Result<()> {
-    use openvectorizer_core::Preset;
     let mut sources = Vec::new();
     collect(args.corpus, args.corpus, &mut sources)?;
     sources.retain(|s| args.filter.is_none_or(|f| s.name.contains(f)));

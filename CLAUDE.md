@@ -25,6 +25,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Everything CI checks | `scripts/check.sh` (`--quick` skips e2e) |
 | Engine tests | `cargo test` |
 | Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`, `--retrace` times a second tracing with the session memo) → `target/eval/index.html` |
+| Benchmark with settings per image type (docs/research/07) | `eval testdata --per-type types.json --type-from folder` (`detector`: the automatic type; `--report-only`: report.json only, for sweeps) |
 | Primitives, targets G and I (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- detect` |
 | Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
 | Automatic image type (docs/UI.md §3.1): accuracy on the benchmark | `cargo run --release -p openvectorizer-cli -- presets testdata` (`--verbose`: features per case) |

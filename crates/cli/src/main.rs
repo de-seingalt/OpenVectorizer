@@ -66,6 +66,17 @@ enum Command {
         /// checked against a fresh vectorization.
         #[arg(long)]
         retrace: bool,
+        /// Settings per image type, over the other options: a JSON file of partial options
+        /// keyed `logo`, `illustration`, `photo` (docs/research/07-image-type-evaluation.md).
+        #[arg(long)]
+        per_type: Option<PathBuf>,
+        /// With `--per-type`: the image type of a case from its benchmark folder (oracle) or
+        /// from the engine's automatic choice.
+        #[arg(long, value_enum, default_value = "detector")]
+        type_from: bench::TypeFrom,
+        /// Write only report.json, no SVG, input or heatmap per case (parameter sweeps).
+        #[arg(long)]
+        report_only: bool,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -348,7 +359,20 @@ fn main() -> Result<()> {
             edgebench::seams();
             Ok(())
         }
-        Command::Eval { corpus, out, baseline, max_regression, variants, filter, retrace, opts } => {
+        Command::Eval {
+            corpus,
+            out,
+            baseline,
+            max_regression,
+            variants,
+            filter,
+            retrace,
+            per_type,
+            type_from,
+            report_only,
+            opts,
+        } => {
+            let per_type = per_type.map(|p| bench::PerType::load(&p, type_from)).transpose()?;
             bench::run(&bench::EvalArgs {
                 corpus: &corpus,
                 out: &out,
@@ -358,6 +382,8 @@ fn main() -> Result<()> {
                 filter: filter.as_deref(),
                 options: &opts.to_options(),
                 retrace,
+                per_type: per_type.as_ref(),
+                report_only,
             })
         }
     }
