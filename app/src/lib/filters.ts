@@ -70,7 +70,7 @@ export function setOn(o: Options, id: FilterId, on: boolean) {
 }
 
 /** The kinds of base shapes, in the order of the list. */
-export const SHAPE_KINDS = ['segment', 'corner', 'arc', 'circle', 'ellipse', 'junction'] as const;
+export const SHAPE_KINDS = ['segment', 'arc', 'circle', 'ellipse', 'junction'] as const;
 export type ShapeKind = (typeof SHAPE_KINDS)[number] & GuideKind;
 
 /** Whether the settings of filter `id` differ from the automatic ones. */

@@ -63,7 +63,7 @@ pixel cap, time of step 1, engine memory) and the stage timings at the bottom.
 | Edge detection | required: shapes, boundary status and repair read the edges | `edgeThreshold`: auto (×1, the calibrated factor) or ×¼…×4 | points / candidates, chains, strength, blur, threshold factor, stroke flanks · crowded · fallback | edge points by strength; alternatives: blur, boundary status |
 | Local thresholds | optional, JPEG only (inactive otherwise) | `localThresholds` | raised tiles, threshold factor | map: raised tiles |
 | Thin strokes and spots | optional | `strokes` (ridges and blobs) | strokes, their points, spots | ridge points and spot outlines |
-| Base shapes | optional | `shapes.enabled`, `shapes.minSignificance` (0…50), `shapes.kinds` (segment, corner, arc, circle, ellipse, junction) | per kind: kept / found · followed; the selected shape (kind, status, significance, size) | vectors over the dimmed image |
+| Base shapes | optional | `shapes.enabled`, `shapes.minSignificance` (0…50), `shapes.kinds` (segment, arc, circle, ellipse, junction) | per kind: kept / found · followed; the selected shape (kind, status, significance, size) | vectors over the dimmed image |
 | Busyness | inspection: the tracing does not read it | — | busy tiles, largest κ | map: κ per tile |
 | Similar-color zones | inspection: changes no result | hue tolerance, gray chroma, smallest zone (not engine options) | zone count; legend of the hue families (share, zones) | map: zones painted by family |
 
@@ -105,8 +105,7 @@ worker *renews* its session, keeping the stages a change does not reach, `Sessio
 
 **How base shapes relate to later steps.** They are the guides of the tracing (step 2): segments,
 arcs, circles and ellipses that a boundary snaps to when they fit (§7.3), which keeps the result
-faithful to the source while drawing clean geometry; corners and junctions anchor the corners and the
-meeting points; blobs feed the repair of step 3 (dots restored). The guides list of step 2 will show
+faithful to the source while drawing clean geometry; junctions anchor the meeting points; blobs feed the repair of step 3 (dots restored). The guides list of step 2 will show
 the same shapes with their status per tracing.
 
 **Similar-color zones** (`crates/core/src/zones.rs`, inspection only). Each pixel's hue and chroma in
@@ -134,11 +133,15 @@ status (real or posterization edge, a view of the edge detection filter of step 
 
 Manual choices: the guides of the tracing, by kind — lines, arcs, circles, ellipses, symmetries,
 repetitions, alignments (`line`, `arc`, `circle`, `ellipse`, `symmetry`, `repeat`, `align`) and the
-primitives measured on the raster (`segment`, `corner`, `junction`): turn a followed guide off
+primitives measured on the raster (`segment`, `junction`): turn a followed guide off
 (`disabledGuides`) or force a candidate (`forcedGuides`), with a filter by kind and by status
 (followed, forced, off, candidate). This is the "Show guides" tool of today, filtered to these kinds.
 
 ### 3.3 Step 3 — Refinement
+
+Corners and junctions between color regions are where vectorizers usually deform shapes and lose
+detail; they will get a dedicated design. Corners only exist once there is a vector tracing: the
+raster corner detector of stage D was removed (ALGORITHM.md §6.2).
 
 Settings: the fine corner settings (`sharpCount`, `radius`, per-corner edits, minimum corner angle
 `smoothness`; the corner mode stays in the Simple tab), Scale as the size under which small regions merge with their neighbor

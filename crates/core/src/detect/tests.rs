@@ -25,24 +25,13 @@ fn sharp_scenes_meet_the_stage_d_targets() {
     }
     let a = total;
     assert!(a.segment_recall() > 0.95, "{a:?}");
-    assert!(a.end_rms() < 0.5, "{a:?}");
-    assert!(a.corner_rate() > 0.95 && a.corner_rms() < 0.2, "{a:?}");
-    assert!(a.kind_rate() > 0.95 && a.radius_error() < 0.1, "{a:?}");
+    // Without raster corners, segments end where the vertex's blur begins (≈ 3 px RMS); the
+    // vector tracing places the corners.
+    assert!(a.end_rms() < 3.5, "{a:?}");
     assert_eq!((a.circles_found, a.ellipses_found), (a.circles, a.ellipses), "{a:?}");
     assert!(a.circle_rms() < 0.1 && a.circle_radius_error() < 0.01, "{a:?}");
     assert!(a.ellipse_rms() < 0.1 && a.axes_error() < 0.01 && a.angle_error() < 1.0, "{a:?}");
-    assert_eq!(a.extra_segments + a.extra_corners + a.extra_conics, 0, "{a:?}");
-}
-
-#[test]
-fn blurred_corners_keep_their_kind() {
-    // σ_b = 1: a sharp corner looks rounded by ≈ 1 px; the blur-aware model keeps it sharp,
-    // and the fillets keep their radius.
-    let sc = scene(4, 256, Content::Shapes, Blend::Srgb);
-    let image = render(&sc, Degradation { blur: 1.0, snr_db: None }, 4);
-    let a = measure(&run(&image, &config()), &sc);
-    assert!(a.corner_rate() > 0.95 && a.kind_rate() > 0.95, "{a:?}");
-    assert!(a.radius_error() < 0.1 && a.corner_rms() < 0.2, "{a:?}");
+    assert_eq!(a.extra_segments + a.extra_conics, 0, "{a:?}");
 }
 
 #[test]
@@ -52,7 +41,7 @@ fn noisy_fragments_are_fused() {
     let d = run(&image, &config());
     assert!(d.stats.fused > 0, "{:?}", d.stats);
     let a = measure(&d, &sc);
-    assert!(a.segment_recall() > 0.95 && a.corner_rate() > 0.9, "{a:?}");
+    assert!(a.segment_recall() > 0.95, "{a:?}");
 }
 
 fn noise_image(sigma: f64, seed: u64) -> crate::RgbaImage {
@@ -70,7 +59,7 @@ fn noise_image(sigma: f64, seed: u64) -> crate::RgbaImage {
 fn no_guides_on_noise_or_gradients() {
     for seed in 0..2 {
         let d = run(&noise_image(10.0, seed), &config());
-        assert_eq!(counts(&d), [0; 4], "noise {seed}: {:?}", d.arena.guides);
+        assert_eq!(counts(&d), [0; 3], "noise {seed}: {:?}", d.arena.guides);
     }
     let mut sc = Scene::new(256, 256, [0.5; 3]);
     sc.shapes.push(Shape {
@@ -83,7 +72,7 @@ fn no_guides_on_noise_or_gradients() {
         },
         opacity: 1.0,
     });
-    assert_eq!(counts(&run(&sc.image(), &config())), [0; 4]);
+    assert_eq!(counts(&run(&sc.image(), &config())), [0; 3]);
 }
 
 #[test]
@@ -168,33 +157,31 @@ fn topological_junctions_are_typed() {
 
 #[test]
 fn same_object_guides_are_fused_with_the_shared_covariance() {
-    let corner = |x: f64, support: Vec<(u32, u32)>| RasterGuide {
-        kind: Kind::Corner,
-        geometry: Geometry::Corner {
-            vertex: (x, 10.0),
-            u1: (1.0, 0.0),
-            u2: (0.0, 1.0),
-            angle: 1.57,
-            radius: 0.0,
+    let circle = |x: f64, support: Vec<(u32, u32)>| RasterGuide {
+        kind: Kind::Circle,
+        geometry: Geometry::Circle {
+            circle: fit::Circle { c: (x, 10.0), r: 5.0 },
+            start: 0.0,
+            sweep: 2.0 * std::f64::consts::PI,
         },
-        params: vec![x, 10.0],
-        cov: vec![0.01, 0.0, 0.0, 0.01],
+        params: vec![x, 10.0, 5.0],
+        cov: vec![0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01],
         scale: 1.0,
         significance: 5.0,
         support,
         weight: 1.0,
-        key: (x, 10.0),
+        key: (x, 5.0),
         key_sigma: 0.1,
     };
     // Independent supports: 0.2 px apart is within the test, 2 px is not.
     let mut a = Arena {
-        guides: vec![corner(10.0, vec![(0, 10)]), corner(10.2, vec![(20, 30)]), corner(12.2, vec![(40, 50)])],
+        guides: vec![circle(10.0, vec![(0, 10)]), circle(10.2, vec![(20, 30)]), circle(12.2, vec![(40, 50)])],
         fusions: 0,
     };
     a.fuse(16);
     assert_eq!(a.guides.len(), 2);
     // The same support: the covariance of the difference vanishes, a real difference is refused.
-    let mut b = Arena { guides: vec![corner(10.0, vec![(0, 10)]), corner(10.2, vec![(0, 10)])], fusions: 0 };
+    let mut b = Arena { guides: vec![circle(10.0, vec![(0, 10)]), circle(10.2, vec![(0, 10)])], fusions: 0 };
     b.fuse(16);
     assert_eq!(b.guides.len(), 2);
 }
@@ -204,10 +191,10 @@ fn exported_guides_follow_the_edits_within_their_uncertainty() {
     let sc = scene(1, 256, Content::Shapes, Blend::Srgb);
     let d = run(&sc.image(), &config());
     let seg = d.arena.guides.iter().find(|g| g.kind == Kind::Segment).expect("segment");
-    let corner = d.arena.guides.iter().find(|g| g.kind == Kind::Corner).expect("corner");
+    let circle = d.arena.guides.iter().find(|g| g.kind == Kind::Circle).expect("circle");
     let edits = crate::guide::Guides::new(
         &[GuideKey { kind: GuideKind::Segment, x: seg.key.0 as f32 + 1.0, y: seg.key.1 as f32 }],
-        &[GuideKey { kind: GuideKind::Corner, x: corner.key.0 as f32, y: corner.key.1 as f32 - 1.5 }],
+        &[GuideKey { kind: GuideKind::Circle, x: circle.key.0 as f32, y: circle.key.1 as f32 - 1.5 }],
     );
     let out = d.arena.export(&edits, &[], &[], 1000);
     assert_eq!(out.len(), d.arena.guides.len());
@@ -217,7 +204,7 @@ fn exported_guides_follow_the_edits_within_their_uncertainty() {
             .map(|g| g.status)
     };
     assert_eq!(status(GuideKind::Segment, seg.key.0, seg.key.1), Some(GuideStatus::Off));
-    assert_eq!(status(GuideKind::Corner, corner.key.0, corner.key.1), Some(GuideStatus::Forced));
+    assert_eq!(status(GuideKind::Circle, circle.key.0, circle.key.1), Some(GuideStatus::Forced));
     assert!(out.iter().filter(|g| g.status == GuideStatus::Candidate).count() >= out.len() - 2);
     assert!(out.iter().all(|g| g.d.starts_with('M')));
 }

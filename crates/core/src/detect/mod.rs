@@ -2,10 +2,8 @@
 //! stage C, gathered in the guide arena of stage E (§7).
 //!
 //! [`detect`] runs, in order: straight segments grown along the chains, validated a contrario
-//! and fused when they are fragments of one edge ([`lines`]); corners from pairs of branches,
-//! sharp or rounded by blur-aware models of the observed locus, and Förstner corners at chain
-//! ends ([`corners`]); arcs, circles and ellipses on what remains, grouped across gaps
-//! ([`arcs`]); blobs on the pyramid of L ([`blobs`]). Topological junctions come later, from the
+//! and fused when they are fragments of one edge ([`lines`]); arcs, circles and ellipses on what
+//! remains, grouped across gaps ([`arcs`]); blobs on the pyramid of L ([`blobs`]). Topological junctions come later, from the
 //! label map of the posterization ([`arena::Arena::add_junctions`]).
 //!
 //! Every model choice is the test of §3.4 (`ΔJ_eff` against λ·Δk, λ the geometric MDL penalty);
@@ -15,7 +13,6 @@
 pub mod arcs;
 pub mod arena;
 pub mod blobs;
-pub mod corners;
 pub mod fit;
 pub mod lines;
 
@@ -51,10 +48,8 @@ pub struct DetectConfig {
     /// Partners per element and total pairwise tests (§14.3).
     pub max_partners: usize,
     pub max_tests: u64,
-    /// Look for segments, corners, arcs, circles and ellipses (off: only the blobs, if asked).
+    /// Look for segments, arcs, circles and ellipses (off: only the blobs, if asked).
     pub shapes: bool,
-    /// With the shapes, look for corners (sharp and rounded, Förstner).
-    pub corners: bool,
     /// Look for blobs on the pyramid (§6.5), up to this radius (px).
     pub blobs: bool,
     pub max_blob_radius: f64,
@@ -72,7 +67,6 @@ impl Default for DetectConfig {
             max_partners: 16,
             max_tests: 1_000_000,
             shapes: true,
-            corners: true,
             blobs: true,
             max_blob_radius: 8.0,
             delta_e_min: 0.02,
@@ -88,13 +82,11 @@ pub struct DetectStats {
     pub grown: u32,
     pub fused: u32,
     pub segments: u32,
-    pub corners: u32,
-    pub rounded: u32,
     pub arcs: u32,
     pub grouped: u32,
     pub blobs: u32,
     pub junctions: u32,
-    /// Pairwise tests made (fusion, corners, grouping) and whether the cap was hit.
+    /// Pairwise tests made (fusion, grouping) and whether the cap was hit.
     pub pair_tests: u64,
     pub capped: bool,
 }
@@ -189,12 +181,6 @@ impl Ctx<'_> {
         let p = &self.edges.points;
         let (l, b) = (f64::from(p.sigma_loc[i]), f64::from(p.sigma_b[i]));
         (l * l + b * b).sqrt()
-    }
-
-    /// `2σ_loc` + `σ_b`: the reach of the mixing of a corner's zones by blur and smoothing (§6.2).
-    pub fn blur_reach(&self, i: usize) -> f64 {
-        let p = &self.edges.points;
-        2.0 * f64::from(p.sigma_loc[i]) + f64::from(p.sigma_b[i])
     }
 
     /// Whether the orientation at point `i` is within the tolerance of the unit normal `n`.
@@ -394,8 +380,7 @@ pub fn detect(
     ctx.grad = mask_gradients(image, analysis, edges);
     lap("orientations", &mut timings, clock);
     let mut stats = DetectStats::default();
-    let (mut segments, mut corners, mut forstner, mut conics, mut absorbed) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut segments, mut conics, mut absorbed) = (Vec::new(), Vec::new(), Vec::new());
     if config.shapes {
         // Whole conics first: their points are not cut into chords by the segments.
         let claim = 0.0;
@@ -407,12 +392,6 @@ pub fn detect(
         stats.grown = grown;
         stats.fused = fused;
         lap("segments", &mut timings, clock);
-        let tables = config.tables.for_sigma0(analysis.sigma0);
-        if config.corners {
-            corners = corners::corners(&mut ctx, &segments, tables);
-            forstner = corners::forstner(&mut ctx, analysis, &corners);
-        }
-        lap("corners", &mut timings, clock);
         arcs::forget_explained(&ctx, &mut found, claim);
         found.extend(arcs::find(&mut ctx, 0.0));
         let grouped;
@@ -424,11 +403,9 @@ pub fn detect(
     let blobs = if config.blobs { blobs::blobs(image, analysis, &ctx) } else { Vec::new() };
     lap("blobs", &mut timings, clock);
     let mut arena = Arena::default();
-    arena.build(&ctx, &segments, &corners, &forstner, &conics, &blobs, &absorbed);
+    arena.build(&ctx, &segments, &conics, &blobs, &absorbed);
     lap("arena", &mut timings, clock);
     stats.segments = arena.count(Kind::Segment);
-    stats.corners = arena.count(Kind::Corner);
-    stats.rounded = arena.rounded();
     stats.arcs = arena.count(Kind::Arc) + arena.count(Kind::Circle) + arena.count(Kind::Ellipse);
     stats.blobs = arena.count(Kind::Blob);
     stats.pair_tests = ctx.pair_tests;

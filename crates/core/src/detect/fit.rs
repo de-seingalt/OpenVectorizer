@@ -718,57 +718,15 @@ pub fn refine_ellipse(points: &[Pt], w: &[f64], init: Ellipse) -> (Ellipse, f64,
     (e, f, jtj)
 }
 
-/// The straight–arc–straight composite of a corner (§6.3): vertex `v`, unit directions `u1`,
-/// `u2` of the two branches away from the vertex, arc of radius `r` tangent to both.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Composite {
-    pub v: Pt,
-    pub u1: Pt,
-    pub u2: Pt,
+/// Direction (radians) of a unit vector.
+pub fn direction(u: Pt) -> f64 {
+    atan2(u.1, u.0)
 }
 
-impl Composite {
-    /// Wedge angle φ between the branches, in (0, π).
-    pub fn angle(&self) -> f64 {
-        let cross = (self.u1.0 * self.u2.1 - self.u1.1 * self.u2.0).abs();
-        atan2(cross, dot(self.u1, self.u2))
-    }
-
-    /// Tangent points and center of the arc of radius `r`.
-    pub fn fillet(&self, r: f64) -> (Pt, Pt, Pt) {
-        let half = 0.5 * self.angle();
-        let (sh, ch) = sin_cos(half);
-        let t = r * ch / sh.max(1e-12);
-        let bis = (self.u1.0 + self.u2.0, self.u1.1 + self.u2.1);
-        let bl = norm(bis).max(1e-12);
-        let k = r / sh.max(1e-12);
-        (
-            (self.v.0 + t * self.u1.0, self.v.1 + t * self.u1.1),
-            (self.v.0 + t * self.u2.0, self.v.1 + t * self.u2.1),
-            (self.v.0 + k * bis.0 / bl, self.v.1 + k * bis.1 / bl),
-        )
-    }
-
-    /// Distance of `p` to the composite with radius `r`.
-    pub fn distance(&self, p: Pt, r: f64) -> f64 {
-        let (t1, t2, c) = self.fillet(r);
-        let ray = |t: Pt, u: Pt| {
-            let d = sub(p, t);
-            if dot(d, u) >= 0.0 { (d.0 * u.1 - d.1 * u.0).abs() } else { norm(d) }
-        };
-        let mut best = ray(t1, self.u1).min(ray(t2, self.u2));
-        if r > 0.0 {
-            // Within the arc's sector: the sector seen from the center between the tangent points
-            // (the short way round), i.e. on the far side of both tangent normals.
-            let (a, b, q) = (sub(t1, c), sub(t2, c), sub(p, c));
-            let cross = |x: Pt, y: Pt| x.0 * y.1 - x.1 * y.0;
-            let s = cross(a, b).signum();
-            if cross(a, q) * s >= 0.0 && cross(q, b) * s >= 0.0 {
-                best = best.min((norm(q) - r).abs());
-            }
-        }
-        best
-    }
+/// Unit vector of direction `a`.
+pub fn unit(a: f64) -> Pt {
+    let (s, c) = sin_cos(a);
+    (c, s)
 }
 
 #[cfg(test)]
@@ -931,19 +889,5 @@ mod tests {
         let start = Ellipse { c: (61.0, 41.0), a: 28.0, b: 15.0, angle: 0.5 };
         let (r, j, _) = refine_ellipse(&pts, &w, start);
         assert!(j < 1e-12 && (r.a - 30.0).abs() < 1e-6 && (r.angle - 0.6).abs() < 1e-6, "{r:?} {j}");
-    }
-
-    #[test]
-    fn composite_distance() {
-        let c = Composite { v: (0.0, 0.0), u1: (1.0, 0.0), u2: (0.0, 1.0) };
-        assert!((c.angle() - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
-        let (t1, t2, ctr) = c.fillet(2.0);
-        assert!((t1.0 - 2.0).abs() < 1e-12 && (t2.1 - 2.0).abs() < 1e-12 && (ctr.0 - 2.0).abs() < 1e-12);
-        assert!((c.distance((5.0, 0.3), 2.0) - 0.3).abs() < 1e-12);
-        // On the arc.
-        let s = std::f64::consts::FRAC_1_SQRT_2;
-        let on = (2.0 - 2.0 * s, 2.0 - 2.0 * s);
-        assert!(c.distance(on, 2.0) < 1e-12);
-        assert!((c.distance(on, 0.0) - on.0).abs() < 1e-12);
     }
 }

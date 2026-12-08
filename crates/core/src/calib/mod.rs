@@ -25,11 +25,6 @@ pub const STEGER_V: usize = 31;
 pub const STEGER_R: usize = 6;
 pub const STEGER_V0: f32 = 2.0;
 pub const STEGER_DV: f32 = 0.2;
-/// \[technique] Wedge angles (degrees) and radii in units of the total scale s = √(`σ_loc²` + `σ_b²`) of the
-/// corner-locus table (§6.3).
-pub const CORNER_PHI: [f32; 9] = [30.0, 45.0, 60.0, 75.0, 90.0, 105.0, 120.0, 135.0, 150.0];
-pub const CORNER_RHO: [f32; 6] = [0.0, 0.5, 1.0, 2.0, 4.0, 8.0];
-
 /// Tables for one detection scale σ₀.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScaleTables {
@@ -58,14 +53,6 @@ pub struct ScaleTables {
     pub steger_width: [[[f32; 2]; STEGER_R]; STEGER_V],
     /// A stroke is a ridge if its corrected width is below this many `σ_loc` (§5.7).
     pub ridge_max_width: f32,
-    /// Observed locus of a corner (§6.3): radius of the fillet fitted to the edge points of a
-    /// corner of wedge angle φ rounded by r = ρ·s, blurred, in units of s, by [φ][ρ]. Increasing
-    /// in ρ. At ρ = 0, the apparent rounding of a sharp corner.
-    pub corner_locus: [[f32; CORNER_RHO.len()]; CORNER_PHI.len()],
-    /// RMS distance (units of s) of the edge points near a sharp corner to its observed locus,
-    /// by wedge angle: the error of the locus model, added in quadrature to the variance of the
-    /// points of a corner's zone (as `σ_sys` is for a straight edge, §3.1).
-    pub corner_sigma: [f32; CORNER_PHI.len()],
 }
 
 /// All tables: for σ₀ = 1 (ordinary images) and σ₀ = 0.7 (small images).
@@ -110,8 +97,6 @@ impl ScaleTables {
             steger_sigma: (sigma0 * sigma0 + 1.0 / 3.0).sqrt() as f32,
             steger_width,
             ridge_max_width: 3.0,
-            corner_locus: [CORNER_RHO; CORNER_PHI.len()],
-            corner_sigma: [0.0; CORNER_PHI.len()],
         }
     }
 
@@ -175,53 +160,6 @@ impl ScaleTables {
                 + (c(v0 + 1, r0) * (1.0 - tr) + c(v0 + 1, r0 + 1) * tr) * tv
         };
         (at(0), at(1))
-    }
-}
-
-impl ScaleTables {
-    fn locus_row(&self, phi_deg: f64) -> [f64; CORNER_RHO.len()] {
-        std::array::from_fn(|k| {
-            let column: [f32; CORNER_PHI.len()] = std::array::from_fn(|a| self.corner_locus[a][k]);
-            interpolate(&CORNER_PHI, &column, phi_deg)
-        })
-    }
-
-    /// Observed fillet radius (in units of s) of a corner of wedge angle `phi` (radians) rounded
-    /// by `rho` (units of s).
-    pub fn corner_observed(&self, phi: f64, rho: f64) -> f64 {
-        let row = self.locus_row(phi.to_degrees());
-        let last = CORNER_RHO.len() - 1;
-        for k in 0..last {
-            let (a, b) = (f64::from(CORNER_RHO[k]), f64::from(CORNER_RHO[k + 1]));
-            if rho <= b {
-                let t = ((rho - a) / (b - a)).max(0.0);
-                return row[k] * (1.0 - t) + row[k + 1] * t;
-            }
-        }
-        // Beyond the table the blur no longer matters: offset of the last node.
-        row[last] + (rho - f64::from(CORNER_RHO[last]))
-    }
-
-    /// Error of the corner-locus model (units of s) at wedge angle `phi` (radians).
-    pub fn corner_model_sigma(&self, phi: f64) -> f64 {
-        interpolate(&CORNER_PHI, &self.corner_sigma, phi.to_degrees())
-    }
-
-    /// True radius (units of s, ≥ 0) of a corner of wedge angle `phi` whose observed fillet has
-    /// radius `observed` (units of s): the inverse of [`ScaleTables::corner_observed`].
-    pub fn corner_true(&self, phi: f64, observed: f64) -> f64 {
-        let row = self.locus_row(phi.to_degrees());
-        let last = CORNER_RHO.len() - 1;
-        if observed <= row[0] {
-            return 0.0;
-        }
-        for k in 0..last {
-            if observed <= row[k + 1] && row[k + 1] > row[k] {
-                let t = (observed - row[k]) / (row[k + 1] - row[k]);
-                return f64::from(CORNER_RHO[k]) * (1.0 - t) + f64::from(CORNER_RHO[k + 1]) * t;
-            }
-        }
-        f64::from(CORNER_RHO[last]) + (observed - row[last])
     }
 }
 

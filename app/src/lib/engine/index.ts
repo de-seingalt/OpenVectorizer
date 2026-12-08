@@ -60,7 +60,7 @@ export const DEFAULT_OPTIONS: Options = {
     shapes: {
       enabled: true,
       minSignificance: 0,
-      kinds: { segment: true, corner: true, arc: true, circle: true, ellipse: true, junction: true },
+      kinds: { segment: true, arc: true, circle: true, ellipse: true, junction: true },
     },
   },
   quality: 'balanced',

@@ -145,7 +145,8 @@ Built in phases, each closed by quantified tests (§16).
       not met: 130–140° fillets judged sharp). False detections: 0 per MP on noise, JPEG noise and gradients; 1.0 on
       upscaled noise and 1.9 on texture (blobs, target ≤ 1 not met); 0.36 on average. Benchmark unchanged (ΔE 0.927,
       p95 2.935, identical nodes). Time: +75 ms at 2 MP (665 ms in total), ~40 MB transient. Left for P5a: mapping table
-      from the old types and edit-migration test (≥ 95%)
+      from the old types and edit-migration test (≥ 95%). The raster corners (pairs of branches, Förstner,
+      `corner_locus`/`corner_sigma`) were later removed: corners belong to the vector tracing (ALGORITHM.md §6.2)
 - [x] P5a — Single criterion and optimal segmentation (`trace` module, **default tracer** for Logo and Illustration;
       the legacy tracer remains measurable with `--experiment tracer=legacy`): per-point variance (edge point where coverage
       is not measurable), exact κ_c over a finite span (M5), dead zone below τ_perc (ρ recalibrated to 0.0033), λ between G-AIC and

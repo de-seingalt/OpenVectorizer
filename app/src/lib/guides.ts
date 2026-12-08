@@ -37,7 +37,6 @@ export const GUIDE_COLORS: Record<Guide['kind'], string> = {
   repeat: '#16a34a',
   align: '#0284c7',
   segment: '#0d9488',
-  corner: '#65a30d',
   junction: '#db2777',
   blob: '#ca8a04',
   stroke: '#9333ea',

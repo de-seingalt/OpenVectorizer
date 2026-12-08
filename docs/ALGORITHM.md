@@ -389,6 +389,18 @@ They work on the chains from C (ordered, sub-pixel, weighted) following the prin
 
 ### 6.2 Corners and junctions
 
+> **Removed (round 3).** Stage D no longer detects corners on the raster: the geometric corners
+> (pairs of branches, sharp or rounded by the observed-locus model of §6.3, tables `corner_locus` and
+> `corner_sigma`) and the Förstner corners are gone, with the guide kind `corner`. Corners only exist
+> once there is a vector tracing: they belong to the Tracing and Refinement steps, where corners and
+> junctions between color regions — where vectorizers usually deform shapes and lose detail — will
+> get a dedicated design. The tracer's own corner handling (§10.3, the Corners tool and its edits) is
+> unchanged. §6.2 (geometric part), §6.3 and the corner items of §6.6 describe the removed detector,
+> kept for that design. Benchmark (515 cases): mean ΔE 0.8044 → 0.8045, p95 2.594 → 2.598,
+> nodes +0.01 %, 108 cases changed (58 worse, 49 better, 2 worse by more than 10 %). On the synthetic
+> scenes, segment ends no longer take the vertex (end RMS 0.02 → ≈ 3 px on sharp scenes) and the
+> fillets of rounded corners are found as arcs.
+
 - **Topological** (exact): pixel corners where at least 3 region labels meet (stage F). The order m is the number of incident boundaries.
 - **Geometric** (raster): needed for L-corners, which separate only 2 regions and are therefore invisible to topology. The Förstner operator is computed **locally**, on windows around the candidates (points with high ρ, chain endpoints). Under noise, with correlated samples, the trace of M approximately follows (n_px/n_w) · σ_g² · χ²_{2C·n_w} (Satterthwaite approximation), where n_px is the number of pixels in the window (Σw for a weighted window) and n_w ≈ A/(2πσ₀²) its number of effective samples (A = (Σw)²/Σw² for a weighted window). The threshold follows from this; it is verified by simulation. Roundness must satisfy q = 4 det M / (tr M)² > 0.5. Position by
   x̂ = (Σ w_i g_i g_iᵀ)⁻¹ Σ w_i g_i g_iᵀ x_i, covariance σ̂² M⁻¹ [R2 §3.2].
@@ -447,7 +459,7 @@ Halftone screens (regular dots at a single scale) and MSER/MSCR will come later.
 
 Module `detect/` (`openvectorizer detect` for measurements). Wired into `vectorize` after stage C: guides are exported as **candidates**; the tracer does not read them yet. λ is everywhere the λ_MDL of §3.3 (L: extent of the primitive, σ̄: median of √v over its points), which favors the simple model.
 
-**Order.** (1) Whole conics first: each unexplained chain piece is fitted (circle, ellipse) and, if significant, claims its points; without this, on a JPEG, tolerant growth cut circles and ellipses into chords (q50 blur 1: 1 ellipse out of 8 recovered instead of 8). (2) Segments on the remaining points. (3) Corners. (4) Arcs on what remains (fillets excluded), then grouping of all arcs. (5) A segment lying on a found conic is absorbed ("on-guide" test with 0 parameters vs free line, 2 λ). (6) Blobs. (7) Junctions after posterization.
+**Order.** (1) Whole conics first: each unexplained chain piece is fitted (circle, ellipse) and, if significant, claims its points; without this, on a JPEG, tolerant growth cut circles and ellipses into chords (q50 blur 1: 1 ellipse out of 8 recovered instead of 8). (2) Segments on the remaining points. (3) Corners (removed, see §6.2). (4) Arcs on what remains (fillets excluded until the removal), then grouping of all arcs. (5) A segment lying on a found conic is absorbed ("on-guide" test with 0 parameters vs free line, 2 λ). (6) Blobs. (7) Junctions after posterization.
 
 **Deviations from the document, imposed by measurement.**
 - **Segment growth**: the next point is compared with the current line using the variance v_i **plus that of the line at its abscissa** (the hourglass κ(1/W + s²/Σws²)). Without this term, a short line extrapolated along a noisy edge stops well before its end (20 dB: endpoints at 3.1 px RMS; 0.6 px with this term and the following corrections). The ends that the final line does not explain are trimmed.
@@ -470,7 +482,7 @@ Module `detect/` (`openvectorizer detect` for measurements). Wired into `vectori
 
 | Field | Content |
 |---|---|
-| type | Segment, Corner, Junction, Arc, Circle, Ellipse, Stroke, Blob; plus the Symmetry, Repetition, Alignment relations produced in I |
+| type | Segment, Corner (removed, §6.2), Junction, Arc, Circle, Ellipse, Stroke, Blob; plus the Symmetry, Repetition, Alignment relations produced in I |
 | geometry | line (θ, ρ) + endpoints; circle (C, r) + extent; ellipse (C, a, b, φ) + extent; corner: vertex, branches, radius; stroke: center line + width |
 | covariance | of the parameters (already multiplied by κ_c) |
 | scale | detection σ (pyramid level) |
@@ -500,7 +512,7 @@ A test checks that more than 95% of the edits saved on the old pipeline still ap
 
 **Done in P4.** The arena (`detect::arena`) holds the guides with geometry, parameters and covariance (× κ_c), scale, −log₁₀ NFA, support (point ranges) and key point. Merging uses the §3.4 test, with Σ₁₂ ≈ ½ (W_s/W₁ · Σ₂ + W_s/W₂ · Σ₁) for supports sharing a weight W_s (exact for weighted means; tested: two corners with identical supports do not merge if they differ). The export to `guide::Guide` adds the Segment, Corner, Junction and Blob types (arcs, circles and ellipses keep their types); at most 1,000 guides, the most significant ones; an arc, circle or ellipse already proposed by the legacy tracer at the same key point is not repeated. Status: Candidate, or Disabled / Forced if an edit lies within max(GUIDE_REACH, 3σ of the key point) (first migration rule); a forced guide is stored but not yet followed. **Left for P5a**: the mapping table from old types (Line → Segment, Arc → Arc or rounded Corner) and the 95% migration test on the benchmark, which only make sense once the tracer is wired to the guides.
 
-**Done in P5a.** Mapping rule (`guide::compatible`): Line → Line, Segment or Align; Arc → Arc, Corner (rounded) or Circle; and the reverse. An edit applies to a compatible guide if its key is within GUIDE_REACH of the guide's key **or within 1 px of its path** (`guide::edit_applies`, on the guides' paths): the segmented tracer cuts lines at different places from the old one, so their midpoints move, but not their path. "Disabled" edits of line or arc type become prohibitions in the dynamic programming (a line or an arc that would pass through the key is not proposed); raster guides follow the same rule, plus the 3σ tolerance of their key. Measurement (`openvectorizer migrate`, whole benchmark, 515 cases: each guide of the legacy tracer, followed or candidate, stands in for an edit; segmented tracer at Geometry + 0.05): **99.4%** of the 303,054 edits find their guide (lines 99.8%, arcs 98.1%, alignments 98.9%, circles 99.3%, ellipses 99.0%, symmetries 99.7%, repetitions 100%): **95% target met**. The "on the path" rule is lenient in dense areas (a neighboring line within 1 px is enough). Known limitation: a disabled line is no longer proposed by the segmentation, and hence no longer drawn in gray; it is re-enabled via "Undo guide choices".
+**Done in P5a.** Mapping rule (`guide::compatible`): Line → Line, Segment or Align; Arc → Arc or Circle (and rounded Corner until its removal, §6.2); and the reverse. An edit applies to a compatible guide if its key is within GUIDE_REACH of the guide's key **or within 1 px of its path** (`guide::edit_applies`, on the guides' paths): the segmented tracer cuts lines at different places from the old one, so their midpoints move, but not their path. "Disabled" edits of line or arc type become prohibitions in the dynamic programming (a line or an arc that would pass through the key is not proposed); raster guides follow the same rule, plus the 3σ tolerance of their key. Measurement (`openvectorizer migrate`, whole benchmark, 515 cases: each guide of the legacy tracer, followed or candidate, stands in for an edit; segmented tracer at Geometry + 0.05): **99.4%** of the 303,054 edits find their guide (lines 99.8%, arcs 98.1%, alignments 98.9%, circles 99.3%, ellipses 99.0%, symmetries 99.7%, repetitions 100%): **95% target met**. The "on the path" rule is lenient in dense areas (a neighboring line within 1 px is enough). Known limitation: a disabled line is no longer proposed by the segmentation, and hence no longer drawn in gray; it is re-enabled via "Undo guide choices".
 
 ---
 
@@ -1266,7 +1278,7 @@ The layer order is num → raster → edges → topo → detect → guides → r
 | `num/` | Own transcendental functions (§14.4), erf, inverse normal CDF; deterministic selection (fixed-pivot quickselect) for medians; fixed-size matrices; closed-form 2×2 eigenvalues, symmetric 3×3 (Jacobi), non-symmetric 3×3 (cubic + inverse iteration); Cholesky and LDLᵀ (banded or not); Householder QR; generic `lm`; stable roots; ln Γ (Lanczos); log binomial tail (recurrence on the term ratio, never computing 1 − tail); FFT; union-find; PCG32; total ordering. Each solver arrives in the phase that first uses it, with its tests. |
 | `raster/` | `Plane<T>`, Oklab and Jacobian, Gaussian and derivative filters, bands, pyramid, noise model, input classification; **coverage rasterizer** (flattened lines, arcs and Béziers, analytic per-pixel coverage, shape-by-shape compositing) for J verification, seam measurement and tests |
 | `edges/` | generalized tensor, NMS, Devernay, chaining, hysteresis, per-point analysis, partial area, erf, Steger |
-| `detect/` | segments, Förstner, junctions, fillets, arcs, circles, ellipses, grouping, blobs, NFA |
+| `detect/` | segments, junctions, arcs, circles, ellipses, grouping, blobs, NFA |
 | `guides/` | guide arena, merging, statuses, edit migration; the exported type stays in `guide.rs` |
 | `topo/` | posterization, regions, shared boundaries (extracted from `planar.rs`) |
 | `repair/` | F′ repair via reversible overlays |

@@ -590,7 +590,6 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     // Stage D: the raster guides.
     let config = detect::DetectConfig {
         shapes: det.shapes.enabled,
-        corners: options.experimental.raster_corners,
         blobs: det.strokes,
         ..detect::DetectConfig::default()
     };
@@ -645,7 +644,6 @@ fn shape_kept(g: &detect::RasterGuide, shapes: &options::BaseShapes) -> bool {
         detect::Kind::Blob => return true,
         detect::Kind::Junction => return shapes.enabled && k.junction,
         detect::Kind::Segment => k.segment,
-        detect::Kind::Corner => k.corner,
         detect::Kind::Arc => k.arc,
         detect::Kind::Circle => k.circle,
         detect::Kind::Ellipse => k.ellipse,
@@ -997,10 +995,11 @@ mod tests {
         let none = session(&off);
         assert_eq!(none.base_shapes().shapes.len(), 0);
         let out = vectorize(&scene(), &off).expect("vectorize");
-        assert!(out.guides.iter().all(|g| !matches!(
-            g.kind,
-            guide::GuideKind::Segment | guide::GuideKind::Corner | guide::GuideKind::Junction
-        )));
+        assert!(
+            out.guides
+                .iter()
+                .all(|g| !matches!(g.kind, guide::GuideKind::Segment | guide::GuideKind::Junction))
+        );
         // One kind off: its shapes are listed as dropped, and no longer offered as guides.
         let no_segments = pre(Detection {
             shapes: BaseShapes {
@@ -1074,6 +1073,17 @@ mod tests {
         let old = r#"{"preset": "photo", "detail": 0.7, "preprocessing": {"pixelArt": false}}"#;
         let o: Options = serde_json::from_str(old).expect("old settings load");
         assert!((o.detail - 0.7).abs() < 1e-6 && !o.preprocessing.pixel_art);
+        // Saved before the raster corners were removed: the switch of their kind is ignored, and
+        // the edits of their guides are dropped (the others kept).
+        let old = r#"{"detection": {"shapes": {"kinds": {"corner": false, "arc": false}}},
+            "disabledGuides": [{"kind": "corner", "x": 1, "y": 2}, {"kind": "segment", "x": 3, "y": 4}],
+            "forcedGuides": [{"kind": "corner", "x": 5, "y": 6}]}"#;
+        let o: Options = serde_json::from_str(old).expect("old settings load");
+        assert!(!o.detection.shapes.kinds.arc && o.detection.shapes.kinds.segment);
+        assert_eq!(o.disabled_guides, [guide::GuideKey { kind: guide::GuideKind::Segment, x: 3.0, y: 4.0 }]);
+        assert_eq!(o.forced_guides, []);
+        let back: Options = serde_json::from_str(&serde_json::to_string(&o).expect("save")).expect("load");
+        assert_eq!(back, o);
     }
 
     #[test]

@@ -32,8 +32,6 @@ pub enum GuideKind {
     Align,
     /// A straight segment measured on the raster edges (key: its middle).
     Segment,
-    /// A corner measured on the raster edges, sharp or rounded (key: its vertex).
-    Corner,
     /// A point where three or more zones meet (key: its position).
     Junction,
     /// A small round spot (key: its center).
@@ -50,6 +48,42 @@ pub struct GuideKey {
     pub kind: GuideKind,
     pub x: f32,
     pub y: f32,
+}
+
+/// Lists of guide keys in saved settings. Keys of a kind that no longer exists (the raster
+/// corners, removed: corners belong to the vector tracing) are skipped when read.
+pub mod keys {
+    use serde::de::IntoDeserializer;
+    use serde::de::value::{Error, StrDeserializer};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::{GuideKey, GuideKind};
+
+    /// # Errors
+    /// Those of the serializer.
+    pub fn serialize<S: Serializer>(keys: &[GuideKey], s: S) -> Result<S::Ok, S::Error> {
+        keys.serialize(s)
+    }
+
+    /// # Errors
+    /// Those of the list's format; a key of an unknown kind is skipped.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<GuideKey>, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            kind: String,
+            x: f32,
+            y: f32,
+        }
+        let raw = Vec::<Raw>::deserialize(d)?;
+        Ok(raw
+            .into_iter()
+            .filter_map(|r| {
+                let name: StrDeserializer<'_, Error> = r.kind.as_str().into_deserializer();
+                let kind = GuideKind::deserialize(name).ok()?;
+                Some(GuideKey { kind, x: r.x, y: r.y })
+            })
+            .collect())
+    }
 }
 
 /// \[taste] How far (px) a disabled key looks for its guide.
@@ -221,8 +255,7 @@ pub fn point(x: f32, y: f32) -> P {
 pub const PATH_REACH: f64 = 1.0;
 
 /// Whether an edit made on a guide of kind `edit` applies to a guide of kind `kind`: the same
-/// kind, or its counterpart in the other tracer (§7.3: Line → Segment, Arc → Arc or rounded
-/// Corner, …).
+/// kind, or its counterpart in the other tracer (§7.3: Line → Segment, …).
 pub fn compatible(edit: GuideKind, kind: GuideKind) -> bool {
     use GuideKind as K;
     edit == kind
@@ -230,8 +263,8 @@ pub fn compatible(edit: GuideKind, kind: GuideKind) -> bool {
             (edit, kind),
             (K::Line, K::Segment | K::Align)
                 | (K::Segment | K::Align, K::Line)
-                | (K::Arc, K::Corner | K::Circle)
-                | (K::Corner | K::Circle, K::Arc)
+                | (K::Arc, K::Circle)
+                | (K::Circle, K::Arc)
         )
 }
 

@@ -2,12 +2,11 @@
 import type { ShapeKinds } from "./ShapeKinds";
 
 /**
- * Base shapes measured on the raster (stage D): lines, corners, arcs, circles, ellipses and
- * junctions, the guides that the tracing snaps to when they fit.
+ * Base shapes measured on the raster (stage D): lines, arcs, circles, ellipses and junctions, the guides that the tracing snaps to when they fit.
  */
 export type BaseShapes = { 
 /**
- * Off: the detectors of lines, corners and conics do not run and no junction is placed;
+ * Off: the detectors of lines and conics do not run and no junction is placed;
  * the tracing follows only the patterns it finds on the boundaries.
  */
 enabled: boolean, 

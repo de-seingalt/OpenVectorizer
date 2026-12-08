@@ -1,5 +1,5 @@
 //! `openvectorizer detect`: measurement of the primitive detectors of stage D on synthetic
-//! scenes with an exact ground truth (docs/ALGORITHM.md §13.1): segments, corners, circles,
+//! scenes with an exact ground truth (docs/ALGORITHM.md §13.1): segments, circles,
 //! ellipses, false detections on images without structure, timings.
 
 use std::time::Instant;
@@ -25,14 +25,10 @@ fn conditions() -> Vec<Condition> {
 
 fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
     println!(
-        "\n{:<20} {:>12} {:>8} | {:>12} {:>8} {:>8} {:>8} | {:>9} {:>8} {:>8} | {:>9} {:>8} {:>8} {:>7} | {:>12}",
+        "\n{:<20} {:>12} {:>8} | {:>9} {:>8} {:>8} | {:>9} {:>8} {:>8} {:>7} | {:>12}",
         "condition",
         "segments",
         "ends px",
-        "corners",
-        "pos px",
-        "sharp/rnd",
-        "radius",
         "circles",
         "center",
         "radius",
@@ -40,7 +36,7 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
         "center",
         "axes",
         "angle°",
-        "extra s/c/a/t"
+        "extra s/a/t"
     );
     for c in conditions() {
         let mut total = Accuracy::default();
@@ -51,18 +47,12 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
         }
         let a = total;
         println!(
-            "{:<20} {:>4}/{:<3} {:>3.0}% {:>8.3} | {:>4}/{:<3} {:>3.0}% {:>8.3} {:>7.1}% {:>7.1}% | {:>3}/{:<3}  {:>8.3} {:>7.2}% | {:>3}/{:<3}  {:>8.3} {:>7.2}% {:>7.2} | {:>4}/{:>3}/{:>3}/{:>3}",
+            "{:<20} {:>4}/{:<3} {:>3.0}% {:>8.3} | {:>3}/{:<3}  {:>8.3} {:>7.2}% | {:>3}/{:<3}  {:>8.3} {:>7.2}% {:>7.2} | {:>4}/{:>3}/{:>3}",
             c.name,
             a.segments_found,
             a.segments,
             100.0 * a.segment_recall(),
             a.end_rms(),
-            a.corners_found,
-            a.corners,
-            100.0 * a.corner_rate(),
-            a.corner_rms(),
-            100.0 * a.kind_rate(),
-            100.0 * a.radius_error(),
             a.circles_found,
             a.circles,
             a.circle_rms(),
@@ -73,7 +63,6 @@ fn accuracy_table(scenes: u32, size: u32, config: &DetectConfig) -> Result<()> {
             100.0 * a.axes_error(),
             a.angle_error(),
             a.extra_segments,
-            a.extra_corners,
             a.extra_conics,
             a.blobs,
         );
@@ -563,12 +552,12 @@ fn false_table(config: &DetectConfig) -> Result<()> {
     const SIZE: u32 = 512;
     const IMAGES: u32 = 4;
     println!(
-        "\n{:<38} {:>10} {:>10} {:>10} {:>10} {:>10}",
-        "image without structure (guides per MP)", "segments", "corners", "arcs", "blobs", "total"
+        "\n{:<38} {:>10} {:>10} {:>10} {:>10}",
+        "image without structure (guides per MP)", "segments", "arcs", "blobs", "total"
     );
     let mut grand = 0usize;
     for kind in 0..EMPTY_KINDS {
-        let mut c = [0usize; 4];
+        let mut c = [0usize; 3];
         let mut name = "";
         for k in 0..u64::from(IMAGES) {
             let (n, image) = empty_image(kind, SIZE, 7 + k)?;
@@ -582,12 +571,11 @@ fn false_table(config: &DetectConfig) -> Result<()> {
         let total: usize = c.iter().sum();
         grand += total;
         println!(
-            "{:<38} {:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1}",
+            "{:<38} {:>10.1} {:>10.1} {:>10.1} {:>10.1}",
             name,
             c[0] as f64 / mp,
             c[1] as f64 / mp,
             c[2] as f64 / mp,
-            c[3] as f64 / mp,
             total as f64 / mp
         );
     }
@@ -616,13 +604,11 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
             }
             let s = d.stats;
             summary = format!(
-                "{} edge points; {} segments ({} grown, {} merges), {} corners of which {} rounded, {} arcs/circles/ellipses ({} groupings), {} blobs; {} pairwise tests{}",
+                "{} edge points; {} segments ({} grown, {} merges), {} arcs/circles/ellipses ({} groupings), {} blobs; {} pairwise tests{}",
                 e.points.len(),
                 s.segments,
                 s.grown,
                 s.fused,
-                s.corners,
-                s.rounded,
                 s.arcs,
                 s.grouped,
                 s.blobs,

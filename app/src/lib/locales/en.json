@@ -131,7 +131,6 @@
       "repeat": "Repetition",
       "align": "Alignment",
       "segment": "Measured segment",
-      "corner": "Measured corner",
       "junction": "Junction",
       "blob": "Spot",
       "stroke": "Thin stroke"
@@ -262,7 +261,7 @@
     },
     "shapes": {
       "name": "Base shapes",
-      "description": "Lines, corners, arcs, circles, ellipses and junctions measured on the raster edges. They guide the position of the tracing and its simplification: the result stays faithful to the source while drawing clean geometry.",
+      "description": "Lines, arcs, circles, ellipses and junctions measured on the raster edges. They guide the position of the tracing and its simplification: the result stays faithful to the source while drawing clean geometry.",
       "headline": "{kept} of {detected} kept",
       "minSignificance": "Minimum significance",
       "kinds": "Base shapes by kind",
@@ -284,7 +283,6 @@
       },
       "size": {
         "segment": "Length {value} px",
-        "corner": "Opening {value}° (or radius in px when rounded)",
         "arc": "Radius {value} px",
         "circle": "Radius {value} px",
         "ellipse": "Semi-major axis {value} px",

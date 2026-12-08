@@ -4,8 +4,7 @@
 //! values for the rest, so no localizer is corrected by a table that was measured with it.
 
 use super::{
-    BLUR_GRID, BLUR_MAP_GRID, CORNER_PHI, CORNER_RHO, ETA_BINS, SLOPE_BINS, STEGER_DV, STEGER_R, STEGER_V0,
-    ScaleTables, Tables,
+    BLUR_GRID, BLUR_MAP_GRID, ETA_BINS, SLOPE_BINS, STEGER_DV, STEGER_R, STEGER_V0, ScaleTables, Tables,
 };
 use crate::RgbaImage;
 use crate::edges::eval::{Content, Degradation, Truth, corner_radius, render, run, scene};
@@ -276,92 +275,7 @@ fn scale_tables(
 
     noise_tables(&bench, &mut t, sigma0, log);
     steger_tables(&bench, &mut t, sigma0, log);
-    corner_tables(&bench, &mut t, sigma0, log);
     t
-}
-
-/// The observed locus of corners (§6.3): a triangle whose vertex of wedge angle φ is rounded by
-/// r = ρ·s, blurred, run through the edge detection with the tables measured so far; the fillet
-/// radius fitted to the points near the vertex (vertex and branches from the truth), in units of
-/// the measured total scale s = √(`σ_loc²` + `σ_b²`), averaged over blurs 0, 1 and 2 and over three
-/// orientations (median). Made increasing in ρ.
-fn corner_tables(bench: &Bench, t: &mut ScaleTables, sigma0: f64, log: &mut dyn FnMut(&str)) {
-    use crate::detect::corners::best_radius;
-    use crate::detect::fit::Composite;
-    use crate::num::math::{sin_cos, tan};
-    let cfg = bench.config(t, None);
-    let size = f64::from(bench.size);
-    let corner = |phi: f64, r: f64, blur: f64, k: u32| -> Option<(f64, f64, f64)> {
-        let seed = SEED + 500 + u64::from(k);
-        let mut rng = crate::num::rng::Pcg32::new(seed, 7);
-        let theta = rng.range(0.0, 2.0 * std::f64::consts::PI);
-        let v = (0.5 * size + rng.range(-0.5, 0.5), 0.5 * size + rng.range(-0.5, 0.5));
-        let (s1, c1) = sin_cos(theta);
-        let (s2, c2) = sin_cos(theta + phi);
-        let l = 0.42 * size;
-        let vertices = vec![v, (v.0 + l * c1, v.1 + l * s1), (v.0 + l * c2, v.1 + l * s2)];
-        let mut sc = Scene::new(bench.size, bench.size, [0.9, 0.85, 0.8]);
-        sc.shapes.push(crate::synth::Shape::solid(
-            Geom::Rounded { vertices, radii: vec![r, 0.0, 0.0] },
-            [0.15, 0.2, 0.35],
-        ));
-        let edges = run(&render(&sc, blur_only(blur), seed), &cfg);
-        let c = Composite { v, u1: (c1, s1), u2: (c2, s2) };
-        let reach = r / tan(0.5 * phi) + 4.0 + 2.0 * (2.0 * sigma0 + blur);
-        let p = &edges.points;
-        let (mut pts, mut w, mut scales) = (Vec::new(), Vec::new(), Vec::new());
-        for i in 0..p.len() {
-            let d = ((p.x[i] - v.0) * (p.x[i] - v.0) + (p.y[i] - v.1) * (p.y[i] - v.1)).sqrt();
-            if d <= reach {
-                pts.push((p.x[i], p.y[i]));
-                w.push(1.0 / p.variance(i).max(1e-8));
-                let (a, b) = (f64::from(p.sigma_loc[i]), f64::from(p.sigma_b[i]));
-                scales.push((a * a + b * b).sqrt());
-            }
-        }
-        if pts.len() < 6 {
-            return None;
-        }
-        scales.sort_by(f64::total_cmp);
-        let s = scales[scales.len() / 2];
-        let (obs, _) = best_radius(&pts, &w, &c, tan(0.5 * phi) * 0.8 * l, f64::INFINITY);
-        let rms = (pts.iter().map(|p| c.distance(*p, obs) * c.distance(*p, obs)).sum::<f64>()
-            / pts.len() as f64)
-            .sqrt();
-        Some((obs, s, rms / s))
-    };
-    for (a, &phi_deg) in CORNER_PHI.iter().enumerate() {
-        let phi = f64::from(phi_deg).to_radians();
-        for (b, &rho) in CORNER_RHO.iter().enumerate() {
-            let mut values = Vec::new();
-            let mut spread = Vec::new();
-            for blur in [0.0, 1.0, 2.0] {
-                let s_exp = (sigma0 * sigma0 + blur * blur).sqrt();
-                for k in 0..3 {
-                    if let Some((obs, s, rms)) = corner(phi, f64::from(rho) * s_exp, blur, k + 10 * b as u32)
-                    {
-                        values.push(obs / s);
-                        spread.push(rms);
-                    }
-                }
-            }
-            if b == 0 && !spread.is_empty() {
-                spread.sort_by(f64::total_cmp);
-                t.corner_sigma[a] = round(spread[spread.len() / 2]);
-            }
-            // Median: a few fits on the far, almost straight branches of obtuse corners go astray.
-            values.sort_by(f64::total_cmp);
-            let m = if values.is_empty() { f64::from(rho) } else { values[values.len() / 2] };
-            t.corner_locus[a][b] = round(m);
-            if b > 0 && t.corner_locus[a][b] <= t.corner_locus[a][b - 1] {
-                t.corner_locus[a][b] = t.corner_locus[a][b - 1] + 1e-3;
-            }
-        }
-        log(&format!(
-            "σ₀ {sigma0}: corner locus at {phi_deg}° {:?}, model error {}",
-            t.corner_locus[a], t.corner_sigma[a]
-        ));
-    }
 }
 
 /// Covariance of the errors of the points located by `l` with their neighbors k points apart
@@ -601,7 +515,7 @@ pub fn to_rust(tables: &Tables) -> String {
             "        ScaleTables {{\n            devernay_bias: {:?},\n            blur_map: {:?},\n            \
              sigma_sys: {:?},\n            sigma_sys_jpeg: {:?},\n            curvature: {:?},\n            corr_length: {:?},\n            \
              variance_ratio: {:?},\n            steger_sigma: {:?},\n            steger_width: {:?},\n            \
-             ridge_max_width: {:?},\n            corner_locus: {:?},\n            corner_sigma: {:?},\n        }},\n",
+             ridge_max_width: {:?},\n        }},\n",
             t.devernay_bias,
             t.blur_map,
             t.sigma_sys,
@@ -611,9 +525,7 @@ pub fn to_rust(tables: &Tables) -> String {
             t.variance_ratio,
             t.steger_sigma,
             t.steger_width,
-            t.ridge_max_width,
-            t.corner_locus,
-            t.corner_sigma
+            t.ridge_max_width
         );
     }
     s.push_str("    ],\n};\n");

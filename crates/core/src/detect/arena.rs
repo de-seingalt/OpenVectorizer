@@ -6,8 +6,7 @@
 
 use super::arcs::{Conic, Model};
 use super::blobs::Blob;
-use super::corners::{Corner, ForstnerCorner, direction, unit};
-use super::fit::{Circle, Ellipse, Pt, invert};
+use super::fit::{Circle, Ellipse, Pt, direction, invert, unit};
 use super::lines::Segment;
 use super::{Ctx, lambda_mdl};
 use crate::guide::{self, GuideKind};
@@ -18,7 +17,6 @@ use crate::num::sq;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     Segment,
-    Corner,
     Junction,
     Arc,
     Circle,
@@ -44,14 +42,6 @@ pub enum Geometry {
     Segment {
         a: Pt,
         b: Pt,
-    },
-    /// Wedge angle in (0, π); radius 0 for a sharp corner.
-    Corner {
-        vertex: Pt,
-        u1: Pt,
-        u2: Pt,
-        angle: f64,
-        radius: f64,
     },
     /// Directions of the branches (radians), number of zones that meet.
     Junction {
@@ -83,7 +73,7 @@ pub struct RasterGuide {
     pub kind: Kind,
     pub geometry: Geometry,
     /// Parameters and their covariance (row-major, × `κ_c)`: segment (θ, offset at the center);
-    /// corner, junction (x, y); circle (cx, cy, r); ellipse (cx, cy, a, b, angle); blob (x, y, r).
+    /// junction (x, y); circle (cx, cy, r); ellipse (cx, cy, a, b, angle); blob (x, y, r).
     pub params: Vec<f64>,
     pub cov: Vec<f64>,
     /// Detection scale σ (px).
@@ -130,62 +120,21 @@ impl Arena {
         self.guides.iter().filter(|g| g.kind == kind).count() as u32
     }
 
-    /// Rounded corners.
-    pub fn rounded(&self) -> u32 {
-        self.guides
-            .iter()
-            .filter(|g| matches!(g.geometry, Geometry::Corner { radius, .. } if radius > 0.0))
-            .count() as u32
-    }
-
-    /// Fill the arena from the detectors' output. Segments absorbed by a conic, and the corners
-    /// they were a branch of, are dropped; segment ends attached to a corner take its vertex
-    /// (sharp) or tangent point (rounded).
-    #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // one list per detector, one block each
+    /// Fill the arena from the detectors' output. Segments absorbed by a conic are dropped.
+    #[allow(clippy::too_many_lines)] // one block per detector
     pub(crate) fn build(
         &mut self,
         ctx: &Ctx,
         segments: &[Segment],
-        corners: &[Corner],
-        forstner: &[ForstnerCorner],
         conics: &[Conic],
         blobs: &[Blob],
         absorbed: &[Option<usize>],
     ) {
-        let mut ends: Vec<(Pt, Pt)> = segments.iter().map(|s| (s.a, s.b)).collect();
-        for c in corners {
-            let (i, j) = c.branches;
-            if absorbed[i].is_some() || absorbed[j].is_some() {
-                continue;
-            }
-            let (t1, t2) = c.tangents();
-            ends[i].1 = t1;
-            ends[j].0 = t2;
-            let sigma = f64::midpoint(c.cov[0][0], c.cov[1][1]).max(0.0).sqrt();
-            self.guides.push(RasterGuide {
-                kind: Kind::Corner,
-                geometry: Geometry::Corner {
-                    vertex: c.v,
-                    u1: c.u1,
-                    u2: c.u2,
-                    angle: c.angle,
-                    radius: c.radius,
-                },
-                params: vec![c.v.0, c.v.1],
-                cov: vec![c.cov[0][0], c.cov[0][1], c.cov[1][0], c.cov[1][1]],
-                scale: c.scale,
-                significance: -c.log_nfa,
-                support: segments[i].support.iter().chain(&segments[j].support).copied().collect(),
-                weight: segments[i].line.w + segments[j].line.w,
-                key: c.v,
-                key_sigma: sigma,
-            });
-        }
         for (k, s) in segments.iter().enumerate() {
             if absorbed[k].is_some() {
                 continue;
             }
-            let (a, b) = ends[k];
+            let (a, b) = (s.a, s.b);
             let (vp, vo) = s.variances();
             let mid = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
             let along = (mid.0 - s.line.c.0) * s.line.t.0 + (mid.1 - s.line.c.1) * s.line.t.1;
@@ -200,26 +149,6 @@ impl Arena {
                 weight: s.line.w,
                 key: mid,
                 key_sigma: s.offset_variance(along).max(0.0).sqrt(),
-            });
-        }
-        for f in forstner {
-            self.guides.push(RasterGuide {
-                kind: Kind::Corner,
-                geometry: Geometry::Corner {
-                    vertex: f.v,
-                    u1: (0.0, 0.0),
-                    u2: (0.0, 0.0),
-                    angle: 0.0,
-                    radius: 0.0,
-                },
-                params: vec![f.v.0, f.v.1],
-                cov: vec![f.cov[0][0], f.cov[0][1], f.cov[1][0], f.cov[1][1]],
-                scale: 0.0,
-                significance: -f.log_nfa,
-                support: Vec::new(),
-                weight: 0.0,
-                key: f.v,
-                key_sigma: f64::midpoint(f.cov[0][0], f.cov[1][1]).max(0.0).sqrt(),
             });
         }
         for c in conics {
@@ -293,7 +222,7 @@ impl Arena {
 
     /// Fuse same-kind guides of the same object (§7.2): Mahalanobis distance of their parameters
     /// with the covariance Σ₁ + Σ₂ − 2Σ₁₂ against λ·Δk (Δk = number of parameters). The better
-    /// determined is kept and the supports are united. Corners, circles, ellipses and blobs
+    /// determined is kept and the supports are united. Circles, ellipses and blobs
     /// (segments are fused by stage D itself).
     pub fn fuse(&mut self, max_partners: usize) {
         let n = self.guides.len();
@@ -650,7 +579,6 @@ fn classify(branches: &[f64]) -> JunctionClass {
 pub(crate) fn dto_kind(k: Kind) -> GuideKind {
     match k {
         Kind::Segment => GuideKind::Segment,
-        Kind::Corner => GuideKind::Corner,
         Kind::Junction => GuideKind::Junction,
         Kind::Arc => GuideKind::Arc,
         Kind::Circle => GuideKind::Circle,
@@ -665,24 +593,6 @@ pub(crate) fn path(g: &RasterGuide) -> String {
     let p = |q: Pt| P::new(q.0, q.1);
     match &g.geometry {
         Geometry::Segment { a, b } => guide::segment(p(*a), p(*b)),
-        Geometry::Corner { vertex, u1, u2, radius, .. } => {
-            if u1.0 == 0.0 && u1.1 == 0.0 {
-                return guide::ellipse(p(*vertex), 1.5, 1.5, 0.0);
-            }
-            // The two sides near the vertex, and the fillet when rounded.
-            let leg = 6.0f64.max(2.0 * radius);
-            let c = super::fit::Composite { v: *vertex, u1: *u1, u2: *u2 };
-            let (t1, t2, center) = c.fillet(*radius);
-            let a = (t1.0 + u1.0 * leg, t1.1 + u1.1 * leg);
-            let b = (t2.0 + u2.0 * leg, t2.1 + u2.1 * leg);
-            let mut d = guide::segment(p(a), p(t1));
-            if *radius > 0.0 {
-                let (x, y) = ((t1.0 - center.0, t1.1 - center.1), (t2.0 - center.0, t2.1 - center.1));
-                guide::arc_to(&mut d, p(t2), *radius, x.0 * y.1 - x.1 * y.0 > 0.0);
-            }
-            guide::line_to(&mut d, p(b));
-            d
-        }
         Geometry::Junction { at, branches, .. } => {
             let mut d = String::new();
             if branches.is_empty() {

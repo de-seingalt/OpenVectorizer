@@ -3,4 +3,4 @@
 /**
  * The kinds of base shapes (stage D, docs/ALGORITHM.md §6) the pipeline may use as guides.
  */
-export type ShapeKinds = { segment: boolean, corner: boolean, arc: boolean, circle: boolean, ellipse: boolean, junction: boolean, };
+export type ShapeKinds = { segment: boolean, arc: boolean, circle: boolean, ellipse: boolean, junction: boolean, };

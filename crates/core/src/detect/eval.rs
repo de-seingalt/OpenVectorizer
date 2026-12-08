@@ -1,6 +1,5 @@
 //! Measurement of stage D against synthetic ground truth (docs/ALGORITHM.md §13.1): segments
-//! (recall, error at the ends), corners (detection, position, sharp or rounded, radius),
-//! circles and ellipses (center, axes, angle), and the guides found on images without any
+//! (recall, error at the ends), circles and ellipses (center, axes, angle), and the guides found on images without any
 //! structure. Used by the tests and by `openvectorizer detect`.
 
 use super::{DetectConfig, Detections, Geometry, Kind, detect};
@@ -29,14 +28,6 @@ pub struct Accuracy {
     /// Sum of squared end errors, and ends measured.
     pub end_sq: f64,
     pub ends: usize,
-    pub corners: usize,
-    pub corners_found: usize,
-    pub corner_sq: f64,
-    /// Found corners whose sharp/rounded decision is right.
-    pub kind_right: usize,
-    /// Rounded corners found rounded: sum of |relative radius error|, count.
-    pub radius_err: f64,
-    pub radius_n: usize,
     pub circles: usize,
     pub circles_found: usize,
     pub circle_sq: f64,
@@ -46,9 +37,8 @@ pub struct Accuracy {
     pub ellipse_sq: f64,
     pub axes_rel: f64,
     pub angle_deg: f64,
-    /// Detected segments, corners and conics that match no truth feature.
+    /// Detected segments and conics that match no truth feature.
     pub extra_segments: usize,
-    pub extra_corners: usize,
     pub extra_conics: usize,
     /// Blobs (the measurement scenes have no dot: all are extra).
     pub blobs: usize,
@@ -64,12 +54,6 @@ impl Accuracy {
             segments_found,
             end_sq,
             ends,
-            corners,
-            corners_found,
-            corner_sq,
-            kind_right,
-            radius_err,
-            radius_n,
             circles,
             circles_found,
             circle_sq,
@@ -80,7 +64,6 @@ impl Accuracy {
             axes_rel,
             angle_deg,
             extra_segments,
-            extra_corners,
             extra_conics,
             blobs
         );
@@ -96,22 +79,6 @@ impl Accuracy {
 
     pub fn end_rms(&self) -> f64 {
         (self.end_sq / self.ends.max(1) as f64).sqrt()
-    }
-
-    pub fn corner_rate(&self) -> f64 {
-        Self::ratio(self.corners_found, self.corners)
-    }
-
-    pub fn corner_rms(&self) -> f64 {
-        (self.corner_sq / self.corners_found.max(1) as f64).sqrt()
-    }
-
-    pub fn kind_rate(&self) -> f64 {
-        Self::ratio(self.kind_right, self.corners_found)
-    }
-
-    pub fn radius_error(&self) -> f64 {
-        self.radius_err / self.radius_n.max(1) as f64
     }
 
     pub fn circle_rms(&self) -> f64 {
@@ -171,15 +138,7 @@ pub fn measure(d: &Detections, scene: &Scene) -> Accuracy {
             _ => None,
         })
         .collect();
-    let corners: Vec<(Pt, f64)> = guides
-        .iter()
-        .filter_map(|g| match g.geometry {
-            Geometry::Corner { vertex, radius, .. } => Some((vertex, radius)),
-            _ => None,
-        })
-        .collect();
     let mut seg_used = vec![false; segs.len()];
-    let mut corner_used = vec![false; corners.len()];
     let mut conic_used = vec![false; guides.len()];
     for f in &features {
         match *f {
@@ -208,26 +167,21 @@ pub fn measure(d: &Detections, scene: &Scene) -> Accuracy {
                     acc.ends += 2;
                 }
             }
-            Feature::Corner { vertex, radius, .. } => {
-                acc.corners += 1;
-                let reach = 3.0 + 0.5 * radius;
-                let best = corners
-                    .iter()
-                    .enumerate()
-                    .map(|(k, &(v, _))| (k, dist(v, vertex)))
-                    .filter(|&(_, e)| e <= reach)
-                    .min_by(|x, y| x.1.total_cmp(&y.1).then(x.0.cmp(&y.0)));
-                if let Some((k, e)) = best {
-                    corner_used[k] = true;
-                    acc.corners_found += 1;
-                    acc.corner_sq += e * e;
-                    let r = corners[k].1;
-                    if (r > 0.0) == (radius > 0.0) {
-                        acc.kind_right += 1;
-                    }
-                    if r > 0.0 && radius > 0.0 {
-                        acc.radius_err += (r / radius - 1.0).abs();
-                        acc.radius_n += 1;
+            // Corners belong to the vector tracing: stage D no longer measures them, but the arc
+            // of a rounded one is a true arc.
+            Feature::Corner { vertex, radius, angle } => {
+                if radius <= 0.0 {
+                    continue;
+                }
+                // Center of the fillet: on the bisector, r / sin(φ/2) from the vertex.
+                let reach = radius / crate::num::math::sin(0.5 * angle).max(1e-6);
+                for (k, g) in guides.iter().enumerate() {
+                    if let Geometry::Circle { circle, .. } = g.geometry
+                        && g.kind == Kind::Arc
+                        && (circle.r / radius - 1.0).abs() < 0.2
+                        && (dist(circle.c, vertex) - reach).abs() < 0.2 * reach + 1.0
+                    {
+                        conic_used[k] = true;
                     }
                 }
             }
@@ -275,7 +229,6 @@ pub fn measure(d: &Detections, scene: &Scene) -> Accuracy {
         }
     }
     acc.extra_segments = seg_used.iter().filter(|u| !**u).count();
-    acc.extra_corners = corner_used.iter().filter(|u| !**u).count();
     acc.extra_conics = guides
         .iter()
         .enumerate()
@@ -285,16 +238,16 @@ pub fn measure(d: &Detections, scene: &Scene) -> Accuracy {
     acc
 }
 
-/// Number of guides of each kind in `d` (segments, corners and junctions, arcs/circles/ellipses,
-/// blobs): on an image without structure, all are false detections.
-pub fn counts(d: &Detections) -> [usize; 4] {
-    let mut out = [0; 4];
+/// Number of guides of each kind in `d` (segments, arcs/circles/ellipses, blobs): on an image
+/// without structure, all are false detections. Junctions come later (from the posterization).
+pub fn counts(d: &Detections) -> [usize; 3] {
+    let mut out = [0; 3];
     for g in &d.arena.guides {
         let k = match g.kind {
             Kind::Segment => 0,
-            Kind::Corner | Kind::Junction => 1,
-            Kind::Arc | Kind::Circle | Kind::Ellipse => 2,
-            Kind::Blob => 3,
+            Kind::Arc | Kind::Circle | Kind::Ellipse => 1,
+            Kind::Blob => 2,
+            Kind::Junction => continue,
         };
         out[k] += 1;
     }
@@ -327,31 +280,6 @@ pub fn mismatches(d: &Detections, scene: &Scene) -> Vec<String> {
                     }
                     None => out.push(format!("segment {from:.1?}->{to:.1?}: missing")),
                     _ => {}
-                }
-            }
-            Feature::Corner { vertex, radius, angle } => {
-                let best = d
-                    .arena
-                    .guides
-                    .iter()
-                    .filter_map(|g| match g.geometry {
-                        Geometry::Corner { vertex: v, radius: r, .. } => Some((dist(v, vertex), r)),
-                        _ => None,
-                    })
-                    .min_by(|x, y| x.0.total_cmp(&y.0));
-                match best {
-                    Some((e, r)) if e <= 3.0 + 0.5 * radius => {
-                        if (r > 0.0) != (radius > 0.0) {
-                            out.push(format!(
-                                "corner {vertex:.1?} {:.0}° r {radius:.1}: found r {r:.2}",
-                                angle.to_degrees()
-                            ));
-                        }
-                    }
-                    _ => out.push(format!(
-                        "corner {vertex:.1?} {:.0}° r {radius:.1}: missing",
-                        angle.to_degrees()
-                    )),
                 }
             }
             _ => {}

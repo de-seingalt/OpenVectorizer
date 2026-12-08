@@ -566,14 +566,8 @@ impl Session {
     }
 
     fn shape_counts(&self) -> Vec<ShapeCount> {
-        let kinds = [
-            GuideKind::Segment,
-            GuideKind::Corner,
-            GuideKind::Arc,
-            GuideKind::Circle,
-            GuideKind::Ellipse,
-            GuideKind::Junction,
-        ];
+        let kinds =
+            [GuideKind::Segment, GuideKind::Arc, GuideKind::Circle, GuideKind::Ellipse, GuideKind::Junction];
         let mut counts: Vec<ShapeCount> =
             kinds.iter().map(|&kind| ShapeCount { kind, detected: 0, kept: 0, followed: 0 }).collect();
         let followed = self.followed.borrow();
@@ -883,13 +877,6 @@ impl Session {
 fn shape_size(g: &RasterGuide) -> f64 {
     match &g.geometry {
         Geometry::Segment { a, b } => (crate::num::sq(b.0 - a.0) + crate::num::sq(b.1 - a.1)).sqrt(),
-        Geometry::Corner { angle, radius, .. } => {
-            if *radius > 0.0 {
-                *radius
-            } else {
-                angle.to_degrees()
-            }
-        }
         Geometry::Junction { order, .. } => f64::from(*order),
         Geometry::Circle { circle, .. } => circle.r,
         Geometry::Ellipse { ellipse, .. } => ellipse.a.max(ellipse.b),

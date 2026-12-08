@@ -137,7 +137,6 @@
       "repeat": "Répétition",
       "align": "Alignement",
       "segment": "Segment mesuré",
-      "corner": "Coin mesuré",
       "junction": "Jonction",
       "blob": "Tache",
       "stroke": "Trait fin"
@@ -268,7 +267,7 @@
     },
     "shapes": {
       "name": "Formes de base",
-      "description": "Droites, coins, arcs, cercles, ellipses et jonctions mesurés sur les contours du raster. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
+      "description": "Droites, arcs, cercles, ellipses et jonctions mesurés sur les contours du raster. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
       "headline": "{kept} sur {detected} gardées",
       "minSignificance": "Significativité minimale",
       "kinds": "Formes de base par type",
@@ -290,7 +289,6 @@
       },
       "size": {
         "segment": "Longueur {value} px",
-        "corner": "Ouverture {value}° (ou rayon en px s’il est arrondi)",
         "arc": "Rayon {value} px",
         "circle": "Rayon {value} px",
         "ellipse": "Demi-grand axe {value} px",

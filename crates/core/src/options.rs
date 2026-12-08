@@ -104,7 +104,6 @@ impl Default for Corners {
 #[ts(export)]
 pub struct ShapeKinds {
     pub segment: bool,
-    pub corner: bool,
     pub arc: bool,
     pub circle: bool,
     pub ellipse: bool,
@@ -113,17 +112,16 @@ pub struct ShapeKinds {
 
 impl Default for ShapeKinds {
     fn default() -> Self {
-        Self { segment: true, corner: true, arc: true, circle: true, ellipse: true, junction: true }
+        Self { segment: true, arc: true, circle: true, ellipse: true, junction: true }
     }
 }
 
-/// Base shapes measured on the raster (stage D): lines, corners, arcs, circles, ellipses and
-/// junctions, the guides that the tracing snaps to when they fit.
+/// Base shapes measured on the raster (stage D): lines, arcs, circles, ellipses and junctions, the guides that the tracing snaps to when they fit.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct BaseShapes {
-    /// Off: the detectors of lines, corners and conics do not run and no junction is placed;
+    /// Off: the detectors of lines and conics do not run and no junction is placed;
     /// the tracing follows only the patterns it finds on the boundaries.
     pub enabled: bool,
     /// Smallest significance (−log₁₀ NFA, 0..=[`MAX_MIN_SIGNIFICANCE`]) of a shape kept as a
@@ -275,8 +273,12 @@ pub struct Options {
     /// shapes drawn a little imprecisely are still recognized.
     pub scale: f32,
     /// Guides the user turned off (found again by kind and position).
+    #[serde(with = "crate::guide::keys")]
+    #[ts(as = "Vec<GuideKey>")]
     pub disabled_guides: Vec<GuideKey>,
     /// Candidate guides the user asked the tracing to follow anyway.
+    #[serde(with = "crate::guide::keys")]
+    #[ts(as = "Vec<GuideKey>")]
     pub forced_guides: Vec<GuideKey>,
     /// Hide the seams between neighboring shapes (thin lines where anti-aliasing lets the
     /// background show through) with a stroke under the later shape.
@@ -317,20 +319,11 @@ pub struct Experimental {
     /// Geometric primitives cost more where the image is busy (§12.2, M10, P7). Off: the edge
     /// density takes striped logos and small lettering for texture (benchmark ΔE +0.035).
     pub busy: bool,
-    /// Stage D: the corner detectors (sharp, rounded, Förstner) of the base shapes.
-    pub raster_corners: bool,
 }
 
 impl Default for Experimental {
     fn default() -> Self {
-        Self {
-            ellipses: true,
-            repeats: true,
-            symmetries: true,
-            repair: true,
-            busy: false,
-            raster_corners: true,
-        }
+        Self { ellipses: true, repeats: true, symmetries: true, repair: true, busy: false }
     }
 }
 
@@ -352,7 +345,6 @@ impl Experimental {
             "symmetries" => self.symmetries = flag,
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
-            "raster_corners" => self.raster_corners = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())
