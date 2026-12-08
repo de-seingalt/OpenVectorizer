@@ -1,18 +1,24 @@
-//! Curve fitting for one boundary run (a chain of pixel crack edges between two junctions,
-//! or a closed loop).
+//! One boundary run (a chain of pixel crack edges between two junctions, or a closed loop):
+//! its points, corners and whole shape, the fixed anchors of the segmentation, and the plain
+//! tracing used when a geometric fit strays from the points.
 //!
 //! 1. The staircase is replaced by the midpoints of its unit edges (a 45° staircase becomes a
 //!    straight line); junction endpoints stay exactly on their grid vertex.
 //! 2. Corners: vertices of a Ramer–Douglas–Peucker simplification whose turn exceeds the
-//!    threshold. A corner is snapped to the grid vertex that sharpens it.
-//! 3. Between corners, cubic Béziers are fitted with Schneider's algorithm (least squares with
-//!    fixed end tangents, Newton reparametrization, split at the worst point); spans that are
-//!    straight within tolerance become lines.
+//!    threshold, and roundings between two straight parts (fillet corners). A corner is snapped
+//!    to the grid vertex that sharpens it.
+//! 3. Between the anchors, [`plan_segmented`] hands each span to the segmentation of stage G
+//!    (`trace`); [`fit_plain`] draws cubic Béziers by Schneider's algorithm (least squares with
+//!    fixed end tangents, Newton reparametrization, split at the worst point).
+//!
+//! The corner, line and fillet thresholds of this module come from the first tracer (M1–M3
+//! milestones): set by hand on the benchmark, not derived from the noise of the image. They
+//! only place the anchors and the candidates now; the segmentation decides the pieces.
 
 use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::guide::{CANDIDATE_GEOMETRY, GuideKind, Guides};
-use crate::num::math::{acos, atan2, cos, sin, sin_cos, tan};
+use crate::num::math::{acos, atan2, cos, sin, tan};
 use crate::num::sq;
 
 /// Arc tolerance (px) for the geometry setting g: 0 → no arcs; 0.5 → 0.5 px; 1 → 0.8 px.
@@ -146,39 +152,6 @@ pub struct FitParams {
     /// Extra tolerance in proportion to the size of a line, arc or shape (Scale setting).
     pub relative: f64,
 }
-
-/// Fillet radii shared across the whole image: `found` collects every fitted radius, `snap`
-/// lists the radii to prefer (means of close radii), so similar fillets get the same radius.
-#[derive(Debug, Clone, Default)]
-pub struct Fillets {
-    pub snap: Vec<f64>,
-    pub found: Vec<f64>,
-}
-
-impl Fillets {
-    /// Mean radius of each cluster of close radii (within 4 % or 0.3 px) that has several members.
-    pub fn clusters(radii: &[f64]) -> Vec<f64> {
-        let mut r = radii.to_vec();
-        r.sort_by(f64::total_cmp);
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < r.len() {
-            let mut j = i + 1;
-            while j < r.len() && r[j] - r[i] <= SNAP_RADIUS.max(r[i] * SNAP_RELATIVE) {
-                j += 1;
-            }
-            if j - i >= 2 {
-                out.push(r[i..j].iter().sum::<f64>() / (j - i) as f64);
-            }
-            i = j;
-        }
-        out
-    }
-}
-
-/// Radii closer than this (px), or than this fraction, are made equal.
-const SNAP_RADIUS: f64 = 0.3;
-const SNAP_RELATIVE: f64 = 0.04;
 
 /// How one corner is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -421,8 +394,8 @@ impl Prepared {
             let a_start = if a.from == 0 { seq[0] } else { a.project(seq[a.from]) };
             let b_end = if b.to == m - 1 { seq[m - 1] } else { b.project(seq[b.to]) };
             let zone = &seq[a.to..=b.from];
-            let found = fillet(zone, (a, a_start), (b, b_end), arc_tol, rel, &[]).or_else(|| {
-                fillet(zone, (a, a_start), (b, b_end), CANDIDATE_ARC_TOL, rel, &[])
+            let found = fillet(zone, (a, a_start), (b, b_end), arc_tol, rel).or_else(|| {
+                fillet(zone, (a, a_start), (b, b_end), CANDIDATE_ARC_TOL, rel)
                     .filter(|f| guides.is_forced(GuideKind::Arc, f.middle))
             });
             let Some(f) = found.filter(|f| !guides.is_disabled(GuideKind::Arc, f.middle)) else { continue };
@@ -520,16 +493,7 @@ impl Prepared {
 /// Build the polyline of a run from its grid vertices and one boundary point per crack edge
 /// (`mids[i]` lies on the edge from `vertices[i]` to the next vertex), and find its corners.
 /// `ends` are the positions of the two end junctions of an open run (ignored when closed).
-///
-/// `symmetry` (closed runs made symmetric by [`crate::shape::symmetrize`]): corner candidates
-/// are repeated at all their symmetric positions, so symmetric corners stay alike.
-pub fn prepare(
-    vertices: &[(i64, i64)],
-    mids: &[P],
-    ends: (P, P),
-    closed: bool,
-    symmetry: Option<crate::shape::Symmetry>,
-) -> Prepared {
+pub fn prepare(vertices: &[(i64, i64)], mids: &[P], ends: (P, P), closed: bool) -> Prepared {
     let pts: Vec<P> = if closed {
         mids.to_vec()
     } else {
@@ -567,9 +531,6 @@ pub fn prepare(
         keep
     };
     let mut keep = keep;
-    if let Some(sym) = symmetry {
-        keep = keep.iter().flat_map(|&i| sym.images(i, n)).collect();
-    }
     keep.sort_unstable();
     keep.dedup();
     let keep = merge_close_vertices(&keep, n, closed);
@@ -828,35 +789,26 @@ fn span_points(pts: &[P], hidden: &[bool], a: &Anchor, b: &Anchor) -> Option<(Ve
     Some((points, index))
 }
 
-/// Fit a prepared run; `styles[i]` says how corner `i` is drawn.
-pub fn fit_prepared(
-    run: &Prepared,
-    styles: &[CornerStyle],
-    params: FitParams,
-    fillets: &mut Fillets,
-    guides: &mut Guides,
-) -> Curve {
-    if let Some(shape) = run.shape.as_ref().filter(|_| !params.plain) {
-        return shape.clone();
-    }
+/// Plain tracing of a prepared run (the fallback of a geometric fit that strays from its points,
+/// §12.3): cubics between the corners, no lines, arcs or fillets; `styles[i]` says how corner `i`
+/// is drawn. `guides` only holds the lines the user turned off (where a closed loop starts).
+pub fn fit_plain(run: &Prepared, styles: &[CornerStyle], params: FitParams, guides: &Guides) -> Curve {
+    let tolerance = params.tolerance;
     let n = run.pts.len();
-    let Layout { anchors, hidden, poster } = layout(run, styles);
-    let base = params;
-    let params = FitParams { plain: params.plain || poster.first() == Some(&true), ..params };
+    let Layout { anchors, hidden, .. } = layout(run, styles);
     let mut pts = run.pts.clone();
     if anchors.is_empty() {
         // Smooth closed loop: one span starting at point 0 with a central tangent.
         smooth(&mut pts, true);
-        // Start the loop in the middle of its longest straight part, if it has one: every
-        // fillet between straight parts is then inside the span.
-        let lines = enabled_lines(&pts, params.relative, guides, false);
+        // Start the loop in the middle of its longest straight part, if it has one.
+        let lines = enabled_lines(&pts, params.relative, guides);
         let start = lines.iter().max_by_key(|l| l.to - l.from).map_or(0, |l| usize::midpoint(l.from, l.to));
         pts.rotate_left(start);
         let mut loop_pts = pts.clone();
         loop_pts.push(pts[0]);
         let t = (pts[1 % n] - pts[n - 1]).normalized();
         let mut segs = Vec::new();
-        fit_span(&loop_pts, Some(t), Some(-t), params, fillets, guides, &mut segs);
+        fit_cubic(&loop_pts, t, -t, tolerance, &mut segs, 0);
         return Curve { start: pts[0], segs };
     }
     let mut segs = Vec::new();
@@ -869,8 +821,9 @@ pub fn fit_prepared(
             continue;
         }
         let Some((span, _)) = span_points(&pts, &hidden, &a, &b) else { continue };
-        let params = FitParams { plain: base.plain || poster[(a.index + 1) % n], ..base };
-        fit_span(&span, a.t_out, b.t_in.map(|t| -t), params, fillets, guides, &mut segs);
+        let t1 = a.t_out.unwrap_or_else(|| end_tangent(span.iter().copied()));
+        let t2 = b.t_in.map_or_else(|| end_tangent(span.iter().rev().copied()), |t| -t);
+        fit_cubic(&span, t1, t2, tolerance, &mut segs, 0);
     }
     Curve { start: anchors[0].p, segs }
 }
@@ -880,8 +833,6 @@ pub fn fit_prepared(
 pub(crate) struct Segmented<'a> {
     pub settings: crate::trace::segment::Settings,
     pub models: &'a [crate::trace::attach::GuideModel],
-    /// Boundary points of real edges taken from the matched edge points (§9.4).
-    pub edge_points: crate::EdgePoints,
     /// Variance of a point of unknown variance (px²).
     pub default_var: f64,
     /// Largest variance of a point (px²): the second tracing after a failed verification.
@@ -909,7 +860,7 @@ pub(crate) struct SegmentedReport {
 pub type LogEntry = (u8, Vec<P>, [f64; 3]);
 
 /// Segment a prepared run (§10): the corners and fillet corners stay the fixed anchors of
-/// [`fit_prepared`]; each span between them is segmented into lines, arcs, Béziers and pieces on
+/// [`fit_plain`]; each span between them is segmented into lines, arcs, Béziers and pieces on
 /// raster guides. A run that follows a whole shape is that shape's curve (`Err`).
 pub(crate) fn plan_segmented(
     run: &Prepared,
@@ -926,17 +877,13 @@ pub(crate) fn plan_segmented(
     }
     let n = run.pts.len();
     let Layout { anchors, hidden, poster } = layout(run, styles);
-    // Boundary points from the matched edge points where asked (§9.4).
+    // The matched edge point where the coverage is not measured (transparency, a third colour,
+    // §9.4).
     let mut pts = run.pts.clone();
     let mut point_var = run.var.clone();
-    if run.edge.len() == n && run.var.len() == n && seg.edge_points != crate::EdgePoints::Off {
+    if run.edge.len() == n && run.var.len() == n {
         for i in 0..n {
-            let take = match seg.edge_points {
-                crate::EdgePoints::All => true,
-                crate::EdgePoints::Unmeasured => !run.measured[i],
-                crate::EdgePoints::Off => false,
-            };
-            if take && run.edge_var[i].is_finite() {
+            if !run.measured[i] && run.edge_var[i].is_finite() {
                 pts[i] = run.edge[i];
                 point_var[i] = run.edge_var[i];
             }
@@ -962,7 +909,7 @@ pub(crate) fn plan_segmented(
     };
     if anchors.is_empty() {
         smooth(&mut pts, true);
-        let lines = enabled_lines(&pts, params.relative, guides, false);
+        let lines = enabled_lines(&pts, params.relative, guides);
         let start = lines.iter().max_by_key(|l| l.to - l.from).map_or(0, |l| usize::midpoint(l.from, l.to));
         pts.rotate_left(start);
         let mut loop_pts = pts.clone();
@@ -1137,95 +1084,28 @@ fn on_arc(pts: &[P], a: usize, b: usize) -> bool {
     ext.iter().all(|&p| ((p - center).len() - r).abs() <= ARC_TOL)
 }
 
-/// Fit a span: its straight parts become lines, the turns between two of them circular arcs
-/// tangent to both when they fit (fillets), the rest cubics tangent to the lines. `t1` is the
-/// start tangent (direction of travel) and `t2` the end tangent pointing backward, when fixed.
-/// The span's end points are kept exactly.
-fn fit_span(
-    span: &[P],
-    t1: Option<P>,
-    t2: Option<P>,
-    params: FitParams,
-    fillets: &mut Fillets,
-    guides: &mut Guides,
-    segs: &mut Vec<Seg>,
-) {
-    let n = span.len();
-    let lines = if params.plain { Vec::new() } else { enabled_lines(span, params.relative, guides, true) };
-    let mut starts: Vec<P> =
-        lines.iter().map(|l| if l.from == 0 { span[0] } else { l.project(span[l.from]) }).collect();
-    let mut ends: Vec<P> =
-        lines.iter().map(|l| if l.to == n - 1 { span[n - 1] } else { l.project(span[l.to]) }).collect();
-    // Arc after line i (to line i + 1).
-    let mut arcs: Vec<Option<Vec<Seg>>> = vec![None; lines.len()];
-    for i in 0..lines.len().saturating_sub(1) {
-        let (a, b) = (&lines[i], &lines[i + 1]);
-        let pts = &span[a.to..=b.from];
-        let strict =
-            fillet(pts, (a, starts[i]), (b, ends[i + 1]), params.arc_tol, params.relative, &fillets.snap);
-        let within = strict.is_some();
-        let found = strict.or_else(|| {
-            fillet(pts, (a, starts[i]), (b, ends[i + 1]), CANDIDATE_ARC_TOL, params.relative, &[])
-        });
-        if let Some(f) = found
-            && guides.add(GuideKind::Arc, f.middle, f.guide.clone(), within)
-        {
-            ends[i] = f.from;
-            starts[i + 1] = f.to;
-            arcs[i] = Some(f.segs);
-            fillets.found.push(f.radius);
-        }
-    }
-    let mut cursor = (0usize, span[0], t1);
-    for (i, line) in lines.iter().enumerate() {
-        let after_arc = i > 0 && arcs[i - 1].is_some();
-        if line.from > 0 && !after_arc {
-            curve_piece(span, cursor, (line.from, starts[i], Some(-line.dir)), params, guides, segs);
-        }
-        segs.push(Seg::Line(ends[i]));
-        cursor = (line.to, ends[i], Some(line.dir));
-        if let Some(arc) = &arcs[i] {
-            segs.extend(arc.iter().copied());
-        }
-    }
-    if cursor.0 < n - 1 {
-        curve_piece(span, cursor, (n - 1, span[n - 1], t2), params, guides, segs);
-    }
-}
-
 /// Straight parts of a span that are not turned off. `record`: add them to the guides (the
 /// final fit of the span; a loop looks for lines once more only to choose its start).
-fn enabled_lines(pts: &[P], rel: f64, guides: &mut Guides, record: bool) -> Vec<Line> {
+fn enabled_lines(pts: &[P], rel: f64, guides: &Guides) -> Vec<Line> {
     find_lines(pts, rel)
         .into_iter()
         .filter(|l| {
             let (a, b) = (l.project(pts[l.from]), l.project(pts[l.to]));
-            let key = (a + b) * 0.5;
-            if record {
-                guides.add(GuideKind::Line, key, crate::guide::segment(a, b), true)
-            } else {
-                !guides.is_disabled(GuideKind::Line, key)
-            }
+            !guides.is_disabled(GuideKind::Line, (a + b) * 0.5)
         })
         .collect()
 }
 
-/// A circular arc tangent to two straight parts.
+/// A circular arc tangent to two straight parts: its radius and its middle (the guide key).
 struct Fillet {
-    /// Tangent points on the first and the second line.
-    from: P,
-    to: P,
     radius: f64,
-    segs: Vec<Seg>,
-    /// Middle of the arc (guide key) and path data drawing it.
     middle: P,
-    guide: String,
 }
 
 /// Fit the arc tangent to `a` and `b` (each with its start / end point) that best follows
 /// `pts` (the points from the end of `a` to the start of `b`), if every point stays within
-/// `tol` of the line–arc–line path. A radius of `snap` is preferred when it fits as well.
-fn fillet(pts: &[P], a: (&Line, P), b: (&Line, P), tol: f64, rel: f64, snap: &[f64]) -> Option<Fillet> {
+/// `tol` of the line–arc–line path.
+fn fillet(pts: &[P], a: (&Line, P), b: (&Line, P), tol: f64, rel: f64) -> Option<Fillet> {
     let ((la, a_start), (lb, b_end)) = (a, b);
     let (d1, d2) = (la.dir, lb.dir);
     let turn = acos(d1.dot(d2).clamp(-1.0, 1.0));
@@ -1275,44 +1155,15 @@ fn fillet(pts: &[P], a: (&Line, P), b: (&Line, P), tol: f64, rel: f64, snap: &[f
             lo = m1;
         }
     }
-    let mut r = f64::midpoint(lo, hi);
+    let r = f64::midpoint(lo, hi);
     // Larger roundings may stray a little more (Scale setting).
     let tol = tol + rel * r;
     if r < MIN_FILLET || error(r).0 > tol {
         return None;
     }
-    if let Some(&s) = snap
-        .iter()
-        .filter(|&&s| s <= r_max && (s - r).abs() <= SNAP_RADIUS.max(r * SNAP_RELATIVE))
-        .min_by(|x, y| (*x - r).abs().total_cmp(&(*y - r).abs()))
-        && error(s).0 <= tol
-    {
-        r = s;
-    }
     let (t1, t2, center) = path(r);
-    // Cubic quarter-or-less pieces: handle length 4/3·tan(φ/4)·r.
-    let pieces = (turn / std::f64::consts::FRAC_PI_2).ceil().max(1.0);
-    let phi = turn / pieces;
-    let sense = cross(d1, d2).signum();
-    let rot = |v: P, a: f64| {
-        let (s, c) = sin_cos(a * sense);
-        P::new(v.x * c - v.y * s, v.x * s + v.y * c)
-    };
-    let k = 4.0 / 3.0 * tan(phi / 4.0) * r;
-    let mut segs = Vec::new();
-    let mut radial = (t1 - center) * (1.0 / r);
-    let mut dir = d1;
-    for i in 0..pieces as usize {
-        let next_radial = rot(radial, phi);
-        let next_dir = rot(dir, phi);
-        let p0 = center + radial * r;
-        let p3 = if i + 1 == pieces as usize { t2 } else { center + next_radial * r };
-        segs.push(Seg::Cubic(p0 + dir * k, p3 - next_dir * k, p3));
-        (radial, dir) = (next_radial, next_dir);
-    }
     let middle = center + ((t1 + t2) * 0.5 - center).normalized_or_x() * r;
-    let guide = crate::guide::arc(t1, t2, r, sense > 0.0);
-    Some(Fillet { from: t1, to: t2, radius: r, segs, middle, guide })
+    Some(Fillet { radius: r, middle })
 }
 
 /// Smallest fillet radius (px): below, the turn is a corner, not an arc.
@@ -1320,138 +1171,6 @@ const MIN_FILLET: f64 = 0.75;
 
 fn cross(a: P, b: P) -> f64 {
     a.x * b.y - a.y * b.x
-}
-
-/// Cubics from break point `a` to `b` (index, position, tangent): `a`'s tangent points forward,
-/// `b`'s backward; missing tangents are estimated from the points.
-/// A piece that follows one circle becomes that circular arc (a guide); otherwise cubics.
-fn curve_piece(
-    span: &[P],
-    a: (usize, P, Option<P>),
-    b: (usize, P, Option<P>),
-    params: FitParams,
-    guides: &mut Guides,
-    segs: &mut Vec<Seg>,
-) {
-    let mut pts = vec![a.1];
-    pts.extend_from_slice(&span[a.0 + 1..b.0]);
-    pts.push(b.1);
-    if params.plain {
-        let t1 = a.2.unwrap_or_else(|| end_tangent(pts.iter().copied()));
-        let t2 = b.2.unwrap_or_else(|| end_tangent(pts.iter().rev().copied()));
-        fit_cubic(&pts, t1, t2, params.tolerance, segs, 0);
-        return;
-    }
-    let strict = free_arc(&pts, a.2, b.2, params.arc_tol, params.relative);
-    let within = strict.is_some();
-    let found = strict.or_else(|| free_arc(&pts, a.2, b.2, CANDIDATE_ARC_TOL, params.relative));
-    if let Some(arc) = found
-        && guides.add(GuideKind::Arc, arc.middle, arc.guide, within)
-    {
-        segs.extend(arc.segs);
-        return;
-    }
-    let t1 = a.2.unwrap_or_else(|| end_tangent(pts.iter().copied()));
-    let t2 = b.2.unwrap_or_else(|| end_tangent(pts.iter().rev().copied()));
-    fit_cubic(&pts, t1, t2, params.tolerance, segs, 0);
-}
-
-/// A circular arc through the end points of a piece.
-struct FreeArc {
-    segs: Vec<Seg>,
-    middle: P,
-    guide: String,
-}
-
-/// Smallest turn (degrees) of a free arc: flatter pieces are left to the cubics.
-const MIN_ARC_SWEEP: f64 = 25.0;
-/// A fixed end tangent must match the arc's within this angle (degrees).
-const ARC_TANGENT_SLACK: f64 = 4.0;
-
-/// The circular arc from `pts[0]` to the last point that follows all the points within `tol`,
-/// and respects the fixed end tangents (`t1` forward at the start, `t2` backward at the end).
-fn free_arc(pts: &[P], t1: Option<P>, t2: Option<P>, tol: f64, rel: f64) -> Option<FreeArc> {
-    let n = pts.len();
-    if n < 6 || tol <= 0.0 {
-        return None;
-    }
-    let (a, b) = (pts[0], pts[n - 1]);
-    let chord = (b - a).len();
-    if chord < 2.0 {
-        return None;
-    }
-    // Centers on the perpendicular bisector of the chord: C(s) = mid + normal·s.
-    let mid = (a + b) * 0.5;
-    let normal = P::new(-(b - a).y, (b - a).x) * (1.0 / chord);
-    let (kasa, _) = crate::shape::fit_circle(pts)?;
-    let s0 = (kasa - mid).dot(normal);
-    let error = |s: f64| {
-        let c = mid + normal * s;
-        let r = (a - c).len();
-        let (mut max, mut sum) = (0.0f64, 0.0);
-        for &p in pts {
-            let d = ((p - c).len() - r).abs();
-            max = max.max(d);
-            sum += d * d;
-        }
-        (max, sum)
-    };
-    let (mut lo, mut hi) = (s0 - chord, s0 + chord);
-    let phi = (5f64.sqrt() - 1.0) / 2.0;
-    for _ in 0..40 {
-        let (m1, m2) = (hi - phi * (hi - lo), lo + phi * (hi - lo));
-        if error(m1).1 < error(m2).1 {
-            hi = m2;
-        } else {
-            lo = m1;
-        }
-    }
-    let s = f64::midpoint(lo, hi);
-    let center = mid + normal * s;
-    let r = (a - center).len();
-    // Larger arcs may stray a little more (Scale setting).
-    if error(s).0 > tol + rel * r {
-        return None;
-    }
-    // Signed sweep: the way from a to b that passes through the middle point.
-    let angle = |p: P| atan2((p - center).y, (p - center).x);
-    let tau = std::f64::consts::TAU;
-    let (ta, tb, tm) = (angle(a), angle(b), angle(pts[n / 2]));
-    let ccw = (tb - ta).rem_euclid(tau);
-    let sweep = if (tm - ta).rem_euclid(tau) < ccw { ccw } else { ccw - tau };
-    if sweep.abs() < MIN_ARC_SWEEP.to_radians() {
-        return None;
-    }
-    let sense = sweep.signum();
-    let tangent = |p: P| {
-        let u = (p - center) * (1.0 / r);
-        P::new(-u.y, u.x) * sense
-    };
-    let slack = cos(ARC_TANGENT_SLACK.to_radians());
-    if t1.is_some_and(|t| t.dot(tangent(a)) < slack) || t2.is_some_and(|t| (-t).dot(tangent(b)) < slack) {
-        return None;
-    }
-    // Cubic pieces of at most a quarter turn: handle 4/3·tan(φ/4)·r.
-    let pieces = (sweep.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0);
-    let step = sweep / pieces;
-    let k = 4.0 / 3.0 * tan(step.abs() / 4.0) * r;
-    let at = |t: f64| center + P::new(cos(t), sin(t)) * r;
-    let mut segs = Vec::new();
-    for i in 0..pieces as usize {
-        let (t0, t3) = (ta + step * i as f64, ta + step * (i + 1) as f64);
-        let (p0, p3) = (at(t0), if i + 1 == pieces as usize { b } else { at(t3) });
-        let (d0, d3) = (tangent(p0), tangent(at(t3)));
-        let p0 = if i == 0 { a } else { p0 };
-        segs.push(Seg::Cubic(p0 + d0 * k, p3 - d3 * k, p3));
-    }
-    let middle = at(ta + sweep / 2.0);
-    let guide = if sweep.abs() < std::f64::consts::PI {
-        crate::guide::arc(a, b, r, sense > 0.0)
-    } else {
-        // SVG arcs of 180° or more need the large-arc flag: draw two halves instead.
-        crate::guide::arc(a, middle, r, sense > 0.0) + &crate::guide::arc(middle, b, r, sense > 0.0)
-    };
-    Some(FreeArc { segs, middle, guide })
 }
 
 /// Tangent points and arc (radius `r`, already clamped by the caller) of a rounded corner.
@@ -1784,14 +1503,8 @@ mod tests {
 
     /// Fit with every corner sharp.
     fn fit_sharp(v: &[(i64, i64)], closed: bool, ends: (P, P)) -> Curve {
-        let run = prepare(v, &grid_mids(v, closed), ends, closed, None);
-        fit_prepared(
-            &run,
-            &vec![CornerStyle::Sharp; run.corners.len()],
-            params(),
-            &mut Fillets::default(),
-            &mut Guides::default(),
-        )
+        let run = prepare(v, &grid_mids(v, closed), ends, closed);
+        fit_plain(&run, &vec![CornerStyle::Sharp; run.corners.len()], params(), &Guides::default())
     }
 
     fn square(n: i64) -> Vec<(i64, i64)> {
@@ -1806,15 +1519,11 @@ mod tests {
     /// Points every ~0.7 px along a closed outline given by `f(t)`, t ∈ [0, 1).
     fn sample(n: usize, f: impl Fn(f64) -> P) -> Prepared {
         let pts: Vec<P> = (0..n).map(|i| f(i as f64 / n as f64)).collect();
-        prepare(&vec![(0, 0); n], &pts, (P::default(), P::default()), true, None)
-    }
-
-    fn lines(c: &Curve) -> usize {
-        c.segs.iter().filter(|s| matches!(s, Seg::Line(_))).count()
+        prepare(&vec![(0, 0); n], &pts, (P::default(), P::default()), true)
     }
 
     #[test]
-    fn straight_sides_become_lines_and_circles_do_not() {
+    fn roundings_between_straight_sides_are_fillet_corners() {
         use std::f64::consts::TAU;
         // Rounded rectangle 120×60, corner radius 15: no corner, 4 straight sides.
         let (w, h, r) = (120.0, 60.0, 15.0);
@@ -1843,15 +1552,6 @@ mod tests {
             }
             P::new(r, 0.0)
         });
-        // Candidates on the arcs stay rounded (free).
-        let free = |p: &Prepared| vec![CornerStyle::Free; p.corners.len()];
-        let mut fillets = Fillets::default();
-        let c = fit_prepared(&rect, &free(&rect), params(), &mut fillets, &mut Guides::default());
-        // 4 sides (the loop starts in the middle of one: 5 lines) and 4 tangent arcs of radius 15.
-        assert_eq!(lines(&c), 5, "{c:?}");
-        assert_eq!(fillets.found.len(), 4, "{c:?}");
-        assert!(fillets.found.iter().all(|r| (r - 15.0).abs() < 0.3), "{:?}", fillets.found);
-
         // Its 4 roundings are corners whose apexes are the rectangle's corners; drawn sharp,
         // they give back the exact rectangle.
         let mut rect = rect;
@@ -1869,8 +1569,7 @@ mod tests {
             .iter()
             .map(|c| if c.is_fillet() { CornerStyle::Sharp } else { CornerStyle::Free })
             .collect();
-        let c = fit_prepared(&rect, &styles, params(), &mut Fillets::default(), &mut Guides::default());
-        assert!(c.segs.iter().all(|s| matches!(s, Seg::Line(_))), "{c:?}");
+        let c = fit_plain(&rect, &styles, params(), &Guides::default());
         for s in &c.segs {
             let e = s.end();
             assert!(
@@ -1879,11 +1578,6 @@ mod tests {
                 "{c:?}"
             );
         }
-
-        let circle = sample(300, |t| P::new(50.0 + 30.0 * cos(t * TAU), 50.0 + 30.0 * sin(t * TAU)));
-        let c =
-            fit_prepared(&circle, &free(&circle), params(), &mut Fillets::default(), &mut Guides::default());
-        assert_eq!(lines(&c), 0, "{c:?}");
     }
 
     #[test]

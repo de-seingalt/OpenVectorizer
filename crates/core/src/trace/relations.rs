@@ -368,7 +368,7 @@ fn piece_points(plan: &RunPlan, item: usize, from: usize, to: usize) -> (&[P], &
     let Item::Span(span) = &plan.items[item] else { unreachable!("pieces belong to spans") };
     let n = to - from + 1;
     let s = &plan.settings;
-    let kappa = if s.finite_kappa { kappa_finite(&s.rho, n) } else { s.kappa };
+    let kappa = kappa_finite(&s.rho, n);
     (&span.pts[from..=to], &span.var[from..=to], kappa)
 }
 

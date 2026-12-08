@@ -110,16 +110,6 @@ enum Command {
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
-    /// Measure the migration of the guide edits from the legacy tracer to the segmented one
-    /// (docs/ALGORITHME.md §7.3): share of the legacy guides found again.
-    Migrate {
-        #[arg(default_value = "testdata")]
-        corpus: PathBuf,
-        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
-        variants: Vec<Variant>,
-        #[arg(long)]
-        filter: Option<String>,
-    },
     /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHME.md
     /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
     /// 1× and 4×, with and without the gap filler.
@@ -205,8 +195,8 @@ struct OptArgs {
     /// Largest number of pixels analysed (0 = the cap of the quality mode)
     #[arg(long)]
     max_pixels: Option<u32>,
-    /// Engine variant under measurement, `name=value` (repeatable): `tracer=segmented`,
-    /// `edge_points`, `finite_kappa`, `jensen`, `on_guide` (docs/ALGORITHME.md §16, §18.2).
+    /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
+    /// `symmetries`, `repair`, `busy` (docs/ALGORITHME.md §16, §18.2).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
 }
@@ -323,11 +313,6 @@ fn main() -> Result<()> {
             }
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
-        Command::Migrate { corpus, variants, filter } => bench::migrate(&bench::MigrateArgs {
-            corpus: &corpus,
-            variants: &variants,
-            filter: filter.as_deref(),
-        }),
         Command::Seams => {
             edgebench::seams();
             Ok(())

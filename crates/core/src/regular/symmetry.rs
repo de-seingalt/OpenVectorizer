@@ -32,72 +32,6 @@ const MAX_DETAIL: f64 = 0.1;
 pub struct Symmetric {
     pub pts: Vec<P>,
     pub var: Vec<f64>,
-    /// Centre, mirror axis (unit direction) and order of rotation.
-    pub center: P,
-    pub axis: Option<P>,
-    pub order: u32,
-}
-
-impl Symmetric {
-    /// The outline resampled evenly (a multiple of the order of points, the first one on the
-    /// mirror axis) and made exactly symmetric, with the variances: the form that
-    /// [`crate::fit::prepare`] takes to keep the corners symmetric.
-    pub fn evenly(&self) -> (Vec<P>, Vec<f64>, crate::shape::Symmetry) {
-        let (c, k) = (self.center, self.order.max(1));
-        let n = self.pts.len();
-        let lp = crate::shape::Loop::new(&self.pts);
-        let mut vl = self.var.clone();
-        vl.push(self.var[0]);
-        let len = lp.length();
-        // Arc length where the mirror axis leaves the centre (the point most on it, ahead).
-        let s0 = match self.axis {
-            Some(u) => {
-                let normal = P::new(-u.y, u.x);
-                let best = (0..n)
-                    .filter(|&i| (self.pts[i] - c).dot(u) > 0.0)
-                    .min_by(|&a, &b| {
-                        (self.pts[a] - c)
-                            .dot(normal)
-                            .abs()
-                            .total_cmp(&(self.pts[b] - c).dot(normal).abs())
-                            .then(a.cmp(&b))
-                    })
-                    .unwrap_or(0);
-                lp.position(best)
-            }
-            None => 0.0,
-        };
-        let var_at = |s: f64| {
-            let (i, t) = lp.locate(s);
-            vl[i] * (1.0 - t) + vl[i + 1] * t
-        };
-        let m = n.div_ceil(k as usize) * k as usize;
-        let images = if self.axis.is_some() { 2 * k } else { k };
-        let mut pts = Vec::with_capacity(m);
-        let mut var = Vec::with_capacity(m);
-        for i in 0..m {
-            let s = len * i as f64 / m as f64;
-            let (mut sum, mut vsum) = (P::default(), 0.0);
-            for j in 0..k {
-                let shift = len * f64::from(j) / f64::from(k);
-                let angle = -std::f64::consts::TAU * f64::from(j) / f64::from(k) * self.sense();
-                sum = sum + rotate(lp.at(s0 + s + shift), c, angle);
-                vsum += var_at(s0 + s + shift);
-                if let Some(u) = self.axis {
-                    sum = sum + rotate(mirror(lp.at(s0 - s - shift), c, u), c, angle);
-                    vsum += var_at(s0 - s - shift);
-                }
-            }
-            pts.push(sum * (1.0 / f64::from(images)));
-            var.push(vsum / f64::from(images) / f64::from(images));
-        }
-        (pts, var, crate::shape::Symmetry { order: k, mirror: self.axis.is_some() })
-    }
-
-    /// +1 if the outline turns counter-clockwise (positive area), −1 otherwise.
-    fn sense(&self) -> f64 {
-        AreaMoments::of(&self.pts).map_or(1.0, |m| m.area.signum())
-    }
 }
 
 /// Samples of the arc-length comparison of [`refine_axis`], and its golden-section steps.
@@ -281,7 +215,7 @@ pub fn symmetrize(pts: &[P], var: &[f64], tau: f64, guides: &mut Guides) -> Opti
     if !guides.add(GuideKind::Symmetry, top, guide, true) {
         return None;
     }
-    Some(Symmetric { pts: out, var: out_var, center: c, axis: mirror_axis, order })
+    Some(Symmetric { pts: out, var: out_var })
 }
 
 #[cfg(test)]

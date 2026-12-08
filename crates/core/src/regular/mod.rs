@@ -1,7 +1,7 @@
 //! Stage I of docs/ALGORITHME.md §11 on whole outlines (phase P6a): symmetries of a closed
 //! outline ([`symmetry`]) and repeated shapes ([`repeat`], drawn once and placed with `<use>`,
-//! §11.4). They replace, for the segmented tracer, the legacy `shape::symmetrize` and
-//! `repeat::unify`, whose tolerances were fixed lengths: here a relation is accepted when the
+//! §11.4). They replaced (P6a, removed in P8) the first tracer's symmetrization and repeat
+//! unification, whose tolerances were fixed lengths: here a relation is accepted when the
 //! points are compatible with it under their own variances (§3), details under the perception
 //! scale left free (§3.5), and the candidates come from the moments of the outline instead of
 //! a search over every axis and every shift.

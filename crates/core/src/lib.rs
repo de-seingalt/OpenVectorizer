@@ -12,7 +12,6 @@
 //! Each future stage (palette, planar map, sub-pixel edges, corners, primitives,
 //! SVG writer) gets its own module and replaces part of the baseline.
 
-mod align;
 pub mod analysis;
 pub mod assoc;
 pub mod baseline;
@@ -32,7 +31,6 @@ pub mod planar;
 pub mod raster;
 mod regular;
 pub mod repair;
-mod repeat;
 mod shape;
 #[cfg(any(test, feature = "synth"))]
 pub mod synth;
@@ -40,9 +38,7 @@ mod trace;
 
 pub use error::Error;
 pub use image::RgbaImage;
-pub use options::{
-    CornerEdit, CornerMode, Corners, EdgePoints, Experimental, Options, Preset, Quality, Stacking, Tracer,
-};
+pub use options::{CornerEdit, CornerMode, Corners, Experimental, Options, Preset, Quality, Stacking};
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
 
@@ -352,7 +348,7 @@ impl Session {
         let applied: Vec<bool> = self.repair.overlays.iter().map(|o| !o.disabled(&edits)).collect();
         // Small regions under the perception scale merge with their neighbour (§3.5 point 3): on a
         // copy of the map, then the topology is built again.
-        let merges = self.small.merges(f64::from(options.scale), options.experimental.tau_factor);
+        let merges = self.small.merges(f64::from(options.scale));
         let relabelled = (applied != self.applied || !merges.is_empty()).then(|| {
             let mut q = self.quantized.clone();
             if applied != self.applied {

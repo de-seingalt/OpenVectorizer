@@ -62,8 +62,6 @@ pub struct CircleFit {
 pub struct EllipseFit {
     pub ellipse: crate::detect::fit::Ellipse,
     pub cost: f64,
-    /// Distances by Sampson's approximation (M9).
-    pub sampson: bool,
 }
 
 /// Below this ratio of its axes, an ellipse is too flat for the Sampson distance (M9).
@@ -71,10 +69,10 @@ const SAMPSON_FLAT: f64 = 0.2;
 
 impl EllipseFit {
     /// Signed distance of `p` (positive outside): Sampson's first-order distance (M9), or
-    /// Eberly's exact one for a flat ellipse or when [`EllipseFit::sampson`] is off.
+    /// Eberly's exact one for a flat ellipse.
     pub fn distance(&self, p: P) -> f64 {
         let e = &self.ellipse;
-        if !self.sampson || e.b < SAMPSON_FLAT * e.a {
+        if e.b < SAMPSON_FLAT * e.a {
             return crate::detect::fit::ellipse_foot(e, (p.x, p.y)).0;
         }
         let (s, c) = crate::num::math::sin_cos(e.angle);
@@ -281,7 +279,7 @@ impl Moments {
             return None;
         }
         let cost = (alg.max(0.0) / (grad / w)) / (sc * sc);
-        cost.is_finite().then_some(EllipseFit { ellipse, cost, sampson: true })
+        cost.is_finite().then_some(EllipseFit { ellipse, cost })
     }
 }
 

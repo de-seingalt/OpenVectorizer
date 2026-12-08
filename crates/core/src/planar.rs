@@ -21,8 +21,8 @@ use ts_rs::TS;
 use crate::RgbaImage;
 use crate::assoc::{Association, Crack, Zones};
 use crate::fit::{
-    CornerStyle, Curve, Fillets, FitParams, P, Prepared, Seg, Segmented, SegmentedReport, arc_tolerance,
-    fit_prepared, plan_segmented, prepare,
+    CornerStyle, Curve, FitParams, P, Prepared, Seg, Segmented, SegmentedReport, arc_tolerance, fit_plain,
+    plan_segmented, prepare,
 };
 use crate::guide::{CANDIDATE_GEOMETRY, Guide, GuideKind, GuideStatus, Guides};
 use crate::num::sq;
@@ -178,7 +178,7 @@ pub struct AssocReport {
     /// whether it is on a real edge (tests and debugging).
     pub cracks: Option<Vec<(f32, f32, bool)>>,
     /// With the cracks: every piece drawn by the segmented tracer, as (0 line, 1 circular arc,
-    /// 2 elliptic arc, 3 Bézier, 4 whole circle or ellipse of the legacy code; its boundary points,
+    /// 2 elliptic arc, 3 Bézier, 4 whole circle or ellipse (`shape::fit_round`); its boundary points,
     /// (x, y)) — the targets G of §13.1.
     pub pieces_log: Option<Vec<LoggedPiece>>,
     /// Segmented tracer (phase P5a): spans of the dynamic programming evaluated, exact
@@ -594,8 +594,6 @@ pub fn trace_topology(
     }
 
     lap("trace: corners", laps, clock);
-    let legacy_regular =
-        options.experimental.legacy_regular || options.experimental.tracer == crate::Tracer::Legacy;
     let (taus, budgets) = perception_scales(cycles, &runs.prepared, f64::from(options.scale));
     // Isolated shapes where the image is busy get no whole-shape geometry (§12.2, M10).
     if let Some(b) = busy.filter(|b| b.any()) {
@@ -608,20 +606,14 @@ pub fn trace_topology(
             let geometry = runs.geometry;
             runs.isolated = busy_shapes;
             runs.geometry = 0.0;
-            finish_isolated(&mut runs);
+            finish_isolated_plain(&mut runs);
             runs.geometry = geometry;
         }
         runs.isolated = calm;
     }
-    if legacy_regular {
-        finish_isolated(&mut runs);
-    } else {
-        finish_isolated_regular(&mut runs, &taus, &options.experimental);
-    }
+    finish_isolated_regular(&mut runs, &taus, options.experimental);
     lap("trace: isolated shapes", laps, clock);
-    if legacy_regular || options.experimental.legacy_regions {
-        regularize_regions(cycles, &mut runs, (grid.w as f64, grid.h as f64));
-    } else if options.experimental.symmetries {
+    if options.experimental.symmetries {
         symmetrize_regions(cycles, &mut runs, &taus, (grid.w as f64, grid.h as f64));
     }
     lap("trace: region outlines", laps, clock);
@@ -629,22 +621,21 @@ pub fn trace_topology(
     let region_shapes = region_shapes(cycles, &mut runs);
     lap("trace: region shapes", laps, clock);
     let (styles, mut corner_stats) = decide_corners(&runs.prepared, options);
-    let segmented = (options.experimental.tracer == crate::Tracer::Segmented).then(|| {
-        let edits = Guides::new(&options.disabled_guides, &options.forced_guides);
-        let models = match raster {
-            Some(arena) if options.experimental.on_guide => crate::trace::attach::models(arena, &edits),
-            _ => Vec::new(),
-        };
-        (taus, budgets, models)
-    });
-    let (mut curves, run_guides, copies) = fit_runs(
+    let models = match raster {
+        Some(arena) => crate::trace::attach::models(
+            arena,
+            &Guides::new(&options.disabled_guides, &options.forced_guides),
+        ),
+        None => Vec::new(),
+    };
+    let (curves, run_guides, copies) = fit_runs(
         &runs.prepared,
         &styles,
         &region_shapes,
         &runs.copies,
         options,
         *params,
-        segmented.as_ref().map(|(t, b, m)| (t.as_slice(), b.as_slice(), m.as_slice(), busy)),
+        (&taus, &budgets, &models, busy),
         (grid.w as f64, grid.h as f64),
         memo,
         &mut runs.report,
@@ -654,14 +645,6 @@ pub fn trace_topology(
     lap("trace: fit", laps, clock);
     corner_stats.guides = std::mem::take(&mut runs.guides.found);
     corner_stats.guides.extend(run_guides);
-    // Long lines of the drawing: segments on one line, even far apart, are put exactly on it (the
-    // legacy fitter; stage I does it for the segmented tracer).
-    let relations = options.experimental.relations && options.experimental.tracer == crate::Tracer::Segmented;
-    if !relations && (params.arc_tol > 0.0 || !options.forced_guides.is_empty()) {
-        let mut guides = Guides::new(&options.disabled_guides, &options.forced_guides);
-        crate::align::align_lines(&mut curves, (params.arc_tol, ALIGN_LOOSE, params.relative), &mut guides);
-        corner_stats.guides.extend(guides.found);
-    }
     // The image frame is not part of the drawing.
     let (w, h) = (
         f32::from(u16::try_from(q.width).unwrap_or(u16::MAX)),
@@ -676,7 +659,7 @@ pub fn trace_topology(
     });
 
     let svg = write_svg(q, &grid, cycles, &topology.comp_labels, &curves, &copies, options);
-    lap("trace: align, write", laps, clock);
+    lap("trace: write", laps, clock);
     (svg, corner_stats, runs.report)
 }
 
@@ -841,9 +824,9 @@ fn repeated_regions(
 type SegmentedInputs<'a> =
     (&'a [f64], &'a [f64], &'a [crate::trace::attach::GuideModel], Option<&'a crate::edges::busy::Busy>);
 
-/// Fit every run (or take the shape that replaces it), then refit those with fillets so that
-/// close radii become equal. Returns the curves and the guides of the runs (from their last fit).
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the two tracers, then stage H
+/// Segment every run (or take the shape that replaces it), relate the primitives of the whole
+/// image (stage I), then draw them (stage H). Returns the curves and the guides of the runs.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // stages G, I, H and J in turn
 fn fit_runs(
     prepared: &[Prepared],
     styles: &[Vec<CornerStyle>],
@@ -851,7 +834,7 @@ fn fit_runs(
     copies: &[Option<crate::regular::repeat::Placement>],
     options: &Options,
     params: FitParams,
-    segmented: Option<SegmentedInputs>,
+    (taus, budgets, models, busy): SegmentedInputs,
     frame: (f64, f64),
     mut memo: Option<&mut crate::trace::memo::Memo>,
     report: &mut AssocReport,
@@ -859,9 +842,7 @@ fn fit_runs(
     laps: &mut Vec<(&'static str, f64)>,
 ) -> (Vec<Curve>, Vec<Guide>, Vec<Option<crate::regular::repeat::Placement>>) {
     let mut copies = copies.to_vec();
-    let mut prof = [0.0f64; 4];
-    let mut fillets = Fillets::default();
-    let mut with_fillets = Vec::new();
+    let mut prof = [0.0f64; 3];
     let mut curves: Vec<Curve> = Vec::with_capacity(prepared.len());
     let mut run_guides: Vec<Vec<Guide>> = Vec::with_capacity(prepared.len());
     let mut guides = Guides::new(&options.disabled_guides, &options.forced_guides);
@@ -881,106 +862,81 @@ fn fit_runs(
             plans.push(None);
             continue;
         }
-        if let Some((taus, budgets, models, busy)) = segmented {
-            let t0 = clock();
-            let mut seg = segmented_settings(run, taus[i], models, options);
-            // Where the image is busy, a geometric primitive costs more (§12.2, M10).
-            if let Some(b) = busy.filter(|b| b.any()) {
-                let pts = run.pts();
-                let k = pts.iter().map(|p| b.at(p.x, p.y)).sum::<f64>() / pts.len().max(1) as f64;
-                seg.settings.busy = BUSY_COST * k * seg.settings.lambda;
-            }
-            let mut out = SegmentedReport::default();
-            let mut plan =
-                match plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut()) {
-                    Ok(plan) => plan,
-                    Err(curve) => {
-                        log_shape(report, run);
-                        curves.push(curve);
-                        run_guides.push(Vec::new());
-                        plans.push(None);
-                        continue;
-                    }
-                };
-            let t1 = clock();
-            prof[0] += t1 - t0;
-            // A first drawing, for the verification (its guides and counts are dropped).
-            let draw = |plan: &crate::trace::RunPlan| {
-                let mut scratch = Guides::new(&options.disabled_guides, &options.forced_guides);
-                let corners = plan.corner_moves(models);
-                plan.emit(models, (None, None), &corners, &mut scratch, &mut SegmentedReport::default())
+        let t0 = clock();
+        let mut seg = segmented_settings(run, taus[i], models, options);
+        // Where the image is busy, a geometric primitive costs more (§12.2, M10).
+        if let Some(b) = busy.filter(|b| b.any()) {
+            let pts = run.pts();
+            let k = pts.iter().map(|p| b.at(p.x, p.y)).sum::<f64>() / pts.len().max(1) as f64;
+            seg.settings.busy = BUSY_COST * k * seg.settings.lambda;
+        }
+        let mut out = SegmentedReport::default();
+        let mut plan =
+            match plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut()) {
+                Ok(plan) => plan,
+                Err(curve) => {
+                    log_shape(report, run);
+                    curves.push(curve);
+                    run_guides.push(Vec::new());
+                    plans.push(None);
+                    continue;
+                }
             };
-            // Colour budget (§3.5): the area tolerated under the perception scale stays within
-            // 2 % × Scale of the shapes' area (pro rata of the run's length); beyond, the run is
-            // traced again once with τ halved.
-            let length = run.pts().len() as f64;
-            if seg.settings.tau > 0.0 && out.tolerated > budgets[i] * length {
-                seg.settings.tau /= 2.0;
-                if let Ok(p) =
-                    plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
-                {
-                    plan = p;
-                }
-                report.over_budget += 1;
+        let t1 = clock();
+        prof[0] += t1 - t0;
+        // A first drawing, for the verification (its guides and counts are dropped).
+        let draw = |plan: &crate::trace::RunPlan| {
+            let mut scratch = Guides::new(&options.disabled_guides, &options.forced_guides);
+            let corners = plan.corner_moves(models);
+            plan.emit(models, (None, None), &corners, &mut scratch, &mut SegmentedReport::default())
+        };
+        // Colour budget (§3.5): the area tolerated under the perception scale stays within
+        // 2 % × Scale of the shapes' area (pro rata of the run's length); beyond, the run is
+        // traced again once with τ halved.
+        let length = run.pts().len() as f64;
+        if seg.settings.tau > 0.0 && out.tolerated > budgets[i] * length {
+            seg.settings.tau /= 2.0;
+            if let Ok(p) =
+                plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
+            {
+                plan = p;
             }
-            // Verification (§12.3): a fit that strays from the boundary is traced once more with
-            // λ and τ halved, every point counting at least as a measured one.
-            let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
-            if !run.soft && run.deviation(styles, &draw(&plan)) > limit {
-                seg.settings.lambda = (seg.settings.lambda / 2.0).max(2.0);
-                seg.settings.tau /= 2.0;
-                seg.var_cap = COVERAGE_VAR;
-                if let Ok(p) =
-                    plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
-                {
-                    plan = p;
-                }
-                report.retraced += 1;
+            report.over_budget += 1;
+        }
+        // Verification (§12.3): a fit that strays from the boundary is traced once more with
+        // λ and τ halved, every point counting at least as a measured one.
+        let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
+        if !run.soft && run.deviation(styles, &draw(&plan)) > limit {
+            seg.settings.lambda = (seg.settings.lambda / 2.0).max(2.0);
+            seg.settings.tau /= 2.0;
+            seg.var_cap = COVERAGE_VAR;
+            if let Ok(p) =
+                plan_segmented(run, styles, params, &seg, &mut guides, &mut out, memo.as_deref_mut())
+            {
+                plan = p;
             }
-            prof[1] += clock() - t1;
-            report.spans += out.counters.spans;
-            report.exact_costs += out.counters.exact;
-            report.memo_hits += out.counters.memo_hits;
-            curves.push(Curve { start: P::default(), segs: Vec::new() });
-            run_guides.push(Vec::new());
-            plans.push(Some(plan));
-            continue;
+            report.retraced += 1;
         }
-        plans.push(None);
-        let before = fillets.found.len();
-        curves.push(fit_prepared(run, styles, params, &mut fillets, &mut guides));
-        run_guides.push(std::mem::take(&mut guides.found));
-        if fillets.found.len() > before {
-            with_fillets.push(i);
-        }
+        prof[1] += clock() - t1;
+        report.spans += out.counters.spans;
+        report.exact_costs += out.counters.exact;
+        report.memo_hits += out.counters.memo_hits;
+        curves.push(Curve { start: P::default(), segs: Vec::new() });
+        run_guides.push(Vec::new());
+        plans.push(Some(plan));
     }
     // Stage I (§11): relations between the primitives of the whole image.
-    let relations = options.experimental.relations && segmented.is_some();
-    let mut regular_models = match segmented {
-        Some((_, _, models, _)) if relations => models.to_vec(),
-        _ => Vec::new(),
-    };
-    if relations {
-        report.relations =
-            crate::trace::relations::regularize(&mut plans, &mut regular_models, f64::from(options.geometry));
-        if !options.experimental.keep_regular {
-            for plan in plans.iter_mut().flatten() {
-                plan.forget_regular();
-            }
-        }
-    }
-    let segmented =
-        segmented.map(|(t, b, m, _)| (t, b, if relations { regular_models.as_slice() } else { m }));
+    let mut models = models.to_vec();
+    report.relations =
+        crate::trace::relations::regularize(&mut plans, &mut models, f64::from(options.geometry));
+    let models = models.as_slice();
     // Stage H (§10.5): the junctions move to where the primitives of their runs meet, then every
-    // segmented run is drawn.
-    let moves = match segmented {
-        Some((_, _, models)) if options.experimental.joint => junction_moves(prepared, &plans, models, frame),
-        _ => BTreeMap::new(),
-    };
+    // run is drawn.
+    let moves = junction_moves(prepared, &plans, models, frame);
     let junction_at = |p: P| moves.get(&(p.x.to_bits(), p.y.to_bits())).copied();
     let t2 = clock();
     for (i, plan) in plans.iter().enumerate() {
-        let (Some(plan), Some((_, _, models))) = (plan, segmented) else { continue };
+        let Some(plan) = plan else { continue };
         let pts = prepared[i].pts();
         let ends =
             if plan.open { (junction_at(pts[0]), junction_at(pts[pts.len() - 1])) } else { (None, None) };
@@ -1014,13 +970,6 @@ fn fit_runs(
     laps.push(("fit: plan", prof[0]));
     laps.push(("fit: verify", prof[1]));
     laps.push(("fit: draw", prof[2]));
-    fillets.snap = Fillets::clusters(&fillets.found);
-    if !fillets.snap.is_empty() {
-        for i in with_fillets {
-            curves[i] = fit_prepared(&prepared[i], &styles[i], params, &mut fillets, &mut guides);
-            run_guides[i] = std::mem::take(&mut guides.found);
-        }
-    }
     // Copies of a repeated shape: their master's curve, moved (§11.4).
     for i in 0..prepared.len() {
         if let Some(p) = copies[i] {
@@ -1042,7 +991,6 @@ fn fit_runs(
     // shape imposed where the image does not have it) is replaced by the plain tracing, and
     // its guides are dropped.
     let limit = params.tolerance + VERIFY_SLACK;
-    let plain = FitParams { plain: true, ..params };
     let mut replaced = vec![false; prepared.len()];
     for (i, run) in prepared.iter().enumerate() {
         // Only runs that got some geometry: a plain fit follows the points by construction.
@@ -1057,10 +1005,9 @@ fn fit_runs(
         {
             continue;
         }
-        let mut scratch = Guides::default();
         copies[i] = None;
         replaced[i] = true;
-        curves[i] = fit_prepared(run, &styles[i], plain, &mut Fillets::default(), &mut scratch);
+        curves[i] = fit_plain(run, &styles[i], params, &Guides::default());
         if !run.closed {
             // Its junctions may have moved with the neighbouring runs (stage H).
             let pts = run.pts();
@@ -1086,7 +1033,7 @@ fn move_seg(s: Seg, p: &crate::regular::repeat::Placement) -> Seg {
     }
 }
 
-/// In the log of the pieces, a run drawn by a whole circle or ellipse of the legacy code (kind 4).
+/// In the log of the pieces, a run drawn by a whole circle or ellipse (kind 4).
 fn log_shape(report: &mut AssocReport, run: &Prepared) {
     if report.cracks.is_some() {
         let pts = run.pts().iter().map(|p| (p.x, p.y)).collect();
@@ -1101,7 +1048,7 @@ type Ends = (P, Vec<crate::trace::Prim>, Vec<crate::trace::Prim>, bool);
 
 /// Where the junctions of the segmented runs move (§10.5): to the point where the primitives that
 /// end there meet, keyed by the bits of their position. A junction where a run not segmented
-/// ends (a whole shape, the legacy tracer) stays; a junction where one primitive fixed by stage I
+/// ends (a whole shape) stays; a junction where one primitive fixed by stage I
 /// ends goes onto it.
 fn junction_moves(
     prepared: &[Prepared],
@@ -1173,30 +1120,21 @@ fn segmented_settings<'a>(
     models: &'a [crate::trace::attach::GuideModel],
     options: &Options,
 ) -> Segmented<'a> {
-    use crate::trace::criterion::{SMOOTHING_RHO, kappa_asymptotic, lambda};
+    use crate::trace::criterion::{SMOOTHING_RHO, lambda};
     let mut var: Vec<f64> = if run.var.is_empty() { vec![COVERAGE_VAR] } else { run.var.clone() };
     var.sort_by(f64::total_cmp);
     let median = var[var.len() / 2];
-    let x = &options.experimental;
     Segmented {
         settings: crate::trace::segment::Settings {
             lambda: lambda(f64::from(options.geometry), 2.0 * run.size(), median.sqrt()),
             busy: 0.0,
-            tau: tau * x.tau_factor,
+            tau,
             rho: SMOOTHING_RHO.to_vec(),
-            kappa: kappa_asymptotic(&SMOOTHING_RHO),
-            finite_kappa: x.finite_kappa,
-            jensen: x.jensen,
             bans: Vec::new(),
-            beta: if x.bridge { BRIDGE_SHARE * f64::from(options.scale) } else { 0.0 },
-            robust: x.robust,
-            joint: x.joint,
-            ellipses: x.ellipses,
-            sampson: x.sampson,
-            sdm: x.sdm,
+            beta: BRIDGE_SHARE * f64::from(options.scale),
+            ellipses: options.experimental.ellipses,
         },
         models,
-        edge_points: x.edge_points,
         default_var: COVERAGE_VAR,
         var_cap: f64::INFINITY,
     }
@@ -1270,9 +1208,6 @@ fn split_frame_corners(prepared: &mut Prepared, (w, h): (f64, f64)) {
     (prepared.frame, prepared.corners) = (frame, corners);
 }
 
-/// Segments up to this far (px) from a shared line are candidates to join it.
-const ALIGN_LOOSE: f64 = 1.2;
-
 /// A geometric fit may stray this far (px) beyond the fit tolerance from the measured
 /// boundary (its points carry some noise); farther, it is not what the image shows.
 const VERIFY_SLACK: f64 = 0.6;
@@ -1280,110 +1215,18 @@ const VERIFY_SLACK: f64 = 0.6;
 /// Region outlines with fewer points (hatching strokes, specks) are not regularized.
 const MIN_REGULARIZED_POINTS: usize = 32;
 
-/// The symmetry of a closed outline, if any, and whether it is within the geometry setting's
-/// tolerance (otherwise it is a candidate). The loose search goes first: it fails for most
-/// outlines, and then nothing else is needed.
-fn find_symmetry(pts: &[P], geometry: f64, rel: f64) -> (Option<crate::shape::Symmetrized>, bool) {
-    let Some(loose) = crate::shape::symmetrize(pts, CANDIDATE_GEOMETRY, rel) else { return (None, false) };
-    match crate::shape::symmetrize(pts, geometry, rel) {
-        Some(strict) => (Some(strict), true),
-        None => (Some(loose), false),
-    }
-}
-
 /// Points blended from the original toward the regularized outline next to a junction (the
 /// junction itself does not move: other runs end there).
 const JUNCTION_BLEND: f64 = 4.0;
 
-/// Symmetries and repeats of region outlines made of several runs (shapes that touch other
-/// colours). The outline is regularized as a whole (repeats first, then symmetry); each run
-/// takes its part of the result, its end junctions staying in place, and is prepared again. A
-/// run shared by two regularized outlines follows the first one.
-fn regularize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, size: (f64, f64)) {
-    // Outlines of two runs or more, none along the image frame.
-    let outlines: Vec<&Cycle> = cycles
-        .iter()
-        .flatten()
-        .filter(|c| {
-            c.runs.len() >= 2 && c.runs.iter().all(|&(i, _)| !runs.border[i] && !runs.prepared[i].soft)
-        })
-        .filter(|c| {
-            c.runs.iter().map(|&(i, _)| runs.prepared[i].pts().len()).sum::<usize>() >= MIN_REGULARIZED_POINTS
-        })
-        .collect();
-    let loops: Vec<Vec<P>> = outlines
-        .iter()
-        .map(|cycle| {
-            let mut pts = Vec::new();
-            for &(idx, reversed) in &cycle.runs {
-                let mut p = runs.prepared[idx].pts().to_vec();
-                if reversed {
-                    p.reverse();
-                }
-                p.pop(); // the next run starts there (the first one, for the last run)
-                pts.extend(p);
-            }
-            pts
-        })
-        .collect();
-    let repeated = crate::repeat::unify(&loops, runs.geometry, runs.relative, &mut runs.guides);
-    let mut claimed = vec![false; runs.prepared.len()];
-    for ((cycle, outline), new) in outlines.iter().zip(&loops).zip(repeated) {
-        let outline = new.unwrap_or_else(|| outline.clone());
-        let (found, within) = find_symmetry(&outline, runs.geometry, runs.relative);
-        let target = match found {
-            Some(sym) if runs.guides.add(GuideKind::Symmetry, sym.top, sym.guide.clone(), within) => {
-                crate::shape::aligned(&outline, &sym)
-            }
-            _ => outline,
-        };
-        // Hand each run its part (unchanged runs get back their own points).
-        let total = target.len();
-        let mut base = 0;
-        for &(idx, reversed) in &cycle.runs {
-            let mut orig = runs.prepared[idx].pts().to_vec();
-            if reversed {
-                orig.reverse();
-            }
-            let m = orig.len() - 1;
-            if !claimed[idx] && total > 0 {
-                let mut pts: Vec<P> = (0..=m)
-                    .map(|j| {
-                        let w = (j.min(m - j) as f64 / JUNCTION_BLEND).min(1.0);
-                        orig[j] + (target[(base + j) % total] - orig[j]) * w
-                    })
-                    .collect();
-                if pts.iter().zip(&orig).any(|(a, b)| (*a - *b).len() > 1e-6) {
-                    if reversed {
-                        pts.reverse();
-                    }
-                    let mut prepared = prepare(
-                        &vec![(0, 0); pts.len() - 1],
-                        &pts[1..pts.len() - 1],
-                        (pts[0], pts[pts.len() - 1]),
-                        false,
-                        None,
-                    );
-                    prepared.take_status(&mut runs.prepared[idx]);
-                    prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
-                    split_frame_corners(&mut prepared, size);
-                    runs.prepared[idx] = prepared;
-                }
-                claimed[idx] = true;
-            }
-            base += m;
-        }
-    }
-}
-
 /// Stage I on the isolated shapes (§11.1, §11.4, phase P6a): copies of one shape are drawn from
 /// their master (whose outline becomes the mean of the group), each other shape that is
 /// symmetric is made so, and circles and ellipses become exact.
-fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimental) {
+fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: crate::Experimental) {
     let isolated = std::mem::take(&mut runs.isolated);
     if runs.geometry <= 0.0 {
         runs.isolated = isolated;
-        finish_isolated(runs);
+        finish_isolated_plain(runs);
         return;
     }
     // The points to compare: the matched edge point where the coverage is not measured
@@ -1433,21 +1276,16 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimenta
         } else {
             None
         };
-        // A symmetric shape keeps symmetric corners when resampled evenly (a variant, §11.5).
-        let (best, var, symmetry) = match found {
-            Some(sym) if x.even_symmetry => {
-                let (pts, var, kind) = sym.evenly();
-                (pts, var, Some(kind))
-            }
-            Some(sym) => (sym.pts, sym.var, None),
-            None => (best, var, None),
+        let (best, var) = match found {
+            Some(sym) => (sym.pts, sym.var),
+            None => (best, var),
         };
         // The boundary points move as the compared points did (edge points with them).
         let n = mids.len();
         let same = best.len() == n;
         let new_mids: Vec<P> =
             if same { (0..n).map(|i| mids[i] + (best[i] - loops[k][i])).collect() } else { best.clone() };
-        let mut prepared = prepare(&vertices, &new_mids, (P::default(), P::default()), true, symmetry);
+        let mut prepared = prepare(&vertices, &new_mids, (P::default(), P::default()), true);
         let old_var = runs.prepared[idx].var.clone();
         prepared.take_status_moved(&mut runs.prepared[idx]);
         if same && prepared.edge_var.len() == n && old_var.len() == n {
@@ -1466,9 +1304,7 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: &crate::Experimenta
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
         runs.prepared[idx] = prepared;
     }
-    if x.relations {
-        relate_whole_circles(runs, &index);
-    }
+    relate_whole_circles(runs, &index);
 }
 
 /// Whole circles among the isolated shapes `index`: common centres and equal radii (§11.1).
@@ -1575,7 +1411,6 @@ fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size
                         &pts[1..pts.len() - 1],
                         (pts[0], pts[pts.len() - 1]),
                         false,
-                        None,
                     );
                     prepared.take_status_moved(&mut runs.prepared[idx]);
                     if prepared.var.len() == var.len() {
@@ -1592,32 +1427,14 @@ fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size
     }
 }
 
-/// Finish the isolated shapes: copies of one shape get the same outline, then each shape that
-/// is nearly symmetric is made exactly symmetric, and circles and ellipses become exact.
-fn finish_isolated(runs: &mut Runs) {
-    let isolated = std::mem::take(&mut runs.isolated);
-    let loops: Vec<Vec<P>> = isolated.iter().map(|(_, _, mids)| mids.clone()).collect();
-    let repeated = crate::repeat::unify(&loops, runs.geometry, runs.relative, &mut runs.guides);
-    for ((idx, vertices, mids), new) in isolated.into_iter().zip(repeated) {
-        let mids = new.unwrap_or(mids);
-        let (found, within) = find_symmetry(&mids, runs.geometry, runs.relative);
-        let symmetry_guide = found.as_ref().map(|_| runs.guides.found.len());
-        let (mids, symmetry) = match found {
-            Some(sym) if runs.guides.add(GuideKind::Symmetry, sym.top, sym.guide.clone(), within) => {
-                (sym.pts, Some(sym.kind))
-            }
-            _ => (mids, None),
-        };
-        let mut prepared = prepare(&vertices, &mids, (P::default(), P::default()), true, symmetry);
+/// Finish the isolated shapes without stage I (Geometry = 0, or where the image is busy): circles
+/// and ellipses within the Geometry setting become exact, the others are only candidates.
+fn finish_isolated_plain(runs: &mut Runs) {
+    for (idx, vertices, mids) in std::mem::take(&mut runs.isolated) {
+        let mut prepared = prepare(&vertices, &mids, (P::default(), P::default()), true);
         prepared.take_status(&mut runs.prepared[idx]);
         prepared.detect_shape(runs.geometry, runs.relative, &mut runs.guides);
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
-        // A circle or an ellipse shows as such: its symmetry axes would only clutter the view.
-        if prepared.has_shape()
-            && let Some(i) = symmetry_guide
-        {
-            runs.guides.found.remove(i);
-        }
         runs.prepared[idx] = prepared;
     }
 }
@@ -1882,7 +1699,7 @@ fn lookup_run(
     if closed && !on_border && !soft {
         runs.isolated.push((idx, vertices.clone(), mids.clone()));
     }
-    let mut prepared = prepare(&vertices, &mids, ends, closed, None);
+    let mut prepared = prepare(&vertices, &mids, ends, closed);
     prepared.soft = soft;
     let mut matched = status.matched;
     if !closed {
@@ -2213,11 +2030,10 @@ mod tests {
         let stacked = svg(&q, Stacking::Stacked);
         assert_eq!(stacked.matches('M').count(), 2, "{stacked}");
         assert!(stacked.find("#ffffff") < stacked.find("#c80000"), "{stacked}");
-        // Without an image (no variances), a symmetric shape keeps exact corners when it is
-        // resampled evenly (`even_symmetry`); by default its corners are those of the
-        // segmentation (docs/ALGORITHME.md §11.5).
+        // Without an image (no variances) and without stage I symmetries, the corners are those of
+        // the segmentation.
         let mut options = Options { stacking: Stacking::Stacked, fill_gaps: false, ..Options::default() };
-        options.experimental.even_symmetry = true;
+        options.experimental.symmetries = false;
         let exact = to_svg(&q, None, &options, &params()).0;
         assert!(exact.contains("M5 5") || exact.contains("L5 5"), "{exact}");
     }

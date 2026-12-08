@@ -760,12 +760,12 @@ impl SmallZones {
         SmallZones { zones }
     }
 
-    /// The merges for the Scale setting `scale` (τ multiplied by `tau_factor`): the pixels of each
+    /// The merges for the Scale setting `scale`: the pixels of each
     /// region thinner than the perception scale of its main neighbour, with that neighbour's label.
-    pub fn merges(&self, scale: f64, tau_factor: f64) -> Vec<(u32, u16)> {
+    pub fn merges(&self, scale: f64) -> Vec<(u32, u16)> {
         let mut out = Vec::new();
         for z in &self.zones {
-            let tau = crate::trace::criterion::tau_perc(scale, z.diag, z.neighbour_thickness) * tau_factor;
+            let tau = crate::trace::criterion::tau_perc(scale, z.diag, z.neighbour_thickness);
             if z.thickness <= tau {
                 out.extend(z.pixels.iter().map(|&i| (i, z.into)));
             }

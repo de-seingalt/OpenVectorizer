@@ -161,71 +161,17 @@ pub struct Options {
     pub experimental: Experimental,
 }
 
-/// Which tracer draws the boundaries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Tracer {
-    /// The fitter of the first milestones (`fit.rs`): corners, lines, fillets, cubics.
-    Legacy,
-    /// The optimal segmentation of phase P5a (`trace`, docs/ALGORITHME.md §3, §10).
-    #[default]
-    Segmented,
-}
-
-/// Which boundary points the segmented tracer takes from the matched edge points (§9.4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum EdgePoints {
-    /// Always the coverage points.
-    Off,
-    /// The edge point where the coverage cannot be measured (transparency, a third colour).
-    #[default]
-    Unmeasured,
-    /// The edge point wherever one is matched.
-    All,
-}
-
-/// Engine variants that are measured against each other before one is adopted.
+/// Engine variants that are measured against each other before one is adopted. The variants
+/// adopted since P5a are the engine itself (docs/ALGORITHME.md §16, P8); what remains is turned off
+/// by the Fast quality mode (§12.5), by the tests, or still under measurement.
 #[allow(clippy::struct_excessive_bools)] // independent switches, each measured on its own
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Experimental {
-    pub tracer: Tracer,
-    /// Where the boundary points of real edges come from the matched edge points instead of
-    /// the coverage (§9.4).
-    pub edge_points: EdgePoints,
-    /// `κ_c` of a span from its own length (M5) instead of the asymptotic value.
-    pub finite_kappa: bool,
-    /// Exact dynamic programming with the Jensen bounds (M6); otherwise the two best models of
-    /// the inflated-variance sort get the exact dead-zone cost (§10.1).
-    pub jensen: bool,
-    /// Offer the raster guides to the segmentation (the "on guide" model, §10.2).
-    pub on_guide: bool,
-    /// Factor on the perception scale `τ_perc` (calibration of the Scale setting, §3.5).
-    pub tau_factor: f64,
-    /// Robust refit of lines and arcs that least squares tilt onto a detail (§3.5, P5b).
-    pub robust: bool,
-    /// Bridging of small details (§3.5 point 2, P5b).
-    pub bridge: bool,
-    /// Stage H by parametrization: primitives refitted through the fixed ends of their span,
-    /// junctions and corners moved to where their primitives meet (§10.5, P5b).
-    pub joint: bool,
     /// Free elliptic arcs in the segmentation (§10.1, P5b).
     pub ellipses: bool,
-    /// Sampson distance to the free ellipses of the segmentation (M9), Eberly's otherwise.
-    pub sampson: bool,
-    /// Squared distance minimization of the Béziers of the segmented tracer (§10.4, P5b).
-    pub sdm: bool,
-    /// Repeats and symmetries of the legacy fitter on the boundary points, before stage G.
-    pub legacy_regular: bool,
-    /// Stage I: relations between the primitives of the whole image (§11, P6a).
-    pub relations: bool,
     /// Stage I on whole outlines: repeated shapes drawn once (`<use>`), symmetries (§11, P6a).
     pub repeats: bool,
     pub symmetries: bool,
-    /// A symmetric isolated shape is resampled evenly so that its corners are symmetric too.
-    pub even_symmetry: bool,
-    /// Primitives fixed by a relation are not refitted through the fixed ends of their span.
-    pub keep_regular: bool,
-    /// Repeats and symmetries of region outlines made of several runs by the legacy code.
-    pub legacy_regions: bool,
     /// Stage F′: topology repair by the thin strokes and blobs of the raster (§8.2, P6b).
     pub repair: bool,
     /// Geometric primitives cost more where the image is busy (§12.2, M10, P7). Off: the edge
@@ -235,29 +181,7 @@ pub struct Experimental {
 
 impl Default for Experimental {
     fn default() -> Self {
-        Self {
-            tracer: Tracer::Segmented,
-            edge_points: EdgePoints::Unmeasured,
-            finite_kappa: true,
-            jensen: true,
-            on_guide: true,
-            tau_factor: 1.0,
-            robust: true,
-            bridge: true,
-            joint: true,
-            ellipses: true,
-            sampson: true,
-            sdm: true,
-            legacy_regular: false,
-            relations: true,
-            repeats: true,
-            symmetries: true,
-            even_symmetry: false,
-            keep_regular: true,
-            legacy_regions: true,
-            repair: true,
-            busy: false,
-        }
+        Self { ellipses: true, repeats: true, symmetries: true, repair: true, busy: false }
     }
 }
 
@@ -268,49 +192,17 @@ impl Experimental {
     /// Returns a message for an unknown name or value.
     pub fn set(&mut self, spec: &str) -> Result<(), String> {
         let (name, value) = spec.split_once('=').unwrap_or((spec, "true"));
-        let flag = || match value {
-            "true" | "1" | "on" => Ok(true),
-            "false" | "0" | "off" => Ok(false),
-            _ => Err(format!("{name}: expected true or false, got {value}")),
+        let flag = match value {
+            "true" | "1" | "on" => true,
+            "false" | "0" | "off" => false,
+            _ => return Err(format!("{name}: expected true or false, got {value}")),
         };
         match name {
-            "tracer" => {
-                self.tracer = match value {
-                    "legacy" => Tracer::Legacy,
-                    "segmented" => Tracer::Segmented,
-                    _ => return Err(format!("tracer: expected legacy or segmented, got {value}")),
-                };
-            }
-            "edge_points" => {
-                self.edge_points = match value {
-                    "off" | "false" => EdgePoints::Off,
-                    "unmeasured" => EdgePoints::Unmeasured,
-                    "all" | "true" => EdgePoints::All,
-                    _ => return Err(format!("edge_points: expected off, unmeasured or all, got {value}")),
-                };
-            }
-            "finite_kappa" => self.finite_kappa = flag()?,
-            "jensen" => self.jensen = flag()?,
-            "on_guide" => self.on_guide = flag()?,
-            "robust" => self.robust = flag()?,
-            "bridge" => self.bridge = flag()?,
-            "joint" => self.joint = flag()?,
-            "ellipses" => self.ellipses = flag()?,
-            "sampson" => self.sampson = flag()?,
-            "sdm" => self.sdm = flag()?,
-            "legacy_regular" => self.legacy_regular = flag()?,
-            "relations" => self.relations = flag()?,
-            "repeats" => self.repeats = flag()?,
-            "symmetries" => self.symmetries = flag()?,
-            "even_symmetry" => self.even_symmetry = flag()?,
-            "keep_regular" => self.keep_regular = flag()?,
-            "legacy_regions" => self.legacy_regions = flag()?,
-            "repair" => self.repair = flag()?,
-            "busy" => self.busy = flag()?,
-            "tau_factor" => {
-                self.tau_factor =
-                    value.parse().map_err(|_| format!("tau_factor: expected a number, got {value}"))?;
-            }
+            "ellipses" => self.ellipses = flag,
+            "repeats" => self.repeats = flag,
+            "symmetries" => self.symmetries = flag,
+            "repair" => self.repair = flag,
+            "busy" => self.busy = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())

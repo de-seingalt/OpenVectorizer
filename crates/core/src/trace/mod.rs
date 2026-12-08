@@ -1,7 +1,6 @@
 //! Stages G and H of docs/ALGORITHME.md (phases P5a, P5b): the optimal segmentation of each
-//! boundary under the single criterion of §3, then its drawing. Selected by
-//! `Experimental::tracer` (the default for Logo and Illustration; the legacy fitter `fit` stays
-//! measurable until its removal, §16).
+//! boundary under the single criterion of §3, then its drawing: the tracer of every preset since
+//! P8 (the fitter of the first milestones was removed then, §16).
 //!
 //! [`plan_span`] segments one span between the fixed anchors of a run (corners, ends, changes of
 //! status). Once every run is planned, the junctions and corners move to where their primitives
@@ -96,8 +95,8 @@ pub(crate) struct RunPlan {
     pub sharp: Vec<bool>,
 }
 
-/// The settings of a run with the lines and arcs the user turned off (with the edits of the
-/// legacy tracer, §7.3).
+/// The settings of a run with the lines and arcs the user turned off (edits saved with the
+/// guide kinds of the first tracer included, §7.3).
 pub(crate) fn run_settings(seg: &Segmented, guides: &Guides) -> segment::Settings {
     let mut settings = seg.settings.clone();
     for e in &guides.disabled {
@@ -168,18 +167,13 @@ fn span_key(span: &Span, s: &segment::Settings) -> (u64, u32) {
         h.word(g.to as u64);
     }
     h.word(u64::from(span.poster));
-    for v in [s.tau, s.beta, s.kappa] {
+    for v in [s.tau, s.beta] {
         h.f64(v);
     }
     for r in &s.rho {
         h.f64(*r);
     }
-    h.word(
-        u64::from(s.finite_kappa)
-            | u64::from(s.robust) << 1
-            | u64::from(s.ellipses) << 2
-            | u64::from(s.sampson) << 3,
-    );
+    h.word(u64::from(s.ellipses));
     (h.finish(), span.pts.len() as u32)
 }
 
@@ -255,10 +249,8 @@ impl RunPlan {
                     }
                     let span = plan.span(models);
                     let mut pieces = plan.pieces.clone();
-                    if self.settings.joint {
-                        pin_ends(&span, &mut pieces, &plan.regular, &self.settings);
-                    }
-                    emit(&span, &pieces, (self.tolerance, self.settings.sdm), guides, report, &mut segs);
+                    pin_ends(&span, &mut pieces, &plan.regular, &self.settings);
+                    emit(&span, &pieces, self.tolerance, guides, report, &mut segs);
                 }
             }
         }
@@ -272,15 +264,6 @@ impl RunPlan {
         match item {
             Some(Item::Span(plan)) => Ok(plan.end_prim(models, last)),
             _ => Err(()),
-        }
-    }
-
-    /// Forget which pieces stage I fixed (a variant under measurement).
-    pub fn forget_regular(&mut self) {
-        for item in &mut self.items {
-            if let Item::Span(span) = item {
-                span.regular.clear();
-            }
         }
     }
 
@@ -301,9 +284,6 @@ impl RunPlan {
     /// meet (§10.5), by item index of the span that ends there.
     pub fn corner_moves(&self, models: &[GuideModel]) -> Vec<(usize, P)> {
         let mut out = Vec::new();
-        if !self.settings.joint {
-            return out;
-        }
         let count = self.items.len();
         let last = if self.open || count < 2 { count.saturating_sub(1) } else { count };
         for k in 0..last {
@@ -359,7 +339,7 @@ fn pin_ends(span: &Span, pieces: &mut [Piece], regular: &[bool], s: &segment::Se
             _ => None,
         };
         let Some(model) = pinned else { continue };
-        let kappa = if s.finite_kappa { criterion::kappa_finite(&s.rho, to - from + 1) } else { s.kappa };
+        let kappa = criterion::kappa_finite(&s.rho, to - from + 1);
         let before = span.dead_zone(&piece.model, from, to, s.tau) / kappa;
         let after = span.dead_zone(&model, from, to, s.tau) / kappa;
         let shift = (from..=to)
@@ -482,7 +462,7 @@ impl Prim {
 fn emit(
     span: &Span,
     pieces: &[Piece],
-    (tolerance, sdm): (f64, bool),
+    tolerance: f64,
     guides: &mut Guides,
     report: &mut SegmentedReport,
     segs: &mut Vec<Seg>,
@@ -614,7 +594,7 @@ fn emit(
                         .map(|t| -t)
                 }
                 .unwrap_or_else(|| end_tangent(inner.iter().rev().copied()));
-                fit_cubic_with(&inner, t_start, t_end, tolerance, sdm, segs, 0);
+                fit_cubic_with(&inner, t_start, t_end, tolerance, true, segs, 0);
                 report.pieces[2] += 1;
             }
         }

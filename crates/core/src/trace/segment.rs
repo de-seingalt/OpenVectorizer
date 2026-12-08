@@ -58,7 +58,6 @@ const SIDAK_ALPHA: f64 = 1e-2;
 const FORCED_BONUS: f64 = 10.0;
 
 /// Settings of the criterion for one boundary.
-#[allow(clippy::struct_excessive_bools)] // independent switches of the variants under measurement
 #[derive(Debug, Clone)]
 pub(crate) struct Settings {
     pub lambda: f64,
@@ -68,24 +67,13 @@ pub(crate) struct Settings {
     pub tau: f64,
     /// Correlation of neighbouring points, from lag 0.
     pub rho: Vec<f64>,
-    pub kappa: f64,
-    pub finite_kappa: bool,
-    pub jensen: bool,
     /// Lines and arcs turned off by the user, by key: (is a line, key).
     pub bans: Vec<(bool, P)>,
     /// Longest share of a piece that bridged details may cover (§3.5: β = 10 % × Scale); 0 = no
     /// bridging.
     pub beta: f64,
-    /// Refit lines and arcs robustly when least squares drift onto a detail (§3.5).
-    pub robust: bool,
-    /// Stage H by parametrization (§10.5): ends pinned, junctions and corners moved.
-    pub joint: bool,
-    /// Free elliptic arcs in the segmentation (§10.1).
+    /// Free elliptic arcs in the segmentation (§10.1; off in the Fast quality mode).
     pub ellipses: bool,
-    /// Sampson distance to a free ellipse (M9) instead of Eberly's exact one.
-    pub sampson: bool,
-    /// Béziers refined by squared distance minimization before they are split (§10.4).
-    pub sdm: bool,
 }
 
 /// A model of a piece.
@@ -253,8 +241,7 @@ impl Span<'_> {
         let z = crate::detect::z_sidak(n as f64 / kappa, SIDAK_ALPHA);
         let z2 = z * z;
         let (cost, fails, hidden) = self.evaluate(model, i, j, s, (kappa, lambda_b, z2));
-        let drift =
-            s.robust && matches!(model, Model::Line(_) | Model::Arc(_)) && s.tau > 0.0 && fails && hidden;
+        let drift = matches!(model, Model::Line(_) | Model::Arc(_)) && s.tau > 0.0 && fails && hidden;
         if !drift {
             return (cost, *model, false);
         }
@@ -505,7 +492,9 @@ pub(crate) fn segment(
     let mean_var = span.var.iter().sum::<f64>() / n as f64;
     // A turn under 3 standard deviations of the data tangent is smooth (§10.3).
     let reach = TANGENT_REACH as f64;
-    let turn_limit = (3.0 * (s.kappa * mean_var / (2.0 * reach * reach)).sqrt()).max(0.05);
+    let turn_limit = (3.0
+        * (super::criterion::kappa_asymptotic(&s.rho) * mean_var / (2.0 * reach * reach)).sqrt())
+    .max(0.05);
     let cos_limit = crate::num::math::cos(turn_limit);
     let tangents: Vec<P> = (0..n).map(|k| span.tangent(k)).collect();
     // Path length from the start, for the turn of an arc, and turn of the path from the start.
@@ -549,7 +538,7 @@ pub(crate) fn segment(
                 continue;
             }
             counters.spans += 1;
-            let kappa = if s.finite_kappa { kappa_finite(&s.rho, count) } else { s.kappa };
+            let kappa = kappa_finite(&s.rho, count);
             let base = best[i_n] + if i_n > 0 { lambda_b } else { 0.0 };
             let travel = (span.pts[j] - span.pts[i]).normalized_or_x();
             // Half a corner at each end whose tangent differs from the data's (§3.3 δ_coin).
@@ -614,7 +603,7 @@ pub(crate) fn segment(
                     && fit.ellipse.b >= MIN_ELLIPSE_RATIO * fit.ellipse.a
                     && fit.ellipse.a < MAX_ELLIPSE_SIZE * (along[j] - along[i])
                 {
-                    let model = Model::Ellipse(EllipseFit { sampson: s.sampson, ..fit });
+                    let model = Model::Ellipse(fit);
                     let base = base + lambda * (DOF_ELLIPSE + PRIOR_ELLIPSE) + corners(&model) + s.busy;
                     cands.push(Candidate {
                         from: i_n,
@@ -668,83 +657,50 @@ pub(crate) fn segment(
                 });
             }
         }
-        // Choose: the exact optimum between the Jensen bounds, or the two best of the sort.
-        let mut chosen: Option<(f64, usize)> = None;
+        // Choose: the exact optimum between the Jensen bounds (M6).
+        let mut chosen: Option<(f64, usize)>;
         let consider = |cost: f64, k: usize, chosen: &mut Option<(f64, usize)>| {
             if chosen.is_none_or(|(b, _)| cost < b) {
                 *chosen = Some((cost, k));
             }
         };
-        if s.jensen {
-            let mut order: Vec<usize> = (0..cands.len()).collect();
-            order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
-            loop {
-                chosen = None;
-                for &k in &order {
-                    let c = cands[k];
-                    if chosen.is_some_and(|(b, _)| c.lower >= b) {
-                        break;
-                    }
-                    let cost = if let Some(x) = c.exact {
-                        x
-                    } else {
-                        let key = (c.from as u32, jn as u32, kind(&c.model));
-                        let (cost, _, pending) = recall(memo, key, counters, || {
-                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, false)
-                        });
-                        cands[k].pending = pending;
-                        c.base + cost
-                    };
-                    cands[k].exact = Some(cost);
-                    consider(cost, k, &mut chosen);
-                }
-                // The winner's least squares drift: refit it robustly, and choose again.
-                let Some((_, k)) = chosen.filter(|&(_, k)| cands[k].pending) else { break };
+        let mut order: Vec<usize> = (0..cands.len()).collect();
+        order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
+        loop {
+            chosen = None;
+            for &k in &order {
                 let c = cands[k];
-                let key = (c.from as u32, jn as u32, kind(&c.model) | KIND_ROBUST);
-                let (cost, model, _) = recall(memo, key, counters, || {
-                    span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true)
-                });
-                cands[k] = Candidate {
-                    model,
-                    exact: Some(c.base + cost),
-                    lower: c.lower.min(c.base + cost),
-                    pending: false,
-                    ..c
-                };
-                order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
-            }
-        } else {
-            // §10.1: sort by a cost with the variance inflated by (τ/3)², exact cost for the two
-            // best models of each span.
-            let inflate = mean_var / (mean_var + sq(s.tau / 3.0));
-            let mut k = 0;
-            while k < cands.len() {
-                let from = cands[k].from;
-                let mut end = k;
-                while end < cands.len() && cands[end].from == from {
-                    end += 1;
+                if chosen.is_some_and(|(b, _)| c.lower >= b) {
+                    break;
                 }
-                let approx = |c: &Candidate| match c.model {
-                    Model::Line(l) => c.base + l.cost * inflate / c.kappa,
-                    Model::Arc(a) => c.base + a.cost * inflate / c.kappa,
-                    _ => c.exact.unwrap_or(f64::INFINITY),
-                };
-                let mut group: Vec<usize> = (k..end).collect();
-                group.sort_by(|&a, &b| approx(&cands[a]).total_cmp(&approx(&cands[b])).then(a.cmp(&b)));
-                for &g in group.iter().take(2) {
-                    let c = cands[g];
-                    let cost = c.exact.unwrap_or_else(|| {
-                        counters.exact += 1;
-                        let (cost, model, _) =
-                            span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true);
-                        cands[g].model = model;
-                        c.base + cost
+                let cost = if let Some(x) = c.exact {
+                    x
+                } else {
+                    let key = (c.from as u32, jn as u32, kind(&c.model));
+                    let (cost, _, pending) = recall(memo, key, counters, || {
+                        span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, false)
                     });
-                    consider(cost, g, &mut chosen);
-                }
-                k = end;
+                    cands[k].pending = pending;
+                    c.base + cost
+                };
+                cands[k].exact = Some(cost);
+                consider(cost, k, &mut chosen);
             }
+            // The winner's least squares drift: refit it robustly, and choose again.
+            let Some((_, k)) = chosen.filter(|&(_, k)| cands[k].pending) else { break };
+            let c = cands[k];
+            let key = (c.from as u32, jn as u32, kind(&c.model) | KIND_ROBUST);
+            let (cost, model, _) = recall(memo, key, counters, || {
+                span.exact(&c.model, nodes[c.from], j, s, c.kappa, lambda_b, true)
+            });
+            cands[k] = Candidate {
+                model,
+                exact: Some(c.base + cost),
+                lower: c.lower.min(c.base + cost),
+                pending: false,
+                ..c
+            };
+            order.sort_by(|&a, &b| cands[a].lower.total_cmp(&cands[b].lower).then(a.cmp(&b)));
         }
         if let Some((cost, k)) = chosen {
             best[jn] = cost;
@@ -770,24 +726,17 @@ pub(crate) fn segment(
 mod tests {
     use super::*;
     use crate::num::math::sin_cos;
-    use crate::trace::criterion::{SMOOTHING_RHO, kappa_asymptotic};
+    use crate::trace::criterion::SMOOTHING_RHO;
 
-    fn settings(lambda: f64, tau: f64, jensen: bool) -> Settings {
+    fn settings(lambda: f64, tau: f64) -> Settings {
         Settings {
             lambda,
             busy: 0.0,
             tau,
             rho: SMOOTHING_RHO.to_vec(),
-            kappa: kappa_asymptotic(&SMOOTHING_RHO),
-            finite_kappa: true,
-            jensen,
             bans: Vec::new(),
             beta: 0.0,
-            robust: true,
-            joint: true,
             ellipses: true,
-            sampson: true,
-            sdm: true,
         }
     }
 
@@ -814,8 +763,8 @@ mod tests {
         for i in 1..60 {
             pts.push(P::new(60.0 - f64::from(i), 40.0));
         }
-        for jensen in [true, false] {
-            let (pieces, counters) = run(&pts, &settings(10.0, 0.0, jensen));
+        {
+            let (pieces, counters) = run(&pts, &settings(10.0, 0.0));
             let kinds: Vec<&str> = pieces
                 .iter()
                 .map(|p| match p.model {
@@ -826,7 +775,7 @@ mod tests {
                     Model::Guide(_) => "guide",
                 })
                 .collect();
-            assert_eq!(kinds, ["line", "arc", "line"], "jensen {jensen}: {pieces:?}");
+            assert_eq!(kinds, ["line", "arc", "line"], "{pieces:?}");
             if let Model::Arc(c) = pieces[1].model {
                 assert!((c.r - 20.0).abs() < 0.05 && (c.center - P::new(60.0, 20.0)).len() < 0.05, "{c:?}");
             }
@@ -843,11 +792,11 @@ mod tests {
                 P::new(x, if (96.0..104.0).contains(&x) { 0.4 } else { 0.0 })
             })
             .collect();
-        let (pieces, _) = run(&pts, &settings(12.0, 0.8, true));
+        let (pieces, _) = run(&pts, &settings(12.0, 0.8));
         assert_eq!(pieces.len(), 1, "{pieces:?}");
         assert!(matches!(pieces[0].model, Model::Line(_)));
         // Without the dead zone, the notch is kept.
-        let (pieces, _) = run(&pts, &settings(12.0, 0.0, true));
+        let (pieces, _) = run(&pts, &settings(12.0, 0.0));
         assert!(pieces.len() > 1, "{pieces:?}");
     }
 }

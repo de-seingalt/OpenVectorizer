@@ -12,7 +12,7 @@ use openvectorizer_core::edges::eval::{Content, scene};
 use openvectorizer_core::edges::{EdgeConfig, detect as edges};
 use openvectorizer_core::synth::Blend;
 use openvectorizer_core::synth::random::{ALL_KINDS, scene as random_scene};
-use openvectorizer_core::{Options, Tracer, vectorize_traced};
+use openvectorizer_core::{Options, vectorize_traced};
 
 use crate::edgebench::{
     CONDITIONS, Condition, EMPTY_KINDS, degrade, empty_image, megapixels, peak_rss_mb, through_jpeg,
@@ -169,7 +169,7 @@ fn primitives(sc: &openvectorizer_core::synth::Scene) -> Vec<(u8, Vec<(f64, f64)
 }
 
 /// Targets G of §13.1: the primitives of the scenes drawn by a piece of the right kind (a line, a
-/// circular arc, an elliptic arc; a whole circle or ellipse of the legacy code counts for both) on
+/// circular arc, an elliptic arc; a whole circle or ellipse (`shape::fit_round`) counts for both) on
 /// at least 80 % of their length.
 fn g_table(scenes: u32, size: u32) -> Result<()> {
     println!("\nCibles G (§13.1) : primitives tracées avec le bon type sur au moins 80 % de leur longueur");
@@ -641,11 +641,10 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
             t.iter().map(|x| x.1).sum::<f64>()
         );
     }
-    // The whole vectorization, with the stage-D and tracing laps (best of 3), for both tracers.
+    // The whole vectorization, with the stage-D and tracing laps (best of 3).
     let before = peak_rss_mb();
-    for (name, tracer) in [("tracé segmenté", Tracer::Segmented), ("ancien tracé", Tracer::Legacy)] {
-        let mut options = Options::default();
-        options.experimental.tracer = tracer;
+    {
+        let options = Options::default();
         let mut best = f64::INFINITY;
         let (mut lap, mut tracing) = (0.0, 0.0);
         for _ in 0..3 {
@@ -662,7 +661,7 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
             let _ = out;
         }
         println!(
-            "  vectorisation complète (nette, {name}) : {best:.0} ms, dont étape D {lap:.0} ms et tracé {tracing:.0} ms"
+            "  vectorisation complète (nette) : {best:.0} ms, dont étape D {lap:.0} ms et tracé {tracing:.0} ms"
         );
     }
     if let (Some(a), Some(b)) = (before, peak_rss_mb()) {

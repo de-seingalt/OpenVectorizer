@@ -142,8 +142,7 @@ pub fn cut_circle() -> Scene {
     scene
 }
 
-/// The quadrilateral of [`notched`] (no symmetry: the symmetrization of the legacy fitter would
-/// average the notch away), its top side from the first to the second vertex, and the notch's
+/// The quadrilateral of [`notched`] (no symmetry, which would average the notch away), its top side from the first to the second vertex, and the notch's
 /// centre and width on that side.
 pub const NOTCH_QUAD: [(f64, f64); 4] = [(30.4, 40.3), (230.6, 40.3), (219.1, 180.2), (47.7, 166.4)];
 pub const NOTCH_AT: f64 = 120.3;
@@ -676,25 +675,18 @@ mod tests {
         }
     }
 
-    /// The vectorization of `image` with the segmented tracer (phase P5a) or the legacy one.
-    fn traced(image: &RgbaImage, segmented: bool, scale: f32) -> String {
-        let mut options = Options { scale, ..Options::default() };
-        options.experimental.tracer =
-            if segmented { crate::Tracer::Segmented } else { crate::Tracer::Legacy };
-        vectorize(image, &options).expect("vectorize").svg
+    /// The vectorization of `image` at the Scale setting `scale`.
+    fn traced(image: &RgbaImage, scale: f32) -> String {
+        vectorize(image, &Options { scale, ..Options::default() }).expect("vectorize").svg
     }
 
     #[test]
     fn the_pieces_of_an_interrupted_line_share_one_line() {
         // §13.2 « lignes interrompues »: one shared line (spread < 0.1 px).
         for (k, image) in images(&interrupted_line()).iter().enumerate() {
-            let legacy = interrupted_line_spread(&traced(image, false, 0.3));
-            let (spread, count) = interrupted_line_spread(&traced(image, true, 0.3));
-            eprintln!("interrupted line, image {k}: {spread:.3} px ({count}), legacy {legacy:?}");
-            assert!(
-                count >= 8 && spread < 0.1,
-                "image {k}: spread {spread:.3} px over {count} vertices (legacy {legacy:?})"
-            );
+            let (spread, count) = interrupted_line_spread(&traced(image, 0.3));
+            eprintln!("interrupted line, image {k}: {spread:.3} px ({count})");
+            assert!(count >= 8 && spread < 0.1, "image {k}: spread {spread:.3} px over {count} vertices");
         }
     }
 
@@ -702,13 +694,9 @@ mod tests {
     fn the_arcs_of_a_cut_circle_follow_one_circle() {
         // §13.2 « ellipse non suivie »: one circle shared by all the pieces (0.1 px).
         for (k, image) in images(&cut_circle()).iter().enumerate() {
-            let legacy = cut_circle_spread(&traced(image, false, 0.3));
-            let (spread, count) = cut_circle_spread(&traced(image, true, 0.3));
-            eprintln!("cut circle, image {k}: {spread:.3} px ({count}), legacy {legacy:?}");
-            assert!(
-                count >= 16 && spread < 0.1,
-                "image {k}: spread {spread:.3} px over {count} vertices (legacy {legacy:?})"
-            );
+            let (spread, count) = cut_circle_spread(&traced(image, 0.3));
+            eprintln!("cut circle, image {k}: {spread:.3} px ({count})");
+            assert!(count >= 16 && spread < 0.1, "image {k}: spread {spread:.3} px over {count} vertices");
         }
     }
 
@@ -723,13 +711,10 @@ mod tests {
         assert!(tau > 0.5, "τ = {tau}");
         for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, true), (3.0, true)] {
             let image = notched(depth).image();
-            let legacy = notch_depth(&traced(&image, false, scale));
-            let (drawn, side) = notch_depth(&traced(&image, true, scale));
-            eprintln!(
-                "notch {depth:.2} px (τ {tau:.2}): drawn {drawn:.3}, side {side:.3}, legacy {legacy:?}"
-            );
+            let (drawn, side) = notch_depth(&traced(&image, scale));
+            eprintln!("notch {depth:.2} px (τ {tau:.2}): drawn {drawn:.3}, side {side:.3}");
             let ok = side < 0.15 && if kept { drawn > 0.75 * depth } else { drawn < 0.15 };
-            assert!(ok, "notch {depth:.2} px: drawn {drawn:.3}, side {side:.3} (legacy {legacy:?})");
+            assert!(ok, "notch {depth:.2} px: drawn {drawn:.3}, side {side:.3}");
         }
     }
 
