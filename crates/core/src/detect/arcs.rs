@@ -18,13 +18,13 @@ use crate::num::math::atan2;
 use crate::num::special::log10_binomial_tail;
 use crate::num::sq;
 
-/// Fewest points of an arc; smallest turn of a free circle, of a free ellipse (§6.4).
+/// \[numeric] Fewest points of an arc; smallest turn of a free circle, of a free ellipse (§6.4).
 const MIN_POINTS: usize = 8;
 const MIN_CIRCLE_TURN: f64 = 25.0;
 const MIN_ELLIPSE_TURN: f64 = 120.0;
-/// A turn of more than this over three points cuts an arc (a corner the segments missed).
+/// \[taste] A turn of more than this over three points cuts an arc (a corner the segments missed).
 const CORNER_TURN: f64 = 30.0;
-/// Largest radius of a circle (px): beyond, the arc is a line.
+/// \[numeric] Largest radius of a circle (px): beyond, the arc is a line.
 const MAX_RADIUS: f64 = 1e4;
 
 /// The model of a conic guide.
@@ -243,13 +243,13 @@ fn fit(ctx: &Ctx, points: &[u32], min_turn: f64) -> Option<Conic> {
     fit_trimmed(ctx, points, min_turn, TRIM_ROUNDS)
 }
 
-/// Only arcs turning this much (degrees) are trimmed: well determined, the circle cut by other
+/// \[taste] Only arcs turning this much (degrees) are trimmed: well determined, the circle cut by other
 /// shapes; shorter pieces near JPEG corners would take the corners' points.
 const MIN_TRIMMED_TURN: f64 = 60.0;
-/// Rounds of end trimming.
+/// \[budget] Rounds of end trimming.
 const TRIM_ROUNDS: u32 = 3;
 
-/// Most points trimmed from each end of an arc whose ends stray (the corner where it meets
+/// \[taste] Most points trimmed from each end of an arc whose ends stray (the corner where it meets
 /// another edge bends the last points): a tenth of the arc, at least this many.
 const MAX_END_TRIM: usize = 4;
 
@@ -357,6 +357,7 @@ fn fit_trimmed(ctx: &Ctx, points: &[u32], min_turn: f64, rounds: u32) -> Option<
 /// of the centres and of the arc ends, capped per arc and in total (§14.3), the joint fit, the
 /// §3.4 test with Δk = k₁ + k₂ − k, union of groups.
 fn group(ctx: &mut Ctx, arcs: Vec<Conic>) -> (Vec<Conic>, u32) {
+    /// \[technique] Grid cell (px) of the search of neighbouring arcs.
     const CELL: f64 = 8.0;
     let n = arcs.len();
     if n < 2 {

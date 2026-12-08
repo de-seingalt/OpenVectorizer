@@ -7,9 +7,9 @@
 //! returns the value the function gave for that colour, so the result is the same bits as
 //! calling the function for every pixel, whatever the order of the pixels.
 
-/// Slots of the table (a power of two).
+/// \[technique] Slots of the table (a power of two).
 const SLOTS: usize = 1 << 16;
-/// Key of an empty slot (no colour has bits above 24).
+/// \[technique] Key of an empty slot (no colour has bits above 24).
 const EMPTY: u32 = u32::MAX;
 
 /// Values of `f` for the recently seen colours.

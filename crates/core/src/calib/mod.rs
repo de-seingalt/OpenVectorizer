@@ -10,22 +10,22 @@
 pub mod generate;
 mod tables;
 
-/// Blur values (px) at which the bias and `σ_sys` tables are sampled.
+/// \[technique] Blur values (px) at which the bias and `σ_sys` tables are sampled.
 pub const BLUR_GRID: [f32; 4] = [0.0, 0.5, 1.0, 2.0];
-/// Blur values (px) of the blur-estimate map.
+/// \[technique] Blur values (px) of the blur-estimate map.
 pub const BLUR_MAP_GRID: [f32; 8] = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0];
-/// |η| bins over [0, ½] and slope bins (|tan φ| over [0, 1]) of the Devernay bias table.
+/// \[technique] |η| bins over [0, ½] and slope bins (|tan φ| over [0, 1]) of the Devernay bias table.
 pub const ETA_BINS: usize = 5;
 pub const SLOPE_BINS: usize = 4;
-/// Localisers, in table order (see `edges::Localizer`).
+/// \[definition] Localisers, in table order (see `edges::Localizer`).
 pub const LOCALIZERS: usize = 3;
-/// Steger width table: observed width / σ from `STEGER_V0` in steps of `STEGER_DV`, and
+/// \[technique] Steger width table: observed width / σ from `STEGER_V0` in steps of `STEGER_DV`, and
 /// gradient ratio (weaker / stronger flank) in (0, 1].
 pub const STEGER_V: usize = 31;
 pub const STEGER_R: usize = 6;
 pub const STEGER_V0: f32 = 2.0;
 pub const STEGER_DV: f32 = 0.2;
-/// Wedge angles (degrees) and radii in units of the total scale s = √(`σ_loc²` + `σ_b²`) of the
+/// \[technique] Wedge angles (degrees) and radii in units of the total scale s = √(`σ_loc²` + `σ_b²`) of the
 /// corner-locus table (§6.3).
 pub const CORNER_PHI: [f32; 9] = [30.0, 45.0, 60.0, 75.0, 90.0, 105.0, 120.0, 135.0, 150.0];
 pub const CORNER_RHO: [f32; 6] = [0.0, 0.5, 1.0, 2.0, 4.0, 8.0];

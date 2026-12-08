@@ -30,18 +30,18 @@ use crate::fit::P;
 use crate::guide::{GuideKind, Guides};
 use crate::palette::TRANSPARENT;
 
-/// Perceptual floor (Oklab distance, §5.4): the least mean gain of a change.
+/// \[perception] Perceptual floor (Oklab distance, §5.4): the least mean gain of a change.
 const DELTA_E_MIN: f32 = 0.02;
-/// Step (px) of the samples along a ridge.
+/// \[technique] Step (px) of the samples along a ridge.
 const SAMPLE_STEP: f64 = 0.25;
-/// Widest stroke repaired (px): wider strokes have flat pixels of their own and stay whole.
+/// \[taste] Widest stroke repaired (px): wider strokes have flat pixels of their own and stay whole.
 const MAX_STROKE_WIDTH: f64 = 3.0;
-/// Largest blob inserted (radius, px).
+/// \[taste] Largest blob inserted (radius, px).
 const MAX_BLOB_RADIUS: f64 = 6.0;
-/// Largest blend region merged (pixels), and how far (px) its neighbours are looked for.
+/// \[budget] Largest blend region merged (pixels), and how far (px) its neighbours are looked for.
 const MAX_BLEND_PIXELS: usize = 4096;
 const BLEND_REACH: i64 = 2;
-/// Passes of the blend merging.
+/// \[budget] Passes of the blend merging.
 const BLEND_ROUNDS: usize = 3;
 
 /// Kinds of overlays, in the order they are applied.
@@ -669,7 +669,7 @@ pub struct SmallZones {
     zones: Vec<SmallZone>,
 }
 
-/// Thickest region considered (px): the perception scale is at most [`TAU_ABS`].
+/// \[perception] Thickest region considered (px): the perception scale is at most [`TAU_ABS`].
 const MAX_SMALL_THICKNESS: f64 = crate::trace::criterion::TAU_ABS;
 
 impl SmallZones {

@@ -2,22 +2,22 @@
 
 use crate::RgbaImage;
 
-/// Images whose smaller side is below this are "small" (finer smoothing, global noise).
+/// \[taste] Images whose smaller side is below this are "small" (finer smoothing, global noise).
 pub const SMALL_SIDE: u32 = 128;
-/// JPEG score above which the image is taken for a decoded JPEG (calibrated on the benchmark
+/// \[calibration] JPEG score above which the image is taken for a decoded JPEG (calibrated on the benchmark
 /// with `openvectorizer analyze`).
 pub const JPEG_SCORE: f64 = 1.1;
-/// The excess of the steps at block boundaries must also exceed this many standard errors: on
+/// \[calibration] The excess of the steps at block boundaries must also exceed this many standard errors: on
 /// an image with few varying pixels (a blurred shape on a flat background), the ratio alone
 /// passes the threshold by chance. Measured in P2: without this test, 27 % of blurred synthetic
 /// discs are taken for JPEG; with it, 5 %, for 51 % of the JPEG variants of the benchmark found
 /// (60 % without) and 0.9 % of false alarms (2 %).
 pub const JPEG_SIGNIFICANCE: f64 = 4.0;
 
-/// Share of the colour changes that must fall on the grid for pixel art.
+/// \[taste] Share of the colour changes that must fall on the grid for pixel art.
 pub const PIXEL_GRID_SHARE: f64 = 0.98;
 pub const PIXEL_GRID_MAX: u32 = 32;
-/// Pixel art has few colours.
+/// \[taste] Pixel art has few colours.
 pub const PIXEL_ART_MAX_COLORS: usize = 256;
 
 /// The native grid of a pixel-art image: cell size and offset of the first full cell.
@@ -58,7 +58,7 @@ pub fn classify(image: &RgbaImage) -> InputInfo {
     }
 }
 
-/// Steps larger than this (luma ×8 units, i.e. 12 codes) are edges, left out of the test.
+/// \[taste] Steps larger than this (luma ×8 units, i.e. 12 codes) are edges, left out of the test.
 const JPEG_MAX_STEP: i32 = 96;
 
 /// Integer luma (×8) of an RGBA pixel.

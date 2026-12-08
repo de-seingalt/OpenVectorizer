@@ -7,10 +7,10 @@ use super::{Ctx, lambda_mdl};
 use crate::num::math::atan2;
 use crate::num::special::log10_binomial_tail;
 
-/// Points of the seed of a growth, and fewest points of a segment candidate.
+/// \[budget] Points of the seed of a growth, and fewest points of a segment candidate.
 const SEED: usize = 5;
 pub const MIN_POINTS: usize = 6;
-/// Largest detection gap (px) between two fragments of one edge, and the candidate windows of
+/// \[taste] Largest detection gap (px) between two fragments of one edge, and the candidate windows of
 /// the fusion (they only generate candidates, §3.4).
 const MAX_GAP: f64 = 10.0;
 const FUSE_ANGLE: f64 = 4.0 * std::f64::consts::PI / 180.0;
@@ -234,6 +234,7 @@ fn line_distance(s1: &Segment, s2: &Segment, m: Pt) -> f64 {
 /// a grid of the segment starts, the §3.4 test on (θ, ρ) with Δk = 2, then the gap test
 /// NFA(union) · tests < NFA(s₁) · NFA(s₂). Returns the segments and the number of fusions.
 fn fuse(ctx: &mut Ctx, segs: Vec<Segment>) -> (Vec<Segment>, u32) {
+    /// \[technique] Grid cell (px) of the search of fragments to fuse.
     const CELL: f64 = 16.0;
     let gw = (f64::from(ctx.width) / CELL).ceil() as i64 + 1;
     let gh = (f64::from(ctx.height) / CELL).ceil() as i64 + 1;

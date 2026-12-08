@@ -7,21 +7,21 @@ use crate::detect::lambda_mdl;
 use crate::num::math::ln;
 use crate::num::sq;
 
-/// Absolute cap of the perception scale (px, §3.5).
+/// \[perception] Absolute cap of the perception scale (px, §3.5).
 pub const TAU_ABS: f64 = 4.0;
-/// Largest relative perception scale, reached at Scale = 1 (§12.4). The design said 0.01;
+/// \[calibration] Largest relative perception scale, reached at Scale = 1 (§12.4). The design said 0.01;
 /// measured in P5a on the benchmark, the dead zone at that value costs 3.7 % of mean ΔE for no
 /// fewer nodes, at a third of it 1.1 %: calibrated to 0.0033 (docs/ALGORITHME.md §3.5).
 const RHO_MAX: f64 = 0.0033;
-/// A thin shape gets the tolerance of a shape this many times its thickness (§3.5).
+/// \[taste] A thin shape gets the tolerance of a shape this many times its thickness (§3.5).
 const THICKNESS_SPAN: f64 = 20.0;
 
-/// Simplicity priors π of the free models, in units of λ (§3.3).
+/// \[taste] Simplicity priors π of the free models, in units of λ (§3.3).
 pub const PRIOR_LINE: f64 = 0.0;
 pub const PRIOR_ARC: f64 = 0.5;
 pub const PRIOR_ELLIPSE: f64 = 1.0;
 pub const PRIOR_BEZIER: f64 = 1.5;
-/// Shape degrees of freedom c(m) of a piece between two breaks (§3.3).
+/// \[theory] Shape degrees of freedom c(m) of a piece between two breaks (§3.3).
 pub const DOF_LINE: f64 = 2.0;
 pub const DOF_ARC: f64 = 3.0;
 pub const DOF_ELLIPSE: f64 = 5.0;
@@ -63,7 +63,7 @@ pub fn jensen_lower(j: f64, w: f64, tau: f64) -> f64 {
     if w <= 0.0 { 0.0 } else { w * sq(((j / w).max(0.0).sqrt() - tau).max(0.0)) }
 }
 
-/// Correlation of the errors of the boundary points of a run: they are the coverage points
+/// \[theory] Correlation of the errors of the boundary points of a run: they are the coverage points
 /// smoothed by three passes of [1 2 1]/4 (`fit::smooth`), a binomial kernel h of 7 taps, so
 /// neighbours k apart correlate by `ρ_k = Σ h_m h_{m+k} / Σ h² = C(12, 6 + k) / C(12, 6)`.
 pub const SMOOTHING_RHO: [f64; 7] =

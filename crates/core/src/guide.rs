@@ -52,7 +52,7 @@ pub struct GuideKey {
     pub y: f32,
 }
 
-/// How far (px) a disabled key looks for its guide.
+/// \[taste] How far (px) a disabled key looks for its guide.
 pub const GUIDE_REACH: f64 = 2.0;
 
 /// Whether the tracing follows a guide.
@@ -70,7 +70,7 @@ pub enum GuideStatus {
     Candidate,
 }
 
-/// Geometry setting used to look for candidate guides (looser than the slider's maximum).
+/// \[taste] Geometry setting used to look for candidate guides (looser than the slider's maximum).
 pub const CANDIDATE_GEOMETRY: f64 = 1.5;
 
 /// A guide of the result, for the editor.
@@ -217,7 +217,7 @@ pub fn point(x: f32, y: f32) -> P {
     P::new(f64::from(x), f64::from(y))
 }
 
-/// Edits look this far (px) from their key for the path of a guide (§7.3, migration).
+/// \[taste] Edits look this far (px) from their key for the path of a guide (§7.3, migration).
 pub const PATH_REACH: f64 = 1.0;
 
 /// Whether an edit made on a guide of kind `edit` applies to a guide of kind `kind`: the same

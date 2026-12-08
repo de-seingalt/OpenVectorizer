@@ -180,6 +180,7 @@ fn same_chain(ctx: &Ctx, s1: &Segment, s2: &Segment) -> bool {
 /// Corners from pairs of segments (end of one, start of the next in walk order).
 #[allow(clippy::too_many_lines)] // candidate pairs, then each corner: vertex, zone, decision
 pub(crate) fn corners(ctx: &mut Ctx, segs: &[Segment], tables: &ScaleTables) -> Vec<Corner> {
+    /// \[technique] Grid cell (px) and reach (cells) of the search of the branches of a corner.
     const CELL: f64 = 16.0;
     const SEARCH: i64 = 3;
     let gw = (f64::from(ctx.width) / CELL).ceil() as i64 + 1;
@@ -346,6 +347,7 @@ pub struct ForstnerCorner {
 
 /// Grid of points by cell (Förstner candidates).
 type Grid = std::collections::BTreeMap<(i64, i64), Vec<usize>>;
+/// \[technique] Grid cell (px) of the merging of duplicate corners.
 const GRID_CELL: f64 = 16.0;
 
 /// log₁₀ of the upper tail of `χ²_k` at x (Wilson–Hilferty, asymptotic beyond 8 σ).

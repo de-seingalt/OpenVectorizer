@@ -11,7 +11,7 @@ use super::Plane;
 use super::plane::mirror;
 use crate::num::math::exp;
 
-/// Below this σ the sampled Gaussian is inaccurate: Lindeberg's discrete kernel is used.
+/// \[numeric] Below this σ the sampled Gaussian is inaccurate: Lindeberg's discrete kernel is used.
 pub const SAMPLED_MIN_SIGMA: f64 = 0.8;
 
 /// A separable Gaussian at scale σ: smoothing taps `g[0..=r]` (g[j] = g(±j)) and derivative

@@ -22,7 +22,7 @@ pub(crate) struct SpanCosts {
     pub entries: BTreeMap<(u32, u32, u8), Entry>,
 }
 
-/// Kinds of model in the memo (a robust refit has its own).
+/// \[technique] Kinds of model in the memo (a robust refit has its own).
 pub(crate) const KIND_LINE: u8 = 0;
 pub(crate) const KIND_ARC: u8 = 1;
 pub(crate) const KIND_ELLIPSE: u8 = 2;

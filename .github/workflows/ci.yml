@@ -29,6 +29,8 @@ jobs:
           tool: wasm-bindgen-cli@${{ env.WASM_BINDGEN_VERSION }}
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
+      - name: Every tuning constant of the engine has its nature (docs/ALGORITHME.md §12.1)
+        run: node scripts/check-constants.mjs
       - run: cargo test
       - name: Generated TypeScript types are committed
         run: git diff --exit-code -- app/src/lib/engine/generated

@@ -14,13 +14,13 @@ use crate::num::math::{exp, ln};
 use crate::synth::{Blend, Geom, Scene};
 use std::fmt::Write as _;
 
-/// First seed of the calibration scenes (the tests and measurements use small seeds).
+/// \[technique] First seed of the calibration scenes (the tests and measurements use small seeds).
 pub const SEED: u64 = 10_000;
 
-/// Image sides used for σ₀ = 1 and for σ₀ = 0.7 (small images, §4.1).
+/// \[technique] Image sides used for σ₀ = 1 and for σ₀ = 0.7 (small images, §4.1).
 const SIZES: [u32; 2] = [160, 112];
 
-/// Mean spacing of the points of a chain over all directions: the mean of 1/max(|cos|, |sin|).
+/// \[theory] Mean spacing of the points of a chain over all directions: the mean of 1/max(|cos|, |sin|).
 const MEAN_SPACING: f64 = 1.12;
 
 /// One measured point: signed error along its normal (px), and what the tables are indexed by.
@@ -382,6 +382,7 @@ fn covariances(samples: &[Sample], l: Localizer) -> [f64; LAGS + 1] {
     cov.map(|(sum, n)| sum / n.max(1.0))
 }
 
+/// \[budget] Lags of the measured correlation of the localisation errors.
 const LAGS: usize = 12;
 
 /// Measured variance over predicted variance, and correlation length along chains, on noisy
@@ -580,7 +581,7 @@ pub fn calibrate(base: &EdgeConfig, effort: u32, jpeg: Option<Jpeg>, log: &mut d
     }
 }
 
-/// Effort of the committed tables.
+/// \[budget] Effort of the committed tables.
 pub const EFFORT: u32 = 4;
 
 /// The Rust source of `calib/tables.rs` for `tables`.

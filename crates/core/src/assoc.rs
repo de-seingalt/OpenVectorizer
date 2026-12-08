@@ -15,56 +15,56 @@ use crate::edges::{EdgePoints, Edges};
 use crate::num::sq;
 use crate::raster::oklab::linear_lut;
 
-/// No edge point.
+/// \[technique] No edge point.
 pub const NONE: u32 = u32::MAX;
 
-/// χ²₃ at 99 %: compatibility of the contrast of an edge point with the local colour
+/// \[probability] χ²₃ at 99 %: compatibility of the contrast of an edge point with the local colour
 /// difference (§9.2, condition 3).
 const CHI2_3_99: f64 = 11.34;
-/// A coverage point (§9.1) is itself within about half a pixel of the boundary it stands for
+/// \[theory] A coverage point (§9.1) is itself within about half a pixel of the boundary it stands for
 /// (its shift is clamped, and without anti-aliasing it sits on the crack): added to the
 /// distance gate of §9.2, condition 1.
 const FALLBACK_SLACK: f64 = 0.5;
-/// The distance gate never exceeds this (px): it bounds the search window.
+/// \[budget] The distance gate never exceeds this (px): it bounds the search window.
 const MAX_GATE: f64 = 3.0;
-/// An edge point is a candidate of the crack edges whose point is this close along the
+/// \[taste] An edge point is a candidate of the crack edges whose point is this close along the
 /// boundary (px): each edge point answers for its own stretch.
 const ALONG_GATE: f64 = 0.75;
-/// Standard deviation of the direction of the boundary (radians), from the chord over
+/// \[theory] Standard deviation of the direction of the boundary (radians), from the chord over
 /// ±[`TANGENT_SPAN`] coverage points about a quarter of a pixel off (§9.2, condition 2).
 const BOUNDARY_ANGLE_SIGMA: f64 = 0.12;
 const TANGENT_SPAN: usize = 3;
-/// Relative error of the contrast of an edge point against the local colour difference, both
+/// \[calibration] Relative error of the contrast of an edge point against the local colour difference, both
 /// read off a blurred profile (measured: see docs §9.2), and the perceptual floor (§5.4): they
 /// widen the covariance of the Mahalanobis test, which the noise alone would make absurdly
 /// strict on a clean image.
 const CONTRAST_REL_SIGMA: f64 = 0.12;
 const CONTRAST_FLOOR: f64 = 0.02;
-/// Depth of the band of source pixels that gives the local colour of one side (§9.2).
+/// \[taste] Depth of the band of source pixels that gives the local colour of one side (§9.2).
 const BAND_DEPTH: i64 = 3;
-/// Width of the band along the image frame, in σ₀, where the edges are measured on the
+/// \[theory] Width of the band along the image frame, in σ₀, where the edges are measured on the
 /// mirrored image.
 const FRAME_MARGIN: f64 = 3.0;
-/// The detector does not resolve both flanks of a zone at most this thick (px) across the
+/// \[calibration] The detector does not resolve both flanks of a zone at most this thick (px) across the
 /// boundary: measured, the edge pairs of straight strokes are found from 2 px on, but the
 /// tapering tip of a pointed shape loses its points up to about 3 px.
 const UNRESOLVED_ZONE: i64 = 3;
-/// A zone at most this thick (px) along the normal may be a stroke or a mixing band.
+/// \[taste] A zone at most this thick (px) along the normal may be a stroke or a mixing band.
 const THIN_ZONE: i64 = 2;
-/// Smallest share of the colour difference that the flank edges of a stroke that thin keep
+/// \[calibration] Smallest share of the colour difference that the flank edges of a stroke that thin keep
 /// (measured on 1 px strokes: 58 %; 76 % at 1.5 px, 88 % at 2 px).
 const THIN_ATTENUATION: f64 = 0.5;
-/// Candidates kept per crack edge.
+/// \[budget] Candidates kept per crack edge.
 const MAX_CANDIDATES: usize = 3;
-/// Cost of leaving a crack edge unmatched; a candidate costs (distance / gate)² < 1.
+/// \[theory] Cost of leaving a crack edge unmatched; a candidate costs (distance / gate)² < 1.
 const UNMATCHED_COST: f64 = 1.0;
-/// Two consecutive matches may step back along the boundary by at most this (px)...
+/// \[taste] Two consecutive matches may step back along the boundary by at most this (px)...
 const MONOTONE_SLACK: f64 = 0.25;
-/// ... and must be this close (px): farther, they are on two different edges.
+/// \[taste] ... and must be this close (px): farther, they are on two different edges.
 const MAX_JUMP: f64 = 3.0;
-/// Opacity step from which an edge point is the edge of a transparent zone.
+/// \[taste] Opacity step from which an edge point is the edge of a transparent zone.
 const ALPHA_STEP: f32 = 0.25;
-/// Next to a junction, a corner or a crossing the edge detector is blind over about its
+/// \[calibration] Next to a junction, a corner or a crossing the edge detector is blind over about its
 /// window: unmatched stretches up to this many scales `2σ_loc + σ_b` are absorbed (§9.3 gives
 /// 1; docs §9.3).
 const ABSORB_SCALES: f64 = 2.0;
@@ -500,6 +500,7 @@ fn monotone(
     candidates: &[[Option<Candidate>; MAX_CANDIDATES]],
     tangents: &[(f64, f64)],
 ) -> Vec<u32> {
+    /// \[technique] Slots of the dynamic programming: the candidates and "unmatched".
     const S: usize = MAX_CANDIDATES + 1;
     let n = candidates.len();
     let mut cost = vec![[f64::INFINITY; S]; n];

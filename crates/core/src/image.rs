@@ -1,6 +1,6 @@
 use crate::Error;
 
-/// Maximum accepted size (pixels). Larger images must be downscaled by the caller.
+/// \[budget] Maximum accepted size (pixels). Larger images must be downscaled by the caller.
 pub const MAX_PIXELS: u64 = 16_000_000;
 
 /// An 8-bit RGBA image, row-major, non-premultiplied alpha.

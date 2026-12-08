@@ -13,7 +13,7 @@ use crate::raster::gauss::{Kernel, Stream};
 use crate::raster::noise::LevelFunction;
 use crate::raster::oklab::{LMS_FLOOR, M1_INV, M2_INV, alpha_plane, decode_slope};
 
-/// Side of the activity tiles (§18.1, R2).
+/// \[technique] Side of the activity tiles (§18.1, R2).
 pub const TILE: u32 = 8;
 
 /// A local maximum of λ+ along the dominant axis.

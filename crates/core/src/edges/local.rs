@@ -20,35 +20,35 @@ use crate::raster::gauss::Kernel;
 use crate::raster::oklab::linear_lut;
 use crate::raster::plane::mirror;
 
-/// Variance of a unit box (the pixel) and of the two-point central difference.
+/// \[theory] Variance of a unit box (the pixel) and of the two-point central difference.
 pub const BOX_VAR: f64 = 1.0 / 12.0;
 pub const DIFF_VAR: f64 = 1.0 / 3.0;
 
-/// Edges blurrier than this are localised by the erf fit, sharper ones by the partial-area
+/// \[calibration] Edges blurrier than this are localised by the erf fit, sharper ones by the partial-area
 /// effect or Devernay (§5.5).
 pub const SHARP_MAX_BLUR: f64 = 0.7;
 
-/// A JPEG edge is localised on lightness alone only if its signal-to-noise ratio there is at
+/// \[taste] A JPEG edge is localised on lightness alone only if its signal-to-noise ratio there is at
 /// least this, and this share of the ratio on the three colour channels.
 const MIN_LIGHTNESS_SNR: f64 = 4.0;
 const LIGHTNESS_SHARE: f64 = 0.5;
 
-/// The erf fit uses 2·cols + 1 columns: as few as give a predicted error under `ERF_TARGET` px
+/// \[budget] The erf fit uses 2·cols + 1 columns: as few as give a predicted error under `ERF_TARGET` px
 /// (a wider window averages more noise, but rounds corners and correlates neighbours more).
 const ERF_MIN_COLS: i32 = 2;
 const ERF_MAX_COLS: i32 = 4;
 const ERF_TARGET: f64 = 0.03;
 
-/// A point is on a ramp if, this many pixels from its maximum, the response is still above
+/// \[theory] A point is on a ramp if, this many pixels from its maximum, the response is still above
 /// this share of the maximum (an edge of blur 4 px keeps 35 %).
 const RAMP_REACH: i32 = 6;
 const RAMP_SHARE: f64 = 0.7;
 
-/// Squared blur (px²) beyond which the estimators are not trusted at all: the response hardly
+/// \[theory] Squared blur (px²) beyond which the estimators are not trusted at all: the response hardly
 /// decays across the "edge", which is a ramp.
 const RAMP_BLUR_SQ: f64 = 100.0;
 
-/// Points averaged on each side for the blur of a straight run, and the largest turn of the
+/// \[taste] Points averaged on each side for the blur of a straight run, and the largest turn of the
 /// normal inside a run (cos 20°).
 const RUN: i64 = 8;
 const RUN_COS: f32 = 0.94;
@@ -89,6 +89,7 @@ pub struct Measure {
 }
 
 impl Measure {
+    /// \[technique] An unusable measurement.
     const INVALID: Measure = Measure {
         ok: false,
         shift: 0,
@@ -173,6 +174,7 @@ struct PhiTable {
     pdf: Vec<f32>,
 }
 
+/// \[technique] Sampling of the slope correction table: steps per unit of tan φ, and its range.
 const PHI_STEP: f64 = 64.0;
 const PHI_RANGE: f64 = 6.0;
 

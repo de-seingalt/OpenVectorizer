@@ -10,10 +10,10 @@ use super::Plane;
 use super::plane::mirror;
 use crate::num::math::exp;
 
-/// Anti-alias blur before each halving (level-o pixels).
+/// \[theory] Anti-alias blur before each halving (level-o pixels).
 pub const PRE_SIGMA: f64 = 1.0;
 
-/// Levels stop when the smaller side would drop below this.
+/// \[technique] Levels stop when the smaller side would drop below this.
 pub const MIN_SIDE: u32 = 16;
 
 /// Taps h[m] for m = 1..=R+1 of the symmetric-about-½ kernel g ∗ [½, ½]: output i of a row is

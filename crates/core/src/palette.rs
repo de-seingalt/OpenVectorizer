@@ -25,21 +25,22 @@ use crate::num::memo::ColorMemo;
 use crate::num::sq;
 use crate::{Error, Options, RgbaImage};
 
-/// Pixel label for transparent pixels.
+/// \[technique] Pixel label for transparent pixels.
 pub const TRANSPARENT: u16 = u16::MAX;
 
-/// Max channel difference (0..=255) between neighboring blurred pixels for a pixel to be flat.
+/// \[taste] Max channel difference (0..=255) between neighboring blurred pixels for a pixel to be flat.
 const FLAT_THRESHOLD: u8 = 14;
-/// Weight of a non-flat pixel in the k-means (flat pixels weigh 1).
+/// \[taste] Weight of a non-flat pixel in the k-means (flat pixels weigh 1).
 const EDGE_WEIGHT: f32 = 0.2;
-/// Radius of the window searched for flat neighbors when labelling an edge pixel.
+/// \[taste] Radius of the window searched for flat neighbors when labelling an edge pixel.
 const EDGE_RADIUS: i64 = 3;
+/// \[budget] Lloyd iterations of the first k-means.
 const KMEANS_ITERATIONS: usize = 12;
-/// Maximum number of source colors offered to the user.
+/// \[budget] Maximum number of source colors offered to the user.
 pub const MAX_SOURCES: usize = 24;
-/// Sources closer than this (Oklab units, ×100 ≈ ΔE) are the same color.
+/// \[perception] Sources closer than this (Oklab units, ×100 ≈ ΔE) are the same color.
 const SOURCE_MERGE: f32 = 0.035;
-/// An edge-only cluster this close to a heavier color is its anti-aliasing fringe.
+/// \[taste] An edge-only cluster this close to a heavier color is its anti-aliasing fringe.
 const FRINGE_DISTANCE: f32 = 0.08;
 
 /// Colors of a result: the fine source colors and the output groups they belong to.

@@ -16,15 +16,15 @@ use crate::raster::Plane;
 use crate::raster::gauss::Kernel;
 use crate::raster::oklab::{LMS_FLOOR, M1, M2_INV, M2_L};
 
-/// Normal quantiles of the two-sided false-alarm rates 10⁻² and 10⁻⁵ (§5.4).
+/// \[probability] Normal quantiles of the two-sided false-alarm rates 10⁻² and 10⁻⁵ (§5.4).
 const Z_LOW: f64 = 2.575_829_303_548_901;
 const Z_HIGH: f64 = 4.417_173_413_469_02;
 
-/// Half-length (px) of the profile read across a ridge, and its sampling step.
+/// \[budget] Half-length (px) of the profile read across a ridge, and its sampling step.
 const PROFILE_REACH: f64 = 6.0;
 const PROFILE_STEP: f64 = 0.5;
 
-/// Shortest ridge chain kept.
+/// \[taste] Shortest ridge chain kept.
 const MIN_CHAIN: usize = 3;
 
 /// Ridge points, in chain order.
@@ -60,6 +60,7 @@ impl Ridges {
         self.x.is_empty()
     }
 
+    /// \[technique] Bytes per point, for the memory report.
     pub const BYTES_PER_POINT: usize = 16 + 8 + 4 * 6;
 }
 
@@ -313,7 +314,7 @@ fn flanks(l: &Plane<f32>, c: &Cand) -> Option<(f64, f64, f64, f64)> {
     Some((el, er, gl, gr))
 }
 
-/// Half-height (px along the axis) of the window of the width measurement: strokes up to 4 px
+/// \[budget] Half-height (px along the axis) of the window of the width measurement: strokes up to 4 px
 /// wide at 45°, one pixel of margin, two rows for each side's colour.
 const WIDTH_REACH: i32 = 6;
 
@@ -456,7 +457,7 @@ pub fn detect(
     out
 }
 
-/// A ridge whose lightness contrast is under this share of the Oklab contrast of an edge
+/// \[taste] A ridge whose lightness contrast is under this share of the Oklab contrast of an edge
 /// within this distance (px) is the wobble of that edge, not a stroke.
 const WOBBLE_RATIO: f64 = 0.5;
 const WOBBLE_DISTANCE: f64 = 0.6;

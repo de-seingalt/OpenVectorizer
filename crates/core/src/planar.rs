@@ -30,7 +30,7 @@ use crate::options::CORNER_EDIT_REACH;
 use crate::palette::{Quantized, TRANSPARENT};
 use crate::{CornerEdit, CornerMode, Options, Stacking};
 
-/// Component id of transparent pixels and of the outside of the image.
+/// \[technique] Component id of transparent pixels and of the outside of the image.
 const NONE: u32 = u32::MAX;
 const STEP: [(i64, i64); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
@@ -269,12 +269,12 @@ pub struct CornerInfo {
     pub dout: [f32; 2],
 }
 
-/// In automatic mode, a corner is sharp when the boundary passes this close to its apex...
+/// \[taste] In automatic mode, a corner is sharp when the boundary passes this close to its apex...
 const AUTO_SHARP_GAP: f64 = 0.75;
-/// ... or when the radius that would round it is this small (acute tips: anti-aliasing cuts
+/// \[taste] ... or when the radius that would round it is this small (acute tips: anti-aliasing cuts
 /// their point, so their gap is large even when they are sharp; small stars need 1 px).
 const AUTO_SHARP_RADIUS: f64 = 1.0;
-/// Corners of one outline whose turns differ by less than this (radians) form a group.
+/// \[taste] Corners of one outline whose turns differ by less than this (radians) form a group.
 const GROUP_TURN: f64 = 0.2;
 
 /// Decide how every corner is drawn, over the whole image (the sharp count is global), then
@@ -752,7 +752,7 @@ fn write_svg(
     svg
 }
 
-/// A repeated region's path is shared (`<use>`) only when it is at least this long (bytes): a
+/// \[theory] A repeated region's path is shared (`<use>`) only when it is at least this long (bytes): a
 /// `<use>` element costs about as much.
 const USE_MIN_BYTES: usize = 96;
 
@@ -1100,14 +1100,14 @@ fn junction_moves(
         .collect()
 }
 
-/// Variance (px²) of a boundary point whose coverage could not be measured: the crack itself, a
+/// \[theory] Variance (px²) of a boundary point whose coverage could not be measured: the crack itself, a
 /// uniform error over a pixel.
 const UNMEASURED_VAR: f64 = 1.0 / 12.0;
-/// Variance (px²) of a coverage point off any measured edge (posterization edge).
+/// \[taste] Variance (px²) of a coverage point off any measured edge (posterization edge).
 const COVERAGE_VAR: f64 = 0.01;
-/// Variance (px²) of a point on the image frame (exact).
+/// \[numeric] Variance (px²) of a point on the image frame (exact).
 const FRAME_VAR: f64 = 0.02 * 0.02;
-/// Systematic error (px) of a coverage point on a measured edge, added to the edge point's
+/// \[taste] Systematic error (px) of a coverage point on a measured edge, added to the edge point's
 /// variance (the palette colours are not exactly those of the two sides).
 const COVERAGE_SYS: f64 = 0.05;
 
@@ -1140,14 +1140,14 @@ fn segmented_settings<'a>(
     }
 }
 
-/// Extra cost of a geometric primitive per unit of local busyness `κ_loc`, in units of λ (§12.2,
+/// \[calibration] Extra cost of a geometric primitive per unit of local busyness `κ_loc`, in units of λ (§12.2,
 /// M10; calibration on the « adaptation locale » scene of §13.2).
 const BUSY_COST: f64 = 20.0;
 
-/// Longest share of a piece that bridged details may cover, at Scale = 1 (§3.5 β).
+/// \[taste] Longest share of a piece that bridged details may cover, at Scale = 1 (§3.5 β).
 const BRIDGE_SHARE: f64 = 0.1;
 
-/// Share of a shape's area that the tolerated deviations may move, at Scale = 1 (§3.5).
+/// \[perception] Share of a shape's area that the tolerated deviations may move, at Scale = 1 (§3.5).
 const COLOUR_BUDGET: f64 = 0.02;
 
 /// Perception scale `τ_perc` of every run (§3.5): each region gets
@@ -1208,14 +1208,14 @@ fn split_frame_corners(prepared: &mut Prepared, (w, h): (f64, f64)) {
     (prepared.frame, prepared.corners) = (frame, corners);
 }
 
-/// A geometric fit may stray this far (px) beyond the fit tolerance from the measured
+/// \[taste] A geometric fit may stray this far (px) beyond the fit tolerance from the measured
 /// boundary (its points carry some noise); farther, it is not what the image shows.
 const VERIFY_SLACK: f64 = 0.6;
 
-/// Region outlines with fewer points (hatching strokes, specks) are not regularized.
+/// \[taste] Region outlines with fewer points (hatching strokes, specks) are not regularized.
 const MIN_REGULARIZED_POINTS: usize = 32;
 
-/// Points blended from the original toward the regularized outline next to a junction (the
+/// \[taste] Points blended from the original toward the regularized outline next to a junction (the
 /// junction itself does not move: other runs end there).
 const JUNCTION_BLEND: f64 = 4.0;
 
@@ -1800,12 +1800,12 @@ struct EdgePoint<'a> {
     assoc: Option<&'a Association<'a>>,
 }
 
-/// Largest sub-pixel shift: keeps neighboring boundaries from crossing.
+/// \[theory] Largest sub-pixel shift: keeps neighboring boundaries from crossing.
 const MAX_SHIFT: f64 = 0.45;
-/// Largest shift (px) of a matched edge point along the crack axis for it to stand for the
+/// \[taste] Largest shift (px) of a matched edge point along the crack axis for it to stand for the
 /// boundary point (§9.4).
 const MAX_EDGE_SHIFT: f64 = 0.75;
-/// Largest distance of a pixel color from the segment between its two region colors, relative
+/// \[taste] Largest distance of a pixel color from the segment between its two region colors, relative
 /// to the segment length, for its coverage to be trusted.
 const OFF_SEGMENT: f64 = 0.25;
 
@@ -1917,7 +1917,7 @@ fn write_point(out: &mut String, p: P) {
     fmt(p.y, out);
 }
 
-/// Width (px) of the gap filler strokes.
+/// \[perception] Width (px) of the gap filler strokes.
 const GAP_FILL_WIDTH: f64 = 1.0;
 
 /// One run as an open subpath.

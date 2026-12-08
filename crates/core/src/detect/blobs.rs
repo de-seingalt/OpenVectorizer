@@ -29,7 +29,7 @@ pub struct Blob {
     pub log_nfa: f64,
 }
 
-/// Response of the normalised Laplacian at the centre of a disc of contrast h at σ = r/√2:
+/// \[theory] Response of the normalised Laplacian at the centre of a disc of contrast h at σ = r/√2:
 /// −2/e · h.
 const DISC_RESPONSE: f64 = 0.735_758_882_342_884_7;
 

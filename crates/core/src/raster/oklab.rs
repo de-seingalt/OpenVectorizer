@@ -8,12 +8,13 @@ use crate::num::math::cbrt;
 use crate::num::memo::ColorMemo;
 use std::sync::OnceLock;
 
+/// \[definition] Linear sRGB → LMS, and LMS^(1/3) → Oklab (B. Ottosson, 2020).
 pub const M1: [[f64; 3]; 3] = [
     [0.412_221_470_8, 0.536_332_536_3, 0.051_445_992_9],
     [0.211_903_498_2, 0.680_699_545_1, 0.107_396_956_6],
     [0.088_302_461_9, 0.281_718_837_6, 0.629_978_700_5],
 ];
-/// First row of `M2`: the weights of l′, m′, s′ in L.
+/// \[definition] First row of `M2`: the weights of l′, m′, s′ in L.
 pub const M2_L: [f64; 3] = M2[0];
 const M2: [[f64; 3]; 3] = [
     [0.210_454_255_3, 0.793_617_785_0, -0.004_072_046_8],
@@ -21,7 +22,7 @@ const M2: [[f64; 3]; 3] = [
     [0.025_904_037_1, 0.782_771_766_2, -0.808_675_766_0],
 ];
 
-/// Inverse of `M2` (Oklab → l′, m′, s′, the cube roots of LMS) and of `M1` (LMS → linear RGB),
+/// \[definition] Inverse of `M2` (Oklab → l′, m′, s′, the cube roots of LMS) and of `M1` (LMS → linear RGB),
 /// as published by Ottosson.
 pub const M2_INV: [[f64; 3]; 3] = [
     [1.0, 0.396_337_777_4, 0.215_803_757_3],
@@ -34,7 +35,7 @@ pub const M1_INV: [[f64; 3]; 3] = [
     [-0.004_196_086_3, -0.703_418_614_7, 1.707_614_701_0],
 ];
 
-/// LMS values are bounded below before differentiating: the cube root has an infinite slope
+/// \[numeric] LMS values are bounded below before differentiating: the cube root has an infinite slope
 /// at 0 (§4.3).
 pub const LMS_FLOOR: f64 = 1e-4;
 

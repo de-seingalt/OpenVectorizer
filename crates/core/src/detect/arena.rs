@@ -106,7 +106,7 @@ pub struct Arena {
     pub fusions: u32,
 }
 
-/// Grid cell of the key points (px).
+/// \[technique] Grid cell of the key points (px).
 const CELL: f64 = 16.0;
 
 fn topmost_circle(c: &Circle) -> Pt {
@@ -369,6 +369,7 @@ impl Arena {
         height: u32,
         edges: &crate::edges::Edges,
     ) -> u32 {
+        /// \[taste] How far (px) a guide key looks for the boundary it stands for.
         const REACH: f64 = 5.0;
         let w = width as usize;
         // Edge points by cell.

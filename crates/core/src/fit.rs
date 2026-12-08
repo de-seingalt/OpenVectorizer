@@ -26,10 +26,10 @@ pub fn arc_tolerance(g: f64) -> f64 {
     if g > 0.0 { 0.2 + 0.6 * g } else { 0.0 }
 }
 
-/// Largest turn (degrees) of a rounding that becomes a corner.
+/// \[taste] Largest turn (degrees) of a rounding that becomes a corner.
 const MAX_FILLET_CORNER_TURN: f64 = 135.0;
 
-/// Arc tolerance (px) used to look for candidate fillets.
+/// \[taste] Arc tolerance (px) used to look for candidate fillets.
 const CANDIDATE_ARC_TOL: f64 = 1.1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -164,15 +164,16 @@ pub enum CornerStyle {
     Arc(f64),
 }
 
+/// \[taste] Ramer–Douglas–Peucker tolerance (px) and smoothing passes of the run points.
 const RDP_EPSILON: f64 = 0.8;
 const SMOOTHING_PASSES: usize = 3;
-/// Points on each side used to estimate a tangent.
+/// \[taste] Points on each side used to estimate a tangent.
 const TANGENT_WINDOW: usize = 4;
-/// Simplified-polygon vertices turning more than this are corner candidates.
+/// \[taste] Simplified-polygon vertices turning more than this are corner candidates.
 const CANDIDATE_TURN_DEG: f64 = 25.0;
-/// A candidate farther than this from its theoretical apex is not a corner.
+/// \[taste] A candidate farther than this from its theoretical apex is not a corner.
 const MAX_APEX_DISTANCE: f64 = 4.0;
-/// Polyline points needed on each side of a corner to measure its sides.
+/// \[taste] Polyline points needed on each side of a corner to measure its sides.
 const MIN_SIDE_POINTS: usize = 3;
 
 /// A corner candidate of a run.
@@ -643,7 +644,7 @@ fn find_corners(pts: &[P], keep: &[usize], closed: bool) -> Vec<Corner> {
     out
 }
 
-/// A line within this drift (px over its length) of horizontal or vertical is made exactly so.
+/// \[taste] A line within this drift (px over its length) of horizontal or vertical is made exactly so.
 const SNAP_DRIFT: f64 = 0.3;
 
 /// `dir`, made exactly horizontal or vertical when that moves the ends of a line of length
@@ -968,16 +969,16 @@ fn status_breaks(run: &Prepared, poster: &[bool], anchors: &mut Vec<Anchor>) {
     }
 }
 
-/// Straight parts must stay this close to their line (px)...
+/// \[taste] Straight parts must stay this close to their line (px)...
 const LINE_TOL: f64 = 0.3;
-/// ...show no systematic bow larger than this (sagitta of the best parabola, px)...
+/// \[taste] ...show no systematic bow larger than this (sagitta of the best parabola, px)...
 const LINE_BOW: f64 = 0.06;
-/// ...and be at least this long (px).
+/// \[taste] ...and be at least this long (px).
 const MIN_LINE_LEN: f64 = 6.0;
-/// Line ends are trimmed back to where the points are this close to the line: the curve that
+/// \[taste] Line ends are trimmed back to where the points are this close to the line: the curve that
 /// follows starts where the shape really leaves the line.
 const LINE_END_TOL: f64 = 0.15;
-/// A straight part whose surroundings lie this close to one circle is part of an arc.
+/// \[taste] A straight part whose surroundings lie this close to one circle is part of an arc.
 const ARC_TOL: f64 = 0.3;
 
 /// A straight part `pts[from..=to]` of a span.
@@ -1166,7 +1167,7 @@ fn fillet(pts: &[P], a: (&Line, P), b: (&Line, P), tol: f64, rel: f64) -> Option
     Some(Fillet { radius: r, middle })
 }
 
-/// Smallest fillet radius (px): below, the turn is a corner, not an arc.
+/// \[taste] Smallest fillet radius (px): below, the turn is a corner, not an arc.
 const MIN_FILLET: f64 = 0.75;
 
 fn cross(a: P, b: P) -> f64 {
@@ -1330,9 +1331,9 @@ pub(crate) fn fit_cubic_with(pts: &[P], t1: P, t2: P, tol: f64, sdm: bool, out: 
     fit_cubic_with(&pts[split..], -tc, t2, tol, sdm, out, depth + 1);
 }
 
-/// Squared distance minimization is tried on a cubic up to this many tolerances off.
+/// \[budget] Squared distance minimization is tried on a cubic up to this many tolerances off.
 const SDM_REACH: f64 = 16.0;
-/// Iterations of the squared distance minimization.
+/// \[budget] Iterations of the squared distance minimization.
 const SDM_STEPS: usize = 8;
 
 /// Squared distance minimization (W. Wang, H. Pottmann, Y. Liu, "Fitting B-spline curves to point

@@ -10,7 +10,7 @@
 use crate::fit::P;
 use crate::num::sq;
 
-/// Exponents (p, q) of the moments Σ w xᵖ yᵠ, p + q ≤ 4.
+/// \[definition] Exponents (p, q) of the moments Σ w xᵖ yᵠ, p + q ≤ 4.
 const ORDERS: [(usize, usize); 15] = [
     (0, 0),
     (1, 0),
@@ -34,6 +34,7 @@ fn index(p: usize, q: usize) -> usize {
     n * (n + 1) / 2 + q
 }
 
+/// \[definition] Binomial coefficients C(n, k), n ≤ 4 (moments moved to another origin).
 const BINOMIAL: [[f64; 5]; 5] = [
     [1.0, 0.0, 0.0, 0.0, 0.0],
     [1.0, 1.0, 0.0, 0.0, 0.0],
@@ -64,7 +65,7 @@ pub struct EllipseFit {
     pub cost: f64,
 }
 
-/// Below this ratio of its axes, an ellipse is too flat for the Sampson distance (M9).
+/// \[numeric] Below this ratio of its axes, an ellipse is too flat for the Sampson distance (M9).
 const SAMPSON_FLAT: f64 = 0.2;
 
 impl EllipseFit {

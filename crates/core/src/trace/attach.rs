@@ -45,7 +45,7 @@ pub(crate) struct GuideModel {
     pub hi: P,
 }
 
-/// Smallest number of boundary points on which a guide is offered.
+/// \[taste] Smallest number of boundary points on which a guide is offered.
 pub(crate) const MIN_ATTACHED: usize = 6;
 
 impl GuideModel {

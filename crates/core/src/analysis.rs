@@ -13,7 +13,7 @@ use crate::raster::noise::NoiseModel;
 use crate::raster::oklab::{alpha_plane, encoded_planes, oklab_planes};
 use crate::raster::pyramid::Pyramid;
 
-/// Detection scale σ₀ (px) for ordinary and for small images (§4.1, §5.1).
+/// \[theory] Detection scale σ₀ (px) for ordinary and for small images (§4.1, §5.1).
 pub const SIGMA0: f64 = 1.0;
 pub const SIGMA0_SMALL: f64 = 0.7;
 

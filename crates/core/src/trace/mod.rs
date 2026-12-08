@@ -23,18 +23,18 @@ use crate::fit::{P, Seg, Segmented, SegmentedReport, end_tangent, fit_cubic_with
 use crate::guide::{GuideKind, Guides};
 use crate::num::sq;
 
-/// Gate (px) beyond the perception scale and 3σ of a point within which a guide is offered.
+/// \[taste] Gate (px) beyond the perception scale and 3σ of a point within which a guide is offered.
 const GUIDE_GATE: f64 = 0.5;
-/// Two lines meeting at a corner break meet at their intersection if it is this close (px) to
+/// \[taste] Two lines meeting at a corner break meet at their intersection if it is this close (px) to
 /// the boundary point.
 const MAX_APEX_SHIFT: f64 = 3.0;
-/// Two primitives whose projections of a break point are this close (px) meet halfway; farther
+/// \[taste] Two primitives whose projections of a break point are this close (px) meet halfway; farther
 /// apart, a straight join links them.
 const MAX_JOIN_GAP: f64 = 0.2;
-/// A primitive refitted through a fixed end may move this much (px) at most, or by the perception
+/// \[taste] A primitive refitted through a fixed end may move this much (px) at most, or by the perception
 /// scale.
 const PIN_SHIFT: f64 = 0.2;
-/// The same at a fixed end of the span, for an arc.
+/// \[taste] The same at a fixed end of the span, for an arc.
 const MAX_CURVE_END_GAP: f64 = 0.02;
 
 /// The raster guides that may be offered on a span (bounding boxes overlap).
@@ -365,10 +365,10 @@ fn polygon_length(c: &crate::fit::Curve) -> f64 {
     sum
 }
 
-/// Damping of the meeting point (in units of Σ n nᵀ): along a direction that the primitives do
+/// \[numeric] Damping of the meeting point (in units of Σ n nᵀ): along a direction that the primitives do
 /// not fix (two collinear lines through a junction), it stays where it is.
 const MEET_DAMPING: f64 = 0.01;
-/// Farthest (px) a junction or a corner moves to where its primitives meet.
+/// \[taste] Farthest (px) a junction or a corner moves to where its primitives meet.
 pub(crate) const MAX_MEET_SHIFT: f64 = 1.5;
 
 /// Where primitives that end near `at` meet (§10.5): the point nearest to all of them in the

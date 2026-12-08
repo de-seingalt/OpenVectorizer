@@ -7,7 +7,7 @@ use super::moments::{CircleFit, LineFit};
 use crate::fit::P;
 use crate::num::sq;
 
-/// Gauss–Newton iterations of a pinned circle.
+/// \[budget] Gauss–Newton iterations of a pinned circle.
 const CIRCLE_STEPS: usize = 8;
 
 /// The weighted total least-squares line through `a` (and `b`): (line, Σ w d²).

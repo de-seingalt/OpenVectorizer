@@ -10,21 +10,23 @@ use super::Plane;
 use super::oklab::{decode_slope, jacobian};
 use crate::num::math::pow;
 
-/// Noise floor in 8-bit sRGB code units (×1/255), raised for JPEG input.
+/// \[theory] Noise floor in 8-bit sRGB code units (×1/255), raised for JPEG input.
 pub const FLOOR_CODES: f64 = 0.5;
 pub const JPEG_FLOOR_CODES: f64 = 2.0;
-/// Intensity classes of the level function.
+/// \[technique] Intensity classes of the level function.
 pub const CLASSES: usize = 16;
-/// Minimum flat samples for a class (or a tile) to be used.
+/// \[numeric] Minimum flat samples for a class (or a tile) to be used.
 pub const MIN_CLASS_SAMPLES: usize = 64;
 pub const MIN_TILE_SAMPLES: usize = 256;
+/// \[budget] Side (px) of the tiles of the local noise map: it decides how local the thresholds are
+/// (§4.3, §12.1).
 pub const TILE: u32 = 64;
-/// |Immerkær response| in codes is at most 16 × 255.
+/// \[technique] |Immerkær response| in codes is at most 16 × 255.
 const RESPONSE_BINS: usize = 16 * 255 + 1;
-/// Bounds of the local factor.
+/// \[taste] Bounds of the local factor.
 pub const FACTOR_RANGE: (f32, f32) = (0.25, 4.0);
 
-/// Immerkær's mask N has Σ N² = 36; median(|r|) = 0.6745 · 6 · σ for Gaussian noise.
+/// \[theory] Immerkær's mask N has Σ N² = 36; median(|r|) = 0.6745 · 6 · σ for Gaussian noise.
 const MAD_TO_SIGMA: f64 = 1.0 / (0.674_489_75 * 6.0);
 
 /// Noise of one channel as a function of its value: a standard deviation measured on the

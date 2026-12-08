@@ -71,6 +71,7 @@ pub struct Histogram {
     pub total: u64,
 }
 
+/// \[technique] Histogram of the squared responses: bins of `2^HIST_SHIFT`, enough for the quantiles.
 const HIST_SHIFT: u32 = 20;
 const HIST_BINS: usize = 1 << (31 - HIST_SHIFT);
 
@@ -112,9 +113,9 @@ impl Histogram {
     }
 }
 
-/// Fewer active samples than this: no estimate.
+/// \[numeric] Fewer active samples than this: no estimate.
 pub const SCALE_MIN_SAMPLES: u64 = 2000;
-/// Largest factor applied: beyond, the noise model is so far off that the image is treated as
+/// \[numeric] Largest factor applied: beyond, the noise model is so far off that the image is treated as
 /// texture down to this level.
 pub const SCALE_MAX: f64 = 1e4;
 
@@ -136,12 +137,12 @@ pub fn threshold_scale(hist: &Histogram, c: u32) -> f64 {
     hist.quantile(0.5).map_or(1.0, |m| (m / std::f64::consts::LN_2).clamp(1.0, SCALE_MAX))
 }
 
-/// Side of the tiles of the local scale (px).
+/// \[budget] Side of the tiles of the local scale (px).
 pub const LOCAL_TILE: u32 = 32;
-/// Quantile of λ+ read in each tile: low enough that edges, even dense hatching, leave it to
+/// \[calibration] Quantile of λ+ read in each tile: low enough that edges, even dense hatching, leave it to
 /// the background between them.
 pub const LOCAL_QUANTILE: f64 = 0.5;
-/// Fewer samples in a tile than this: no local estimate.
+/// \[numeric] Fewer samples in a tile than this: no local estimate.
 const LOCAL_MIN_SAMPLES: usize = 64;
 
 /// Local factor of the thresholds (P7, §12.2 point 1): per tile of [`LOCAL_TILE`] px, the

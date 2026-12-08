@@ -19,22 +19,22 @@ use crate::fit::P;
 use crate::num::math::{atan2, ln, sin_cos};
 use crate::num::sq;
 
-/// Window of the candidates of parallelism and orthogonality (radians, §11.1: 2–4°).
+/// \[budget] Window of the candidates of parallelism and orthogonality (radians, §11.1: 2–4°).
 const ANGLE_WINDOW: f64 = 3.0 * std::f64::consts::PI / 180.0;
-/// Window of the candidates of collinearity (px across the line).
+/// \[budget] Window of the candidates of collinearity (px across the line).
 const OFFSET_WINDOW: f64 = 1.5;
-/// Relative window of the candidates of equal radii (§11.1: 3–5 %).
+/// \[budget] Relative window of the candidates of equal radii (§11.1: 3–5 %).
 const RADIUS_WINDOW: f64 = 0.04;
-/// Window of the candidates of concentricity (px).
+/// \[budget] Window of the candidates of concentricity (px).
 const CENTER_WINDOW: f64 = 2.0;
-/// Partners per element (§14.3).
+/// \[budget] Partners per element (§14.3).
 const MAX_PARTNERS: usize = 16;
-/// Fewest points of an element.
+/// \[numeric] Fewest points of an element.
 const MIN_POINTS: usize = 4;
-/// A point farther than this many standard deviations (beyond τ) from its piece's primitive is
+/// \[probability] A point farther than this many standard deviations (beyond τ) from its piece's primitive is
 /// left out of the element's statistics (a bridged detail).
 const INLIER_Z: f64 = 4.0;
-/// Error (px) common to all the points of a primitive: the systematic error of the localisation
+/// \[calibration] Error (px) common to all the points of a primitive: the systematic error of the localisation
 /// (§3.1), correlated along a boundary, which the number of points does not average out. It
 /// bounds the precision of the parameters of the relations (calibration: targets I, P6a).
 const SIGMA_COMMON: f64 = 0.08;
@@ -61,7 +61,7 @@ fn capped(h: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
     inverse(cov).unwrap_or(h)
 }
 
-/// Period of the orientations (parallel and orthogonal lines are one class).
+/// \[definition] Period of the orientations (parallel and orthogonal lines are one class).
 const QUARTER: f64 = std::f64::consts::FRAC_PI_2;
 
 /// What stage I accepted, for the report.

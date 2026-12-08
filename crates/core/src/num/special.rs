@@ -4,6 +4,7 @@
 
 use super::math::{exp, ln, ln_1p};
 
+/// \[definition] 2/√π.
 const FRAC_2_SQRT_PI: f64 = std::f64::consts::FRAC_2_SQRT_PI;
 
 /// erf(x) = 2/√π ∫₀ˣ e^{−t²} dt.
@@ -64,6 +65,7 @@ pub fn normal_pdf(z: f64) -> f64 {
 /// ln Γ(x) for x > 0: Lanczos approximation (g = 7, nine coefficients; relative error about
 /// 1e-15), with the reflection-free shift Γ(x) = Γ(x + 1)/x below ½.
 pub fn ln_gamma(x: f64) -> f64 {
+    /// \[definition] Lanczos approximation of ln Γ: g = 7 and its nine coefficients (P. Godfrey).
     const G: f64 = 7.0;
     const C: [f64; 9] = [
         0.999_999_999_999_809_9,
@@ -117,6 +119,7 @@ pub fn log10_binomial_tail(n: u32, k: u32, p: f64) -> f64 {
 /// z such that Φ(z) = q, for q in (0, 1): Acklam's rational approximation refined by two
 /// Halley steps on the deterministic `erfc` (about 1e-15).
 pub fn normal_quantile(q: f64) -> f64 {
+    /// \[definition] Coefficients of P. J. Acklam's rational approximation of the normal quantile (2003).
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
         2.209_460_984_245_205e2,

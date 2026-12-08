@@ -87,9 +87,9 @@ pub struct CornerEdit {
     pub radius: Option<f32>,
 }
 
-/// How far (px) an edit looks for its corner.
+/// \[taste] How far (px) an edit looks for its corner.
 pub const CORNER_EDIT_REACH: f32 = 1.5;
-/// Upper bound on the number of corner edits (keeps matching cheap).
+/// \[budget] Upper bound on the number of corner edits (keeps matching cheap).
 const MAX_CORNER_EDITS: usize = 20_000;
 
 /// Corner settings (the "Coins" tool).
@@ -234,7 +234,7 @@ impl Default for Options {
     }
 }
 
-/// Smallest pixel cap accepted (256 × 256).
+/// \[budget] Smallest pixel cap accepted (256 × 256).
 pub const MIN_PIXEL_CAP: u32 = 1 << 16;
 
 impl Options {

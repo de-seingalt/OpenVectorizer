@@ -95,7 +95,7 @@ pub struct Trace {
     pub detections: detect::DetectStats,
 }
 
-/// Most raster guides (stage D) sent to the editor, by decreasing significance.
+/// \[budget] Most raster guides (stage D) sent to the editor, by decreasing significance.
 const MAX_RASTER_GUIDES: usize = 1000;
 
 /// [`vectorize`], with what it measured. `cracks` also records the status of every crack edge

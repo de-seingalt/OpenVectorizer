@@ -14,14 +14,14 @@ use crate::num::{cube, sq};
 fn round_tolerance(g: f64) -> (f64, f64) {
     (0.3 + 0.6 * g, 0.1 + 0.24 * g)
 }
-/// The shape's perimeter must match the outline's length within this fraction.
+/// \[taste] The shape's perimeter must match the outline's length within this fraction.
 const PERIMETER_SLACK: f64 = 0.15;
-/// Smallest semi-axis (px) and most elongated ratio considered.
+/// \[numeric] Smallest semi-axis (px) and most elongated ratio considered.
 const MIN_AXIS: f64 = 2.0;
 const MAX_RATIO: f64 = 12.0;
-/// A circle is preferred while its RMS error stays within this of the ellipse's.
+/// \[taste] A circle is preferred while its RMS error stays within this of the ellipse's.
 const CIRCLE_BONUS: f64 = 0.04;
-/// Cubic handle length of a quarter arc, relative to the radius.
+/// \[definition] Cubic handle length of a quarter arc, relative to the radius.
 const KAPPA: f64 = 0.552_284_749_830_793_6;
 
 /// Center, semi-axes (a along `angle`, b across) and rotation of an ellipse.

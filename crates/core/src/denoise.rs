@@ -8,15 +8,15 @@ use crate::color::{Lab, oklab_to_srgb, srgb_to_oklab};
 use crate::num::math::exp;
 use crate::num::memo::ColorMemo;
 
-/// Neighbours whose opacity differs more than this are ignored (transparency edges stay).
+/// \[taste] Neighbours whose opacity differs more than this are ignored (transparency edges stay).
 const ALPHA_SLACK: i32 = 64;
 
-/// Entries of the colour-weight table, which covers squared distances up to `RANGE_SIGMAS²/2`
+/// \[technique] Entries of the colour-weight table, which covers squared distances up to `RANGE_SIGMAS²/2`
 /// in units of `σ_c²` (weights beyond are below `e^-4.5` ≈ 1 % and are dropped).
 const RANGE_STEPS: usize = 4096;
 const RANGE_SIGMAS: f32 = 5.0;
 
-/// Side of the tiles tested for flatness.
+/// \[technique] Side of the tiles tested for flatness.
 const TILE: usize = 8;
 
 /// The filtered image for `strength` in 0..=1 (`None` at 0: nothing to do).

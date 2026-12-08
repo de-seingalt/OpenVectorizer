@@ -16,22 +16,22 @@ use crate::fit::P;
 use crate::guide::{GuideKind, Guides};
 use crate::num::math::{atan2, ln, sin_cos};
 
-/// Fewest points of an outline.
+/// \[numeric] Fewest points of an outline.
 const MIN_POINTS: usize = 12;
-/// Shapes whose area or perimeter differ by more than this fraction are not compared.
+/// \[budget] Shapes whose area or perimeter differ by more than this fraction are not compared.
 const SIZE_SLACK: f64 = 0.05;
-/// Shapes whose normalized second moments differ by more than this fraction are not compared.
+/// \[budget] Shapes whose normalized second moments differ by more than this fraction are not compared.
 const MOMENT_SLACK: f64 = 0.1;
-/// Below this anisotropy, the principal axes do not give the rotation.
+/// \[numeric] Below this anisotropy, the principal axes do not give the rotation.
 const ISOTROPIC: f64 = 0.05;
-/// Largest share of the points of a copy beyond the Šidák deviation (the corners of a small shape
+/// \[taste] Largest share of the points of a copy beyond the Šidák deviation (the corners of a small shape
 /// rounded by the pixels differently in each copy).
 const MAX_DETAIL: f64 = 0.05;
-/// Slack of the first look at a placement, before it is refined.
+/// \[budget] Slack of the first look at a placement, before it is refined.
 const LOOSE: f64 = 4.0;
-/// Iterations of the closest points that refine a placement.
+/// \[budget] Iterations of the closest points that refine a placement.
 const ICP_PASSES: usize = 4;
-/// Most masters a shape is compared with.
+/// \[budget] Most masters a shape is compared with.
 const MAX_TRIES: usize = 16;
 
 /// How a copy is placed: `R(angle) (p − from) + to` for a point `p` of its master.
@@ -271,9 +271,9 @@ fn matches(
     best.map(|(_, p, s)| (p, s))
 }
 
-/// Points on each side of a point that measure its turn.
+/// \[taste] Points on each side of a point that measure its turn.
 const TURN_REACH: usize = 2;
-/// A point where the outline turns this much (radians) is at a corner: the pixels round it
+/// \[taste] A point where the outline turns this much (radians) is at a corner: the pixels round it
 /// differently in each copy, and it may differ beyond the noise.
 const CORNER_TURN: f64 = 0.5;
 

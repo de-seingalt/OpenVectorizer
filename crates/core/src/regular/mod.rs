@@ -144,16 +144,16 @@ pub(crate) fn follow_while(
     Some(out)
 }
 
-/// Segments searched ahead of and behind the last match by [`follow`].
+/// \[budget] Segments searched ahead of and behind the last match by [`follow`].
 const WINDOW_AHEAD: usize = 24;
 const WINDOW_BACK: usize = 6;
 
-/// Dead zone of the acceptance of a symmetry or a repeat, in perception scales (the distance
+/// \[calibration] Dead zone of the acceptance of a symmetry or a repeat, in perception scales (the distance
 /// between two points that may each be τ off). §3.5 says 2; measured on the benchmark (P6a), the
 /// dead zone accepts the near-symmetries of hand-drawn logos and costs 3 % of mean ΔE: none.
 const DEAD_ZONE: f64 = 0.0;
 
-/// Standard deviations of the χ² beyond its expectation that a relation may cost.
+/// \[probability] Standard deviations of the χ² beyond its expectation that a relation may cost.
 const CHI2_Z: f64 = 3.0;
 
 /// The verdict on a relation between points (§3.4, §3.5), point by point: with `e` the distance

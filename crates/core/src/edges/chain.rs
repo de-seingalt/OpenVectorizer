@@ -6,10 +6,10 @@
 //! (quantised) lengths keep the order of the point indices: no step depends on a traversal
 //! order.
 
-/// No point.
+/// \[technique] No point.
 pub const NONE: u32 = u32::MAX;
 
-/// Link lengths are quantised to 1/16 px for the bucket sort.
+/// \[technique] Link lengths are quantised to 1/16 px for the bucket sort.
 const QUANTUM: f64 = 16.0;
 
 /// Points sorted by (row, column), with the start of each row: the lookup of a pixel's point

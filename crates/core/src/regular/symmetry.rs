@@ -15,15 +15,15 @@ use crate::fit::P;
 use crate::guide::{GuideKind, Guides};
 use crate::num::math::{atan2, sin_cos};
 
-/// Fewest points of an outline (hatching strokes and specks are left alone).
+/// \[taste] Fewest points of an outline (hatching strokes and specks are left alone).
 pub const MIN_POINTS: usize = 32;
-/// Below this anisotropy of the inertia, a shape may have a rotation of order 3 or more.
+/// \[numeric] Below this anisotropy of the inertia, a shape may have a rotation of order 3 or more.
 const ISOTROPIC: f64 = 0.02;
-/// Highest order of rotation tried.
+/// \[budget] Highest order of rotation tried.
 const MAX_ORDER: u32 = 8;
-/// Slack of the first look at a mirror axis, before it is refined.
+/// \[budget] Slack of the first look at a mirror axis, before it is refined.
 const LOOSE: f64 = 4.0;
-/// Largest share of the points that may be a detail outside a symmetry.
+/// \[taste] Largest share of the points that may be a detail outside a symmetry.
 const MAX_DETAIL: f64 = 0.1;
 
 /// A symmetric outline: the moved points and their variances (each the combination of a point
@@ -34,7 +34,7 @@ pub struct Symmetric {
     pub var: Vec<f64>,
 }
 
-/// Samples of the arc-length comparison of [`refine_axis`], and its golden-section steps.
+/// \[budget] Samples of the arc-length comparison of [`refine_axis`], and its golden-section steps.
 const AXIS_SAMPLES: usize = 64;
 const AXIS_STEPS: usize = 20;
 

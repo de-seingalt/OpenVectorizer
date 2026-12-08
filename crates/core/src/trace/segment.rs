@@ -19,42 +19,42 @@ use super::moments::{CircleFit, EllipseFit, LineFit, Moments};
 use crate::fit::{P, bezier, chord_params, generate, reparametrize};
 use crate::num::sq;
 
-/// Points between two regular break candidates (§10.1: one node every 16 points at most).
+/// \[budget] Points between two regular break candidates (§10.1: one node every 16 points at most).
 pub(crate) const NODE_STEP: usize = 8;
-/// Longest span of a line, an arc or a guide (points, §10.1 W).
+/// \[budget] Longest span of a line, an arc or a guide (points, §10.1 W).
 const MAX_SPAN: usize = 400;
-/// Longest Bézier (node intervals and points): its cost is O(n).
+/// \[budget] Longest Bézier (node intervals and points): its cost is O(n).
 const MAX_BEZIER_NODES: usize = 8;
 const MAX_BEZIER_POINTS: usize = 96;
-/// Fewest points of a free arc (a small rounding between two lines).
+/// \[numeric] Fewest points of a free arc (a small rounding between two lines).
 const MIN_ARC_POINTS: usize = 4;
-/// A free arc must turn at least this much (radians, §6.4: conditioning).
+/// \[numeric] A free arc must turn at least this much (radians, §6.4: conditioning).
 const MIN_ARC_TURN: f64 = 0.436;
-/// Points on each side for the data tangent at a node.
+/// \[taste] Points on each side for the data tangent at a node.
 const TANGENT_REACH: usize = 3;
-/// Fewest points of a free ellipse.
+/// \[numeric] Fewest points of a free ellipse.
 const MIN_ELLIPSE_POINTS: usize = 12;
-/// A free ellipse only where the span turns this much (radians, §10.1: 120°).
+/// \[numeric] A free ellipse only where the span turns this much (radians, §10.1: 120°).
 const MIN_ELLIPSE_TURN: f64 = 2.094;
-/// Smallest minor half-axis (px) of a free ellipse, smallest ratio of its axes (a flatter one
+/// \[numeric] Smallest minor half-axis (px) of a free ellipse, smallest ratio of its axes (a flatter one
 /// is a line with rounded ends, and the Sampson distance fails on it), and largest major half-axis
 /// in span lengths.
 const MIN_ELLIPSE_AXIS: f64 = 2.0;
 const MIN_ELLIPSE_RATIO: f64 = 0.2;
 const MAX_ELLIPSE_SIZE: f64 = 2.0;
-/// A robust refit is tried when the dead zone hides more than this share of the least-squares
+/// \[taste] A robust refit is tried when the dead zone hides more than this share of the least-squares
 /// residual (the drift of §3.5).
 const HIDDEN: f64 = 0.5;
-/// Weight of a point left out of a robust refit (§3.5 η): keeps the solution unique.
+/// \[numeric] Weight of a point left out of a robust refit (§3.5 η): keeps the solution unique.
 const ETA: f64 = 1e-3;
-/// Reweighting passes of a robust refit (§10.1: at most 3).
+/// \[budget] Reweighting passes of a robust refit (§10.1: at most 3).
 const ROBUST_PASSES: usize = 3;
-/// Most bridged series on one piece (§10.1).
+/// \[budget] Most bridged series on one piece (§10.1).
 const MAX_SERIES: usize = 2;
-/// Risk α of the Šidák-corrected deviation (§3.4).
+/// \[probability] Risk α of the Šidák-corrected deviation (§3.4).
 const SIDAK_ALPHA: f64 = 1e-2;
 
-/// A forced guide wins over every free model on its points.
+/// \[technique] A forced guide wins over every free model on its points.
 const FORCED_BONUS: f64 = 10.0;
 
 /// Settings of the criterion for one boundary.
@@ -417,7 +417,7 @@ fn kind(model: &Model) -> u8 {
     }
 }
 
-/// Smallest jump of the turn (radians over [`TANGENT_REACH`] points) that makes a node.
+/// \[taste] Smallest jump of the turn (radians over [`TANGENT_REACH`] points) that makes a node.
 const CURVATURE_JUMP: f64 = 0.04;
 
 /// The candidate break points of a span: its ends, every [`NODE_STEP`] points, where the

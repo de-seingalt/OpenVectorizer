@@ -11,6 +11,7 @@ pub struct Pcg32 {
     inc: u64,
 }
 
+/// \[definition] PCG32 multiplier (M. E. O'Neill, 2014).
 const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 
 impl Pcg32 {

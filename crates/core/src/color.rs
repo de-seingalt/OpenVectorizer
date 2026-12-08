@@ -59,7 +59,7 @@ fn encode_thresholds() -> &'static [f32; 255] {
     })
 }
 
-/// Buckets of the guess table of [`encode_u8`].
+/// \[technique] Buckets of the guess table of [`encode_u8`].
 const GUESS_BUCKETS: usize = 1024;
 
 /// The code of the lower end of each bucket of [0, 1], a starting point for [`encode_u8`].
@@ -98,6 +98,7 @@ pub fn encode_u8(v: f32) -> u8 {
     code as u8
 }
 
+/// \[definition] CIE L*a*b* threshold of the linear segment near black, (6/29).
 const DELTA: f32 = 6.0 / 29.0;
 
 fn toe(t: f32) -> f32 {
