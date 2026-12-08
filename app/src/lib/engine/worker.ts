@@ -1,21 +1,10 @@
 /// <reference lib="webworker" />
 // Runs the WASM engine off the main thread so the UI never freezes.
-import init, { Analysis } from './pkg/openvectorizer_wasm.js';
-import type { Options } from './generated/Options';
+import init, { Analysis, block_layer, type Layer } from './pkg/openvectorizer_wasm.js';
+import type { AnalysisReport } from './generated/AnalysisReport';
+import type { LayerInfo } from './generated/LayerInfo';
 import type { Output } from './generated/Output';
-
-export type WorkerRequest = {
-  id: number;
-  /** Same id = same pixels: the analysis of stages A–F″ may be reused. */
-  imageId: number;
-  rgba: Uint8ClampedArray;
-  width: number;
-  height: number;
-  options: Partial<Options>;
-};
-
-export type WorkerResponse =
-  { id: number; ok: true; output: Output; ms: number } | { id: number; ok: false; error: string };
+import { STALE, type WorkerRequest, type WorkerResponse } from './protocol';
 
 const ready = init();
 
@@ -24,26 +13,57 @@ const ready = init();
 // explicitly: the WASM memory is never given back.
 let current: { imageId: number; analysis: Analysis } | null = null;
 
-function trace(req: WorkerRequest): Output {
+function analysisFor(req: WorkerRequest): Analysis {
   const { imageId, rgba, width, height, options } = req;
   if (!current || current.imageId !== imageId || !current.analysis.reusable(options)) {
+    if (!rgba) throw new Error(STALE);
     current?.analysis.free();
     current = null;
     current = { imageId, analysis: new Analysis(new Uint8Array(rgba.buffer), width, height, options) };
   }
-  return current.analysis.vectorize(options) as Output;
+  return current.analysis;
+}
+
+/** Moves the bytes of a layer out of the WASM memory and frees it. */
+function take(layer: Layer): { info: LayerInfo; data: Uint8Array } {
+  try {
+    return { info: layer.info() as LayerInfo, data: layer.take_data() };
+  } finally {
+    layer.free();
+  }
+}
+
+async function handle(req: WorkerRequest): Promise<WorkerResponse> {
+  const { memory } = await ready;
+  const t0 = performance.now();
+  const ms = () => performance.now() - t0;
+  switch (req.type) {
+    case 'vectorize': {
+      const output = analysisFor(req).vectorize(req.options) as Output;
+      return { id: req.id, ok: true, type: 'vectorize', output, ms: ms() };
+    }
+    case 'report': {
+      const report = analysisFor(req).report() as AnalysisReport;
+      return { id: req.id, ok: true, type: 'report', report, ms: ms(), memory: memory.buffer.byteLength };
+    }
+    case 'layer': {
+      // The JPEG blocks are measured on the source pixels, before any reduction.
+      const layer =
+        req.layer === 'blocks' && req.rgba
+          ? block_layer(new Uint8Array(req.rgba.buffer), req.width, req.height)
+          : analysisFor(req).layer(req.layer);
+      const { info, data } = take(layer);
+      return { id: req.id, ok: true, type: 'layer', info, data, ms: ms(), memory: memory.buffer.byteLength };
+    }
+  }
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-  const { id } = event.data;
+  let response: WorkerResponse;
   try {
-    await ready;
-    const t0 = performance.now();
-    const output = trace(event.data);
-    const response: WorkerResponse = { id, ok: true, output, ms: performance.now() - t0 };
-    self.postMessage(response);
+    response = await handle(event.data);
   } catch (e) {
-    const response: WorkerResponse = { id, ok: false, error: e instanceof Error ? e.message : String(e) };
-    self.postMessage(response);
+    response = { id: event.data.id, ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+  self.postMessage(response, response.ok && response.type === 'layer' ? [response.data.buffer] : []);
 };

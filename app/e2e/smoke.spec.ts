@@ -140,6 +140,31 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('radio', { name: 'Vector' }).click();
   await page.screenshot({ path: 'test-results/screens/03-vector-only.png' });
 
+  // Analysis tab (step 1): the summary of the raster analysis, and its maps drawn over the image.
+  await page.getByRole('tab', { name: 'Analysis' }).click();
+  await expect(page.getByRole('heading', { name: 'Noise model' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Engine memory/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Edge points', exact: true }).click();
+  const edgeLayer = page.locator('[data-layer="edges"]');
+  await expect(edgeLayer).toBeVisible();
+  await expect(page.locator('#layer-legend')).toContainText('Computed in');
+  // The map has drawn pixels (edge points are opaque, the rest is clear).
+  const drawn = () =>
+    edgeLayer.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
+      return n;
+    });
+  await expect.poll(drawn).toBeGreaterThan(0);
+  await page.screenshot({ path: 'test-results/screens/04-analysis.png' });
+  await page.getByRole('radio', { name: 'Edge status', exact: true }).click();
+  await expect(page.locator('[data-layer="status"]')).toBeVisible();
+  await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
+  // Back to the settings: the result is shown again.
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page.getByRole('img', { name: 'Vector' })).toBeVisible();
+
   // Language: switching to French translates the UI and <html lang>; the choice survives a reload.
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.getByRole('button', { name: /^Language/ }).click();

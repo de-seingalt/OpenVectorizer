@@ -33,7 +33,8 @@
     "vector": "Vector",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "fit": "Fit to view"
+    "fit": "Fit to view",
+    "layer": "Layer"
   },
   "preset": {
     "label": "Image type",
@@ -154,5 +155,142 @@
   },
   "language": {
     "label": "Language"
+  },
+  "tabs": {
+    "label": "Panels",
+    "settings": "Settings",
+    "analysis": "Analysis"
+  },
+  "analysis": {
+    "noImage": "Open an image to see what the analysis measured.",
+    "intro": "Step 1 of the pipeline: what the engine measured on the image before tracing it. Check that the noise, compression and edges match what you see; nothing here changes the result.",
+    "layers": "Layer",
+    "computing": "Computing…",
+    "waiting": "Analyzing the image…",
+    "opacity": "Layer opacity",
+    "dim": "Dim the image under the layer",
+    "cost": "Computed in {ms} ms · {width}×{height} cells · engine memory {memory} MB",
+    "layer": {
+      "original": {
+        "label": "Original",
+        "hint": "The image as given, without any layer."
+      },
+      "cleaned": {
+        "label": "Cleaned image",
+        "hint": "The image after the clean-up (an edge-preserving filter). Colors and the palette are measured on it; edges are detected on the original."
+      },
+      "removed": {
+        "label": "Removed by the clean-up",
+        "hint": "Original minus cleaned image, amplified ×{gain} around mid gray. Block patterns or grain: artifacts were smoothed out. Recognizable detail or texture: the clean-up is too strong."
+      },
+      "noise": {
+        "label": "Noise",
+        "hint": "Local noise estimate: each channel's noise at the pixel's level, times the local factor of its tile, floor included. Edge thresholds follow it: where noise is high, faint edges are ignored."
+      },
+      "blocks": {
+        "label": "JPEG blocks",
+        "hint": "For each 8×8 block of the source: mean step across its boundaries divided by the mean step inside it. About 1 without compression, higher on a JPEG block grid. Clear: too few varying pixels to tell."
+      },
+      "busy": {
+        "label": "Busyness",
+        "hint": "Edge density of each tile compared with the image's median (κ). Clear: not busy. High in textures (foliage, grain, hatching), where shapes are not drawn ones."
+      },
+      "thresholds": {
+        "label": "Local thresholds",
+        "hint": "Tiles where the edge thresholds were raised above the global factor (×{global}), from the local noise of a JPEG. Clear: the global factor applies."
+      },
+      "edges": {
+        "label": "Edge points",
+        "hint": "Sub-pixel edge points found on the original, colored by strength (contrast in units of noise, log scale). Missing points on a visible edge, or points in flat areas, show where detection goes wrong."
+      },
+      "blur": {
+        "label": "Edge blur",
+        "hint": "Edge points colored by their estimated blur σ (px): sharp drawing edges are below 1 px; blurred or upscaled images give larger values."
+      },
+      "status": {
+        "label": "Edge status",
+        "hint": "Boundaries of the color regions: green where a detected edge explains them (real edge), orange where none does (posterization edge, e.g. between bands of a gradient). Only real edges get lines, arcs and corners."
+      },
+      "ridges": {
+        "label": "Thin strokes and spots",
+        "hint": "Center points of the thin strokes found by the ridge detector, and outlines of the spots (blobs). They feed the repair of the regions (strokes reconnected, dots restored)."
+      }
+    },
+    "unit": {
+      "noise": "Noise, 8-bit levels (0–255 scale)",
+      "blocks": "Ratio of the steps across block boundaries to those inside",
+      "busy": "κ: 0 = as busy as the image's median",
+      "thresholds": "Threshold factor (log scale)",
+      "edges": "Strength, in units of noise (log scale)",
+      "blur": "Blur σ, px"
+    },
+    "class": {
+      "status": {
+        "0": "Real edge",
+        "1": "Posterization edge"
+      },
+      "ridges": {
+        "0": "Thin-stroke center point",
+        "1": "Spot outline"
+      }
+    },
+    "legend": {
+      "empty": "Nothing to show on this image."
+    },
+    "input": {
+      "title": "Input",
+      "jpeg": "JPEG detected",
+      "pixelArt": "Pixel art ({cell} px grid)",
+      "small": "Small image",
+      "transparent": "Transparency",
+      "plain": "Opaque, no JPEG detected",
+      "size": "Size (px)",
+      "reduced": "Analyzed at a reduced size: the quality mode's cap is {cap} MP.",
+      "jpegScore": "JPEG block ratio / threshold",
+      "jpegSignificance": "Significance / threshold (σ)",
+      "sigma0": "Detection scale σ₀",
+      "jpegHint": "A JPEG is detected when both the block ratio and its significance reach their thresholds. It raises the noise floor and removes compression echoes from the edges."
+    },
+    "noise": {
+      "title": "Noise model",
+      "channel": "Channel {channel}",
+      "codes": "{value} levels",
+      "alpha": "Alpha channel",
+      "floor": "Floor",
+      "factor": "Local factor ({tile} px tiles)",
+      "hint": "Mean noise over the image (local factor included), and in parentheses the noise level function's range across brightness levels. Local factor: noise of each tile relative to that function (1 = as predicted)."
+    },
+    "edges": {
+      "title": "Edges",
+      "points": "Points / candidates",
+      "chains": "Chains",
+      "strength": "Strength (median)",
+      "blur": "Blur σ (median)",
+      "thresholds": "Threshold factor",
+      "raised": "Tiles with raised thresholds",
+      "flags": "Stroke flanks · crowded · fallback",
+      "ridges": "Thin strokes · spots",
+      "hint": "The threshold factor rises when the image is noisier than its noise model predicts; candidates that do not reach the thresholds are dropped."
+    },
+    "cleanup": {
+      "title": "Clean-up",
+      "strength": "Setting",
+      "changed": "Pixels changed",
+      "change": "Mean change"
+    },
+    "busy": {
+      "title": "Busyness",
+      "tiles": "Busy tiles ({tile} px)",
+      "max": "Largest κ",
+      "used": "The tracing looks for less geometry in busy tiles.",
+      "unused": "Measured only: the tracing does not use it yet."
+    },
+    "timings": {
+      "title": "Timings",
+      "stepOne": "Step 1 total",
+      "session": "Analysis up to the regions",
+      "none": "Not measured in this environment.",
+      "memory": "Engine memory: {memory} MB"
+    }
   }
 }

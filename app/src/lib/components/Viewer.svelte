@@ -5,6 +5,7 @@
   import { Maximize, Minus, Plus } from '@lucide/svelte';
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
+  import type { Overlay } from '$lib/analysis';
   import type { CornerInfo, Guide, GuideKind } from '$lib/engine';
   import { percent, t } from '$lib/i18n';
 
@@ -23,6 +24,7 @@
     guides = [],
     showGuides = false,
     onToggleGuide,
+    inspection = null,
   }: {
     rasterUrl: string;
     /** The SVG document of the result (drawn inline, as vectors, at screen resolution). */
@@ -41,7 +43,26 @@
     guides?: Guide[];
     showGuides?: boolean;
     onToggleGuide?: (guide: Guide) => void;
+    /**
+     * Analysis tab (docs/UI.md, step 1): a map of the analysis takes the place of the result
+     * (none: the original alone), drawn with `opacity`; `dim` darkens the original under it.
+     */
+    inspection?: { overlay: Overlay | null; opacity: number; dim: boolean } | null;
   } = $props();
+
+  const inspecting = $derived(inspection !== null);
+  const overlay = $derived(inspection?.overlay ?? null);
+  /** Whether there is something to compare the original with. */
+  const second = $derived(inspecting ? overlay !== null : svg !== null);
+  let overlayCanvas = $state<HTMLCanvasElement>();
+  $effect(() => {
+    const o = overlay;
+    const c = overlayCanvas;
+    if (!o || !c) return;
+    c.width = o.image.width;
+    c.height = o.image.height;
+    c.getContext('2d')?.putImageData(o.image, 0, 0);
+  });
 
   const guideColor: Record<GuideKind, string> = {
     line: '#0891b2',
@@ -209,16 +230,36 @@
     style:width="{width * scale}px"
     style:height="{height * scale}px"
   >
-    {#if mode !== 'vector' || !svg}
+    {#if mode !== 'vector' || !second}
       <img
         src={rasterUrl}
         alt={t('viewer.original')}
         draggable="false"
         class="absolute inset-0 h-full w-full"
         style:image-rendering={pixelated ? 'pixelated' : 'auto'}
+        style:filter={inspection?.dim ? 'brightness(0.45) grayscale(0.7)' : 'none'}
       />
     {/if}
-    {#if svg && mode !== 'original'}
+    {#if overlay && mode !== 'original'}
+      <div
+        class="pointer-events-none absolute inset-0 overflow-hidden"
+        style:clip-path={mode === 'compare' ? `inset(0 0 0 ${width * scale * split}px)` : 'none'}
+        role="img"
+        aria-label={overlay.label}
+        data-layer={overlay.kind}
+      >
+        <canvas
+          bind:this={overlayCanvas}
+          class="absolute top-0 left-0"
+          aria-hidden="true"
+          style:width="{overlay.cover[0] * 100}%"
+          style:height="{overlay.cover[1] * 100}%"
+          style:opacity={inspection?.opacity ?? 1}
+          style:image-rendering={overlay.tiles || pixelated ? 'pixelated' : 'auto'}
+        ></canvas>
+      </div>
+    {/if}
+    {#if svg && !inspecting && mode !== 'original'}
       <!-- The result is drawn inline, covering the viewport only, with a viewBox on the visible
            part of the image: the browser draws the curves at screen resolution at any zoom (an
            <img> would be rasterized once, and blurred when enlarged). -->
@@ -238,7 +279,7 @@
         {@html inner}
       </svg>
     {/if}
-    {#if showGuides && svg}
+    {#if showGuides && svg && !inspecting}
       <svg
         class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
         viewBox="0 0 {width} {height}"
@@ -287,7 +328,7 @@
         {/each}
       </svg>
     {/if}
-    {#if showCorners && svg}
+    {#if showCorners && svg && !inspecting}
       <svg
         class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
         viewBox="0 0 {width} {height}"
@@ -356,7 +397,7 @@
     {/if}
   </div>
 
-  {#if svg && mode === 'compare'}
+  {#if second && mode === 'compare'}
     <!-- Split handle -->
     <div
       class="absolute top-0 bottom-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize"
@@ -381,7 +422,9 @@
       </div>
     </div>
     <span class="absolute top-3 left-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t('viewer.original')}</span>
-    <span class="absolute top-3 right-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t('viewer.vector')}</span>
+    <span class="absolute top-3 right-3 rounded bg-background/80 px-2 py-0.5 text-xs">
+      {overlay ? overlay.label : t('viewer.vector')}
+    </span>
   {/if}
 
   <!-- Toolbar -->
@@ -401,7 +444,9 @@
     >
       <ToggleGroup.Item value="compare">{t('viewer.compare')}</ToggleGroup.Item>
       <ToggleGroup.Item value="original">{t('viewer.original')}</ToggleGroup.Item>
-      <ToggleGroup.Item value="vector" disabled={!svg}>{t('viewer.vector')}</ToggleGroup.Item>
+      <ToggleGroup.Item value="vector" disabled={!second}>
+        {inspecting ? t('viewer.layer') : t('viewer.vector')}
+      </ToggleGroup.Item>
     </ToggleGroup.Root>
     <div class="h-5 w-px bg-border"></div>
     <Button variant="ghost" size="icon-sm" aria-label={t('viewer.zoomOut')} onclick={() => zoomAt(1 / 1.25)}>

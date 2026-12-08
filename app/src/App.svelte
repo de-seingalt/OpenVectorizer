@@ -12,11 +12,15 @@
   } from '@lucide/svelte';
   import { ModeWatcher, toggleMode } from 'mode-watcher';
   import { toast } from 'svelte-sonner';
+  import { untrack } from 'svelte';
+  import AnalysisPanel from '$lib/components/AnalysisPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import Viewer from '$lib/components/Viewer.svelte';
   import { Button } from '$lib/components/ui/button';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { Toaster } from '$lib/components/ui/sonner';
+  import * as Tabs from '$lib/components/ui/tabs';
+  import { coverage, render, type LayerChoice, type Overlay } from '$lib/analysis';
   import { editCorners, findCorner, targets } from '$lib/corners';
   import { toggleGuide } from '$lib/guides';
   import {
@@ -25,8 +29,10 @@
     SupersededError,
     type CornerInfo,
     type Guide,
+    type LayerResult,
     type Options,
     type Palette,
+    type ReportResult,
     type Stats,
   } from '$lib/engine';
   import { decimal, t } from '$lib/i18n';
@@ -50,11 +56,73 @@
   let working = $state(false);
   let dragging = $state(false);
 
+  // Analysis tab (docs/UI.md, step 1): inspections of the last vectorization's analysis, made
+  // only while the tab is open.
+  let panel = $state<'settings' | 'analysis'>('settings');
+  /** Image and options of the last result: the analysis the worker holds. */
+  let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
+  let layer = $state<LayerChoice>('original');
+  let layerOpacity = $state(1);
+  let dimImage = $state(false);
+  let report = $state.raw<ReportResult | null>(null);
+  let layerResult = $state.raw<Omit<LayerResult, 'data'> | null>(null);
+  let overlay = $state.raw<Overlay | null>(null);
+  let inspecting = $state(0);
+  let inspectError = $state<string | null>(null);
+
+  function inspectionFailed(e: unknown) {
+    if (e instanceof SupersededError) return;
+    inspectError = e instanceof Error ? e.message : String(e);
+  }
+
+  $effect(() => {
+    const a = analyzed;
+    if (panel !== 'analysis' || !a) return;
+    untrack(() => inspecting++);
+    engine
+      .report(a.image, a.options)
+      .then((r) => {
+        if (analyzed === a) report = r;
+      }, inspectionFailed)
+      .finally(() => inspecting--);
+  });
+
+  $effect(() => {
+    const a = analyzed;
+    const kind = layer;
+    if (panel !== 'analysis' || !a) return;
+    if (kind === 'original') {
+      overlay = null;
+      layerResult = null;
+      return;
+    }
+    untrack(() => inspecting++);
+    inspectError = null;
+    engine
+      .layer(a.image, a.options, kind)
+      .then(({ info, data, ms, memory }) => {
+        if (analyzed !== a || layer !== kind) return;
+        layerResult = { info, ms, memory };
+        overlay = {
+          kind,
+          image: render(info, data),
+          cover: coverage(info),
+          tiles: info.cell > 1,
+          label: t(`analysis.layer.${kind}.label`),
+        };
+      }, inspectionFailed)
+      .finally(() => inspecting--);
+  });
+
   async function openBlob(blob: Blob, name: string) {
     try {
       const loaded = await loadImage(blob, name);
       if (image) URL.revokeObjectURL(image.url);
       image = loaded;
+      analyzed = null;
+      report = null;
+      overlay = null;
+      layerResult = null;
       if (loaded.pixels.width !== loaded.originalWidth) {
         toast.info(t('app.downscaled', { width: loaded.pixels.width, height: loaded.pixels.height }));
       }
@@ -93,7 +161,9 @@
     const timer = setTimeout(async () => {
       working = true;
       try {
-        const res = await engine.vectorize(img.pixels, { ...opts, maxPixels: analysisCap(opts.quality) });
+        const sent = { ...opts, maxPixels: analysisCap(opts.quality) };
+        const res = await engine.vectorize(img.pixels, sent);
+        analyzed = { image: img.pixels, options: sent };
         svg = res.output.svg;
         stats = res.output.stats;
         palette = res.output.palette;
@@ -220,9 +290,9 @@
     </div>
   </header>
 
-  <div class="flex min-h-0 flex-1">
+  <div class="flex min-h-0 flex-1 flex-col md:flex-row">
     <!-- Main area -->
-    <main class="relative min-w-0 flex-1">
+    <main class="relative min-h-0 min-w-0 flex-1">
       {#if image}
         <Viewer
           rasterUrl={image.url}
@@ -237,6 +307,7 @@
           {guides}
           {showGuides}
           onToggleGuide={(g) => toggleGuide(options, g)}
+          inspection={panel === 'analysis' ? { overlay, opacity: layerOpacity, dim: dimImage } : null}
         />
       {:else}
         <div class="flex h-full items-center justify-center p-8">
@@ -264,19 +335,50 @@
       {/if}
     </main>
 
-    <!-- Settings -->
-    <aside class="w-80 shrink-0 overflow-y-auto border-l">
-      <SettingsPanel
-        bind:options
-        {palette}
-        {stats}
-        {corners}
-        bind:showCorners
-        bind:selectedCorner
-        bind:cornerGroup
-        {guides}
-        bind:showGuides
-      />
+    <!-- Panels: simple settings, and the advanced tab of each pipeline step (docs/UI.md) -->
+    <aside
+      class="max-h-[45vh] w-full shrink-0 overflow-y-auto border-t md:max-h-none md:w-80 md:border-t-0 md:border-l"
+    >
+      <Tabs.Root
+        value={panel}
+        onValueChange={(v) => (panel = v === 'analysis' ? 'analysis' : 'settings')}
+        class="gap-0"
+      >
+        <div class="sticky top-0 z-10 border-b bg-background p-2">
+          <Tabs.List class="w-full" aria-label={t('tabs.label')}>
+            <Tabs.Trigger value="settings">{t('tabs.settings')}</Tabs.Trigger>
+            <Tabs.Trigger value="analysis">{t('tabs.analysis')}</Tabs.Trigger>
+          </Tabs.List>
+        </div>
+        <Tabs.Content value="settings">
+          <SettingsPanel
+            bind:options
+            {palette}
+            {stats}
+            {corners}
+            bind:showCorners
+            bind:selectedCorner
+            bind:cornerGroup
+            {guides}
+            bind:showGuides
+          />
+        </Tabs.Content>
+        <Tabs.Content value="analysis">
+          {#if image}
+            <AnalysisPanel
+              {report}
+              bind:layer
+              bind:opacity={layerOpacity}
+              bind:dim={dimImage}
+              {layerResult}
+              loading={inspecting > 0}
+              error={inspectError}
+            />
+          {:else}
+            <p class="p-4 text-xs text-muted-foreground">{t('analysis.noImage')}</p>
+          {/if}
+        </Tabs.Content>
+      </Tabs.Root>
     </aside>
   </div>
 

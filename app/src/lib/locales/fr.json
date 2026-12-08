@@ -28,7 +28,8 @@
     "vector": "Vecteur",
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
-    "fit": "Ajuster à la vue"
+    "fit": "Ajuster à la vue",
+    "layer": "Calque"
   },
   "preset": {
     "label": "Type d’image",
@@ -143,5 +144,142 @@
   },
   "language": {
     "label": "Langue"
+  },
+  "tabs": {
+    "label": "Panneaux",
+    "settings": "Réglages",
+    "analysis": "Analyse"
+  },
+  "analysis": {
+    "noImage": "Ouvrez une image pour voir ce que l'analyse a mesuré.",
+    "intro": "Étape 1 du traitement : ce que le moteur a mesuré sur l'image avant de la tracer. Vérifiez que le bruit, la compression et les contours correspondent à ce que vous voyez ; rien ici ne modifie le résultat.",
+    "layers": "Calque",
+    "computing": "Calcul…",
+    "waiting": "Analyse de l'image…",
+    "opacity": "Opacité du calque",
+    "dim": "Assombrir l'image sous le calque",
+    "cost": "Calculé en {ms} ms · {width}×{height} cellules · mémoire du moteur {memory} Mo",
+    "layer": {
+      "original": {
+        "label": "Original",
+        "hint": "L'image telle quelle, sans calque."
+      },
+      "cleaned": {
+        "label": "Image nettoyée",
+        "hint": "L'image après le nettoyage (un filtre qui préserve les contours). Les couleurs et la palette sont mesurées dessus ; les contours sont détectés sur l'original."
+      },
+      "removed": {
+        "label": "Retiré par le nettoyage",
+        "hint": "Original moins image nettoyée, amplifié ×{gain} autour du gris moyen. Motifs de blocs ou grain : des artefacts ont été lissés. Détails ou textures reconnaissables : le nettoyage est trop fort."
+      },
+      "noise": {
+        "label": "Bruit",
+        "hint": "Estimation locale du bruit : le bruit de chaque canal au niveau du pixel, multiplié par le facteur local de sa tuile, plancher compris. Les seuils des contours le suivent : là où le bruit est fort, les contours faibles sont ignorés."
+      },
+      "blocks": {
+        "label": "Blocs JPEG",
+        "hint": "Pour chaque bloc 8×8 de la source : saut moyen à travers ses bords divisé par le saut moyen à l'intérieur. Environ 1 sans compression, plus sur une grille de blocs JPEG. Transparent : trop peu de pixels variés pour conclure."
+      },
+      "busy": {
+        "label": "Densité",
+        "hint": "Densité de contours de chaque tuile comparée à la médiane de l'image (κ). Transparent : peu chargé. Élevée dans les textures (feuillage, grain, hachures), dont les formes ne sont pas dessinées."
+      },
+      "thresholds": {
+        "label": "Seuils locaux",
+        "hint": "Tuiles où les seuils des contours ont été relevés au-dessus du facteur global (×{global}), d'après le bruit local d'un JPEG. Transparent : le facteur global s'applique."
+      },
+      "edges": {
+        "label": "Points de contour",
+        "hint": "Points de contour sous-pixel trouvés sur l'original, colorés par force (contraste en unités de bruit, échelle logarithmique). Des points manquants sur un contour visible, ou présents dans les aplats, montrent où la détection se trompe."
+      },
+      "blur": {
+        "label": "Flou des contours",
+        "hint": "Points de contour colorés par leur flou estimé σ (px) : les contours nets d'un dessin sont sous 1 px ; une image floue ou agrandie donne des valeurs plus grandes."
+      },
+      "status": {
+        "label": "Statut des contours",
+        "hint": "Frontières des régions de couleur : vert là où un contour détecté les explique (vrai contour), orange là où aucun ne le fait (contour de postérisation, par exemple entre les bandes d'un dégradé). Seuls les vrais contours reçoivent droites, arcs et coins."
+      },
+      "ridges": {
+        "label": "Traits fins et taches",
+        "hint": "Points centraux des traits fins trouvés par le détecteur de crêtes, et contours des taches (blobs). Ils servent à réparer les régions (traits reconnectés, points restaurés)."
+      }
+    },
+    "unit": {
+      "noise": "Bruit, en niveaux 8 bits (échelle 0–255)",
+      "blocks": "Rapport des sauts aux bords des blocs sur ceux de l'intérieur",
+      "busy": "κ : 0 = aussi chargé que la médiane de l'image",
+      "thresholds": "Facteur des seuils (échelle logarithmique)",
+      "edges": "Force, en unités de bruit (échelle logarithmique)",
+      "blur": "Flou σ, px"
+    },
+    "class": {
+      "status": {
+        "0": "Vrai contour",
+        "1": "Contour de postérisation"
+      },
+      "ridges": {
+        "0": "Point central de trait fin",
+        "1": "Contour de tache"
+      }
+    },
+    "legend": {
+      "empty": "Rien à montrer sur cette image."
+    },
+    "input": {
+      "title": "Entrée",
+      "jpeg": "JPEG détecté",
+      "pixelArt": "Pixel art (grille de {cell} px)",
+      "small": "Petite image",
+      "transparent": "Transparence",
+      "plain": "Opaque, pas de JPEG détecté",
+      "size": "Taille (px)",
+      "reduced": "Analysée à taille réduite : le plafond du mode de qualité est de {cap} Mpx.",
+      "jpegScore": "Rapport des blocs JPEG / seuil",
+      "jpegSignificance": "Significativité / seuil (σ)",
+      "sigma0": "Échelle de détection σ₀",
+      "jpegHint": "Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil. Il relève le plancher de bruit et retire les échos de compression des contours."
+    },
+    "noise": {
+      "title": "Modèle de bruit",
+      "channel": "Canal {channel}",
+      "codes": "{value} niveaux",
+      "alpha": "Canal alpha",
+      "floor": "Plancher",
+      "factor": "Facteur local (tuiles de {tile} px)",
+      "hint": "Bruit moyen sur l'image (facteur local compris), et entre parenthèses l'étendue de la fonction de niveau de bruit selon la luminosité. Facteur local : bruit de chaque tuile rapporté à cette fonction (1 = comme prévu)."
+    },
+    "edges": {
+      "title": "Contours",
+      "points": "Points / candidats",
+      "chains": "Chaînes",
+      "strength": "Force (médiane)",
+      "blur": "Flou σ (médiane)",
+      "thresholds": "Facteur des seuils",
+      "raised": "Tuiles aux seuils relevés",
+      "flags": "Bords de traits · encombrés · repli",
+      "ridges": "Traits fins · taches",
+      "hint": "Le facteur des seuils augmente quand l'image est plus bruitée que ne le prévoit son modèle de bruit ; les candidats sous les seuils sont écartés."
+    },
+    "cleanup": {
+      "title": "Nettoyage",
+      "strength": "Réglage",
+      "changed": "Pixels modifiés",
+      "change": "Changement moyen"
+    },
+    "busy": {
+      "title": "Densité",
+      "tiles": "Tuiles chargées ({tile} px)",
+      "max": "κ le plus grand",
+      "used": "Le tracé cherche moins de géométrie dans les tuiles chargées.",
+      "unused": "Mesurée seulement : le tracé ne l'utilise pas encore."
+    },
+    "timings": {
+      "title": "Durées",
+      "stepOne": "Total de l'étape 1",
+      "session": "Analyse jusqu'aux régions",
+      "none": "Non mesurées dans cet environnement.",
+      "memory": "Mémoire du moteur : {memory} Mo"
+    }
   }
 }
