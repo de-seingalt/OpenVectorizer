@@ -4,7 +4,7 @@ Le score de référence est `testdata/baseline.json` (ΔE moyen, p95, nombre de 
 Chaque étape doit l'améliorer, ou au moins ne pas le dégrader.
 
 ## M0 — Socle (fait)
-- [x] Moteur Rust avec VTracer comme base (`crates/core/src/baseline.rs`)
+- [x] Moteur Rust avec VTracer comme base (`crates/core/src/baseline.rs`, retiré en P8)
 - [x] Banc d'évaluation (`openvectorizer eval`) + corpus synthétique + cartes d'erreur
 - [x] Interface : dépôt/collage/ouverture, comparaison avant/après avec curseur, zoom/déplacement, réglages, export SVG
 - [x] Tauri 2, CI, publication web et binaires
@@ -198,8 +198,8 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       source au rendu par couverture ; nouveau guide « Trait fin » (désactivable : la surcouche est retirée et la
       topologie reconstruite) ; fusion des petites zones sous le τ_perc de leur voisine principale dans G–J ; cibles F′
       dans `openvectorizer detect` ; batterie « petit élément voisin » et « formes fines » en tests.
-      Mesures : benchmark ΔE 0,8057 (P6a 0,8267, −2,5 %), p95 2,598 (2,697), nœuds 1 153 673 (−27,2 % ; **−20,4 % par
-      rapport à l'ancien tracé**, cible atteinte), taille des SVG 25,47 Mo (−23,7 % ; ancien tracé 32,30 Mo) ; images
+      Mesures : benchmark ΔE 0,8057 (P6a 0,8267, −2,5 %), p95 2,598 (2,697), nœuds 1 153 673 (−27,2 % ; −20,4 % par
+      rapport à l'ancien tracé **sans F′** ; P8 : à F′ égal, **+10,9 %**, cible non atteinte), taille des SVG 25,47 Mo (−23,7 % ; ancien tracé 32,30 Mo) ; images
       dégradées de plus de 10 % par rapport à l’ancien tracé : 10 (P6a 12), une par rapport à P6a. Batterie « petit
       élément voisin » réussie (Échelle 0 à 1, net et flou). **Cibles F′ non tenues** : 79,5 % net (cible 100 % ; traits
       de 0,75 et 1 px encore coupés, points de 2 px perdus), 55,3 % en JPEG q50 + flou 1 (cible 95 % ; traits épais
@@ -229,7 +229,23 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       aplats) ; Précis sans méthode d'ellipse propre.
       Restent pour P8 : vitesse de G–J sur les gravures, discriminant de texture pour M10, traits JPEG multi-teintes,
       points de 2 px, traits par l'opacité, analyse par point des photos
-- [ ] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire
+- [x] P8 — Retrait de l'ancien code, préréglage Photo, comparaison avec un outil propriétaire (§12.7, bilan au §19).
+      Ancien tracé mesuré une dernière fois (code de P7, avec F′) : ΔE 0,909, 1 018 148 nœuds ; le −20,4 % de P6b
+      comparait le nouveau tracé avec F′ à l'ancien sans F′ (F′ retire ~29 % des nœuds aux deux tracés). Retirés, aux
+      mêmes SVG près au bit : l'ancien tracé (`align.rs`, `repeat.rs`, ajustement de M1–M3 hors coins et congés,
+      ancienne symétrie radiale), seize interrupteurs de variantes, la commande `migrate`. Contours de régions par la
+      symétrie statistique (ΔE 0,8061 → 0,8044). Les 282 constantes du moteur portent leur nature (`\[taste]`,
+      `\[budget]`…), vérifiée par `scripts/check-constants.mjs` dans `check.sh` et la CI. Préréglage Photo par le
+      nouveau pipeline, **VTracer retiré** : Terre 3,43 / p95 12,2 / 4,6 Mo / 1,7 s contre VTracer 3,33 / 13,3 /
+      6,1 Mo / 2,4 s, Hokusai 5,48 / 15,6 / 1,2 Mo contre 5,06 / 21,8 / 3,2 Mo (meilleur à taille égale) ; tous les
+      réglages et le cache en Photo. Palette jusqu'à 64 sources (16 MP sans plafond ΔE 2,11 → 1,44, à 1 Mi px 0,92 →
+      0,83 ; benchmark inchangé). Commande `openvectorizer score` et protocole de comparaison avec un outil propriétaire
+      (`docs/COMPARAISON.md`, exécution manuelle).
+      Mesures : benchmark ΔE 0,8044, p95 2,594, nœuds 1 128 121, SVG 25,12 Mo ; 2 MP WASM SIMD 0,72 à 1,20 s ; test
+      doré sur les trois préréglages (15 SVG).
+      **Non tenus** : nœuds +10,8 % et 12 images dégradées de plus de 10 % par rapport à l'ancien tracé ; mémoire sur
+      les photos (1,26 Go à 3,7 MP pour 300 Mo visés à 4 MP) ; relance de G–J sur les gravures (0,94 s) ; cibles F′ ;
+      écart inexpliqué à 16 MP sans plafond ; comparaison avec un outil propriétaire non exécutée
 
 ## M4 — Édition
 - [ ] Palette : opacité, exclure une couleur (transparence), sélection visible dans l'aperçu

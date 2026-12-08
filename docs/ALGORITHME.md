@@ -45,7 +45,7 @@ Les détections raster deviennent des **repères** (« guides ») : segments, co
 - l'interface gagne des types de repères (Coin, Jonction, Trait, Tache), un réglage Qualité/temps, et une table de correspondance des anciens réglages (§12.4) ;
 - les éditions enregistrées (coins, repères forcés ou désactivés) sont conservées par une règle de migration testée (§7.3).
 
-**Périmètre** : le nouveau pipeline vise d'abord les préréglages Logo et Illustration. Le préréglage Photo garde son chemin actuel (VTracer) jusqu'à ce que le nouveau pipeline le batte sur le corpus photo (phase P8).
+**Périmètre** : le nouveau pipeline vise d'abord les préréglages Logo et Illustration. Le préréglage Photo garde son chemin actuel (VTracer) jusqu'à ce que le nouveau pipeline le batte sur le corpus photo (phase P8). **P8** : c'est fait, les trois préréglages passent par le nouveau pipeline et VTracer est retiré (§12.7).
 
 ---
 
@@ -968,7 +968,7 @@ Cibles tenues (> 90 % net, > 75 % JPEG q50 + flou 1), la seconde de justesse ; l
 | tuiles de bruit | 256 px plats min. | technique, **influe** sur les seuils locaux |
 | nœuds, fenêtre W, k, plafonds de paires | 1 nœud / 16 points, 200–400, 8, §14.3 | budget, **influe** sur l'optimum quand une portée optimale dépasse la borne |
 
-Il reste des constantes. Chacune est étiquetée selon sa nature : image, théorie, probabilité, perception, calibration ou budget, et celles qui influent sur le résultat sont signalées. Le protocole de calibration (§13.1) fixe celles qui sont marquées « calibration » ou « goût ». Les seules longueurs en pixels qui restent sont le plafond τ_abs et des marges de calcul tirées de σ₀, σ_loc et σ_b.
+Il reste des constantes. Chacune est étiquetée selon sa nature : image, théorie, probabilité, perception, calibration ou budget, et celles qui influent sur le résultat sont signalées. **Depuis P8**, l'étiquette est dans le code : chaque constante du moteur porte `\[theory]`, `\[probability]`, `\[perception]`, `\[calibration]`, `\[taste]` (réglée à la main), `\[budget]`, `\[numeric]`, `\[technique]` (sans effet sur le résultat) ou `\[definition]` (constante publiée) en tête de son commentaire, vérifié par `scripts/check-constants.mjs` (décompte au §12.7). Le protocole de calibration (§13.1) fixe celles qui sont marquées « calibration » ou « goût ». Les seules longueurs en pixels qui restent sont le plafond τ_abs et des marges de calcul tirées de σ₀, σ_loc et σ_b.
 
 ### 12.2 Adaptation locale
 
@@ -1052,7 +1052,7 @@ Benchmark (images ≤ 1 MP : seules les méthodes diffèrent) : Équilibré et P
 | 16 MP nette | 0,92, 0,7 s | 0,91, 1,2 s | 1,05, 2,3 s | 1,14, 4,3 s | 2,11, 7,2 s |
 | 16 MP floue, bruitée, JPEG | 0,90, 1,1 s | 0,93, 1,7 s | 0,92, 3,1 s | 0,98, 5,8 s | 1,01, 8,2 s |
 
-La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à pleine résolution, la palette de 24 sources au plus et les seuils de taille relatifs (aire minimale d'une couleur au dix-millième de l'image) perdent de petites formes. Les plafonds par défaut sont donc gardés. La mémoire n'a pas été isolée (le pic du processus, 1,9 Go, inclut le rendu de la scène synthétique en f64).
+La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à pleine résolution, la palette de 24 sources au plus et les seuils de taille relatifs (aire minimale d'une couleur au dix-millième de l'image) perdent de petites formes (P8 : c'est la palette, portée à 64 sources, §12.7). Les plafonds par défaut sont donc gardés. La mémoire n'a pas été isolée (le pic du processus, 1,9 Go, inclut le rendu de la scène synthétique en f64).
 
 **SIMD et déterminisme (§13.6, §14.4).** Test doré `scripts/golden-wasm.sh` (lancé par `scripts/check.sh`) : cinq petites scènes (nette, bruitée, JPEG, bruit + JPEG, fond transparent) × Logo et Illustration, hachage FNV-1a du SVG ; **identiques** en natif x86-64, en WASM `simd128` et en WASM scalaire (mesuré une fois avec une compilation sans `simd128`). Le WebView de l'application de bureau (WebKitGTK) n'a pas été vérifié.
 
@@ -1063,6 +1063,69 @@ La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à
 **Relance de G–J** (`eval --retrace`) : médiane 14 ms, p95 70 ms ; gravures 0,82 s (Alice) et 0,75 s (Dürer) : **cible de 300 ms toujours non tenue**, rien n'a été fait pour elle (la planification y coûte 273 ms malgré le mémo, la vérification 173 ms, les formes isolées 116 ms).
 
 **Restent** : vitesse de G–J sur les gravures ; traits de JPEG postérisés en plusieurs teintes, points de 2 px, traits par l'opacité (cibles F′) ; analyse par point des photos ; ajustements des ellipses propres à Précis.
+
+### 12.7 Réalisé et mesuré en P8
+
+**Dernières mesures de l'ancien tracé.** Avant son retrait, l'ancien tracé (RDP, Schneider, congés, alignements et symétries de M1–M3, interrupteur `--experiment tracer=legacy`) a été mesuré sur le code de P7, avec et sans la réparation F′ :
+
+| Tracé (code de P7) | ΔE moyen | p95 | nœuds | taille des SVG |
+|---|---|---|---|---|
+| ancien, sans F′ | 0,9274 | 2,937 | 1 443 355 | 32,12 Mo |
+| ancien, avec F′ | **0,9094** | 2,833 | **1 018 148** | 24,33 Mo |
+| nouveau, sans F′ | 0,8273 | — | 1 564 505 | 33,12 Mo |
+| nouveau, avec F′ (P7) | **0,8061** | 2,600 | **1 128 959** | 25,12 Mo |
+
+**Pourquoi P6b annonçait −20,4 % de nœuds et que l'ancien tracé en fait moins.** F′ agit sur la carte d'étiquettes, **avant** le tracé : il sert les deux tracés (−29,5 % de nœuds pour l'ancien, −27,9 % pour le nouveau). P6b comparait le nouveau tracé avec F′ à la référence de l'ancien tracé mesurée en P6a, sans F′ (1 448 555 nœuds). À F′ égal, le nouveau tracé a **10,9 % de nœuds de plus** et des SVG 3,3 % plus lourds, pour un ΔE meilleur de 11 %. L'excès vient à 97 % des emblèmes (+53 500 nœuds, +13,8 %), des gravures (+32 400, +12,7 %) et des photos (+21 100, +8,9 %) ; les drapeaux (−25,1 %) et les pictogrammes (−33,8 %) en ont moins, le lettrage (+17,1 %) et les signatures (+14,1 %) plus. Le ΔE est meilleur dans toutes les catégories sauf le pixel art (0,476 contre 0,473). Par image : 445 cas meilleurs, 12 dégradés de plus de 10 %. **La cible « moins de nœuds que l'ancien tracé » (P5b) n'est donc pas tenue** ; le chiffre de P6b et de P7 est corrigé dans la feuille de route.
+
+**Retraits.** Sans changement du résultat (les 515 SVG identiques au bit près, vérifié par comparaison des fichiers) :
+- l'ancien tracé : `fit_prepared`, `fit_span`, les arcs libres et l'accrochage des congés de `fit.rs`, `align.rs` (alignements), `repeat.rs` (ancien détecteur de répétitions), l'ancienne symétrie radiale de `shape.rs`, `regularize_regions` et `find_symmetry` de `planar.rs` ;
+- les interrupteurs des variantes adoptées ou écartées, et leurs chemins de repli : `tracer`, `edge_points`, `finite_kappa`, `jensen`, `on_guide`, `tau_factor`, `robust`, `bridge`, `joint`, `sampson`, `sdm`, `legacy_regular`, `relations`, `even_symmetry`, `keep_regular`, `legacy_regions`. Restent `ellipses`, `repeats`, `symmetries` (que le mode Rapide éteint), `repair` (mesure de F′) et `busy` (M10, éteint) ;
+- la commande `openvectorizer migrate` (mesure de la migration des éditions de l'ancien tracé au nouveau, 99,4 % en P5a : il n'y a plus d'ancien tracé à migrer) ;
+- le repli « sans géométrie » (Géométrie = 0) passe par `fit::fit_plain` : Béziers et coins seuls, sans arcs ni droites forcées.
+
+**Contours des régions.** Les contours de régions à plusieurs frontières passaient encore par l'ancienne régularisation (§11.5, écart de P6a). Ils passent maintenant par la symétrie statistique de `regular::symmetry` (interrupteur `symmetries`) : ΔE 0,8061 → **0,8044**, p95 2,600 → 2,594, nœuds 1 128 959 → 1 128 121 ; quatre cas dégradés de plus de 10 % (le pire : traits fins bruités, +0,23), neuf meilleurs (IBM flou −0,52). Le défaut des plumes de l'aigle allemand (P6a) ne revient pas.
+
+**Constantes.** Chacune des 282 constantes du moteur (hors portage de `libm`, scènes synthétiques, tables générées et outils de mesure) porte sa nature dans son commentaire, sous la forme `\[nature]` :
+
+| Nature | Sens | Nombre |
+|---|---|---|
+| `theory` | découle d'un modèle (degrés de liberté, variance d'une boîte, quantile exact) | 26 |
+| `probability` | probabilité de fausse alarme ou quantile choisi | 6 |
+| `perception` | seuil perceptif (ΔE_min, τ_abs, budget de couleur) | 6 |
+| `calibration` | mesurée sur la vérité terrain ou le benchmark, avec la mesure citée | 14 |
+| `taste` | **réglée à la main** (seuils de M1–M3, a priori, marges) | 85 |
+| `budget` | borne de coût ; peut influer sur le résultat quand elle est atteinte | 49 |
+| `numeric` | garde de conditionnement ou de convergence | 28 |
+| `technique` | sans effet sur le résultat (tailles de tables et de tuiles, sentinelles) | 49 |
+| `definition` | constante publiée (matrices d'Oklab, PCG32, Lanczos, Acklam) | 19 |
+
+`scripts/check-constants.mjs` échoue sur une constante sans nature ; il tourne dans `scripts/check.sh` et en intégration continue. Les 85 constantes « goût » sont la dette qui reste : la moitié environ vient de l'ancien ajusteur (`fit.rs`, toujours utilisé pour les coins, les congés et le repli sans géométrie) et de la palette.
+
+**Préréglage Photo.** Il passait par VTracer. Mesures sur les deux photos du corpus (domaine public), puis sur des images de 2 × 2 photos (natif, ΔE contre la photo) :
+
+| Image | VTracer (préréglage Photo de P7) : ΔE / p95 / taille / temps | nouveau pipeline, réglages par défaut | nouveau, Détail 0,8, aire min. 2 |
+|---|---|---|---|
+| Terre (Apollo 17), 1 MP | 3,33 / 13,3 / 6,1 Mo / 2,4 s | **3,43 / 12,2 / 4,6 Mo / 1,7 s** | 2,76 / 9,5 / 11,9 Mo |
+| Hokusai, 0,6 MP | 5,06 / 21,8 / 3,2 Mo / 2,1 s | **5,48 / 15,6 / 1,2 Mo / 1,4 s** | 4,67 / — / 3,6 Mo |
+| Terre ×4, 3,7 MP | 3,35 / 13,3 / 24,4 Mo / 17,1 s, 450 Mo | 3,49 / 12,3 / 19,0 Mo / 6,8 s, **1,26 Go** | — |
+| Hokusai ×4, 2,5 MP | 5,15 / 21,6 / 13,6 Mo / 15,3 s | 5,06 / 15,3 / 7,4 Mo / 6,0 s | — |
+
+À taille égale, le nouveau pipeline gagne sur les deux photos (VTracer à Détail 0,3 : Terre 4,31 pour 4,1 Mo, Hokusai 5,90 pour 1,9 Mo ; à Détail 1 : 3,09 pour 8,6 Mo, 4,61 pour 6,7 Mo, contre 3,21 pour 8,8 Mo et 4,68 pour 3,2 Mo), son p95 est nettement meilleur (moins de taches de couleur fausse), et il est deux à trois fois plus rapide. Le nombre de couleurs (64), le plafond de sources, Géométrie 0, le mode Rapide et le Lissage ne changent rien de mesurable sur ces photos ; l'aire minimale et le Détail règlent le compromis fidélité / taille. **Décision : le préréglage Photo passe par le nouveau pipeline, sans réglage propre ; VTracer et sa dépendance sont retirés.** L'interface montre tous les réglages en Photo (Coins, Qualité, cache `Analysis`). WASM (node, SIMD) : Terre 1,9 s, Hokusai 1,7 s, Terre ×4 7,6 s. **Manque : la mémoire.** Terre ×4 monte à 1,26 Go natif (1,4 Go pour le processus node en WASM) : l'analyse prend 166 Mo, la topologie 357 Mo, puis la boucle d'ajustement grandit jusqu'à 1,2 Go, dont ~210 Mo pour le mémo des portées (1,0 Go sans) ; l'objectif « ≤ 300 Mo à 4 MP » (§14.5) n'est pas tenu sur les photos (il l'est sur les scènes de 2 MP : 211 Mo pour le processus). Plafond de 1 Mi px : 406 Mo, ΔE 4,33 ; 2 Mi px : 707 Mo, 3,91. Limite : deux photos seulement dans le corpus.
+
+**Pleine résolution (16 MP, §12.6).** La perte à pleine résolution venait surtout de la palette, limitée à 24 sources : une scène de 160 formes en a davantage, et la palette fusionnait de vraies couleurs. Aucune image du benchmark n'atteint 24 sources (benchmark identique au bit près) ; le plafond passe à **64** (l'éditeur de palette suit). `perf --caps`, ΔE contre la scène nette :
+
+| Image | 1 Mi px | 2 Mi px | 4 Mi px | 8 Mi px | aucun |
+|---|---|---|---|---|---|
+| 8,3 MP nette (24 → 64 sources) | 1,10 → 1,04 | 1,09 → 1,04 | 1,14 → 0,91 | 1,43 → 1,37 | 1,43 → 1,37 |
+| 8,3 MP floue, bruitée, JPEG | 1,25 → 1,08 | 1,25 → 1,08 | 1,29 → 1,12 | 1,33 → 1,11 | 1,33 → 1,11 |
+| 16 MP nette | 0,92 → 0,83 | 0,91 → 0,87 | 1,05 → 1,01 | 1,14 → 1,10 | 2,11 → 1,44 |
+| 16 MP floue, bruitée, JPEG | 0,90 → 0,86 | 0,93 → 0,89 | 0,92 → 0,88 | 0,98 → 0,94 | 1,01 → 0,97 |
+
+L'aire minimale relative (un dix-millième de l'image) n'y est pour rien (sans elle, même résultat). L'écart restant à 16 MP nette sans plafond (1,44 contre 0,83 à 1 Mi px) n'est **pas expliqué** ; les plafonds par défaut restent donc en place, et la pleine résolution n'est pas conseillée au-delà de 8 MP.
+
+**Comparaison avec un outil propriétaire.** Protocole dans [`COMPARAISON.md`](COMPARAISON.md) : vingt images du domaine public du corpus, mesures du benchmark par la nouvelle commande `openvectorizer score` (n'importe quel SVG contre une image de référence, avec un compte de segments commun à tous les outils), comparaison A/B à l'aveugle. Le service n'a pas été contacté : la comparaison reste à faire par l'opérateur.
+
+**Temps (fin de P8).** `perf`, 2 MP, meilleur de 3 : natif 585 / 999 / 722 / 1 078 ms ; WASM SIMD 724 / 1 124 / 899 / **1 200 ms** (critère ≤ 1,2 s tenu, à la limite). Relance de G–J (`eval --retrace`) : médiane 13 ms, p95 69 ms ; premier tracé : médiane 15 ms, p95 84 ms ; gravures 0,94 s (Alice) et 0,75 s (Dürer) : **cible de 300 ms non tenue**. Test doré : 15 SVG (cinq scènes × trois préréglages) identiques en natif et en WASM.
 
 ---
 
@@ -1174,7 +1237,7 @@ Ce benchmark est surtout fait de rendus synthétiques. Il ne suffit pas pour les
   - nombre de nœuds ;
   - part des primitives régularisées.
 - Les données sont téléchargées à la demande et jamais commitées. Les jeux de recherche (YorkUrban, Prasad, Fornaciari, BIPED) sont utilisés ponctuellement, en local.
-- **Comparaison avec un outil propriétaire**, en local uniquement : une vingtaine d'images libres, avec leurs résultats un outil propriétaire conservés hors du dépôt. Mesures : ΔE, nombre de nœuds, comparaison visuelle A/B. Objectif de fin de chantier (P8) : ΔE et nombre de nœuds au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil.
+- **Comparaison avec un outil propriétaire**, en local uniquement : une vingtaine d'images libres, avec leurs résultats un outil propriétaire conservés hors du dépôt. Mesures : ΔE, nombre de nœuds, comparaison visuelle A/B. Objectif de fin de chantier (P8) : ΔE et nombre de nœuds au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil. Protocole détaillé : [`COMPARAISON.md`](COMPARAISON.md) (P8 ; exécution manuelle, pas encore faite).
 
 ### 13.5 Performance, mémoire, robustesse
 
@@ -1186,7 +1249,7 @@ Ce benchmark est surtout fait de rendus synthétiques. Il ne suffit pas pour les
 
 ### 13.6 Déterminisme
 
-Test doré : hachage du SVG sur un petit corpus, **identique au bit près** en natif et en WASM (`wasm-pack test --node`), pour les préréglages Logo et Illustration. Le préréglage Photo passe encore par la dépendance VTracer, hors de portée des règles de `core`.
+Test doré : hachage du SVG sur un petit corpus, **identique au bit près** en natif et en WASM (`wasm-pack test --node`), pour les préréglages Logo et Illustration. Le préréglage Photo passe encore par la dépendance VTracer, hors de portée des règles de `core`. **P8** : VTracer retiré, le test doré couvre les trois préréglages (15 SVG).
 
 **Réalisé en P7** : `scripts/golden-wasm.sh`, dans `scripts/check.sh`, compare les hachages du SVG de cinq petites scènes (Logo et Illustration) entre le natif et le moteur WASM compilé pour node (sans `wasm-pack`) ; identiques, en `simd128` comme sans (§12.6).
 
@@ -1306,7 +1369,7 @@ Le module WASM expose un objet `Analysis` qui conserve les étapes A à F″. Sa
 
 Un changement de Géométrie, Échelle ou Lissage, ou une édition de coin ou de repère, ne relance que G–J. Sans ce cache, l'interaction serait plus lente qu'aujourd'hui. Le cache est conçu dès la phase P5a, pour que P6 ne le casse pas. Le worker libère explicitement l'objet `Analysis` précédent (`free()`) quand l'image change, puisque la mémoire WASM ne se rend pas.
 
-**Réalisé en P5a.** `core::Session` garde les étapes A à F″ (image, analyse, bords, arène de repères avec les jonctions, image nettoyée, palette et carte d'étiquettes) ; `Session::trace` exécute G à J ; `vectorize` est la composition des deux (test : même SVG au bit près qu'un nouveau calcul après un changement de Géométrie, Échelle ou Lissage). Clé : Nettoyage, Détail, aire minimale, nombre de couleurs et édition de palette (ceux que lit la palette) ; l'empilement et le comblement des coutures ne touchent que l'émission, hors clé. Le module WASM expose la classe `Analysis` (`new`, `reusable`, `vectorize`) ; le worker garde la dernière, la réutilise pour la même image (identifiant par `ImageData`) et une clé égale, et appelle `free()` sur l'ancienne avant d'en créer une autre. Le préréglage Photo reste sans cache. L'association (index des points de bord) est refaite à chaque tracé : quelques millisecondes.
+**Réalisé en P5a.** `core::Session` garde les étapes A à F″ (image, analyse, bords, arène de repères avec les jonctions, image nettoyée, palette et carte d'étiquettes) ; `Session::trace` exécute G à J ; `vectorize` est la composition des deux (test : même SVG au bit près qu'un nouveau calcul après un changement de Géométrie, Échelle ou Lissage). Clé : Nettoyage, Détail, aire minimale, nombre de couleurs et édition de palette (ceux que lit la palette) ; l'empilement et le comblement des coutures ne touchent que l'émission, hors clé. Le module WASM expose la classe `Analysis` (`new`, `reusable`, `vectorize`) ; le worker garde la dernière, la réutilise pour la même image (identifiant par `ImageData`) et une clé égale, et appelle `free()` sur l'ancienne avant d'en créer une autre. Le préréglage Photo reste sans cache (P8 : il a le cache comme les autres, §12.7). L'association (index des points de bord) est refaite à chaque tracé : quelques millisecondes.
 
 **Réalisé en P5b.** Le mémo des coûts de portée (R7, §10.7) est rangé dans `Session` (deux générations, empreinte de chaque portée) ; un second tracé après un changement de Géométrie donne le même SVG au bit près qu'un calcul neuf (`eval --retrace`).
 
@@ -1382,7 +1445,7 @@ Les phases P3 et suivantes améliorent le pipeline existant pièce par pièce, a
 3. **Formule de variance** (§5.6) : mesurée en P2. Elle sous-estime la variance de Devernay d'un facteur 1,63 ; le facteur est tabulé, et la prédiction corrigée suit alors la mesure à 1 % près à 30 et 20 dB. En JPEG, elle ne décrit pas l'erreur : un σ_sys propre au JPEG la remplace.
 4. **Analyse par profil 1D** (§5.1) : mesurée en P2 sur des disques de 4 à 35 px de rayon. La lecture le long de l'axe ajoute un terme κ s² tan²φ, modélisé et soustrait ; le résidu tabulé est de 0,16 κ px² pour Devernay (0,016 px sur un disque de 10 px de rayon).
 5. **Loi de complexité locale** (§12.2) : sans référence, à calibrer.
-6. **Coût sur les photos** : bornes de §14.3 et repli Béziers ; le préréglage Photo n'est basculé qu'après mesure (P8).
+6. **Coût sur les photos** : bornes de §14.3 et repli Béziers ; le préréglage Photo n'est basculé qu'après mesure (P8). **P8** : basculé ; temps et taille meilleurs que VTracer, mais la mémoire dépasse l'objectif (1,26 Go à 3,7 MP, §12.7).
 7. **Réparation de topologie** (§8.2) : la plus nouvelle des étapes, sans référence directe dans la littérature. Le critère d'acceptation par ΔE est simple ; ses effets de bord sur les frontières voisines sont à surveiller.
 8. **Coutures** : la stratégie actuelle (traits de comblement) reste nécessaire. Sa mesure (§13.2) dira si le mode empilé doit devenir le défaut.
 9. **Dégradés** : le statut « bord de postérisation » empêche les fausses géométries ; le rendu des dégradés en SVG reste une étape distincte.
@@ -1479,6 +1542,50 @@ Chacune est comparée à la méthode du document, dans la phase indiquée, sur l
 | M10 | **Mécanisme fait, non activé** (`--experiment busy`) | La loi λ_local ne retire pas la géométrie d'un feuillage (λ × 10 : 581 → 457 repères suivis). Un coût de 20·λ·κ_loc par primitive géométrique et pas de forme entière dans les zones chargées réussissent le cas « adaptation locale » (26 contre 57), mais coûtent ΔE +0,035 sur le benchmark (logos rayés et petits lettrages pris pour de la texture) |
 | M11 | **Non adoptée** | Force et rayon du filtre : ±0,01 de ΔE par variante, compromis ΔE / nœuds sans gain ; bruit du benchmark absorbé par la palette ; cas « artefacts JPEG » : aucune zone parasite, ΔE identique à toutes les forces (0,42 contre 0,04 pour le PNG, décalage de couleur des aplats) |
 | R10 (mesure) | Confirmée | Mêmes SVG en natif, WASM `simd128` et WASM scalaire ; le SIMD gagne 15 % |
+
+**Résultats de la phase P8** (détail au §12.7). Aucune piste nouvelle : P8 retire ce que les pistes adoptées ont remplacé.
+
+| Piste | Décision | Mesures |
+|---|---|---|
+| M5, M6, M9 | Variantes de repli retirées (`finite_kappa`, `jensen`, `sampson`) | SVG identiques au bit près sur les 515 cas |
+| M7, M8 | Non traitées | Pas de corpus d'aller-retour (§13.4) ; les a priori restent « goût » |
+| M10 | Mécanisme gardé, éteint (`busy`) | Non repris en P8 : il faut un discriminant de texture meilleur que la densité de bords |
+---
+
+## 19. Bilan du chantier (fin de P8)
+
+Le moteur est maintenant entièrement celui de ce document, pour les trois préréglages ; l'ancien tracé et VTracer sont retirés. Chiffres finaux, contre les cibles fixées au départ (§13, §14, §16).
+
+| Objectif | Cible | Résultat final | |
+|---|---|---|---|
+| Fidélité du benchmark (515 cas) | ΔE ≤ 0,927 (ancien moteur, §13.3) | **0,804** (p95 2,594) ; ancien tracé remesuré en P7 avec F′ : 0,909 | tenu |
+| Aucune image nettement dégradée | 0 image > +10 % de ΔE contre l'ancien tracé | 12 images (445 meilleures) | **manqué** |
+| Nombre de nœuds | moins que l'ancien tracé (P5b) | 1 128 121 contre 1 018 148 (**+10,8 %**) ; taille des SVG +3,3 % | **manqué** |
+| Bords sous-pixel (C) | < 0,05 px net ; < 0,15 px JPEG q50 + flou 1 | 0,006 px ; 0,119 px (cible nette tenue à partir de 22 dB) | tenu |
+| Repères (D) | > 95 % / > 85 % ; ≤ 1 fausse détection par MP | tenu sauf à 20 dB (coins 93 %), extrémités de segments en JPEG (2,6 px pour 1) et texture (1,9 par MP) | en partie |
+| Primitives au bon type (G) | > 90 % net ; > 75 % JPEG q50 + flou 1 | 100 % ; 97,9 % | tenu |
+| Relations (I) | > 90 % ; > 75 % | 100 % ; 91,8 % (74,4 % en JPEG q30) | tenu |
+| Traits et points (F′) | 100 % net ; > 95 % JPEG | 79,5 % ; 55,3 % (traits de 0,75–1 px, points de 2 px, traits JPEG multi-teintes) | **manqué** |
+| Migration des éditions | ≥ 95 % | 99,4 % (P5a) | tenu |
+| Temps à 2 MP, WASM SIMD, Équilibré | ≤ 1,2 s | 0,72 à 1,20 s | tenu, à la limite |
+| Relance de G–J (cache) | ≤ 300 ms | médiane 13 ms, p95 69 ms ; gravures 0,94 et 0,75 s | **manqué** sur les gravures |
+| Mémoire | ≤ 200 Mo à 2 MP ; ≤ 300 Mo à 4 MP | 211 Mo pour le processus (rendu des scènes compris) ; photo de 3,7 MP : 1,26 Go | **manqué** sur les photos |
+| Déterminisme | natif = WASM au bit près | 15 SVG du test doré, trois préréglages | tenu |
+| Constantes | aucune sans nature | 282 étiquetées, vérifiées par script (85 « goût ») | tenu |
+| Préréglage Photo | décision mesurée | nouveau pipeline : meilleur p95, SVG plus petits, 2–3 × plus rapide que VTracer | fait |
+| Comparaison avec un outil propriétaire | ≥ 60 % des images au moins aussi bonnes | protocole et outil de mesure prêts (`COMPARAISON.md`), **non exécutée** | à faire |
+| Cas de la batterie (§13.2) | tous réussis | réussis sauf « artefacts JPEG » (ΔE 0,42 contre 0,04 pour le PNG : décalage de couleur des aplats) et « adaptation locale » réussi seulement avec `busy`, éteint | en partie |
+
+**Questions ouvertes**, par ordre d'effet attendu :
+1. **Mémoire sur les photos** : la boucle d'ajustement garde les points et le mémo de toutes les frontières ; libérer par frontière ou plafonner le mémo.
+2. **Nœuds** : l'excès est dans les emblèmes, les gravures et les photos (hypothèse non vérifiée : de longues frontières dentelées) ; à chercher dans les a priori de type (M8) et la fusion des petites zones.
+3. **Vitesse de G–J sur les gravures** (planification et vérification).
+4. **Cibles F′** : traits très fins, points de 2 px, traits JPEG multi-teintes, traits par l'opacité.
+5. **Pleine résolution** : écart inexpliqué à 16 MP sans plafond.
+6. **Constantes « goût »** : les seuils de l'ancien ajusteur (coins, congés) et de la palette, à recalibrer ou remplacer.
+7. **Comparaison avec un outil propriétaire** et corpus photo plus large (deux photos seulement).
+8. M7, M8, M10 et les ajustements d'ellipse propres à Précis.
+
 ---
 
 ## Annexe A — Glossaire
