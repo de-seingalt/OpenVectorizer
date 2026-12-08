@@ -180,3 +180,58 @@ from being merged.
   engine traces a reduced copy and keeps the reduced coordinates under a view box of that size.
 - Every string is in the locale files (`app/src/lib/locales`, English reference); controls are
   keyboard usable and labeled.
+
+## 6. Round 3 plan
+
+The work list of round 3, in order. Each item: goal · files touched · tests · acceptance check.
+Deviations are recorded under the item with their reason.
+
+1. **Tabs.** Simple (default: original vs vector) | Pre-processing | Guide detection; Tracing and
+   Refinement documented only, no overview tab. · `app/src/App.svelte`, panels, locales,
+   `docs/UI.md` · e2e: the three tabs, Simple selected by default · the tabs show, Simple is the
+   default, Tracing/Refinement content is described in §3.
+2. **Remove the image type.** `Options::preset`, `--preset`, the filter and its strings, the
+   automatic choice; its measured features stay as information. · `crates/core` (options,
+   inspect), `crates/cli`, app filters/panel/locales, docs · unit test: old settings load; e2e:
+   no image-type control · bit-identical benchmark. *Done: `6eeef08` (`eval --per-type` replaced
+   by `--options FILE`).*
+3. **Pre-processing tab = raster processing only**, fixed order: input classification (JPEG) and
+   noise model, downscale to the quality cap, pixel art, clean-up. Its output is the image the
+   posterization reads. Automatic settings with per-setting reset; switches for optional filters,
+   a one-line reason for required ones; each filter's most useful preview. · panels, `filters.ts`,
+   locales · unit tests of the filter list, e2e · cards in that order, edge/shape/stroke/zone
+   cards moved out.
+4. **Guide detection tab**: edges, base shapes (segments, arcs, circles, ellipses; no corners, no
+   junctions), similar-color zones, thin strokes and spots, the pixel-art grid when active. Each
+   script's input settings (image, blur; defaults = today's inputs, bit-identical). Default view:
+   processed raster with the retained guides, as the vectorization receives them; selecting a
+   script shows its input and output. Every guide has a deterministic relevance score
+   (`relevance.rs`), shown in its details; per-script minimum relevance, automatic and
+   overridable; dropped guides faint and dashed for the selected script. Display only. Measured,
+   not adopted: (a) edges/shapes reading the pre-processed image, (b) only relevant guides given
+   to the tracing. · `crates/core` (relevance, options.detection, inspect), `crates/wasm`, worker,
+   panels, Viewer, locales · unit tests (relevance is deterministic and bounded; inputs reach the
+   edges), e2e (overview draws guides; selecting a script changes the preview) · bit-identical
+   benchmark with defaults; numbers of (a) and (b) recorded here. *Options and edge input: done in
+   `1c97371`; (a) mean ΔE 0.8044 → 0.8033, p95 2.594 → 2.590, nodes −0.03 %, 0 cases worse by more
+   than 10 %.*
+5. **Pixel art**: grid (automatic, robust to fake pixel art; manual square + "Snap grid from
+   selection"), one pixel per cell, color merging, shapes on the grid, Rounding 0–100 %, other
+   stages skipped and their settings disabled in the UI; synthetic tests; new baseline in its own
+   commit. · `crates/core/src/pixel`, `synth/pixel.rs`, `lib.rs`, wasm, Pre-processing card,
+   Viewer grid tool · `pixel/tests.rs`; e2e: square + snap draws a grid on a generated image ·
+   only pixel-art cases change. *Engine done: `9852054`, baseline `506c787` (18 cases changed,
+   497 bit-identical). UI pending.*
+6. **Remove raster corner detection** (detector, Förstner, guide kind, options/UI/strings, their
+   calibration tables), the tracer's own corners untouched; baseline in its own commit. ·
+   `detect/`, `calib/`, `guide.rs`, app · detect tests, old settings with corner edits load ·
+   *Done: `707e157`, baseline `252a096` (108 cases changed: mean ΔE 0.8044 → 0.8045, p95 2.594 →
+   2.598, nodes +0.01 %).*
+7. **Junctions and the followed status** not shown in Pre-processing or Guide detection (still
+   computed); noted for the Tracing tab with the dedicated design of corners and junctions. ·
+   panels, `inspect.rs`, `docs/UI.md` · e2e: no junction kind in Guide detection.
+8. **Docs**: `docs/UI.md` (structure, filters/scripts, previews, relevance and detail triage),
+   `docs/ALGORITHM.md` (presets removed, pixel art, corners removed, future work), README,
+   CLAUDE.md.
+9. **Verification**: `scripts/check.sh` on the committed tree; e2e extended; screenshots
+   `round3-*.png`.
