@@ -7,6 +7,7 @@
 //! openvectorizer edges [--compare]      # sub-pixel edge detection on synthetic ground truth
 //! openvectorizer perf [images…]        # time of the whole vectorization on 2 MP scenes
 //! openvectorizer calibrate [--write]    # calibration tables of the edge detection
+//! openvectorizer score ref.png a.svg b.svg  # metrics of SVGs from any tool against a raster
 //! ```
 
 mod bench;
@@ -138,6 +139,16 @@ enum Command {
         jpeg_case: bool,
         #[command(flatten)]
         opts: OptArgs,
+    },
+    /// Score SVGs made by any tool against a reference raster, with the metrics of `eval` (mean
+    /// and p95 ΔE, PSNR, paths, nodes, bytes) and their drawing segments counted alike whatever
+    /// wrote them; docs/COMPARAISON.md.
+    Score {
+        /// Reference raster (PNG, JPEG, WebP): the image the SVGs should reproduce.
+        reference: PathBuf,
+        /// SVGs to score, rendered with resvg at the size of the reference.
+        #[arg(required = true)]
+        svgs: Vec<PathBuf>,
     },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHME.md §13.1).
     Calibrate {
@@ -313,6 +324,7 @@ fn main() -> Result<()> {
             }
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
+        Command::Score { reference, svgs } => score(&reference, &svgs),
         Command::Seams => {
             edgebench::seams();
             Ok(())
@@ -330,6 +342,42 @@ fn main() -> Result<()> {
             })
         }
     }
+}
+
+fn score(reference: &Path, svgs: &[PathBuf]) -> Result<()> {
+    let source = bench::load_raster(reference)?;
+    println!(
+        "{} ({} x {})\n{:<40} {:>8} {:>8} {:>8} {:>7} {:>8} {:>9} {:>10}",
+        reference.display(),
+        source.width(),
+        source.height(),
+        "svg",
+        "ΔE",
+        "p95",
+        "PSNR",
+        "paths",
+        "nodes",
+        "segments",
+        "bytes"
+    );
+    for path in svgs {
+        let svg = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        let m = openvectorizer_eval::evaluate(&source, &svg)
+            .with_context(|| format!("rendering {}", path.display()))?;
+        let segments = openvectorizer_eval::segments(&svg)?;
+        println!(
+            "{:<40} {:>8.3} {:>8.2} {:>8.2} {:>7} {:>8} {:>9} {:>10}",
+            path.display(),
+            m.delta_e_mean,
+            m.delta_e_p95,
+            m.psnr,
+            m.paths,
+            m.nodes,
+            segments,
+            m.bytes
+        );
+    }
+    Ok(())
 }
 
 fn convert(input: &Path, output: Option<PathBuf>, options: &Options) -> Result<()> {

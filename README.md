@@ -14,6 +14,8 @@ un serveur. Disponible en application web et en application de bureau portable (
   - Windows : `OpenVectorizer_*_portable.exe` → double-clic, aucune installation
   - macOS : `.dmg`
 - **Ligne de commande** : `openvectorizer convert logo.png -o logo.svg`
+  (`openvectorizer score ref.png a.svg b.svg` mesure des SVG de n'importe quel outil contre l'image de départ :
+  [protocole de comparaison](docs/COMPARAISON.md))
 
 ## Développer
 Prérequis : Rust (stable), Node 22+ avec pnpm (`corepack enable pnpm`), et

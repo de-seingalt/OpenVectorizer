@@ -31,6 +31,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localiser) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |
 | Convert one file | `cargo run --release -p openvectorizer-cli -- convert in.png -o out.svg` |
+| Score SVGs from any tool against a raster (comparisons, docs/COMPARAISON.md) | `cargo run --release -p openvectorizer-cli -- score ref.png a.svg b.svg` |
 | Build WASM for the UI | `scripts/build-wasm.sh` |
 | UI dev server | `cd app && pnpm dev` (http://localhost:5173) |
 | UI checks | `cd app && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` |
@@ -57,8 +58,8 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 
 ## Workflow
 - One milestone task per branch/PR (`feat/m1-planar-map`, …). See `docs/ROADMAP.md`.
-- Each pipeline stage = its own module in `crates/core/src/` with unit tests; replace the `baseline`
-  (VTracer) stage by stage.
+- Each pipeline stage = its own module in `crates/core/src/` with unit tests (docs/ALGORITHME.md). Every
+  tuning constant carries its nature tag (`\[taste]`, `\[budget]`… §12.1), checked by `scripts/check-constants.mjs`.
 - Run `scripts/check.sh` before committing. Conventional commits (`feat:`, `fix:`, `perf:`, `docs:`…).
 - **No AI attribution in commits or PRs**: no `Co-Authored-By: Claude …` trailer (whatever the model), no session
   link (`Claude-Session: …`), no "Generated with Claude Code". The operator who drives the agent is the author; the

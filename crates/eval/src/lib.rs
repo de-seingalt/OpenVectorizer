@@ -96,6 +96,32 @@ pub fn evaluate(source: &RgbaImage, svg: &str) -> Result<Metrics, Error> {
     })
 }
 
+/// Drawing segments (lines, quadratic and cubic curves, closings) of an SVG once parsed by usvg:
+/// shapes (`<rect>`, `<circle>`…), arcs, relative and implicitly repeated commands and `<use>`
+/// copies all counted alike, so SVGs from different writers compare. [`Metrics::nodes`] counts the
+/// command letters of our own SVGs instead.
+///
+/// # Errors
+/// Fails if the SVG cannot be parsed.
+pub fn segments(svg: &str) -> Result<u32, Error> {
+    fn group(g: &usvg::Group) -> u32 {
+        g.children()
+            .iter()
+            .map(|node| match node {
+                usvg::Node::Group(g) => group(g),
+                usvg::Node::Path(p) => {
+                    p.data().segments().filter(|s| !matches!(s, tiny_skia::PathSegment::MoveTo(_))).count()
+                        as u32
+                }
+                usvg::Node::Text(t) => group(t.flattened()),
+                usvg::Node::Image(_) => 0,
+            })
+            .sum()
+    }
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).map_err(|e| Error::Svg(e.to_string()))?;
+    Ok(group(tree.root()))
+}
+
 /// Error heatmap: black = identical, red/yellow = large ΔE (saturates at ΔE 20).
 /// Meant to be *looked at* (by humans or agents) to locate defects.
 ///
@@ -189,6 +215,7 @@ mod tests {
         let m = evaluate(&src, SQUARE).expect("eval");
         assert!(m.delta_e_mean < 1e-9 && m.psnr >= 99.0, "{m:?}");
         assert_eq!(m.nodes, 5);
+        assert_eq!(segments(SQUARE).expect("parse"), 4 + 4);
     }
 
     #[test]
