@@ -1,50 +1,50 @@
-# Code tiers
+# Third-party code
 
-Code source d'autres projets intégré (copié ou porté) dans ce dépôt, avec sa licence.
-Les dépendances Cargo et npm ne sont pas listées ici : leurs licences sont dans leurs paquets.
+Source code from other projects included (copied or ported) in this repository, with its licence.
+Cargo and npm dependencies are not listed here: their licences ship with their packages.
 
-## Méthodes implémentées depuis les articles (aucun code repris)
+## Methods implemented from the papers (no code taken)
 
-Le module `crates/core/src/edges/` n'intègre aucun code tiers. Il implémente, depuis leurs
-publications seules :
+The `crates/core/src/edges/` module contains no third-party code. It implements, from their
+publications alone:
 
-- le détecteur de Canny/Devernay et son chaînage, d'après F. Devernay (INRIA RR-2724, 1995) et
-  R. Grompone von Gioi & G. Randall (IPOL 2017) ; le code de référence, sous AGPL, n'a pas été lu ;
-- l'effet de surface partielle, d'après A. Trujillo-Pino et al. (Image and Vision Computing, 2013) ;
-- le détecteur de lignes de C. Steger (PAMI, 1998) ; le greffon ImageJ, sous GPL, n'a pas été lu.
+- the Canny/Devernay detector and its chaining, after F. Devernay (INRIA RR-2724, 1995) and
+  R. Grompone von Gioi & G. Randall (IPOL 2017); the reference code, under the AGPL, was not read;
+- the partial area effect, after A. Trujillo-Pino et al. (Image and Vision Computing, 2013);
+- C. Steger's line detector (PAMI, 1998); the ImageJ plugin, under the GPL, was not read.
 
-`crates/core/src/num/special.rs` (erf, loi normale) est écrit pour ce projet à partir des
-développements classiques (série entière et fraction continue). On y ajoute (P4) : ln Γ par
-l'approximation de Lanczos (g = 7, neuf coefficients publiés par P. Godfrey, valeurs numériques
-du domaine public), la queue binomiale par récurrence, le quantile normal par l'approximation
-rationnelle de P. J. Acklam (2003, coefficients publiés) affinée par deux pas de Halley, et le
-quantile du χ² de Wilson et Hilferty (1931).
+`crates/core/src/num/special.rs` (erf, normal distribution) is written for this project from the
+classical expansions (power series and continued fraction). Added in P4: ln Γ by the Lanczos
+approximation (g = 7, nine coefficients published by P. Godfrey, public-domain numerical values),
+the binomial tail by recurrence, the normal quantile by the rational approximation of P. J. Acklam
+(2003, published coefficients) refined by two Halley steps, and the Wilson–Hilferty χ² quantile
+(1931).
 
-Le module `crates/core/src/detect/` (phase P4) n'intègre aucun code tiers. Il implémente, depuis
-les publications :
+The `crates/core/src/detect/` module (phase P4) contains no third-party code. It implements, from
+the publications:
 
-- la validation a contrario des segments (A. Desolneux, L. Moisan, J.-M. Morel ; LSD de
-  R. Grompone von Gioi et al., IPOL 2012 : le code de référence, sous AGPL, n'a pas été lu) et la
-  croissance le long des chaînes d'EDLines (C. Akinlar & C. Topal, 2011) ;
-- l'opérateur de Förstner (W. Förstner & E. Gülch, 1987) ;
-- l'ajustement de cercle *Hyper* (K. Al-Sharadqah & N. Chernov, 2009) avec le polynôme
-  caractéristique et la méthode de Newton du livre de N. Chernov (*Circular and Linear
-  Regression*, 2010), le paramétrage de N. Chernov & C. Lesort (2005) ;
-- l'ajustement direct d'ellipse de R. Halíř & J. Flusser (1998) ;
-- la distance point–ellipse de D. Eberly (« Distance from a Point to an Ellipse, an Ellipsoid,
-  or a Hyperellipsoid », Geometric Tools ; licence Boost) : l'algorithme est réécrit d'après le
-  document, sans copie de code ;
-- le regroupement d'arcs d'après M. Fornaciari, A. Prati & R. Cucchiara (2014) ; le code des
-  auteurs, sans licence, n'a pas été lu ;
-- les taches par le laplacien normalisé et le déterminant de la hessienne (T. Lindeberg, 1998).
+- a contrario validation of segments (A. Desolneux, L. Moisan, J.-M. Morel; LSD by
+  R. Grompone von Gioi et al., IPOL 2012: the reference code, under the AGPL, was not read) and
+  growth along the chains from EDLines (C. Akinlar & C. Topal, 2011);
+- the Förstner operator (W. Förstner & E. Gülch, 1987);
+- the *Hyper* circle fit (K. Al-Sharadqah & N. Chernov, 2009) with the characteristic polynomial
+  and Newton's method from N. Chernov's book (*Circular and Linear Regression*, 2010), and the
+  parametrization of N. Chernov & C. Lesort (2005);
+- the direct ellipse fit of R. Halíř & J. Flusser (1998);
+- D. Eberly's point–ellipse distance ("Distance from a Point to an Ellipse, an Ellipsoid,
+  or a Hyperellipsoid", Geometric Tools; Boost licence): the algorithm is rewritten from the
+  document, without copying code;
+- arc grouping after M. Fornaciari, A. Prati & R. Cucchiara (2014); the authors' code, which has
+  no licence, was not read;
+- blobs by the normalized Laplacian and the determinant of the Hessian (T. Lindeberg, 1998).
 
 ## libm (Rust) — `crates/core/src/num/math/`
 
-Fonctions transcendantes déterministes (`exp`, `ln`, `ln_1p`, `sin`, `cos`, `sin_cos`, `tan`,
-`atan`, `atan2`, `asin`, `acos`, `cbrt`, `pow`, `hypot`) portées depuis la crate Rust
-[`libm`](https://github.com/rust-lang/compiler-builtins/tree/master/libm) 0.2.16 (`cbrt` depuis
-0.2.11), elle-même dérivée de musl libc, de FreeBSD msun et de fdlibm (Sun Microsystems).
-Chaque fichier conserve l'en-tête de copyright de la fonction d'origine.
+Deterministic transcendental functions (`exp`, `ln`, `ln_1p`, `sin`, `cos`, `sin_cos`, `tan`,
+`atan`, `atan2`, `asin`, `acos`, `cbrt`, `pow`, `hypot`) ported from the Rust crate
+[`libm`](https://github.com/rust-lang/compiler-builtins/tree/master/libm) 0.2.16 (`cbrt` from
+0.2.11), itself derived from musl libc, FreeBSD msun and fdlibm (Sun Microsystems).
+Each file keeps the copyright header of the original function.
 
 ```
 rust-lang/libm as a whole is available for use under the MIT license:
@@ -97,7 +97,7 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 ```
 
-Notice des fonctions fdlibm (Sun Microsystems), reprise dans chaque fichier concerné :
+Notice for the fdlibm functions (Sun Microsystems), reproduced in each file concerned:
 
 ```
 Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.

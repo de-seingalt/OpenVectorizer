@@ -1,42 +1,42 @@
 # OpenVectorizer
 
-Convertissez vos images (PNG, JPG, WebP, GIF, BMP) en **SVG propres**, **hors ligne** : rien n'est envoyé sur
-un serveur. Disponible en application web et en application de bureau portable (Linux, Windows, macOS).
+Turn your images (PNG, JPG, WebP, GIF, BMP) into **clean SVGs**, **offline**: nothing is ever sent to a server.
+Available as a web app and as a portable desktop app (Linux, Windows, macOS).
 
-**Objectif** : un vectoriseur open source au moteur solide, à l'interface moderne et simple, qui fasse mieux et
-plus simplement que les outils open source de vectorisation actuels, et que les développeurs peuvent intégrer
-facilement à leurs propres logiciels (moteur Rust, utilisable en natif ou en WebAssembly).
+**Goal**: an open-source vectorizer with a solid engine and a modern, simple interface, that does better and more
+simply than today's open-source vectorizers, and that developers can easily embed in their own software (Rust
+engine, usable natively or as WebAssembly).
 
-> 🚧 En développement actif. Le moteur est un algorithme propre au projet, décrit dans
-> [docs/ALGORITHM.md](docs/ALGORITHM.md), pour les trois types d'image (Logo, Illustration, Photo) ;
-> VTracer, qui lui a servi de point de départ, n'est plus utilisé (voir [la feuille de route](docs/ROADMAP.md)).
+> 🚧 Under active development. The engine is the project's own algorithm, described in
+> [docs/ALGORITHM.md](docs/ALGORITHM.md), for all three image types (Logo, Illustration, Photo);
+> VTracer, which served as its starting point, is no longer used (see [the roadmap](docs/ROADMAP.md)).
 
-## Utiliser
-- **Web** : https://de-seingalt.github.io/OpenVectorizer/
-- **Bureau** : téléchargez la dernière version dans [Releases](https://github.com/de-seingalt/OpenVectorizer/releases)
-  - Linux : `OpenVectorizer_*.AppImage` → `chmod +x` puis double-clic
-  - Windows : `OpenVectorizer_*_portable.exe` → double-clic, aucune installation
-  - macOS : `.dmg`
-- **Ligne de commande** : `openvectorizer convert logo.png -o logo.svg`
-  (`openvectorizer score ref.png a.svg b.svg` mesure des SVG de n'importe quel outil contre l'image de départ :
-  [comparaison avec les vectoriseurs open source](docs/COMPARISON.md))
+## Use it
+- **Web**: https://de-seingalt.github.io/OpenVectorizer/
+- **Desktop**: download the latest version from [Releases](https://github.com/de-seingalt/OpenVectorizer/releases)
+  - Linux: `OpenVectorizer_*.AppImage` → `chmod +x`, then double-click
+  - Windows: `OpenVectorizer_*_portable.exe` → double-click, no installation needed
+  - macOS: `.dmg`
+- **Command line**: `openvectorizer convert logo.png -o logo.svg`
+  (`openvectorizer score ref.png a.svg b.svg` scores SVGs from any tool against the source image:
+  [comparison with open-source vectorizers](docs/COMPARISON.md))
 
-## Développer
-Prérequis : Rust (stable), Node 22+ avec pnpm (`corepack enable pnpm`), et
+## Develop
+Requirements: Rust (stable), Node 22+ with pnpm (`corepack enable pnpm`), and
 `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
-Pour l'application de bureau sous Linux (Ubuntu/Debian) :
+For the desktop app on Linux (Ubuntu/Debian):
 ```sh
 sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 ```
 
 ```sh
 cd app && pnpm install
-pnpm dev                 # interface web : http://localhost:5173
-pnpm tauri dev           # application de bureau
-cd .. && scripts/check.sh   # toutes les vérifications de la CI
+pnpm dev                 # web interface: http://localhost:5173
+pnpm tauri dev           # desktop app
+cd .. && scripts/check.sh   # every check the CI runs
 ```
 
-Architecture et conventions : [CLAUDE.md](CLAUDE.md) · Choix techniques : [docs/STACK.md](docs/STACK.md)
+Architecture and conventions: [CLAUDE.md](CLAUDE.md) · Technical choices: [docs/STACK.md](docs/STACK.md)
 
 ## Licence
-[MIT](LICENSE) : utilisable librement dans tout projet, libre ou propriétaire, en gardant la mention de copyright.
+[MIT](LICENSE): free to use in any project, open source or proprietary, as long as the copyright notice is kept.

@@ -1,50 +1,50 @@
-# Banc d'essai
+# Benchmark
 
 ```sh
 cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json
-xdg-open target/eval/index.html     # rapport visuel : entrée / SVG / carte d'erreur, du pire au meilleur
+xdg-open target/eval/index.html     # visual report: input / SVG / error map, worst to best
 ```
 
-## Principe
-Chaque **SVG de référence** est rendu en image : c'est la vérité terrain. Des **variantes dégradées** de ce rendu
-sont données au moteur, et le SVG produit est toujours comparé au rendu **propre**. C'est le cas réel d'un
-utilisateur qui fournit un logo abîmé et attend le logo net.
+## Principle
+Each **reference SVG** is rendered to an image: that is the ground truth. **Degraded variants** of this rendering
+are fed to the engine, and the resulting SVG is always compared with the **clean** rendering. This is the real-world
+case of a user who supplies a damaged logo and expects the crisp logo back.
 
-| Variante | Simule |
+| Variant | Simulates |
 |---|---|
-| `clean` | image parfaite |
-| `jpeg75` / `jpeg35` | compression JPEG web / forte |
-| `half` | image en basse résolution (moitié) ; le SVG doit égaler la référence pleine taille |
-| `blur` | flou (scan, capture adoucie) |
-| `noise` | bruit (photo d'un imprimé, capteur) |
+| `clean` | perfect image |
+| `jpeg75` / `jpeg35` | web / heavy JPEG compression |
+| `half` | low-resolution image (half size); the SVG must match the full-size reference |
+| `blur` | blur (scan, softened screenshot) |
+| `noise` | noise (photo of a print, sensor) |
 
-Métriques : ΔE moyen et p95 (écart de couleur perceptuel, Oklab ×100 ; < 1 invisible, > 5 net), nombre de
-nœuds (simplicité d'édition). Le rapport est ventilé par catégorie et par variante.
+Metrics: mean ΔE and p95 (perceptual colour difference, Oklab ×100; < 1 invisible, > 5 obvious), node count
+(ease of editing). The report is broken down by category and by variant.
 
-## Contenu
-Le corpus couvre les cas d'usage décrits dans [docs/USE-CASES.md](../docs/USE-CASES.md) :
-90 sources, soit 515 cas une fois les dégradations appliquées (environ 1 min en release).
+## Contents
+The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CASES.md):
+90 sources, i.e. 515 cases once the degradations are applied (about 1 min in release).
 
-| Dossier | Contenu |
+| Folder | Contents |
 |---|---|
-| `synthetic/` | formes de test, traits fins, couleurs adjacentes, petite icône, graphique |
-| `corpus/logos/` | 15 logos (lettrage script, rayures, espace négatif, dégradés, logo-illustration) |
-| `corpus/emblems/` | 6 blasons et sceaux très détaillés |
-| `corpus/lettering/` | 6 compositions typographiques (script, manuscrit, condensé, didone, petit texte, badge) |
-| `corpus/signatures/` | 4 signatures manuscrites |
-| `corpus/pictograms/` | 5 pictogrammes noir et blanc (découpe, pochoir) |
-| `corpus/illustrations/` | 18 emojis (aplats, dégradés, trait noir et blanc) |
-| `corpus/icons/` | 11 icônes (trait, plein, deux tons) |
-| `corpus/flags/` | 10 drapeaux |
+| `synthetic/` | test shapes, thin strokes, adjacent colours, small icon, chart |
+| `corpus/logos/` | 15 logos (script lettering, stripes, negative space, gradients, illustration logo) |
+| `corpus/emblems/` | 6 highly detailed coats of arms and seals |
+| `corpus/lettering/` | 6 typographic compositions (script, handwritten, condensed, Didone, small text, badge) |
+| `corpus/signatures/` | 4 handwritten signatures |
+| `corpus/pictograms/` | 5 black-and-white pictograms (cutting, stencil) |
+| `corpus/illustrations/` | 18 emojis (flat colours, gradients, black-and-white line art) |
+| `corpus/icons/` | 11 icons (outline, filled, two-tone) |
+| `corpus/flags/` | 10 flags |
 | `corpus/pixelart/` | 3 sprites |
-| `corpus/drawings/`, `corpus/photos/` | gravures et photos réelles (sans vérité vectorielle) |
-| `fonts/` | polices OFL utilisées pour rendre `lettering/` |
+| `corpus/drawings/`, `corpus/photos/` | real engravings and photos (no vector ground truth) |
+| `fonts/` | OFL fonts used to render `lettering/` |
 
-Provenance et licences : [corpus/SOURCES.md](corpus/SOURCES.md). Tout se reconstruit avec `scripts/fetch-corpus.sh`.
+Provenance and licences: [corpus/SOURCES.md](corpus/SOURCES.md). Everything can be rebuilt with `scripts/fetch-corpus.sh`.
 
-- Ajouter un cas = déposer un fichier. Pour un SVG, la balise racine doit avoir `width` et `height`.
-- Images réelles : uniquement des images libres de droits, avec leur source dans `images/SOURCES.md`.
-  **Aucune image personnelle ou confidentielle** : le dépôt est public.
-- `baseline.json` est la référence. On la régénère volontairement, dans un commit dédié, quand une amélioration
-  est validée : `cp target/eval/report.json testdata/baseline.json`.
-- Filtrer : `--filter flags`, `--variants clean,jpeg35`.
+- Adding a case = dropping in a file. For an SVG, the root element must have `width` and `height`.
+- Real images: only royalty-free images, with their source in `images/SOURCES.md`.
+  **No personal or confidential images**: the repository is public.
+- `baseline.json` is the reference. It is regenerated deliberately, in a dedicated commit, when an improvement
+  is validated: `cp target/eval/report.json testdata/baseline.json`.
+- Filtering: `--filter flags`, `--variants clean,jpeg35`.

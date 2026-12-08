@@ -1,37 +1,37 @@
 # Wikimedia Commons sources (public domain / CC0 only — enforced by scripts/fetch_commons.py).
 # category	title	size(px: SVG long side / raster thumbnail width)	what it tests
-logos	File:NASA logo.svg	384	logo multicolore, étoiles et orbite fines
-logos	File:US-NationalParkService-Logo.svg	384	logo-illustration complexe dans un écusson
-logos	File:Coca-Cola logo.svg	512	lettrage script calligraphié
-logos	File:Walt Disney wordmark.svg	512	signature-logo manuscrite
-logos	File:Kellogg's-Logo.svg	512	script épais
-logos	File:Ford-Logo-Vector.svg	512	ovale + script, contours imbriqués
-logos	File:IBM logo.svg	512	rayures horizontales fines
-logos	File:Google 2015 logo.svg	512	texte multicolore, courbes
-logos	File:FedEx Express.svg	512	espace négatif (flèche)
-logos	File:Logo NIKE.svg	384	forme courbe unique, pointes
-logos	File:Olympic rings without rims.svg	512	anneaux entrelacés
-logos	File:NOAA logo.svg	384	dégradés, oiseau, cercle
-logos	File:USDA logo.svg	384	monogramme + paysage
-logos	File:Mercedes-Benz free logo.svg	256	symétrie rotationnelle
-logos	File:Volkswagen logo 2019.svg	256	monogramme cerclé, traits réguliers
-emblems	File:Great Seal of the United States (obverse).svg	512	sceau très détaillé (plumes, étoiles)
-emblems	File:Coat of arms of Germany.svg	384	aigle héraldique, pointes
-emblems	File:Coat of arms of Mexico.svg	512	blason très complexe, multicolore
-emblems	File:Escudo de España (mazonado).svg	512	blason, nombreux petits détails
-emblems	File:UK Royal Coat of Arms.svg	512	armoiries complexes (fichier lourd)
-emblems	File:Bundesadler Bundesorgane.svg	256	aigle monochrome stylisé
-signatures	File:Albert Einstein signature 1934.svg	512	signature manuscrite, trait variable
-signatures	File:George Washington signature.svg	512	signature à l'encre, boucles
-signatures	File:Napoleon signature.svg	512	paraphe rapide
-signatures	File:Wolfgang Amadeus Mozart Signature.svg	512	écriture cursive
-pictograms	File:Peace symbol.svg	256	pictogramme découpe vinyle
-pictograms	File:Biohazard symbol.svg	256	pictogramme avec arcs
-pictograms	File:Radiation warning symbol.svg	256	secteurs circulaires
-pictograms	File:Recycling symbol.svg	256	flèches courbes
-pictograms	File:Apple logo black.svg	256	silhouette noire (pochoir)
-drawings	File:Cheshire Cat Tenniel.png	400	gravure au trait (hachures)
-drawings	File:Alice par John Tenniel 21.png	640	illustration à l'encre, hachures
-drawings	File:Dürer's Rhinoceros, 1515.png	640	gravure sur bois scannée
-photos	File:The Earth seen from Apollo 17.jpg	512	photo → effet poster
-photos	File:Tsunami by hokusai 19th century.jpg	640	estampe (aplats + dégradés + texture)
+logos	File:NASA logo.svg	384	multicolour logo, thin stars and orbit
+logos	File:US-NationalParkService-Logo.svg	384	complex illustration logo inside a crest
+logos	File:Coca-Cola logo.svg	512	calligraphic script lettering
+logos	File:Walt Disney wordmark.svg	512	handwritten signature logo
+logos	File:Kellogg's-Logo.svg	512	bold script
+logos	File:Ford-Logo-Vector.svg	512	oval + script, nested outlines
+logos	File:IBM logo.svg	512	thin horizontal stripes
+logos	File:Google 2015 logo.svg	512	multicolour text, curves
+logos	File:FedEx Express.svg	512	negative space (arrow)
+logos	File:Logo NIKE.svg	384	single curved shape, sharp tips
+logos	File:Olympic rings without rims.svg	512	interlocking rings
+logos	File:NOAA logo.svg	384	gradients, bird, circle
+logos	File:USDA logo.svg	384	monogram + landscape
+logos	File:Mercedes-Benz free logo.svg	256	rotational symmetry
+logos	File:Volkswagen logo 2019.svg	256	circled monogram, even strokes
+emblems	File:Great Seal of the United States (obverse).svg	512	highly detailed seal (feathers, stars)
+emblems	File:Coat of arms of Germany.svg	384	heraldic eagle, sharp tips
+emblems	File:Coat of arms of Mexico.svg	512	very complex coat of arms, multicolour
+emblems	File:Escudo de España (mazonado).svg	512	coat of arms, many small details
+emblems	File:UK Royal Coat of Arms.svg	512	complex arms (large file)
+emblems	File:Bundesadler Bundesorgane.svg	256	stylized monochrome eagle
+signatures	File:Albert Einstein signature 1934.svg	512	handwritten signature, variable stroke
+signatures	File:George Washington signature.svg	512	ink signature, loops
+signatures	File:Napoleon signature.svg	512	quick flourish
+signatures	File:Wolfgang Amadeus Mozart Signature.svg	512	cursive handwriting
+pictograms	File:Peace symbol.svg	256	vinyl-cut pictogram
+pictograms	File:Biohazard symbol.svg	256	pictogram with arcs
+pictograms	File:Radiation warning symbol.svg	256	circular sectors
+pictograms	File:Recycling symbol.svg	256	curved arrows
+pictograms	File:Apple logo black.svg	256	black silhouette (stencil)
+drawings	File:Cheshire Cat Tenniel.png	400	line engraving (hatching)
+drawings	File:Alice par John Tenniel 21.png	640	ink illustration, hatching
+drawings	File:Dürer's Rhinoceros, 1515.png	640	scanned woodcut
+photos	File:The Earth seen from Apollo 17.jpg	512	photo → poster effect
+photos	File:Tsunami by hokusai 19th century.jpg	640	woodblock print (flat colours + gradients + texture)

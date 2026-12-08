@@ -258,7 +258,7 @@ Rules: run the multi-scale analysis on a **pyramid** (σ-doubling: blur σ=1 the
 | Resource | Use |
 |---|---|
 | Hoshyari et al. 2018 project page: inputs + their results + perceptual study | Visual comparison on clip-art/icons with semi-structured boundaries. Their user study defines what "good" looks like: accuracy, simplicity, regularity, continuity. |
-| Kopf-Lischinski supplementary (johanneskopf.de/publications/pixelart) | Pixel-art inputs and result comparisons (vs hqx, Potrace, Adobe Live Trace). |
+| Kopf-Lischinski supplementary (johanneskopf.de/publications/pixelart) | Pixel-art inputs and result comparisons (vs hqx, Potrace and a commercial tracer). |
 | "Benchmarking Rough Sketch Cleanup" (Yan, Vanderhaeghe, Gingold, SIGGRAPH Asia 2020) | Rough sketches with clean vector GT, plus metrics for line-drawing vectorization. Relevant to centerline mode. |
 | Deep Vectorization of Technical Drawings: PFP floor plans, ABC-derived synthetic drawings | Technical/line drawings with vector GT. |
 | StarVector **SVG-Bench** (SVG-Stack, SVG-Icons, SVG-Fonts, SVG-Emoji, SVG-Diagrams) and OmniSVG **MMSVG-Bench** | Large corpora of real SVGs: render → vectorize → compare. GT exists by construction. Check each subset's license (icons/fonts/emoji are mostly OFL/Apache/CC-BY). |
