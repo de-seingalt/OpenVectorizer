@@ -40,3 +40,15 @@ Architecture and conventions: [CLAUDE.md](CLAUDE.md) · Technical choices: [docs
 
 ## Licence
 [MIT](LICENSE): free to use in any project, open source or proprietary, as long as the copyright notice is kept.
+
+## Translations
+The interface is in English by default and follows the browser's language when a translation exists (the choice in
+the settings panel is remembered). To add a language:
+1. Copy `app/src/lib/locales/en.json` (the complete reference) to `app/src/lib/locales/<tag>.json`, named after the
+   language's BCP 47 tag (`de.json`, `pt-BR.json`).
+2. Set `_meta.name` to the language's own name (`"Deutsch"`) and translate the values; keep the keys and the
+   `{placeholders}`. Plural messages are objects keyed by [CLDR category](https://cldr.unicode.org/index/cldr-spec/plural-rules)
+   (`one`, `few`, `other`…; `other` is required). Untranslated keys can be left out: they fall back to English.
+3. Run `cd app && pnpm test`: it fails on keys that don't exist in `en.json` and lists the untranslated ones.
+
+No code change is needed: every file in that folder is bundled and offered in the language selector.
