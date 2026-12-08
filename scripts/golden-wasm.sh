@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DIR=target/golden
+mkdir -p "$DIR"
 cargo build --quiet --release -p openvectorizer-cli
 cargo build --quiet -p openvectorizer-wasm --target wasm32-unknown-unknown --release
 wasm-bindgen target/wasm32-unknown-unknown/release/openvectorizer_wasm.wasm --target nodejs --out-dir target/wasm-node
