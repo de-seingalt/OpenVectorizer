@@ -5,7 +5,7 @@ simpler than existing open-source vectorizers, and that developers can embed eas
 Svelte UI, shipped as a static web app (PWA) and a portable Tauri desktop app.
 The project owner is French-speaking and does not write Rust. **Everything in the repo is in English**: docs, code,
 identifiers, comments, commit messages, CLI output, test names. Only the conversation between the operator and the
-coordinating agent is in French. UI text lives in locale files (English is the default and reference locale).
+coordinating agent is in French. Use American English spelling (color, center, optimize). UI text lives in locale files (English is the default and reference locale).
 
 ## Layout
 ```
