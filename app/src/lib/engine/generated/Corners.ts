@@ -3,7 +3,7 @@ import type { CornerEdit } from "./CornerEdit";
 import type { CornerMode } from "./CornerMode";
 
 /**
- * Corner settings (the "Coins" tool).
+ * Corner settings (the "Corners" tool).
  */
 export type Corners = { mode: CornerMode, 
 /**
