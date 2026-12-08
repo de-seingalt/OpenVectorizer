@@ -2,12 +2,13 @@
   // Zoomable / pannable comparison of the original raster and the SVG result.
   // The stage is laid out at its zoomed size (not CSS-scaled) so the SVG is
   // re-rendered crisply by the browser at every zoom level.
-  import { Maximize, Minus, Plus } from '@lucide/svelte';
+  import { Loader2, Maximize, Minus, Plus } from '@lucide/svelte';
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import type { Overlay } from '$lib/analysis';
   import type { CornerInfo, Guide, GuideKind } from '$lib/engine';
   import { percent, t } from '$lib/i18n';
+  import { svgParts } from '$lib/svg';
 
   type Mode = 'compare' | 'original' | 'vector';
 
@@ -25,6 +26,7 @@
     showGuides = false,
     onToggleGuide,
     inspection = null,
+    busy = null,
   }: {
     rasterUrl: string;
     /** The SVG document of the result (drawn inline, as vectors, at screen resolution). */
@@ -48,12 +50,20 @@
      * (none: the original alone), drawn with `opacity`; `dim` darkens the original under it.
      */
     inspection?: { overlay: Overlay | null; opacity: number; dim: boolean } | null;
+    /**
+     * What is being computed, shown over the view (already delayed by the caller so that fast
+     * updates don't flicker); the result or map on screen is then the previous one, drawn faded.
+     */
+    busy?: string | null;
   } = $props();
 
   const inspecting = $derived(inspection !== null);
   const overlay = $derived(inspection?.overlay ?? null);
   /** Whether there is something to compare the original with. */
   const second = $derived(inspecting ? overlay !== null : svg !== null);
+  /** The result or map on screen is out of date: a newer one is being computed. */
+  const stale = $derived(busy !== null && second);
+  const STALE_FILTER = 'grayscale(0.8) opacity(0.5)';
   let overlayCanvas = $state<HTMLCanvasElement>();
   $effect(() => {
     const o = overlay;
@@ -133,8 +143,9 @@
     dragging = null;
   }
 
-  // Content of the result document, without its own <svg> element.
-  const inner = $derived(svg ? svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')) : '');
+  // Content of the result document, without its own <svg> element, and the view box its
+  // coordinates are in (smaller than the image when the engine traced a reduced copy of it).
+  const parts = $derived(svg ? svgParts(svg) : { viewBox: null, inner: '' });
 
   const isSelected = (k: CornerInfo) => selectedCorner !== null && k.x === selectedCorner.x && k.y === selectedCorner.y;
   const inGroup = (k: CornerInfo) => selectedCorner?.group != null && k.group === selectedCorner.group;
@@ -222,6 +233,7 @@
   onpointercancel={endDrag}
   role="application"
   aria-label={t('viewer.preview')}
+  aria-busy={busy !== null}
 >
   <div
     class="absolute shadow-lg"
@@ -255,6 +267,7 @@
           style:width="{overlay.cover[0] * 100}%"
           style:height="{overlay.cover[1] * 100}%"
           style:opacity={inspection?.opacity ?? 1}
+          style:filter={stale ? STALE_FILTER : 'none'}
           style:image-rendering={overlay.tiles || pixelated ? 'pixelated' : 'auto'}
         ></canvas>
       </div>
@@ -264,7 +277,7 @@
            part of the image: the browser draws the curves at screen resolution at any zoom (an
            <img> would be rasterized once, and blurred when enlarged). -->
       <svg
-        class="pointer-events-none absolute"
+        class="pointer-events-none absolute transition-[filter] duration-200"
         style:left="{-tx}px"
         style:top="{-ty}px"
         width={boxW}
@@ -272,11 +285,24 @@
         viewBox="{-tx / scale} {-ty / scale} {boxW / scale} {boxH / scale}"
         preserveAspectRatio="none"
         role="img"
-        aria-label={t('viewer.vector')}
+        aria-label={stale ? t('viewer.vectorStale') : t('viewer.vector')}
+        data-stale={stale}
         style:clip-path={mode === 'compare' ? `inset(0 0 0 ${Math.max(0, tx + width * scale * split)}px)` : 'none'}
+        style:filter={stale ? STALE_FILTER : 'none'}
       >
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- engine output: paths with fill colors only -->
-        {@html inner}
+        <!-- The document's own view box, stretched over the image (0 0 width height). -->
+        <svg
+          x="0"
+          y="0"
+          {width}
+          {height}
+          viewBox={parts.viewBox ?? `0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          data-result
+        >
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- engine output: paths with fill colors only -->
+          {@html parts.inner}
+        </svg>
       </svg>
     {/if}
     {#if showGuides && svg && !inspecting}
@@ -427,6 +453,27 @@
     </span>
   {/if}
 
+  {#if busy !== null}
+    <!-- Busy: an indeterminate bar along the top, and what is computed. The status bar and the
+         panels carry the live region; this is the visible cue. -->
+    <div
+      class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-primary/20"
+      aria-hidden="true"
+    >
+      <div class="busy-bar h-full w-1/3 bg-primary"></div>
+    </div>
+    <div
+      class="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background/90 px-3 py-1 text-xs shadow-sm backdrop-blur"
+      data-busy
+    >
+      <Loader2 class="size-3.5 animate-spin text-primary" aria-hidden="true" />
+      <span class="font-medium">{busy}</span>
+      {#if stale}
+        <span class="text-muted-foreground" data-stale-label>· {t('viewer.previousResult')}</span>
+      {/if}
+    </div>
+  {/if}
+
   <!-- Toolbar -->
   <div
     class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-lg border bg-background/90 p-1 shadow-sm backdrop-blur"
@@ -463,6 +510,24 @@
 </div>
 
 <style>
+  .busy-bar {
+    animation: busy-slide 1.2s ease-in-out infinite;
+  }
+  @keyframes busy-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .busy-bar {
+      width: 100%;
+      animation: none;
+      opacity: 0.6;
+    }
+  }
   .checker {
     background-color: var(--muted);
     background-image:

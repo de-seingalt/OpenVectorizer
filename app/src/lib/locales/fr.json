@@ -14,6 +14,7 @@
     "tryExample": "Essayer un exemple",
     "privacy": "Tout est traité sur votre appareil. Aucune image n’est envoyée.",
     "working": "Vectorisation…",
+    "updating": "Mise à jour…",
     "shapes": { "one": "{count} forme", "other": "{count} formes" },
     "bytes": "{value} o",
     "kilobytes": "{value} Ko",
@@ -29,7 +30,10 @@
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
     "fit": "Ajuster à la vue",
-    "layer": "Calque"
+    "layer": "Calque",
+    "updating": "Mise à jour…",
+    "previousResult": "résultat précédent",
+    "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)"
   },
   "preset": {
     "label": "Type d’image",

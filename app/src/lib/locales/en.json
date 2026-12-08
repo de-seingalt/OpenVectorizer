@@ -16,6 +16,7 @@
     "tryExample": "Try an example",
     "privacy": "Everything runs on your device. No image is uploaded.",
     "working": "Vectorizing…",
+    "updating": "Updating…",
     "shapes": {
       "one": "{count} shape",
       "other": "{count} shapes"
@@ -34,7 +35,10 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Fit to view",
-    "layer": "Layer"
+    "layer": "Layer",
+    "updating": "Updating…",
+    "previousResult": "previous result",
+    "vectorStale": "Vector (previous result, updating)"
   },
   "preset": {
     "label": "Image type",

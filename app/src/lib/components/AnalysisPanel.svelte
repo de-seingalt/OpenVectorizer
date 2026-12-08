@@ -26,6 +26,7 @@
     dim?: boolean;
     /** The map shown (its description and cost), when it is not the original. */
     layerResult?: Omit<LayerResult, 'data'> | null;
+    /** A map or the summary is being computed (shown after a short delay by the caller). */
     loading?: boolean;
     error?: string | null;
   } = $props();
@@ -37,6 +38,8 @@
   /** A value with a sensible number of decimals. */
   const num = (v: number) => decimal(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
   const int = (v: number) => new Intl.NumberFormat().format(Math.round(v));
+  /** The summary on screen is the previous one while a newer one is computed. */
+  const stale = $derived(loading && r !== null);
   const reduced = $derived(r !== null && (r.width !== r.sourceWidth || r.height !== r.sourceHeight));
 
   /** Stages of step 1 (raster analysis and clean-up), then the others of the session. */
@@ -60,19 +63,20 @@
   };
 </script>
 
-<div class="flex flex-col gap-6 p-4">
+<div class="flex flex-col gap-6 p-4" aria-busy={loading}>
   <p class="text-xs text-muted-foreground">{t('analysis.intro')}</p>
 
   <!-- Layers -->
   <section class="flex flex-col gap-3" aria-labelledby="layers-label">
     <div class="flex items-center justify-between">
       <span id="layers-label" class="text-sm leading-none font-medium">{t('analysis.layers')}</span>
-      {#if loading}
-        <span class="flex items-center gap-1 text-xs text-muted-foreground" role="status">
-          <Loader2 class="size-3 animate-spin" />
+      <!-- Live region, always present so that its changes are announced. -->
+      <span class="flex items-center gap-1 text-xs text-muted-foreground" role="status" aria-live="polite">
+        {#if loading}
+          <Loader2 class="size-3 animate-spin text-primary" aria-hidden="true" />
           {t('analysis.computing')}
-        </span>
-      {/if}
+        {/if}
+      </span>
     </div>
     <RadioGroup.Root
       value={layer}
@@ -166,7 +170,12 @@
 
   <!-- Summary -->
   {#if r}
-    <section class="flex flex-col gap-2" aria-labelledby="summary-input">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-input"
+    >
       <h3 id="summary-input" class="text-sm font-medium">{t('analysis.input.title')}</h3>
       <div class="flex flex-wrap gap-1">
         {#if r.jpeg}<Badge>{t('analysis.input.jpeg')}</Badge>{/if}
@@ -202,7 +211,12 @@
       <p class="text-xs text-muted-foreground">{t('analysis.input.jpegHint')}</p>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="summary-noise">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-noise"
+    >
       <h3 id="summary-noise" class="text-sm font-medium">{t('analysis.noise.title')}</h3>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         {#each r.noise.channels as c, i (i)}
@@ -231,7 +245,12 @@
       <p class="text-xs text-muted-foreground">{t('analysis.noise.hint')}</p>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="summary-edges">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-edges"
+    >
       <h3 id="summary-edges" class="text-sm font-medium">{t('analysis.edges.title')}</h3>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt class="text-muted-foreground">{t('analysis.edges.points')}</dt>
@@ -264,7 +283,12 @@
       <p class="text-xs text-muted-foreground">{t('analysis.edges.hint')}</p>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="summary-cleanup">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-cleanup"
+    >
       <h3 id="summary-cleanup" class="text-sm font-medium">{t('analysis.cleanup.title')}</h3>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt class="text-muted-foreground">{t('analysis.cleanup.strength')}</dt>
@@ -279,7 +303,12 @@
       </dl>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="summary-busy">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-busy"
+    >
       <h3 id="summary-busy" class="text-sm font-medium">{t('analysis.busy.title')}</h3>
       <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt class="text-muted-foreground">{t('analysis.busy.tiles', { tile: r.busy.tile })}</dt>
@@ -290,7 +319,12 @@
       <p class="text-xs text-muted-foreground">{t(r.busy.used ? 'analysis.busy.used' : 'analysis.busy.unused')}</p>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="summary-timings">
+    <section
+      class="flex flex-col gap-2 transition-opacity"
+      class:opacity-50={stale}
+      data-stale={stale}
+      aria-labelledby="summary-timings"
+    >
       <h3 id="summary-timings" class="text-sm font-medium">{t('analysis.timings.title')}</h3>
       {#if total > 0}
         <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular-nums">

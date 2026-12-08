@@ -127,5 +127,11 @@ from being merged.
 - A tab never changes the result by being opened; settings changed in a tab vectorize again as today.
 - Views reuse the viewer (zoom, pan, compare split) and are computed on demand by the worker, from the
   cached analysis (§14.6), in compact form (bytes per cell, point lists).
+- While a result, a map or the summary is being computed, the viewer shows an indeterminate bar and
+  "Updating…", the status bar and the panel say so in a polite live region, and what is still on
+  screen is faded and labeled "previous result" until the latest request answers (or fails, with its
+  error). The busy state appears only after 150 ms, so fast updates don't flicker.
+- The result is drawn through its own view box, stretched over the image: above the pixel cap the
+  engine traces a reduced copy and keeps the reduced coordinates under a view box of that size.
 - Every string is in the locale files (`app/src/lib/locales`, English reference); controls are
   keyboard usable and labeled.

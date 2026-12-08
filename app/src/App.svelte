@@ -35,6 +35,7 @@
     type ReportResult,
     type Stats,
   } from '$lib/engine';
+  import { Delayed } from '$lib/delayed.svelte';
   import { decimal, t } from '$lib/i18n';
   import { ACCEPTED_TYPES, baseName, loadImage, type LoadedImage } from '$lib/image';
   import { analysisCap, pickImage, saveText } from '$lib/platform';
@@ -53,7 +54,11 @@
   let guides = $state<Guide[]>([]);
   let showGuides = $state(false);
   let ms = $state(0);
-  let working = $state(false);
+  // Vectorization requests, numbered: busy until the latest one has given a result or failed
+  // (a result of an earlier one is shown meanwhile, still as busy).
+  let requested = $state(0);
+  let settled = $state(0);
+  const vectorizing = $derived(requested !== settled);
   let dragging = $state(false);
 
   // Analysis tab (docs/UI.md, step 1): inspections of the last vectorization's analysis, made
@@ -69,6 +74,15 @@
   let overlay = $state.raw<Overlay | null>(null);
   let inspecting = $state(0);
   let inspectError = $state<string | null>(null);
+
+  // Busy states as shown: only once they have lasted a moment, so fast updates don't flicker.
+  const busyVector = new Delayed(() => vectorizing);
+  const busyAnalysis = new Delayed(() => vectorizing || inspecting > 0);
+  const busyLabel = $derived.by(() => {
+    if (panel === 'analysis') return busyAnalysis.current ? t('viewer.updating') : null;
+    if (!busyVector.current) return null;
+    return svg ? t('viewer.updating') : t('app.working');
+  });
 
   function inspectionFailed(e: unknown) {
     if (e instanceof SupersededError) return;
@@ -119,6 +133,13 @@
       const loaded = await loadImage(blob, name);
       if (image) URL.revokeObjectURL(image.url);
       image = loaded;
+      // The result of the previous image no longer applies, not even as a stale preview.
+      svg = null;
+      stats = null;
+      palette = null;
+      corners = [];
+      guides = [];
+      selectedCorner = null;
       analyzed = null;
       report = null;
       overlay = null;
@@ -158,11 +179,13 @@
     const img = image;
     const opts = $state.snapshot(options);
     if (!img) return;
+    const request = untrack(() => ++requested);
     const timer = setTimeout(async () => {
-      working = true;
       try {
         const sent = { ...opts, maxPixels: analysisCap(opts.quality) };
         const res = await engine.vectorize(img.pixels, sent);
+        // A result of the previous image: the request for the new one follows.
+        if (img !== image) return;
         analyzed = { image: img.pixels, options: sent };
         svg = res.output.svg;
         stats = res.output.stats;
@@ -172,10 +195,11 @@
         // Follow the selected corner into the new result.
         if (selectedCorner) selectedCorner = findCorner(corners, selectedCorner);
         ms = res.ms;
-        working = false;
+        if (request === requested) settled = request;
       } catch (e) {
-        if (e instanceof SupersededError) return;
-        working = false;
+        // A newer request replaced this one, or follows it: its outcome is the one that counts.
+        if (e instanceof SupersededError || request !== requested) return;
+        settled = request;
         toast.error(t('app.error', { message: e instanceof Error ? e.message : String(e) }));
       }
     }, 120);
@@ -308,6 +332,7 @@
           {showGuides}
           onToggleGuide={(g) => toggleGuide(options, g)}
           inspection={panel === 'analysis' ? { overlay, opacity: layerOpacity, dim: dimImage } : null}
+          busy={busyLabel}
         />
       {:else}
         <div class="flex h-full items-center justify-center p-8">
@@ -371,7 +396,7 @@
               bind:opacity={layerOpacity}
               bind:dim={dimImage}
               {layerResult}
-              loading={inspecting > 0}
+              loading={busyAnalysis.current}
               error={inspectError}
             />
           {:else}
@@ -387,11 +412,15 @@
     {#if image}
       <span>{image.name}</span>
       <span>{image.pixels.width}×{image.pixels.height} px</span>
-      {#if working}
-        <span class="flex items-center gap-1"><Loader2 class="size-3 animate-spin" /> {t('app.working')}</span>
-      {:else if stats}
-        <span>→ {t('app.shapes', { count: stats.pathCount })} · {size(stats.bytes)} · {Math.round(ms)} ms</span>
-      {/if}
+      <!-- Live region: announces when a vectorization starts and what it gave. -->
+      <span class="flex items-center gap-1" role="status" aria-live="polite">
+        {#if busyVector.current}
+          <Loader2 class="size-3 animate-spin text-primary" aria-hidden="true" />
+          {svg ? t('app.updating') : t('app.working')}
+        {:else if stats}
+          → {t('app.shapes', { count: stats.pathCount })} · {size(stats.bytes)} · {Math.round(ms)} ms
+        {/if}
+      </span>
     {:else}
       <span>{t('app.privacy')}</span>
     {/if}
