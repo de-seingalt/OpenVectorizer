@@ -21,7 +21,8 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Tabs from '$lib/components/ui/tabs';
   import { coverage, render, type Overlay } from '$lib/analysis';
-  import { FILTERS, SHAPE_KINDS, type FilterId, type ShapeKind, type View } from '$lib/filters';
+  import { FILTERS, SCRIPTS, type FilterId, type ShapeKind, type View } from '$lib/filters';
+  import type { Rect } from '$lib/components/Viewer.svelte';
   import { editCorners, findCorner, targets } from '$lib/corners';
   import { toggleGuide } from '$lib/guides';
   import {
@@ -35,8 +36,9 @@
     type Options,
     type Palette,
     type ReportResult,
-    type BaseShape,
-    type ShapeList,
+    type GridFit,
+    type GuideItem,
+    type GuideSet,
     type Stats,
     type ZoneSettings,
   } from '$lib/engine';
@@ -66,31 +68,46 @@
   const vectorizing = $derived(requested !== settled);
   let dragging = $state(false);
 
-  // Pre-processing tab (docs/UI.md §3.1): inspections of the last vectorization's analysis,
-  // made only while the tab is open.
-  let panel = $state<'simple' | 'preprocessing'>('simple');
+  // Pre-processing and Guide detection tabs (docs/UI.md §3.1–3.2): inspections of the last
+  // vectorization's analysis, made only while one of them is open.
+  type Panel = 'simple' | 'preprocessing' | 'detection';
+  let panel = $state<Panel>('simple');
   /** Image and options of the last result: the analysis the worker holds. */
   let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
-  let filter = $state<FilterId>('shapes');
-  let view = $state<View>(FILTERS.find((f) => f.id === 'shapes')!.views[0]!);
+  let preFilter = $state<FilterId | null>('input');
+  let preView = $state<View>(FILTERS.find((f) => f.id === 'input')!.views[0]!);
+  // Guide detection opens on its overview (no script selected).
+  let detFilter = $state<FilterId | null>(null);
+  let detView = $state<View>('guides');
+  const view = $derived<View>(panel === 'detection' ? detView : preView);
   let layerOpacity = $state(1);
   // Dimming helps read vectors over the image; a map or a before/after split reads best without.
-  let dimImage = $derived(view === 'shapes');
+  let dimImage = $state(false);
   let report = $state.raw<ReportResult | null>(null);
   let layerResult = $state.raw<Omit<LayerResult, 'data'> | null>(null);
   let overlay = $state.raw<Overlay | null>(null);
-  let shapes = $state.raw<ShapeList | null>(null);
-  let shownKinds = $state(Object.fromEntries(SHAPE_KINDS.map((k) => [k, true])) as Record<ShapeKind, boolean>);
-  let selectedShape = $state.raw<BaseShape | null>(null);
+  let guideSet = $state.raw<GuideSet | null>(null);
+  let minRelevance = $state<(number | null)[]>(SCRIPTS.map(() => null));
+  let hiddenKinds = $state<Partial<Record<ShapeKind, boolean>>>({});
+  let selectedGuide = $state.raw<GuideItem | null>(null);
   let zoneSettings = $state<ZoneSettings>({ ...DEFAULT_ZONE_SETTINGS });
+  let drawingSquare = $state(false);
+  let square = $state.raw<{ rect: Rect; fit: GridFit | null } | null>(null);
   let inspecting = $state(0);
   let inspectError = $state<string | null>(null);
+  const inspected = $derived(panel !== 'simple');
+  const pixelArt = $derived(report?.report.pixelArt ?? null);
+  /** The script whose guides are shown (none: the overview, every script). */
+  const script = $derived.by(() => {
+    if (panel !== 'detection' || view !== 'guides') return null;
+    return FILTERS.find((f) => f.id === detFilter)?.script ?? null;
+  });
 
   // Busy states as shown: only once they have lasted a moment, so fast updates don't flicker.
   const busyVector = new Delayed(() => vectorizing);
   const busyAnalysis = new Delayed(() => vectorizing || inspecting > 0);
   const busyLabel = $derived.by(() => {
-    if (panel === 'preprocessing') return busyAnalysis.current ? t('viewer.updating') : null;
+    if (inspected) return busyAnalysis.current ? t('viewer.updating') : null;
     if (!busyVector.current) return null;
     return svg ? t('viewer.updating') : t('app.working');
   });
@@ -102,7 +119,7 @@
 
   $effect(() => {
     const a = analyzed;
-    if (panel !== 'preprocessing' || !a) return;
+    if (!inspected || !a) return;
     untrack(() => inspecting++);
     engine
       .report(a.image, a.options)
@@ -112,44 +129,52 @@
       .finally(() => inspecting--);
   });
 
-  // The view of the selected filter: a map (or the image with the filter applied), the base
-  // shapes as vectors, or the similar-color zones.
+  // The guides of the Guide detection step, with their relevance.
   $effect(() => {
     const a = analyzed;
-    const kind = view;
+    if (panel !== 'detection' || !a) return;
+    untrack(() => inspecting++);
+    engine
+      .guides(a.image, a.options)
+      .then((set) => {
+        if (analyzed !== a) return;
+        guideSet = set;
+        // Follow the selected guide into the new set.
+        const s = untrack(() => selectedGuide);
+        if (s) {
+          selectedGuide = set.guides.find((g) => g.kind === s.kind && Math.hypot(g.x - s.x, g.y - s.y) < 1) ?? null;
+        }
+      }, inspectionFailed)
+      .finally(() => inspecting--);
+  });
+
+  /**
+   * The raster under the view: a map of the analysis (or the image with the filter applied); for
+   * guides, the image their script reads (the overview: the processed image the vectorization
+   * receives).
+   */
+  const layerKind = $derived.by((): View | null => {
+    if (view !== 'guides') return view;
+    if (script === 'edges' || script === 'shapes' || script === 'strokes') return 'input';
+    return pixelArt ? 'pixelArt' : 'cleaned';
+  });
+
+  $effect(() => {
+    const a = analyzed;
+    const kind = layerKind;
     const zones = $state.snapshot(zoneSettings);
-    if (panel !== 'preprocessing' || !a) return;
-    if (kind === 'original') {
+    if (!inspected || !a) return;
+    if (kind === null || kind === 'original' || kind === 'guides') {
       overlay = null;
       layerResult = null;
-      shapes = null;
       return;
     }
     untrack(() => inspecting++);
     inspectError = null;
-    if (kind === 'shapes') {
-      overlay = null;
-      layerResult = null;
-      engine
-        .shapes(a.image, a.options)
-        .then((res) => {
-          if (analyzed !== a || view !== kind) return;
-          shapes = res.shapes;
-          // Follow the selected shape into the new list.
-          if (selectedShape) {
-            const s = selectedShape;
-            selectedShape =
-              res.shapes.shapes.find((x) => x.kind === s.kind && Math.hypot(x.x - s.x, x.y - s.y) < 1) ?? null;
-          }
-        }, inspectionFailed)
-        .finally(() => inspecting--);
-      return;
-    }
-    shapes = null;
     const request = kind === 'zones' ? engine.zones(a.image, a.options, zones) : engine.layer(a.image, a.options, kind);
     request
       .then(({ info, data, ms, memory }) => {
-        if (analyzed !== a || view !== kind) return;
+        if (analyzed !== a || layerKind !== kind) return;
         layerResult = { info, ms, memory };
         overlay = {
           kind,
@@ -161,6 +186,38 @@
       }, inspectionFailed)
       .finally(() => inspecting--);
   });
+
+  /** The pixel-art grid drawn over the preview: the snapped or set one while tuning it. */
+  const shownGrid = $derived.by((): GridFit | null => {
+    if (panel === 'preprocessing' && preFilter === 'pixelArt') return square?.fit ?? pixelArt?.grid ?? null;
+    if (panel === 'detection' && detFilter === 'grid') return pixelArt?.grid ?? null;
+    return null;
+  });
+
+  /** A rectangle drawn around one cell: the grid is snapped from it (the default action). */
+  async function drawSquare(rect: Rect) {
+    const img = image;
+    if (!img) return;
+    drawingSquare = false;
+    square = { rect, fit: null };
+    try {
+      const guess = { cellWidth: rect.w, cellHeight: rect.h, offsetX: rect.x, offsetY: rect.y };
+      const fit = await engine.snapGrid(img.pixels, $state.snapshot(options), guess);
+      if (image !== img || square?.rect !== rect) return;
+      square = { rect, fit };
+      options.preprocessing.pixelArt = true;
+      options.preprocessing.pixelGrid = { ...fit.spec };
+    } catch (e) {
+      inspectionFailed(e);
+    }
+  }
+
+  /** The rectangle as drawn becomes the grid. */
+  function keepSquare() {
+    if (!square) return;
+    const { rect } = square;
+    options.preprocessing.pixelGrid = { cellWidth: rect.w, cellHeight: rect.h, offsetX: rect.x, offsetY: rect.y };
+  }
 
   async function openBlob(blob: Blob, name: string) {
     try {
@@ -178,8 +235,10 @@
       report = null;
       overlay = null;
       layerResult = null;
-      shapes = null;
-      selectedShape = null;
+      guideSet = null;
+      selectedGuide = null;
+      square = null;
+      drawingSquare = false;
       if (loaded.pixels.width !== loaded.originalWidth) {
         toast.info(t('app.downscaled', { width: loaded.pixels.width, height: loaded.pixels.height }));
       }
@@ -367,13 +426,25 @@
           {guides}
           {showGuides}
           onToggleGuide={(g) => toggleGuide(options, g)}
-          inspection={panel === 'preprocessing'
+          inspection={inspected
             ? {
                 overlay,
-                shapes: view === 'shapes' ? shapes : null,
-                shownKinds,
-                selectedShape,
-                onSelectShape: (s: BaseShape | null) => (selectedShape = s),
+                guides:
+                  panel === 'detection' && view === 'guides' && guideSet
+                    ? {
+                        set: guideSet,
+                        script,
+                        min: SCRIPTS.map((_, i) => minRelevance[i] ?? guideSet!.autoMinRelevance[i] ?? 0),
+                        hidden: hiddenKinds,
+                        selected: selectedGuide,
+                        onSelect: (g: GuideItem | null) => (selectedGuide = g),
+                      }
+                    : null,
+                grid: shownGrid,
+                square:
+                  panel === 'preprocessing' && preFilter === 'pixelArt'
+                    ? { active: drawingSquare, rect: square?.rect ?? null, onDraw: drawSquare }
+                    : null,
                 opacity: layerOpacity,
                 dim: dimImage,
               }
@@ -412,13 +483,14 @@
     >
       <Tabs.Root
         value={panel}
-        onValueChange={(v) => (panel = v === 'preprocessing' ? 'preprocessing' : 'simple')}
+        onValueChange={(v) => (panel = v === 'preprocessing' || v === 'detection' ? v : 'simple')}
         class="gap-0"
       >
         <div class="sticky top-0 z-10 border-b bg-background p-2">
           <Tabs.List class="w-full" aria-label={t('tabs.label')}>
             <Tabs.Trigger value="simple">{t('tabs.simple')}</Tabs.Trigger>
             <Tabs.Trigger value="preprocessing">{t('tabs.preprocessing')}</Tabs.Trigger>
+            <Tabs.Trigger value="detection">{t('tabs.detection')}</Tabs.Trigger>
           </Tabs.List>
         </div>
         <Tabs.Content value="simple">
@@ -434,27 +506,55 @@
             bind:showGuides
           />
         </Tabs.Content>
-        <Tabs.Content value="preprocessing">
-          {#if image}
-            <PreprocessingPanel
-              bind:options
-              {report}
-              bind:selected={filter}
-              bind:view
-              bind:opacity={layerOpacity}
-              bind:dim={dimImage}
-              {layerResult}
-              {shapes}
-              bind:shownKinds
-              bind:selectedShape
-              bind:zoneSettings
-              loading={busyAnalysis.current}
-              error={inspectError}
-            />
-          {:else}
-            <p class="p-4 text-xs text-muted-foreground">{t('pre.noImage')}</p>
-          {/if}
-        </Tabs.Content>
+        {#each ['preprocessing', 'detection'] as const as tab (tab)}
+          <Tabs.Content value={tab}>
+            <!-- Only the open tab is rendered: the two panels share element ids. -->
+            {#if !image}
+              <p class="p-4 text-xs text-muted-foreground">{t('pre.noImage')}</p>
+            {:else if panel !== tab}
+              <!-- (closed) -->
+            {:else if tab === 'preprocessing'}
+              <PreprocessingPanel
+                {tab}
+                bind:options
+                {report}
+                bind:selected={preFilter}
+                bind:view={preView}
+                bind:opacity={layerOpacity}
+                bind:dim={dimImage}
+                {layerResult}
+                {guideSet}
+                bind:minRelevance
+                bind:hiddenKinds
+                bind:selectedGuide
+                bind:zoneSettings
+                bind:drawingSquare
+                {square}
+                onKeepSquare={keepSquare}
+                loading={busyAnalysis.current}
+                error={inspectError}
+              />
+            {:else}
+              <PreprocessingPanel
+                {tab}
+                bind:options
+                {report}
+                bind:selected={detFilter}
+                bind:view={detView}
+                bind:opacity={layerOpacity}
+                bind:dim={dimImage}
+                {layerResult}
+                {guideSet}
+                bind:minRelevance
+                bind:hiddenKinds
+                bind:selectedGuide
+                bind:zoneSettings
+                loading={busyAnalysis.current}
+                error={inspectError}
+              />
+            {/if}
+          </Tabs.Content>
+        {/each}
       </Tabs.Root>
     </aside>
   </div>

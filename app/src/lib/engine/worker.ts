@@ -1,9 +1,11 @@
 /// <reference lib="webworker" />
 // Runs the WASM engine off the main thread so the UI never freezes.
-import init, { Analysis, block_layer, type Layer } from './pkg/openvectorizer_wasm.js';
+import init, { Analysis, block_layer, snap_grid, type Layer } from './pkg/openvectorizer_wasm.js';
 import type { AnalysisReport } from './generated/AnalysisReport';
 import type { LayerInfo } from './generated/LayerInfo';
 import type { Output } from './generated/Output';
+import type { GridFit } from './generated/GridFit';
+import type { GuideSet } from './generated/GuideSet';
 import type { ShapeList } from './generated/ShapeList';
 import { STALE, type WorkerRequest, type WorkerResponse } from './protocol';
 
@@ -74,6 +76,15 @@ async function handle(req: WorkerRequest): Promise<WorkerResponse> {
     case 'shapes': {
       const shapes = analysisFor(req).shapes() as ShapeList;
       return { id: req.id, ok: true, type: 'shapes', shapes, ms: ms(), memory: memory.buffer.byteLength };
+    }
+    case 'guides': {
+      const guides = analysisFor(req).guides() as GuideSet;
+      return { id: req.id, ok: true, type: 'guides', guides, ms: ms(), memory: memory.buffer.byteLength };
+    }
+    case 'snap': {
+      if (!req.rgba) throw new Error('snap: no pixels');
+      const fit = snap_grid(new Uint8Array(req.rgba.buffer), req.width, req.height, req.guess) as GridFit;
+      return { id: req.id, ok: true, type: 'snap', fit, ms: ms() };
     }
   }
 }

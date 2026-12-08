@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('example image is vectorized and can be compared', async ({ page }) => {
   const errors: string[] = [];
@@ -151,26 +151,54 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 15_000 });
   const vectorBefore = await vectorPaths();
 
-  // Pre-processing tab (step 1): the filters in pipeline order, each with its own view.
+  // Three tabs, Simple selected by default (docs/UI.md, round 3).
+  await expect(page.getByRole('tab')).toHaveText(['Simple', 'Pre-processing', 'Guide detection']);
+
+  // Pre-processing tab: the raster filters in their fixed order, each with its own view.
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  await expect(page.locator('[data-filter]')).toHaveCount(9);
+  const preFilters = page.locator('[data-tab="preprocessing"] [data-filter]');
+  await expect
+    .poll(() => preFilters.evaluateAll((els) => els.map((e) => e.getAttribute('data-filter'))))
+    .toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
   await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
-  // The base shapes filter is selected: its shapes are drawn over the image as vectors.
-  await expect(page.locator('[data-filter="shapes"]')).toHaveAttribute('data-selected', 'true');
-  await expect.poll(() => page.locator('[data-shape]').count(), { timeout: 15_000 }).toBeGreaterThan(0);
-  await page.locator('[data-shape]').first().dispatchEvent('click');
-  await expect(page.locator('[data-selected-shape]')).toContainText(/significance/);
-  // Hiding a kind removes its shapes from the overlay (the result is unchanged).
-  const kinds = await page.locator('[data-shape]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shape')));
-  const kind = kinds[0]!;
-  const eye = (await page.locator(`tr[data-kind="${kind}"] button[aria-pressed]`).getAttribute('aria-label')) ?? '';
-  await page.getByRole('button', { name: eye }).click();
-  await expect(page.locator(`[data-shape="${kind}"]`)).toHaveCount(0);
-  await page.getByRole('button', { name: eye }).click();
-  await page.screenshot({ path: 'test-results/screens/04-preprocessing-shapes.png' });
+  await expect(page.locator('[data-filter="input"]')).toHaveAttribute('data-selected', 'true');
+  // The image type is gone: no filter, no choice; what the image is made of is information only.
+  await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
+  await expect(page.getByText('Image type')).toHaveCount(0);
+  await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-preprocessing.png' });
+
+  // Guide detection: its overview draws the relevant guides of every script over the processed
+  // image; no junction is shown.
+  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  await expect(page.locator('[data-filter="overview"]')).toHaveAttribute('data-selected', 'true');
+  const guideLayer = page.locator('svg[data-guides]');
+  await expect(guideLayer).toHaveAttribute('data-script', 'overview', { timeout: 15_000 });
+  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBeGreaterThan(0);
+  await expect(page.locator('[data-guide][data-dropped="true"]')).toHaveCount(0);
+  await expect(page.locator('[data-layer="cleaned"]')).toBeVisible();
+  await expect(page.getByText(/junction/i)).toHaveCount(0);
+  await page.locator('[data-guide]').last().dispatchEvent('click');
+  await expect(page.locator('[data-selected-guide]')).toContainText('Persistence');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-detection-overview.png' });
+
+  // Selecting a script shows its input and all of its guides, the dropped ones dashed.
+  const overviewCount = Number(await guideLayer.getAttribute('data-guides'));
+  await page.locator('[data-filter="edges"] button[aria-expanded]').click();
+  await expect(guideLayer).toHaveAttribute('data-script', 'edges');
+  await expect(page.locator('[data-layer="input"]')).toBeVisible();
+  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).not.toBe(overviewCount);
+  // A higher minimum relevance drops more guides (display only).
+  const dropped = () => page.locator('[data-guide][data-dropped="true"]').count();
+  const droppedBefore = await dropped();
+  await page.locator('[data-relevance="edges"] [role="slider"]').focus();
+  await page.keyboard.press('End');
+  await expect.poll(dropped).toBeGreaterThan(droppedBefore);
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-detection-edges.png' });
+  await page.getByRole('button', { name: 'Reset Minimum relevance to automatic' }).click();
 
   // Edge detection: its map of edge points.
-  await page.locator('[data-filter="edges"] button[aria-expanded]').click();
+  await page.getByRole('radio', { name: 'Points', exact: true }).click();
   const edgeLayer = page.locator('[data-layer="edges"]');
   await expect(edgeLayer).toBeVisible();
   await expect(page.locator('#layer-legend')).toContainText('Computed in');
@@ -187,12 +215,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-layer="status"]')).toBeVisible();
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
 
-  // The image type is gone: no filter, no choice; what the image is made of is information only.
-  await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
-  await expect(page.getByText('Image type')).toHaveCount(0);
-  await page.locator('[data-filter="input"] button[aria-expanded]').click();
-  await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
-
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
   // Turning an optional filter off vectorizes again without it.
   await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();
   await expect(page.locator('[data-filter="cleanup"]')).toContainText('Off');
@@ -218,5 +241,89 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByText('Drop an image here')).toBeVisible();
 
+  expect(errors).toEqual([]);
+});
+
+/**
+ * Drops a generated fake pixel-art image: a 16 × 12 sprite enlarged by a non-integer factor,
+ * slightly blurred (bleeding borders), saved as JPEG.
+ */
+async function dropPixelArt(page: Page) {
+  await page.evaluate(async () => {
+    const [cols, rows, cell] = [16, 12, 13.5];
+    const colors = ['#1d4ed8', '#f59e0b', '#16a34a', '#dc2626', '#f8fafc'];
+    const small = document.createElement('canvas');
+    small.width = cols;
+    small.height = rows;
+    const s = small.getContext('2d')!;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        s.fillStyle = colors[(x * 7 + y * 3 + ((x * y) % 5)) % colors.length]!;
+        s.fillRect(x, y, 1, 1);
+      }
+    const sharp = document.createElement('canvas');
+    sharp.width = Math.round(cols * cell);
+    sharp.height = Math.round(rows * cell);
+    const n = sharp.getContext('2d')!;
+    n.imageSmoothingEnabled = false;
+    n.drawImage(small, 0, 0, sharp.width, sharp.height);
+    // Bleeding borders: a slight blur of the enlarged image.
+    const big = document.createElement('canvas');
+    big.width = sharp.width;
+    big.height = sharp.height;
+    const g = big.getContext('2d')!;
+    g.filter = 'blur(0.8px)';
+    g.drawImage(sharp, 0, 0);
+    const blob = await new Promise<Blob>((resolve) => big.toBlob((b) => resolve(b!), 'image/jpeg', 0.85));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], 'sprite.jpg', { type: 'image/jpeg' }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+}
+
+test('pixel art: a square drawn around one pixel snaps the grid, drawn on the preview', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await dropPixelArt(page);
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await page.locator('[data-filter="pixelArt"] button[aria-expanded]').click();
+  await expect(page.locator('[data-filter="pixelArt"]')).toContainText('Fit quality', { timeout: 15_000 });
+  // Before / after: the normalized pixel art over the original.
+  await expect(page.locator('[data-layer="pixelArt"]')).toBeVisible();
+  await expect(page.locator('svg[data-grid]')).toBeVisible();
+
+  // A sloppy square (about 15 % too large, off by a few pixels) around the cell (5, 4).
+  await page.getByRole('button', { name: 'Draw a square around one pixel' }).click();
+  const img = await page.locator('img[alt="Original"]').boundingBox();
+  const scale = img!.width / Math.round(16 * 13.5);
+  const [x0, y0, side] = [5 * 13.5 + 3, 4 * 13.5 - 2, 13.5 * 1.15];
+  await page.mouse.move(img!.x + x0 * scale, img!.y + y0 * scale);
+  await page.mouse.down();
+  await page.mouse.move(img!.x + (x0 + side) * scale, img!.y + (y0 + side) * scale, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('[data-snap]')).toContainText('Grid snapped', { timeout: 15_000 });
+  const snapped = await page.locator('[data-snap]').innerText();
+  const cell = Number(/([\d.]+) px cells/.exec(snapped)![1]);
+  expect(Math.abs(cell - 13.5)).toBeLessThan(0.3);
+  await expect(page.locator('[data-filter="pixelArt"]')).toContainText('set by hand', { timeout: 15_000 });
+  const lines = (await page.locator('svg[data-grid]').getAttribute('data-grid'))!.split('x').map(Number);
+  expect(lines[0]).toBeGreaterThanOrEqual(16);
+  expect(lines[1]).toBeGreaterThanOrEqual(12);
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-pixel-grid.png' });
+
+  // Rounding: the single refinement of pixel art.
+  await page.locator('[data-filter="pixelArt"] [role="slider"]').last().focus();
+  await page.keyboard.press('End');
+  await expect(page.locator('[data-filter="pixelArt"]')).toContainText('100');
+  // The skipped stages say so.
+  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  await expect(page.locator('[data-filter="edges"]')).toHaveAttribute('data-skipped', 'true');
+  await expect(page.locator('[data-filter="grid"]')).toBeVisible();
+  await expect(page.locator('[data-filter="edges"]')).toContainText('Not used in pixel-art mode');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-pixel-detection.png' });
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  await expect(page.locator('[data-pixel-note]')).toBeVisible();
   expect(errors).toEqual([]);
 });

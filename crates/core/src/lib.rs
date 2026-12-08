@@ -79,6 +79,8 @@ pub struct Stats {
     /// Corner candidates found, and how many of them are sharp.
     pub corners: u32,
     pub sharp_corners: u32,
+    /// Traced as pixel art, on its grid (docs/ALGORITHM.md §4.1).
+    pub pixel_art: bool,
 }
 
 /// Vectorize an RGBA image.
@@ -493,6 +495,7 @@ impl Session {
             bytes: svg.len() as u32,
             corners: 0,
             sharp_corners: 0,
+            pixel_art: true,
         };
         let output =
             Output { svg, stats, palette: Some(p.palette.clone()), corners: Vec::new(), guides: Vec::new() };
@@ -612,6 +615,7 @@ impl Session {
             bytes: svg.len() as u32,
             corners: corners.total,
             sharp_corners: corners.sharp,
+            pixel_art: false,
         };
         let mut output = Output {
             svg,

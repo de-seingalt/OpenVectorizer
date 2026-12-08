@@ -165,11 +165,12 @@
   "tabs": {
     "label": "Panneaux",
     "simple": "Simple",
-    "preprocessing": "Pré-traitement"
+    "preprocessing": "Pré-traitement",
+    "detection": "Détection des repères"
   },
   "pre": {
     "noImage": "Ouvrez une image pour voir son pré-traitement.",
-    "intro": "Étape 1 du traitement : les filtres qui préparent l’image avant de la tracer, dans l’ordre. Tout est automatique ; sélectionnez un filtre pour voir ce qu’il a mesuré, le régler, ou le désactiver quand il est facultatif.",
+    "intro": "Le traitement de l’image, dans l’ordre : ce qu’est le fichier, son bruit, la réduction au plafond de qualité, le pixel art, le nettoyage. Son résultat est l’image sur laquelle les couleurs sont mesurées. Tout est automatique ; sélectionnez un filtre pour voir ce qu’il a mesuré, le régler, ou le désactiver quand il est facultatif.",
     "computing": "Calcul…",
     "waiting": "Analyse de l’image…",
     "summary": "Résumé",
@@ -203,7 +204,6 @@
       "description": "La nature du fichier : JPEG décodé, pixel art, petite image, transparence. Mesurée sur l’original, avant toute réduction.",
       "why": "tous les filtres suivants lisent la classe de l’entrée (plancher de bruit, seuils, échelle de détection).",
       "jpeg": "JPEG",
-      "pixelArt": "Pixel art (grille de {cell} px)",
       "small": "Petite image",
       "transparent": "Transparence",
       "plain": "Opaque, pas de JPEG détecté",
@@ -211,7 +211,6 @@
       "jpegSignificance": "Significativité / seuil (σ)",
       "sigma0": "Échelle de détection σ₀",
       "jpegSetting": "Traiter comme un JPEG",
-      "pixelArtSetting": "Chercher une grille de pixel art",
       "hint": "Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil. Cela relève le plancher de bruit et retire les échos de compression des contours."
     },
     "noise": {
@@ -262,38 +261,21 @@
       "headline": "{strokes} traits · {spots} taches",
       "ridges": "Traits fins",
       "points": "points",
-      "blobs": "Taches",
-      "pixelArt": "Pixel art : les traits fins ne sont pas recherchés."
+      "blobs": "Taches"
     },
     "shapes": {
       "name": "Formes de base",
-      "description": "Droites, arcs, cercles, ellipses et jonctions mesurés sur les contours du raster. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
+      "description": "Segments, arcs, cercles et ellipses mesurés sur les bords de l’image. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
       "headline": "{kept} sur {detected} gardées",
       "minSignificance": "Significativité minimale",
       "kinds": "Formes de base par type",
       "kind": "Type",
       "show": "Afficher",
-      "counts": "Gardées / trouvées · suivies",
+      "counts": "Gardées / trouvées",
       "use": "Utiliser",
-      "countsHint": "Gardées : utilisées comme guides. Suivies : le dernier tracé s’y est accroché. La significativité est −log₁₀ NFA : l’improbabilité de la forme par hasard.",
+      "countsHint": "Gardées : utilisées comme repères par le tracé. La significativité est −log₁₀ NFA : l’improbabilité de la forme par hasard.",
       "showKind": "Afficher {kind} sur l’image",
-      "useKind": "Utiliser {kind} comme guides",
-      "omitted": "{count} formes moins significatives ne sont pas dessinées.",
-      "clickHint": "Cliquez une forme sur l’image pour l’inspecter.",
-      "markers": "Formes de base",
-      "item": "{kind}, {status}, significativité {significance} ({x}, {y})",
-      "status": {
-        "followed": "suivie",
-        "kept": "gardée",
-        "dropped": "écartée"
-      },
-      "size": {
-        "segment": "Longueur {value} px",
-        "arc": "Rayon {value} px",
-        "circle": "Rayon {value} px",
-        "ellipse": "Demi-grand axe {value} px",
-        "junction": "{value} zones se rejoignent"
-      }
+      "useKind": "Utiliser {kind} comme guides"
     },
     "busy": {
       "name": "Densité",
@@ -368,10 +350,6 @@
         "label": "Traits et taches",
         "hint": "Points centraux des traits fins trouvés par le détecteur de crêtes, et contours des taches."
       },
-      "shapes": {
-        "label": "Formes",
-        "hint": "Formes de base dessinées sur l’image, colorées par type. Trait plein épais : suivie par le tracé ; trait plein : gardée comme guide ; tirets gris : écartée par les réglages."
-      },
       "zones": {
         "label": "Zones",
         "hint": "Chaque zone peinte de la teinte moyenne de sa famille (gris : neutre), son contour plus sombre."
@@ -383,6 +361,10 @@
       "pixelArt": {
         "label": "Pixel art normalisé",
         "hint": "Une couleur par case, couleurs presque identiques fusionnées, à la taille d’origine."
+      },
+      "guides": {
+        "label": "Repères",
+        "hint": "Les repères sur l’image que lit leur script. Les repères pâles en tirets sont sous la pertinence minimale : absents de la vue d’ensemble."
       }
     },
     "unit": {
@@ -407,7 +389,57 @@
       "title": "Temps de calcul",
       "stepOne": "Total de l’étape 1",
       "session": "Analyse jusqu’aux régions"
-    }
+    },
+    "notUsedInPixelArt": "Non utilisé en mode pixel art.",
+    "downscale": {
+      "name": "Réduction",
+      "description": "L’image est analysée au plus au plafond de pixels du mode de qualité (réglé dans l’onglet Simple) ; le résultat est dessiné à la taille d’origine.",
+      "why": "le temps et la mémoire de l’analyse croissent avec les pixels.",
+      "none": "Taille réelle",
+      "analyzed": "Analysée (px)",
+      "cap": "Plafond",
+      "hint": "Augmentez la qualité dans l’onglet Simple pour analyser plus de pixels."
+    },
+    "pixelArt": {
+      "name": "Pixel art",
+      "description": "Images dessinées sur une grille de cases carrées, même agrandies d’un facteur non entier, floutées ou enregistrées en JPEG. Chaque case devient un pixel, les couleurs presque identiques fusionnent et les formes sont construites sur la grille.",
+      "headline": "cases de {cell} px · {colors} couleurs · ajustement {quality}",
+      "none": "Aucune grille de pixel art trouvée",
+      "cell": "Case",
+      "offset": "Décalage",
+      "cells": "Cases",
+      "quality": "Qualité de l’ajustement",
+      "qualityHint": "Part des sauts de couleur qui tombent sur les lignes de la grille.",
+      "drift": "Plus grande dérive",
+      "source": "Grille",
+      "manual": "réglée à la main",
+      "detected": "détectée",
+      "colors": "Couleurs (cases → résultat)",
+      "gridTool": "Grille depuis une sélection",
+      "draw": "Tracer un carré autour d’un pixel",
+      "drawing": "Faites glisser sur l’image…",
+      "snapping": "Ajustement de la grille…",
+      "snapped": "Grille ajustée sur la sélection : cases de {cell} px, ajustement {quality}.",
+      "keepSquare": "Garder le carré tel que tracé",
+      "adjust": "Ajuster la grille (px) :",
+      "spec": {
+        "cellWidth": "Largeur de case",
+        "cellHeight": "Hauteur de case",
+        "offsetX": "Décalage x",
+        "offsetY": "Décalage y"
+      },
+      "resetGrid": "Remettre la grille en automatique",
+      "merge": "Fusion des couleurs (ΔE)",
+      "mergeHint": "Les cases dont les couleurs diffèrent de moins que cela prennent une seule couleur. La valeur automatique suit la dispersion des couleurs dans les cases.",
+      "rounding": "Arrondi",
+      "roundingHint": "0 % : carrés exacts. 100 % : un pixel isolé devient un cercle. Les couleurs voisines gardent leur frontière commune, sans trou.",
+      "gridLabel": "Grille du pixel art"
+    },
+    "grid": {
+      "name": "Grille du pixel art",
+      "description": "La grille du pixel art, trouvée dans l’onglet Pré-traitement : ses lignes sont les repères du tracé."
+    },
+    "pixelArtSimple": "Pixel art : tracé sur sa grille. Le détail, les coins, la géométrie et les repères ne sont pas utilisés en mode pixel art ; ses réglages (fusion des couleurs, arrondi) sont dans l’onglet Pré-traitement."
   },
   "auto": {
     "label": "Auto",
@@ -417,5 +449,66 @@
     "resetTo": "Revenir à l’automatique ({value})",
     "resetLabel": "Remettre {setting} en automatique",
     "hint": "Choisi par le moteur. Modifiez-le pour le régler à la main."
+  },
+  "det": {
+    "intro": "Des scripts qui lisent l’image et produisent des repères vectoriels : bords, formes de base, zones de couleur proche, traits fins et points. La vue d’ensemble montre l’image traitée avec les repères pertinents, tels que la vectorisation les reçoit ; sélectionnez un script pour voir son entrée et tous ses repères.",
+    "scripts": "Scripts",
+    "overview": "Vue d’ensemble",
+    "overviewHint": "Repères pertinents affichés / trouvés, par script.",
+    "pixelArt": "Pixel art : l’image est tracée sur sa grille ; les autres scripts ne sont pas utilisés.",
+    "markers": "Repères",
+    "item": "{kind}, pertinence {relevance} % ({x}, {y})",
+    "kind": {
+      "chain": "Bord",
+      "segment": "Segment",
+      "arc": "Arc",
+      "circle": "Cercle",
+      "ellipse": "Ellipse",
+      "stroke": "Trait fin",
+      "spot": "Point",
+      "gridLine": "Ligne de grille"
+    },
+    "script": {
+      "edges": "Bords",
+      "shapes": "Formes de base",
+      "strokes": "Traits fins et points",
+      "grid": "Grille du pixel art"
+    },
+    "grid": {
+      "headline": "{columns} × {rows} cases"
+    },
+    "minRelevance": "Pertinence minimale",
+    "retained": "{kept} repères affichés sur {all}",
+    "omitted": "{count} moins pertinents non listés",
+    "relevance": "pertinence {value}",
+    "dropped": "sous le minimum",
+    "factor": {
+      "scale": "Échelle",
+      "contrast": "Contraste",
+      "significance": "Significativité",
+      "persistence": "Persistance",
+      "isolation": "Isolement"
+    },
+    "factorHint": {
+      "scale": "Longueur rapportée à la diagonale de l’image : les longs repères structurent l’image.",
+      "contrast": "Force du bord rapportée à l’étendue de l’image.",
+      "significance": "−log₁₀ NFA : l’improbabilité du repère par hasard.",
+      "persistence": "S’il survivrait à un niveau de détail plus grossier.",
+      "isolation": "Un détail parmi beaucoup d’autres semblables à côté est une texture plutôt qu’une structure."
+    },
+    "length": "Longueur",
+    "significance": "Significativité",
+    "position": "Position",
+    "used": "Utilisé par le tracé",
+    "usedHint": "La pertinence est seulement affichée : le tracé reçoit les mêmes repères quel que soit le minimum.",
+    "clickHint": "Cliquez sur un repère dans l’image pour voir sa pertinence.",
+    "input": {
+      "title": "Entrée",
+      "image": "Image lue",
+      "original": "Originale",
+      "preprocessed": "Pré-traitée",
+      "blur": "Flou",
+      "edgesHint": "Les formes de base, les traits fins et les points sont trouvés sur ces bords et lisent la même entrée."
+    }
   }
 }

@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Pre-processing tab (docs/UI.md §3.1): the filters of step 1 in pipeline order, each with its
-  // switch (or why it cannot be turned off), its results, its settings and its view.
+  // Pre-processing and Guide detection tabs (docs/UI.md §3.1–3.2): the filters (or scripts) of
+  // the step in pipeline order, each with its switch (or why it cannot be turned off), its
+  // results, its settings and its view. Guide detection opens on its overview: the retained
+  // guides of every script over the processed image.
   import { ChevronDown, ChevronRight, Eye, EyeOff, Loader2 } from '@lucide/svelte';
   import AutoReset from '$lib/components/AutoReset.svelte';
   import { Badge } from '$lib/components/ui/badge';
@@ -13,16 +15,19 @@
   import { CLASS_COLORS, HEAT_GRADIENT, heatValue } from '$lib/analysis';
   import {
     AUTO_VALUES,
+    DEFAULT_OPTIONS,
     DEFAULT_ZONE_SETTINGS,
-    type BaseShape,
+    type GridFit,
+    type GuideItem,
+    type GuideSet,
     type LayerResult,
     type Options,
     type ReportResult,
-    type ShapeList,
     type ZoneSettings,
   } from '$lib/engine';
   import {
     FILTERS,
+    SCRIPTS,
     SHAPE_KINDS,
     factorToSlider,
     isManual,
@@ -32,40 +37,57 @@
     sliderToFactor,
     type FilterId,
     type ShapeKind,
+    type Tab,
     type View,
   } from '$lib/filters';
   import { GUIDE_COLORS } from '$lib/guides';
+  import type { Rect } from '$lib/components/Viewer.svelte';
   import { decimal, percent, t } from '$lib/i18n';
 
   let {
+    tab,
     options = $bindable(),
     report = null,
-    selected = $bindable('shapes'),
-    view = $bindable('shapes'),
+    selected = $bindable(null),
+    view = $bindable('original'),
     opacity = $bindable(1),
     dim = $bindable(false),
     layerResult = null,
-    shapes = null,
-    shownKinds = $bindable(),
-    selectedShape = $bindable(null),
+    guideSet = null,
+    minRelevance = $bindable(),
+    hiddenKinds = $bindable(),
+    selectedGuide = $bindable(null),
     zoneSettings = $bindable(),
+    drawingSquare = $bindable(false),
+    square = null,
+    onKeepSquare,
     loading = false,
     error = null,
   }: {
+    tab: Tab;
     options: Options;
     report?: ReportResult | null;
-    selected?: FilterId;
+    /** The filter selected; on Guide detection, `null` is the overview. */
+    selected?: FilterId | null;
     view?: View;
     opacity?: number;
     dim?: boolean;
     /** The map shown (its description and cost), when the view is a map. */
     layerResult?: Omit<LayerResult, 'data'> | null;
-    /** The base shapes of stage D, when the view shows them. */
-    shapes?: ShapeList | null;
-    /** Kinds of base shapes drawn over the image. */
-    shownKinds: Record<ShapeKind, boolean>;
-    selectedShape?: BaseShape | null;
+    /** The guides of the Guide detection step, with their relevance. */
+    guideSet?: GuideSet | null;
+    /** Minimum relevance shown per script (`SCRIPTS` order); `null`: automatic. */
+    minRelevance: (number | null)[];
+    /** Kinds of base shapes not drawn over the image. */
+    hiddenKinds: Partial<Record<ShapeKind, boolean>>;
+    selectedGuide?: GuideItem | null;
     zoneSettings: ZoneSettings;
+    /** The pixel-art grid tool: drawing a rectangle around one cell. */
+    drawingSquare?: boolean;
+    /** The last rectangle drawn and the grid snapped from it. */
+    square?: { rect: Rect; fit: GridFit | null } | null;
+    /** Use the rectangle as drawn as the grid. */
+    onKeepSquare?: () => void;
     /** A map or the summary is being computed (shown after a short delay by the caller). */
     loading?: boolean;
     error?: string | null;
@@ -108,14 +130,49 @@
   };
 
   const kindCount = (k: ShapeKind) => r?.shapes.find((c) => c.kind === k);
-  const shapesKept = $derived(r?.shapes.reduce((s, c) => s + c.kept, 0) ?? 0);
-  const shapesDetected = $derived(r?.shapes.reduce((s, c) => s + c.detected, 0) ?? 0);
+  const shapesKept = $derived(r?.shapes.filter((c) => c.kind !== 'junction').reduce((s, c) => s + c.kept, 0) ?? 0);
+  const shapesDetected = $derived(
+    r?.shapes.filter((c) => c.kind !== 'junction').reduce((s, c) => s + c.detected, 0) ?? 0,
+  );
+
+  /** The image is traced as pixel art (its own pipeline: the other detections are skipped). */
+  const pixel = $derived(r?.pixelArt ?? null);
+  const filters = $derived(FILTERS.filter((f) => f.tab === tab && (!f.pixelArtOnly || pixel !== null)));
 
   function select(id: FilterId) {
-    if (selected === id) return;
+    if (selected === id) {
+      // Guide detection: a second click goes back to the overview.
+      if (tab === 'detection') {
+        selected = null;
+        view = 'guides';
+      }
+      return;
+    }
     selected = id;
     view = FILTERS.find((f) => f.id === id)!.views[0]!;
   }
+
+  function overview() {
+    selected = null;
+    view = 'guides';
+  }
+
+  /** Index of a script in `minRelevance`, and its minimum relevance in force. */
+  const autoMin = (i: number) => guideSet?.autoMinRelevance[i] ?? 0;
+  const minOf = (i: number) => minRelevance[i] ?? autoMin(i);
+  function setMin(i: number, v: number | null) {
+    const next = [...minRelevance];
+    next[i] = v;
+    minRelevance = next;
+  }
+  /** Guides of a script: retained (at or above its minimum relevance) / all. */
+  function retained(script: (typeof SCRIPTS)[number]) {
+    const i = SCRIPTS.indexOf(script);
+    const all = guideSet?.guides.filter((g) => g.script === script) ?? [];
+    return { kept: all.filter((g) => g.relevance >= minOf(i)).length, all: all.length };
+  }
+  const relevanceText = (v: number) => percent(v);
+  const tenth = (v: number) => Math.round(v * 10) / 10;
 
   // Keep the selected filter in sight (also when the tab opens on it).
   let list = $state<HTMLOListElement>();
@@ -132,12 +189,24 @@
       case 'input': {
         const tags = [
           r.jpeg ? t('pre.input.jpeg') : null,
-          r.pixelArt ? t('pre.input.pixelArt', { cell: decimal(r.pixelArt.grid.spec.cellWidth, 1) }) : null,
           r.small ? t('pre.input.small') : null,
           r.transparent ? t('pre.input.transparent') : null,
         ].filter((x) => x !== null);
         return tags.length ? tags.join(' · ') : t('pre.input.plain');
       }
+      case 'downscale':
+        return reduced ? `${r.sourceWidth}×${r.sourceHeight} → ${r.width}×${r.height}` : t('pre.downscale.none');
+      case 'pixelArt':
+        if (!pre.pixelArt) return t('pre.off');
+        return pixel
+          ? t('pre.pixelArt.headline', {
+              cell: decimal(pixel.grid.spec.cellWidth, 1),
+              colors: pixel.colors,
+              quality: percent(pixel.grid.quality),
+            })
+          : t('pre.pixelArt.none');
+      case 'grid':
+        return pixel ? t('det.grid.headline', { columns: pixel.grid.columns, rows: pixel.grid.rows }) : '';
       case 'noise':
         return t('pre.noise.headline', {
           value: decimal(r.noise.channels.reduce((s, c) => s + c.mean, 0) / Math.max(1, r.noise.channels.length), 2),
@@ -175,14 +244,7 @@
     };
   }
 
-  const shapeTitle = (s: BaseShape) =>
-    t('pre.shapes.item', {
-      kind: t(`guides.kind.${s.kind}`),
-      status: t(`pre.shapes.status.${s.status}`),
-      significance: decimal(s.significance, 1),
-      x: Math.round(s.x),
-      y: Math.round(s.y),
-    });
+  const FACTORS = ['scale', 'contrast', 'significance', 'persistence', 'isolation'] as const;
 </script>
 
 {#snippet row(label: string, value: string, hint: string = '')}
@@ -326,9 +388,119 @@
   </div>
 {/snippet}
 
-<div class="flex flex-col gap-4 p-4" aria-busy={loading}>
+{#snippet relevanceSlider(script: (typeof SCRIPTS)[number])}
+  {@const i = SCRIPTS.indexOf(script)}
+  {@const n = retained(script)}
+  <div class="flex flex-col gap-2" data-relevance={script}>
+    <div class="flex items-center justify-between gap-2">
+      <Label for="min-relevance-{script}">{t('det.minRelevance')}</Label>
+      <span class="flex items-center gap-1.5">
+        <span class="text-xs text-muted-foreground tabular-nums">{relevanceText(minOf(i))}</span>
+        <AutoReset
+          manual={minRelevance[i] !== null}
+          value={relevanceText(autoMin(i))}
+          setting={t('det.minRelevance')}
+          onReset={() => setMin(i, null)}
+        />
+      </span>
+    </div>
+    <Slider
+      id="min-relevance-{script}"
+      label={t('det.minRelevance')}
+      type="single"
+      min={0}
+      max={1}
+      step={0.05}
+      value={minOf(i)}
+      onValueChange={(v) => {
+        if (v !== minOf(i)) setMin(i, v);
+      }}
+    />
+    <p class="text-xs text-muted-foreground tabular-nums">
+      {t('det.retained', { kept: int(n.kept), all: int(n.all) })}
+      {#if guideSet && guideSet.omitted[i]! > 0}· {t('det.omitted', { count: int(guideSet.omitted[i]!) })}{/if}
+    </p>
+  </div>
+{/snippet}
+
+{#snippet inputSettings(
+  id: string,
+  image: 'original' | 'preprocessed',
+  blur: number,
+  defaults: { image: string; blur: number },
+  set: (image: 'original' | 'preprocessed', blur: number) => void,
+)}
+  <div class="flex flex-col gap-2 rounded-md border p-2" data-input={id}>
+    <div class="flex items-center justify-between gap-2">
+      <span id="{id}-image-label" class="text-xs font-medium">{t('det.input.image')}</span>
+      <AutoReset
+        manual={image !== defaults.image || blur !== defaults.blur}
+        value={t(`det.input.${defaults.image as 'original'}`)}
+        setting={t('det.input.title')}
+        onReset={() => set(defaults.image as 'original', defaults.blur)}
+      />
+    </div>
+    <ToggleGroup.Root
+      type="single"
+      variant="outline"
+      size="sm"
+      class="w-full"
+      aria-labelledby="{id}-image-label"
+      value={image}
+      onValueChange={(v) => {
+        if (v) set(v as 'original', blur);
+      }}
+    >
+      <ToggleGroup.Item value="original" class="flex-1 text-xs">{t('det.input.original')}</ToggleGroup.Item>
+      <ToggleGroup.Item value="preprocessed" class="flex-1 text-xs">{t('det.input.preprocessed')}</ToggleGroup.Item>
+    </ToggleGroup.Root>
+    <div class="flex items-center gap-3">
+      <Label for="{id}-blur" class="shrink-0 text-xs font-normal">{t('det.input.blur')}</Label>
+      <Slider
+        id="{id}-blur"
+        label={t('det.input.blur')}
+        type="single"
+        min={0}
+        max={4}
+        step={0.25}
+        value={blur}
+        onValueChange={(v) => {
+          if (v !== blur) set(image, v);
+        }}
+      />
+      <span class="w-12 text-right text-xs text-muted-foreground tabular-nums">{decimal(blur, 2)} px</span>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet guideDetails()}
+  {#if selectedGuide}
+    {@const g = selectedGuide}
+    <div class="flex flex-col gap-1 rounded-md border p-2 text-xs" aria-live="polite" data-selected-guide={g.kind}>
+      <p class="font-medium">
+        {t(`det.kind.${g.kind}`)} · {t('det.relevance', { value: relevanceText(g.relevance) })}
+        {#if g.relevance < minOf(SCRIPTS.indexOf(g.script))}
+          <Badge variant="outline" class="ml-1">{t('det.dropped')}</Badge>
+        {/if}
+      </p>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+        {#each FACTORS as k (k)}
+          {@render row(t(`det.factor.${k}`), percent(g.factors[k]), t(`det.factorHint.${k}`))}
+        {/each}
+        {@render row(t('det.length'), `${decimal(g.length, 1)} px`)}
+        {#if g.significance > 0}{@render row(t('det.significance'), decimal(g.significance, 1))}{/if}
+        {@render row(t('det.position'), `${Math.round(g.x)}, ${Math.round(g.y)}`)}
+        {@render row(t('det.used'), g.used ? t('common.yes') : t('common.no'), t('det.usedHint'))}
+      </dl>
+    </div>
+  {:else if tab === 'detection'}
+    <p class="text-xs text-muted-foreground">{t('det.clickHint')}</p>
+  {/if}
+{/snippet}
+
+<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab={tab}>
   <div class="flex items-start justify-between gap-2">
-    <p class="text-xs text-muted-foreground">{t('pre.intro')}</p>
+    <p class="text-xs text-muted-foreground">{t(tab === 'detection' ? 'det.intro' : 'pre.intro')}</p>
     <!-- Live region, always present so that its changes are announced. -->
     <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" role="status" aria-live="polite">
       {#if loading}
@@ -339,7 +511,27 @@
   </div>
 
   <!-- Global summary -->
-  {#if r}
+  {#if r && tab === 'detection'}
+    <div
+      class="flex flex-col gap-2 rounded-lg border p-3 text-xs"
+      class:border-primary={selected === null}
+      data-filter="overview"
+      data-selected={selected === null}
+    >
+      <button type="button" class="text-left text-sm font-medium" onclick={overview} aria-pressed={selected === null}>
+        {t('det.overview')}
+      </button>
+      <p class="text-muted-foreground">{t('det.overviewHint')}</p>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {#each SCRIPTS.filter((x) => (x === 'grid') === (pixel !== null)) as x (x)}
+          {@const n = retained(x)}
+          {@render row(t(`det.script.${x}`), `${int(n.kept)} / ${int(n.all)}`)}
+        {/each}
+      </dl>
+      {#if selected === null}{@render guideDetails()}{/if}
+      {#if pixel}<p>{t('det.pixelArt')}</p>{/if}
+    </div>
+  {:else if r}
     <dl
       class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border p-3 text-xs transition-opacity"
       class:opacity-50={stale}
@@ -367,16 +559,25 @@
   {/if}
 
   <!-- Filters, in pipeline order -->
-  <ol class="flex flex-col gap-2" aria-label={t('pre.filters')} bind:this={list}>
-    {#each FILTERS as f (f.id)}
+  <ol class="flex flex-col gap-2" aria-label={t(tab === 'detection' ? 'det.scripts' : 'pre.filters')} bind:this={list}>
+    {#each filters as f (f.id)}
       {@const open = selected === f.id}
       {@const name = t(`pre.${f.id}.name`)}
-      <li class="rounded-lg border" class:border-primary={open} data-filter={f.id} data-selected={open}>
+      {@const skipped = pixel !== null && f.skippedInPixelArt === true}
+      <li
+        class="rounded-lg border"
+        class:border-primary={open}
+        class:opacity-60={skipped && !open}
+        data-filter={f.id}
+        data-selected={open}
+        data-skipped={skipped}
+      >
         <div class="flex items-center gap-2 p-2">
           {#if f.role === 'optional'}
             <Switch
               aria-label={t('pre.toggle', { name })}
               checked={isOn(options, f.id)}
+              disabled={skipped}
               onCheckedChange={(on) => setOn(options, f.id, on)}
             />
           {:else}
@@ -393,7 +594,9 @@
           >
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="text-sm font-medium">{name}</span>
-              <span class="truncate text-xs text-muted-foreground" class:opacity-50={stale}>{headline(f.id)}</span>
+              <span class="truncate text-xs text-muted-foreground" class:opacity-50={stale}>
+                {skipped ? t('pre.notUsedInPixelArt') : headline(f.id)}
+              </span>
             </span>
             {#if isManual(options, f.id)}
               <span class="size-1.5 shrink-0 rounded-full bg-primary" title={t('auto.manual')}></span>
@@ -404,6 +607,9 @@
         {#if open}
           <div id="filter-{f.id}" class="flex flex-col gap-3 border-t p-3" class:opacity-50={stale} data-stale={stale}>
             <p class="text-xs text-muted-foreground">{t(`pre.${f.id}.description`)}</p>
+            {#if skipped}
+              <p class="text-xs font-medium" data-not-used>{t('pre.notUsedInPixelArt')}</p>
+            {/if}
             {#if f.role === 'required'}
               <p class="text-xs">
                 <span class="font-medium">{t(`pre.role.${f.role}`)}:</span>
@@ -414,12 +620,9 @@
             {#if r && f.id === 'input'}
               <div class="flex flex-wrap gap-1">
                 {#if r.jpeg}<Badge>{t('pre.input.jpeg')}</Badge>{/if}
-                {#if r.pixelArt}<Badge>
-                    {t('pre.input.pixelArt', { cell: decimal(r.pixelArt.grid.spec.cellWidth, 1) })}
-                  </Badge>{/if}
                 {#if r.small}<Badge variant="secondary">{t('pre.input.small')}</Badge>{/if}
                 {#if r.transparent}<Badge variant="secondary">{t('pre.input.transparent')}</Badge>{/if}
-                {#if !r.jpeg && !r.pixelArt && !r.small && !r.transparent}
+                {#if !r.jpeg && !r.small && !r.transparent}
                   <Badge variant="outline">{t('pre.input.plain')}</Badge>
                 {/if}
               </div>
@@ -460,18 +663,6 @@
                 <ToggleGroup.Item value="yes" class="flex-1">{t('common.yes')}</ToggleGroup.Item>
                 <ToggleGroup.Item value="no" class="flex-1">{t('common.no')}</ToggleGroup.Item>
               </ToggleGroup.Root>
-              <div class="flex items-center justify-between gap-2">
-                <Label for="pixel-art">{t('pre.input.pixelArtSetting')}</Label>
-                <span class="flex items-center gap-2">
-                  <AutoReset
-                    manual={!pre.pixelArt}
-                    value={t('common.on')}
-                    setting={t('pre.input.pixelArtSetting')}
-                    onReset={() => (options.preprocessing.pixelArt = true)}
-                  />
-                  <Switch id="pixel-art" bind:checked={options.preprocessing.pixelArt} />
-                </span>
-              </div>
               <p class="text-xs text-muted-foreground">{t('pre.input.hint')}</p>
             {:else if r && f.id === 'noise'}
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
@@ -498,6 +689,157 @@
                 (v) => (options.preprocessing.noiseScale = v),
               )}
               <p class="text-xs text-muted-foreground">{t('pre.noise.hint')}</p>
+            {:else if r && f.id === 'downscale'}
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                {@render row(t('pre.size'), `${r.sourceWidth}×${r.sourceHeight}`)}
+                {@render row(t('pre.downscale.analyzed'), `${r.width}×${r.height}`)}
+                {@render row(t('pre.downscale.cap'), `${decimal(r.pixelCap / (1 << 20), 1)} MP`)}
+              </dl>
+              <p class="text-xs text-muted-foreground">{t('pre.downscale.hint')}</p>
+            {:else if r && f.id === 'pixelArt'}
+              {#if pixel}
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-pixel-grid>
+                  {@render row(
+                    t('pre.pixelArt.cell'),
+                    `${decimal(pixel.grid.spec.cellWidth, 2)} × ${decimal(pixel.grid.spec.cellHeight, 2)} px`,
+                  )}
+                  {@render row(
+                    t('pre.pixelArt.offset'),
+                    `${decimal(pixel.grid.spec.offsetX, 2)}, ${decimal(pixel.grid.spec.offsetY, 2)} px`,
+                  )}
+                  {@render row(t('pre.pixelArt.cells'), `${pixel.grid.columns} × ${pixel.grid.rows}`)}
+                  {@render row(t('pre.pixelArt.quality'), percent(pixel.grid.quality), t('pre.pixelArt.qualityHint'))}
+                  {@render row(t('pre.pixelArt.drift'), `${decimal(pixel.grid.drift, 2)} px`)}
+                  {@render row(
+                    t('pre.pixelArt.source'),
+                    t(pixel.grid.manual ? 'pre.pixelArt.manual' : 'pre.pixelArt.detected'),
+                  )}
+                  {@render row(t('pre.pixelArt.colors'), `${pixel.cellColors} → ${pixel.colors}`)}
+                </dl>
+              {:else if pre.pixelArt}
+                <p class="text-xs">{t('pre.pixelArt.none')}</p>
+              {/if}
+              {#if pre.pixelArt}
+                <!-- Grid tool: draw a rectangle around one cell, then the grid is snapped from it. -->
+                <div class="flex flex-col gap-2 rounded-md border p-2" data-grid-tool>
+                  <p class="text-xs font-medium">{t('pre.pixelArt.gridTool')}</p>
+                  <Button
+                    variant={drawingSquare ? 'default' : 'outline'}
+                    size="sm"
+                    aria-pressed={drawingSquare}
+                    onclick={() => (drawingSquare = !drawingSquare)}
+                  >
+                    {drawingSquare ? t('pre.pixelArt.drawing') : t('pre.pixelArt.draw')}
+                  </Button>
+                  {#if square}
+                    <p class="text-xs tabular-nums" data-snap>
+                      {#if square.fit}
+                        {t('pre.pixelArt.snapped', {
+                          cell: decimal(square.fit.spec.cellWidth, 2),
+                          quality: percent(square.fit.quality),
+                        })}
+                      {:else}
+                        {t('pre.pixelArt.snapping')}
+                      {/if}
+                    </p>
+                    <Button variant="outline" size="sm" onclick={() => onKeepSquare?.()}>
+                      {t('pre.pixelArt.keepSquare')}
+                    </Button>
+                  {/if}
+                  {#if pre.pixelGrid}
+                    {@const g = pre.pixelGrid}
+                    <p class="text-xs text-muted-foreground">{t('pre.pixelArt.adjust')}</p>
+                    <div class="grid grid-cols-2 gap-2">
+                      {#each [['cellWidth', 0.05], ['cellHeight', 0.05], ['offsetX', 0.25], ['offsetY', 0.25]] as const as [key, step] (key)}
+                        <label class="flex flex-col gap-0.5 text-xs">
+                          <span class="text-muted-foreground">{t(`pre.pixelArt.spec.${key}`)}</span>
+                          <input
+                            type="number"
+                            class="h-7 rounded-md border bg-background px-2 tabular-nums"
+                            {step}
+                            value={Math.round(g[key] * 1000) / 1000}
+                            onchange={(e) => {
+                              const v = Number((e.currentTarget as HTMLInputElement).value);
+                              if (Number.isFinite(v) && (key.startsWith('offset') || v >= 1))
+                                options.preprocessing.pixelGrid = { ...g, [key]: v };
+                            }}
+                          />
+                        </label>
+                      {/each}
+                    </div>
+                    <Button variant="outline" size="sm" onclick={() => (options.preprocessing.pixelGrid = null)}>
+                      {t('pre.pixelArt.resetGrid')}
+                    </Button>
+                  {/if}
+                </div>
+              {/if}
+              {#if pixel}
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <Label for="pixel-merge">{t('pre.pixelArt.merge')}</Label>
+                    <span class="flex items-center gap-1.5">
+                      <span class="text-xs text-muted-foreground tabular-nums">{decimal(pixel.tolerance, 1)}</span>
+                      <AutoReset
+                        manual={pre.pixelMerge !== null}
+                        value={t('auto.label')}
+                        setting={t('pre.pixelArt.merge')}
+                        onReset={() => (options.preprocessing.pixelMerge = null)}
+                      />
+                    </span>
+                  </div>
+                  <Slider
+                    id="pixel-merge"
+                    label={t('pre.pixelArt.merge')}
+                    type="single"
+                    min={0}
+                    max={20}
+                    step={0.1}
+                    value={tenth(pre.pixelMerge ?? pixel.tolerance)}
+                    onValueChange={(v) => {
+                      // (The slider rounds the automatic value to its step: not a change.)
+                      if (v !== tenth(pre.pixelMerge ?? pixel.tolerance)) options.preprocessing.pixelMerge = v;
+                    }}
+                  />
+                  <p class="text-xs text-muted-foreground">{t('pre.pixelArt.mergeHint')}</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <Label for="rounding">{t('pre.pixelArt.rounding')}</Label>
+                    <span class="flex items-center gap-1.5">
+                      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.rounding)}</span>
+                      <AutoReset
+                        manual={options.rounding !== 0}
+                        value={percent(0)}
+                        setting={t('pre.pixelArt.rounding')}
+                        onReset={() => (options.rounding = 0)}
+                      />
+                    </span>
+                  </div>
+                  <Slider
+                    id="rounding"
+                    label={t('pre.pixelArt.rounding')}
+                    type="single"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={options.rounding}
+                    onValueChange={(v) => {
+                      if (v !== options.rounding) options.rounding = v;
+                    }}
+                  />
+                  <p class="text-xs text-muted-foreground">{t('pre.pixelArt.roundingHint')}</p>
+                </div>
+              {/if}
+            {:else if r && f.id === 'grid'}
+              {#if pixel}
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                  {@render row(
+                    t('pre.pixelArt.cell'),
+                    `${decimal(pixel.grid.spec.cellWidth, 2)} × ${decimal(pixel.grid.spec.cellHeight, 2)} px`,
+                  )}
+                  {@render row(t('pre.pixelArt.quality'), percent(pixel.grid.quality))}
+                </dl>
+              {/if}
             {:else if r && f.id === 'cleanup'}
               <div class="flex flex-col gap-2">
                 <div class="flex items-center justify-between gap-2">
@@ -561,6 +903,16 @@
                 (v) => (options.detection.edges.threshold = v),
               )}
               <p class="text-xs text-muted-foreground">{t('pre.edges.hint')}</p>
+              {@render inputSettings(
+                'edges',
+                det.edges.input.image,
+                det.edges.input.blur,
+                DEFAULT_OPTIONS.detection.edges.input,
+                (image, blur) => (options.detection.edges.input = { image, blur }),
+              )}
+              <p class="text-xs text-muted-foreground">{t('det.input.edgesHint')}</p>
+              {@render relevanceSlider('edges')}
+              {@render guideDetails()}
             {:else if r && f.id === 'thresholds'}
               {#if !r.jpeg}
                 <p class="text-xs">{t('pre.thresholds.inactive')}</p>
@@ -577,9 +929,8 @@
                 )}
                 {@render row(t('pre.strokes.blobs'), int(r.edges.blobs))}
               </dl>
-              {#if r.pixelArt}
-                <p class="text-xs">{t('pre.strokes.pixelArt')}</p>
-              {/if}
+              {@render relevanceSlider('strokes')}
+              {@render guideDetails()}
             {:else if r && f.id === 'shapes'}
               <div class="flex flex-col gap-2">
                 <div class="flex items-center justify-between gap-2">
@@ -629,11 +980,11 @@
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-pressed={shownKinds[k]}
+                          aria-pressed={!hiddenKinds[k]}
                           aria-label={t('pre.shapes.showKind', { kind })}
-                          onclick={() => (shownKinds = { ...shownKinds, [k]: !shownKinds[k] })}
+                          onclick={() => (hiddenKinds = { ...hiddenKinds, [k]: !hiddenKinds[k] })}
                         >
-                          {#if shownKinds[k]}<Eye />{:else}<EyeOff />{/if}
+                          {#if !hiddenKinds[k]}<Eye />{:else}<EyeOff />{/if}
                         </Button>
                       </td>
                       <td>
@@ -644,7 +995,7 @@
                         </span>
                       </td>
                       <td class="text-right tabular-nums">
-                        {c ? `${int(c.kept)} / ${int(c.detected)} · ${int(c.followed)}` : '—'}
+                        {c ? `${int(c.kept)} / ${int(c.detected)}` : '—'}
                       </td>
                       <td class="text-right">
                         <Switch
@@ -659,21 +1010,8 @@
                 </tbody>
               </table>
               <p class="text-xs text-muted-foreground">{t('pre.shapes.countsHint')}</p>
-              {#if shapes && shapes.omitted > 0}
-                <p class="text-xs text-muted-foreground">{t('pre.shapes.omitted', { count: shapes.omitted })}</p>
-              {/if}
-              {#if selectedShape}
-                <div class="rounded-md border p-2 text-xs" aria-live="polite" data-selected-shape>
-                  <p class="font-medium">{shapeTitle(selectedShape)}</p>
-                  <p class="text-muted-foreground">
-                    {t(`pre.shapes.size.${selectedShape.kind}` as 'pre.shapes.size.segment', {
-                      value: decimal(selectedShape.size, 1),
-                    })}
-                  </p>
-                </div>
-              {:else}
-                <p class="text-xs text-muted-foreground">{t('pre.shapes.clickHint')}</p>
-              {/if}
+              {@render relevanceSlider('shapes')}
+              {@render guideDetails()}
             {:else if r && f.id === 'busy'}
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                 {@render row(
@@ -683,6 +1021,13 @@
                 {@render row(t('pre.busy.max'), decimal(r.busy.max, 2))}
               </dl>
             {:else if f.id === 'zones'}
+              {@render inputSettings(
+                'zones',
+                zoneSettings.image,
+                zoneSettings.blur,
+                DEFAULT_ZONE_SETTINGS,
+                (image, blur) => (zoneSettings = { ...zoneSettings, image, blur }),
+              )}
               {#each [{ key: 'hueTolerance', min: 5, max: 90, step: 1, show: (v: number) => `${Math.round(v)}°` }, { key: 'grayChroma', min: 0, max: 0.15, step: 0.005, show: (v: number) => decimal(v, 3) }, { key: 'minArea', min: 0, max: 2000, step: 16, show: (v: number) => `${int(v)} px` }] as const as s (s.key)}
                 <div class="flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
@@ -725,7 +1070,7 @@
   </ol>
 
   <!-- Timings -->
-  {#if r && total > 0}
+  {#if r && total > 0 && tab === 'preprocessing'}
     <Collapsible.Root>
       <Collapsible.Trigger class="flex w-full items-center gap-1 text-sm font-medium">
         <ChevronRight class="size-4" />

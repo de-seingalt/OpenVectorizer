@@ -1,7 +1,7 @@
 // Guides (straight lines, tangent arcs, circles, ellipses, symmetries found by the engine).
 // The user turns followed guides off (`options.disabledGuides`) and forces candidates on
 // (`options.forcedGuides`); both lists hold the kind and position, found again at every tracing.
-import type { Guide, GuideKey, Options } from '$lib/engine';
+import type { Guide, GuideKey, ItemKind, Options } from '$lib/engine';
 
 /** Must match `GUIDE_REACH` in crates/core/src/guide.rs. */
 const REACH = 2;
@@ -40,4 +40,16 @@ export const GUIDE_COLORS: Record<Guide['kind'], string> = {
   junction: '#db2777',
   blob: '#ca8a04',
   stroke: '#9333ea',
+};
+
+/** Color of each kind of guide of the Guide detection tab (docs/UI.md §3.2). */
+export const ITEM_COLORS: Record<ItemKind, string> = {
+  chain: '#facc15',
+  segment: GUIDE_COLORS.segment,
+  arc: GUIDE_COLORS.arc,
+  circle: GUIDE_COLORS.circle,
+  ellipse: GUIDE_COLORS.ellipse,
+  stroke: '#22c55e',
+  spot: '#84cc16',
+  gridLine: '#f43f5e',
 };

@@ -1,14 +1,27 @@
-// The filters of step 1, pre-processing (docs/UI.md §3.1): in pipeline order, whether the rest
-// of the pipeline needs them, how each is turned off, and which views of the viewer help tune it.
-import { AUTO_VALUES, DEFAULT_OPTIONS, type GuideKind, type LayerKind, type Options } from '$lib/engine';
+// The filters of the Pre-processing tab and the scripts of the Guide detection tab
+// (docs/UI.md §3.1–3.2): in pipeline order, whether the rest of the pipeline needs them, how
+// each is turned off, and which views of the viewer help tune it.
+import { AUTO_VALUES, DEFAULT_OPTIONS, type LayerKind, type Options, type Script } from '$lib/engine';
 
-export type FilterId = 'input' | 'noise' | 'cleanup' | 'edges' | 'thresholds' | 'strokes' | 'shapes' | 'busy' | 'zones';
+export type FilterId =
+  | 'input'
+  | 'noise'
+  | 'downscale'
+  | 'pixelArt'
+  | 'cleanup'
+  | 'edges'
+  | 'thresholds'
+  | 'shapes'
+  | 'zones'
+  | 'strokes'
+  | 'busy'
+  | 'grid';
 
 /**
- * What the viewer shows for a filter: the image alone, a map of the analysis (or the image with
- * the filter applied) over it, the base shapes as vectors, or the similar-color zones.
+ * What the viewer shows: the image alone, a map of the analysis (or the image with the filter
+ * applied) over it, or the guides of the Guide detection step over the image their script reads.
  */
-export type View = 'original' | 'shapes' | LayerKind;
+export type View = 'original' | 'guides' | LayerKind;
 
 /**
  * How a filter takes part: `required` filters cannot be turned off (the rest of the pipeline
@@ -16,30 +29,69 @@ export type View = 'original' | 'shapes' | LayerKind;
  */
 export type Role = 'required' | 'optional' | 'inspection';
 
+export type Tab = 'preprocessing' | 'detection';
+
 export type Filter = {
   id: FilterId;
+  tab: Tab;
   role: Role;
   /** Views offered, the most useful first (the one shown when the filter is selected). */
   views: readonly View[];
+  /** The script whose guides it produces (Guide detection). */
+  script?: Script;
+  /** Not used when the image is pixel art (its own pipeline, docs/ALGORITHM.md §4.1). */
+  skippedInPixelArt?: boolean;
+  /** Shown only when the image is pixel art. */
+  pixelArtOnly?: boolean;
 };
 
 export const FILTERS: readonly Filter[] = [
-  { id: 'input', role: 'required', views: ['blocks', 'original'] },
-  { id: 'noise', role: 'required', views: ['noise'] },
-  { id: 'cleanup', role: 'optional', views: ['cleaned', 'removed'] },
-  { id: 'edges', role: 'required', views: ['edges', 'blur', 'status'] },
-  { id: 'thresholds', role: 'optional', views: ['thresholds'] },
-  { id: 'strokes', role: 'optional', views: ['ridges'] },
-  { id: 'shapes', role: 'optional', views: ['shapes'] },
-  { id: 'busy', role: 'inspection', views: ['busy'] },
-  { id: 'zones', role: 'inspection', views: ['zones'] },
+  { id: 'input', tab: 'preprocessing', role: 'required', views: ['blocks', 'original'] },
+  { id: 'noise', tab: 'preprocessing', role: 'required', views: ['noise'] },
+  { id: 'downscale', tab: 'preprocessing', role: 'required', views: ['original'] },
+  { id: 'pixelArt', tab: 'preprocessing', role: 'optional', views: ['pixelArt', 'original'] },
+  { id: 'cleanup', tab: 'preprocessing', role: 'optional', views: ['cleaned', 'removed'], skippedInPixelArt: true },
+  {
+    id: 'edges',
+    tab: 'detection',
+    role: 'required',
+    views: ['guides', 'input', 'edges', 'blur', 'status'],
+    script: 'edges',
+    skippedInPixelArt: true,
+  },
+  { id: 'thresholds', tab: 'detection', role: 'optional', views: ['thresholds'], skippedInPixelArt: true },
+  {
+    id: 'shapes',
+    tab: 'detection',
+    role: 'optional',
+    views: ['guides', 'input'],
+    script: 'shapes',
+    skippedInPixelArt: true,
+  },
+  { id: 'zones', tab: 'detection', role: 'inspection', views: ['zones'] },
+  {
+    id: 'strokes',
+    tab: 'detection',
+    role: 'optional',
+    views: ['guides', 'ridges', 'input'],
+    script: 'strokes',
+    skippedInPixelArt: true,
+  },
+  { id: 'busy', tab: 'detection', role: 'inspection', views: ['busy'], skippedInPixelArt: true },
+  { id: 'grid', tab: 'detection', role: 'inspection', views: ['guides'], script: 'grid', pixelArtOnly: true },
 ];
+
+/** The scripts of the Guide detection step, in the order of `GuideSet.autoMinRelevance`. */
+export const SCRIPTS = ['edges', 'shapes', 'strokes', 'grid'] as const satisfies readonly Script[];
+export const scriptIndex = (s: Script) => SCRIPTS.indexOf(s);
 
 /** Whether the optional filter `id` is on in `o`. */
 export function isOn(o: Options, id: FilterId): boolean {
   switch (id) {
     case 'cleanup':
       return (o.denoise ?? AUTO_VALUES.denoise) > 0;
+    case 'pixelArt':
+      return o.preprocessing.pixelArt;
     case 'thresholds':
       return o.detection.edges.localThresholds;
     case 'strokes':
@@ -57,6 +109,10 @@ export function setOn(o: Options, id: FilterId, on: boolean) {
     case 'cleanup':
       o.denoise = on ? null : 0;
       break;
+    case 'pixelArt':
+      o.preprocessing.pixelArt = on;
+      if (on) o.preprocessing.pixelGrid = null;
+      break;
     case 'thresholds':
       o.detection.edges.localThresholds = on;
       break;
@@ -69,9 +125,9 @@ export function setOn(o: Options, id: FilterId, on: boolean) {
   }
 }
 
-/** The kinds of base shapes, in the order of the list. */
-export const SHAPE_KINDS = ['segment', 'arc', 'circle', 'ellipse', 'junction'] as const;
-export type ShapeKind = (typeof SHAPE_KINDS)[number] & GuideKind;
+/** The kinds of base shapes, in the order of the list (junctions belong to the Tracing step). */
+export const SHAPE_KINDS = ['segment', 'arc', 'circle', 'ellipse'] as const;
+export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
 /** Whether the settings of filter `id` differ from the automatic ones. */
 export function isManual(o: Options, id: FilterId): boolean {
@@ -79,13 +135,18 @@ export function isManual(o: Options, id: FilterId): boolean {
   const d = DEFAULT_OPTIONS.preprocessing;
   switch (id) {
     case 'input':
-      return p.jpeg !== null || p.pixelArt !== d.pixelArt;
+      return p.jpeg !== null;
+    case 'pixelArt':
+      return p.pixelArt !== d.pixelArt || p.pixelGrid !== null || p.pixelMerge !== null || o.rounding !== 0;
     case 'noise':
       return p.noiseScale !== null;
     case 'cleanup':
       return o.denoise !== null;
     case 'edges':
-      return o.detection.edges.threshold !== null;
+      return (
+        o.detection.edges.threshold !== null ||
+        JSON.stringify(o.detection.edges.input) !== JSON.stringify(DEFAULT_OPTIONS.detection.edges.input)
+      );
     case 'thresholds':
       return o.detection.edges.localThresholds !== DEFAULT_OPTIONS.detection.edges.localThresholds;
     case 'strokes':
@@ -104,7 +165,12 @@ export function resetFilter(o: Options, id: FilterId) {
   switch (id) {
     case 'input':
       p.jpeg = null;
+      break;
+    case 'pixelArt':
       p.pixelArt = d.pixelArt;
+      p.pixelGrid = null;
+      p.pixelMerge = null;
+      o.rounding = 0;
       break;
     case 'noise':
       p.noiseScale = null;
@@ -114,6 +180,7 @@ export function resetFilter(o: Options, id: FilterId) {
       break;
     case 'edges':
       o.detection.edges.threshold = null;
+      o.detection.edges.input = structuredClone(DEFAULT_OPTIONS.detection.edges.input);
       break;
     case 'thresholds':
       o.detection.edges.localThresholds = DEFAULT_OPTIONS.detection.edges.localThresholds;

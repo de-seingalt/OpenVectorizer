@@ -159,11 +159,12 @@
   "tabs": {
     "label": "Panels",
     "simple": "Simple",
-    "preprocessing": "Pre-processing"
+    "preprocessing": "Pre-processing",
+    "detection": "Guide detection"
   },
   "pre": {
     "noImage": "Open an image to see its pre-processing.",
-    "intro": "Step 1 of the pipeline: the filters that prepare the image before it is traced, in order. Everything is automatic; select a filter to see what it measured, tune it, or turn it off when it is optional.",
+    "intro": "The raster processing, in order: what the file is, its noise, the reduction to the quality cap, pixel art, the clean-up. Its output is the image the colors are measured on. Everything is automatic; select a filter to see what it measured, tune it, or turn it off when it is optional.",
     "computing": "Computing…",
     "waiting": "Analyzing the image…",
     "summary": "Summary",
@@ -197,7 +198,6 @@
       "description": "What kind of file this is: a decoded JPEG, pixel art, a small image, transparency. Measured on the original, before any reduction.",
       "why": "every later filter reads the input class (noise floor, thresholds, detection scale).",
       "jpeg": "JPEG",
-      "pixelArt": "Pixel art ({cell} px grid)",
       "small": "Small image",
       "transparent": "Transparency",
       "plain": "Opaque, no JPEG detected",
@@ -205,7 +205,6 @@
       "jpegSignificance": "Significance / threshold (σ)",
       "sigma0": "Detection scale σ₀",
       "jpegSetting": "Treat as JPEG",
-      "pixelArtSetting": "Look for a pixel-art grid",
       "hint": "A JPEG is detected when both the block ratio and its significance reach their thresholds. It raises the noise floor and removes compression echoes from the edges."
     },
     "noise": {
@@ -256,38 +255,21 @@
       "headline": "{strokes} strokes · {spots} spots",
       "ridges": "Thin strokes",
       "points": "points",
-      "blobs": "Spots",
-      "pixelArt": "Pixel art: thin strokes are not looked for."
+      "blobs": "Spots"
     },
     "shapes": {
       "name": "Base shapes",
-      "description": "Lines, arcs, circles, ellipses and junctions measured on the raster edges. They guide the position of the tracing and its simplification: the result stays faithful to the source while drawing clean geometry.",
+      "description": "Segments, arcs, circles and ellipses measured on the raster edges. They guide the position of the tracing and its simplification: the result stays faithful to the source while drawing clean geometry.",
       "headline": "{kept} of {detected} kept",
       "minSignificance": "Minimum significance",
       "kinds": "Base shapes by kind",
       "kind": "Kind",
       "show": "Show",
-      "counts": "Kept / found · followed",
+      "counts": "Kept / found",
       "use": "Use",
-      "countsHint": "Kept: used as guides. Followed: snapped to by the last tracing. Significance is −log₁₀ NFA: how unlikely the shape is by chance.",
+      "countsHint": "Kept: used as guides by the tracing. Significance is −log₁₀ NFA: how unlikely the shape is by chance.",
       "showKind": "Show {kind} over the image",
-      "useKind": "Use {kind} as guides",
-      "omitted": "{count} less significant shapes are not drawn.",
-      "clickHint": "Click a shape on the image to inspect it.",
-      "markers": "Base shapes",
-      "item": "{kind}, {status}, significance {significance} ({x}, {y})",
-      "status": {
-        "followed": "followed",
-        "kept": "kept",
-        "dropped": "dropped"
-      },
-      "size": {
-        "segment": "Length {value} px",
-        "arc": "Radius {value} px",
-        "circle": "Radius {value} px",
-        "ellipse": "Semi-major axis {value} px",
-        "junction": "{value} zones meet"
-      }
+      "useKind": "Use {kind} as guides"
     },
     "busy": {
       "name": "Busyness",
@@ -362,10 +344,6 @@
         "label": "Strokes and spots",
         "hint": "Center points of the thin strokes found by the ridge detector, and outlines of the spots (blobs)."
       },
-      "shapes": {
-        "label": "Shapes",
-        "hint": "Base shapes drawn over the image, colored by kind. Solid and thick: followed by the tracing; solid: kept as a guide; dashed gray: dropped by the settings."
-      },
       "zones": {
         "label": "Zones",
         "hint": "Each zone painted with the mean hue of its family (gray: neutral), its outline darker."
@@ -377,6 +355,10 @@
       "pixelArt": {
         "label": "Normalized pixel art",
         "hint": "One color per cell, near-identical colors merged, at the original size."
+      },
+      "guides": {
+        "label": "Guides",
+        "hint": "The guides over the image their script reads. Faint dashed guides are under the minimum relevance: not shown in the overview."
       }
     },
     "unit": {
@@ -401,7 +383,57 @@
       "title": "Timings",
       "stepOne": "Step 1 total",
       "session": "Analysis up to the regions"
-    }
+    },
+    "notUsedInPixelArt": "Not used in pixel-art mode.",
+    "downscale": {
+      "name": "Downscale",
+      "description": "The image is analyzed at most at the pixel cap of the quality mode (set in the Simple tab); the result is drawn at the original size.",
+      "why": "the analysis time and memory grow with the pixels.",
+      "none": "Full size",
+      "analyzed": "Analyzed (px)",
+      "cap": "Cap",
+      "hint": "Raise the quality in the Simple tab to analyze more pixels."
+    },
+    "pixelArt": {
+      "name": "Pixel art",
+      "description": "Images drawn on a grid of square cells, even when enlarged by a non-integer factor, blurred or saved as JPEG. Each cell becomes one pixel, near-identical colors merge, and the shapes are built on the grid.",
+      "headline": "{cell} px cells · {colors} colors · fit {quality}",
+      "none": "No pixel-art grid found",
+      "cell": "Cell",
+      "offset": "Offset",
+      "cells": "Cells",
+      "quality": "Fit quality",
+      "qualityHint": "Share of the color steps that fall on the grid lines.",
+      "drift": "Largest drift",
+      "source": "Grid",
+      "manual": "set by hand",
+      "detected": "detected",
+      "colors": "Colors (cells → output)",
+      "gridTool": "Grid from a selection",
+      "draw": "Draw a square around one pixel",
+      "drawing": "Drag on the image…",
+      "snapping": "Snapping the grid…",
+      "snapped": "Grid snapped from the selection: {cell} px cells, fit {quality}.",
+      "keepSquare": "Keep the square as drawn",
+      "adjust": "Adjust the grid (px):",
+      "spec": {
+        "cellWidth": "Cell width",
+        "cellHeight": "Cell height",
+        "offsetX": "Offset x",
+        "offsetY": "Offset y"
+      },
+      "resetGrid": "Reset the grid to automatic",
+      "merge": "Color merging (ΔE)",
+      "mergeHint": "Cells whose colors differ by less than this become one color. The automatic value follows the color spread inside the cells.",
+      "rounding": "Rounding",
+      "roundingHint": "0 %: exact squares. 100 %: an isolated pixel becomes a circle. Neighboring colors keep sharing their boundary, without gaps.",
+      "gridLabel": "Pixel-art grid"
+    },
+    "grid": {
+      "name": "Pixel-art grid",
+      "description": "The grid of the pixel art, found in the Pre-processing tab: its lines are the guides of the tracing."
+    },
+    "pixelArtSimple": "Pixel art: traced on its grid. Detail, corners, geometry and guides are not used in pixel-art mode; its settings (color merging, rounding) are in the Pre-processing tab."
   },
   "auto": {
     "label": "Auto",
@@ -411,5 +443,66 @@
     "resetTo": "Back to automatic ({value})",
     "resetLabel": "Reset {setting} to automatic",
     "hint": "Chosen by the engine. Change it to set it by hand."
+  },
+  "det": {
+    "intro": "Scripts that read the raster and produce vector guides: edges, base shapes, similar-color zones, thin strokes and spots. The overview shows the processed image with the relevant guides, as the vectorization receives them; select a script to see its input and all of its guides.",
+    "scripts": "Scripts",
+    "overview": "Overview",
+    "overviewHint": "Relevant guides shown / found, per script.",
+    "pixelArt": "Pixel art: the image is traced on its grid; the other scripts are not used.",
+    "markers": "Guides",
+    "item": "{kind}, relevance {relevance} % ({x}, {y})",
+    "kind": {
+      "chain": "Edge",
+      "segment": "Segment",
+      "arc": "Arc",
+      "circle": "Circle",
+      "ellipse": "Ellipse",
+      "stroke": "Thin stroke",
+      "spot": "Spot",
+      "gridLine": "Grid line"
+    },
+    "script": {
+      "edges": "Edges",
+      "shapes": "Base shapes",
+      "strokes": "Thin strokes and spots",
+      "grid": "Pixel-art grid"
+    },
+    "grid": {
+      "headline": "{columns} × {rows} cells"
+    },
+    "minRelevance": "Minimum relevance",
+    "retained": "{kept} of {all} guides shown",
+    "omitted": "{count} less relevant not listed",
+    "relevance": "relevance {value}",
+    "dropped": "under the minimum",
+    "factor": {
+      "scale": "Scale",
+      "contrast": "Contrast",
+      "significance": "Significance",
+      "persistence": "Persistence",
+      "isolation": "Isolation"
+    },
+    "factorHint": {
+      "scale": "Length against the image's diagonal: long guides structure the image.",
+      "contrast": "Edge strength against the image's range.",
+      "significance": "−log₁₀ NFA: how unlikely the guide is by chance.",
+      "persistence": "Whether it would survive a coarser level of detail.",
+      "isolation": "One of many similar small features nearby is texture rather than structure."
+    },
+    "length": "Length",
+    "significance": "Significance",
+    "position": "Position",
+    "used": "Used by the tracing",
+    "usedHint": "The relevance is shown only: the tracing receives the same guides whatever the minimum.",
+    "clickHint": "Click a guide on the image to see its relevance.",
+    "input": {
+      "title": "Input",
+      "image": "Image read",
+      "original": "Original",
+      "preprocessed": "Pre-processed",
+      "blur": "Blur",
+      "edgesHint": "The base shapes, thin strokes and spots are found on these edges and read the same input."
+    }
   }
 }

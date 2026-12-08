@@ -4,6 +4,9 @@ import type { LayerInfo } from './generated/LayerInfo';
 import type { LayerKind } from './generated/LayerKind';
 import type { Options } from './generated/Options';
 import type { Output } from './generated/Output';
+import type { GridFit } from './generated/GridFit';
+import type { GridSpec } from './generated/GridSpec';
+import type { GuideSet } from './generated/GuideSet';
 import type { ShapeList } from './generated/ShapeList';
 import type { ZoneSettings } from './generated/ZoneSettings';
 import { STALE, type Common, type WorkerRequest, type WorkerResponse } from './protocol';
@@ -32,6 +35,14 @@ export type { ShapeKinds } from './generated/ShapeKinds';
 export type { ShapeList } from './generated/ShapeList';
 export type { ShapeStatus } from './generated/ShapeStatus';
 export type { ZoneSettings } from './generated/ZoneSettings';
+export type { Factors } from './generated/Factors';
+export type { GridFit } from './generated/GridFit';
+export type { GridSpec } from './generated/GridSpec';
+export type { GuideItem } from './generated/GuideItem';
+export type { GuideSet } from './generated/GuideSet';
+export type { ItemKind } from './generated/ItemKind';
+export type { PixelReport } from './generated/PixelReport';
+export type { Script } from './generated/Script';
 export type { PaletteEdit } from './generated/PaletteEdit';
 export type { Output } from './generated/Output';
 export type { Quality } from './generated/Quality';
@@ -113,7 +124,7 @@ export class Engine {
       this.#busy = false;
       if (current && current.id === res.id) {
         // The worker now holds the analysis of this request's image and options.
-        if (res.ok && (current.req.type === 'vectorize' || current.req.rgba)) {
+        if (res.ok && current.req.type !== 'snap' && (current.req.type === 'vectorize' || current.req.rgba)) {
           this.#analyzed = { imageId: current.req.imageId, options: JSON.stringify(current.req.options) };
         }
         if (this.#queued[current.req.type]) current.reject(new SupersededError());
@@ -202,6 +213,23 @@ export class Engine {
     return { shapes: res.shapes, ms: res.ms, memory: res.memory };
   }
 
+  /** The guides of the Guide detection step of `image` with `options`, with their relevance. */
+  async guides(image: ImageData, options: Options): Promise<GuideSet> {
+    const res = await this.#inspect(image, options, (c) => ({ ...c, type: 'guides' }));
+    if (res.type !== 'guides') throw new Error('unexpected response');
+    return res.guides;
+  }
+
+  /**
+   * The pixel-art grid of `image` that best fits `guess` (a square drawn around one cell): cell
+   * within ±25 %, any phase.
+   */
+  async snapGrid(image: ImageData, options: Options, guess: GridSpec): Promise<GridFit> {
+    const res = await this.#run({ ...this.#request(image, options, true), type: 'snap', guess: { ...guess } });
+    if (res.type !== 'snap') throw new Error('unexpected response');
+    return res.fit;
+  }
+
   /** The map of the similar-color zones of `image` with `options` and `settings`. */
   async zones(image: ImageData, options: Options, settings: ZoneSettings): Promise<LayerResult> {
     const res = await this.#inspect(image, options, (c) => ({ ...c, type: 'zones', settings: { ...settings } }));
@@ -212,7 +240,9 @@ export class Engine {
   #pump() {
     if (this.#busy) return;
     // Vectorizations first: an inspection reads the analysis they make.
-    const kind = (['vectorize', 'report', 'layer', 'shapes', 'zones'] as const).find((k) => this.#queued[k]);
+    const kind = (['vectorize', 'snap', 'report', 'layer', 'guides', 'shapes', 'zones'] as const).find(
+      (k) => this.#queued[k],
+    );
     if (!kind) return;
     const job = this.#queued[kind]!;
     delete this.#queued[kind];

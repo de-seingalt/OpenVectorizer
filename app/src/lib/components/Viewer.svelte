@@ -6,8 +6,11 @@
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import type { Overlay } from '$lib/analysis';
-  import type { BaseShape, CornerInfo, Guide, ShapeList } from '$lib/engine';
-  import { GUIDE_COLORS } from '$lib/guides';
+  import type { CornerInfo, Guide, GridFit, GuideItem, GuideSet, Script } from '$lib/engine';
+  import { GUIDE_COLORS, ITEM_COLORS } from '$lib/guides';
+
+  /** A rectangle in image pixels. */
+  export type Rect = { x: number; y: number; w: number; h: number };
   import { percent, t } from '$lib/i18n';
   import { svgParts } from '$lib/svg';
 
@@ -52,11 +55,23 @@
      */
     inspection?: {
       overlay: Overlay | null;
-      /** Base shapes of stage D drawn as vectors (the kinds shown), with the one selected. */
-      shapes?: ShapeList | null;
-      shownKinds?: Partial<Record<string, boolean>>;
-      selectedShape?: BaseShape | null;
-      onSelectShape?: (shape: BaseShape | null) => void;
+      /**
+       * Guides of the Guide detection tab drawn as vectors: those of `script` (all of its own,
+       * those under its minimum relevance faint and dashed), or with no script the relevant ones
+       * of every script; `min` is the minimum relevance per script, `hidden` the kinds not drawn.
+       */
+      guides?: {
+        set: GuideSet;
+        script: Script | null;
+        min: readonly number[];
+        hidden?: Partial<Record<string, boolean>>;
+        selected: GuideItem | null;
+        onSelect: (g: GuideItem | null) => void;
+      } | null;
+      /** A pixel-art grid drawn over the image (px of the image). */
+      grid?: GridFit | null;
+      /** Drawing a rectangle around one pixel-art cell; `rect` is the last one drawn. */
+      square?: { active: boolean; rect: Rect | null; onDraw: (r: Rect) => void } | null;
       opacity: number;
       dim: boolean;
     } | null;
@@ -69,10 +84,33 @@
 
   const inspecting = $derived(inspection !== null);
   const overlay = $derived(inspection?.overlay ?? null);
-  const shapes = $derived(inspection?.shapes ?? null);
-  const shownShapes = $derived(shapes ? shapes.shapes.filter((s) => inspection?.shownKinds?.[s.kind] !== false) : []);
-  const sameShape = (a: BaseShape, b: BaseShape | null | undefined) =>
-    b != null && a.kind === b.kind && a.x === b.x && a.y === b.y;
+  const guideView = $derived(inspection?.guides ?? null);
+  const SCRIPT_INDEX: Record<Script, number> = { edges: 0, shapes: 1, strokes: 2, grid: 3 };
+  /** The guides drawn, with whether each is under its script's minimum relevance. */
+  const shownGuides = $derived.by(() => {
+    const v = guideView;
+    if (!v) return [];
+    return v.set.guides
+      .filter((g) => v.hidden?.[g.kind] !== true && (v.script === null || g.script === v.script))
+      .map((g) => ({ g, dropped: g.relevance < (v.min[SCRIPT_INDEX[g.script]] ?? 0) }))
+      .filter((x) => v.script !== null || !x.dropped)
+      .reverse();
+  });
+  const sameGuide = (a: GuideItem, b: GuideItem | null | undefined) =>
+    b != null && a.kind === b.kind && a.x === b.x && a.y === b.y && a.length === b.length;
+  const shapes = $derived(guideView);
+  /** Lines of the pixel-art grid, inside the image. */
+  const gridLines = $derived.by(() => {
+    const g = inspection?.grid;
+    if (!g) return { xs: [] as number[], ys: [] as number[] };
+    const line = (offset: number, cell: number, first: number, n: number, size: number) =>
+      Array.from({ length: n + 1 }, (_, i) => offset + (first + i) * cell).filter((v) => v >= 0 && v <= size);
+    return {
+      xs: line(g.spec.offsetX, g.spec.cellWidth, g.firstColumn, g.columns, width),
+      ys: line(g.spec.offsetY, g.spec.cellHeight, g.firstRow, g.rows, height),
+    };
+  });
+  let drawing = $state<{ x0: number; y0: number; rect: Rect } | null>(null);
   /** Whether there is something to compare the original with. */
   const second = $derived(inspecting ? overlay !== null : svg !== null);
   /** The result or map on screen is out of date: a newer one is being computed. */
@@ -196,14 +234,35 @@
 
   let drag: { kind: 'pan' | 'split'; x: number; y: number } | null = null;
 
+  /** Image pixel under the pointer. */
+  function imagePoint(e: PointerEvent): [number, number] {
+    const r = box!.getBoundingClientRect();
+    return [clamp((e.clientX - r.left - tx) / scale, 0, width), clamp((e.clientY - r.top - ty) / scale, 0, height)];
+  }
+
   function onPointerDown(e: PointerEvent, kind: 'pan' | 'split') {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (kind === 'pan' && inspection?.square?.active) {
+      const [x, y] = imagePoint(e);
+      drawing = { x0: x, y0: y, rect: { x, y, w: 0, h: 0 } };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
     drag = { kind, x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (drawing) {
+      const [x, y] = imagePoint(e);
+      const d = drawing;
+      drawing = {
+        ...d,
+        rect: { x: Math.min(x, d.x0), y: Math.min(y, d.y0), w: Math.abs(x - d.x0), h: Math.abs(y - d.y0) },
+      };
+      return;
+    }
     if (!drag) return;
     if (drag.kind === 'pan') {
       tx += e.clientX - drag.x;
@@ -215,7 +274,14 @@
     drag = { ...drag, x: e.clientX, y: e.clientY };
   }
 
-  const endDrag = () => (drag = null);
+  function endDrag() {
+    drag = null;
+    const d = drawing;
+    drawing = null;
+    // A click (no rectangle) does nothing.
+    if (d && d.rect.w >= 1 && d.rect.h >= 1) inspection?.square?.onDraw(d.rect);
+  }
+  const shownRect = $derived(drawing?.rect ?? inspection?.square?.rect ?? null);
   const pixelated = $derived(scale >= 2);
 </script>
 
@@ -226,7 +292,9 @@
   bind:this={box}
   bind:clientWidth={boxW}
   bind:clientHeight={boxH}
-  class="checker relative h-full w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
+  class="checker relative h-full w-full touch-none overflow-hidden select-none {inspection?.square?.active
+    ? 'cursor-crosshair'
+    : 'cursor-grab active:cursor-grabbing'}"
   onwheel={onWheel}
   onpointerdown={(e) => onPointerDown(e, 'pan')}
   onpointermove={onPointerMove}
@@ -273,55 +341,114 @@
         ></canvas>
       </div>
     {/if}
-    {#if shapes && mode !== 'original'}
-      <!-- Base shapes of step 1, in the analyzed image's pixels, stretched over the image. -->
+    {#if guideView && mode !== 'original'}
+      <!-- Guides of the Guide detection tab, in the pixels of their image, stretched over the
+           image; the most relevant drawn last (on top). -->
       <svg
         class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-        viewBox="0 0 {shapes.imageWidth} {shapes.imageHeight}"
+        viewBox="0 0 {guideView.set.imageWidth} {guideView.set.imageHeight}"
         preserveAspectRatio="none"
         role="group"
-        aria-label={t('pre.shapes.markers')}
-        data-shapes={shownShapes.length}
+        aria-label={t('det.markers')}
+        data-guides={shownGuides.length}
+        data-script={guideView.script ?? 'overview'}
         style:opacity={inspection?.opacity ?? 1}
         style:filter={stale ? STALE_FILTER : 'none'}
       >
-        {#each shownShapes as s, i (i)}
-          {@const sel = sameShape(s, inspection?.selectedShape)}
+        {#each shownGuides as { g, dropped }, i (i)}
+          {@const sel = sameGuide(g, guideView.selected)}
           <g
             class="pointer-events-auto cursor-pointer outline-none"
             role="button"
-            tabindex={shownShapes.length <= 300 ? 0 : -1}
-            aria-label={t('pre.shapes.item', {
-              kind: t(`guides.kind.${s.kind}`),
-              status: t(`pre.shapes.status.${s.status}`),
-              significance: Math.round(s.significance * 10) / 10,
-              x: Math.round(s.x),
-              y: Math.round(s.y),
+            tabindex={shownGuides.length <= 300 ? 0 : -1}
+            aria-label={t('det.item', {
+              kind: t(`det.kind.${g.kind}`),
+              relevance: Math.round(g.relevance * 100),
+              x: Math.round(g.x),
+              y: Math.round(g.y),
             })}
             aria-pressed={sel}
-            data-shape={s.kind}
-            data-status={s.status}
+            data-guide={g.kind}
+            data-dropped={dropped}
             onpointerdown={(e) => e.stopPropagation()}
-            onclick={() => inspection?.onSelectShape?.(sel ? null : s)}
+            onclick={() => guideView.onSelect(sel ? null : g)}
             onkeydown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                inspection?.onSelectShape?.(sel ? null : s);
+                guideView.onSelect(sel ? null : g);
               }
             }}
           >
-            <path d={s.d} fill="none" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke" />
+            <path d={g.d} fill="none" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke" />
             <path
-              d={s.d}
+              d={g.d}
               fill="none"
-              stroke={s.status === 'dropped' ? '#9ca3af' : guideColor[s.kind]}
-              stroke-width={sel ? 4 : s.status === 'followed' ? 2.75 : 1.75}
-              stroke-dasharray={s.status === 'dropped' ? `${3 / scale} ${3 / scale}` : 'none'}
+              stroke={dropped ? '#6b7280' : ITEM_COLORS[g.kind]}
+              stroke-opacity={dropped ? 0.8 : 1}
+              stroke-width={sel ? 4 : dropped ? 1.25 : 1.75}
+              stroke-dasharray={dropped ? '3 3' : 'none'}
               stroke-linecap="round"
               vector-effect="non-scaling-stroke"
             />
           </g>
         {/each}
+      </svg>
+    {/if}
+    {#if (gridLines.xs.length || gridLines.ys.length) && mode !== 'original'}
+      <svg
+        class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        viewBox="0 0 {width} {height}"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={t('pre.pixelArt.gridLabel')}
+        data-grid="{gridLines.xs.length}x{gridLines.ys.length}"
+      >
+        {#each gridLines.xs as x, i (i)}
+          <line
+            x1={x}
+            y1="0"
+            x2={x}
+            y2={height}
+            stroke="#f43f5e"
+            stroke-opacity="0.7"
+            stroke-width="1"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+        {#each gridLines.ys as y, i (i)}
+          <line
+            x1="0"
+            y1={y}
+            x2={width}
+            y2={y}
+            stroke="#f43f5e"
+            stroke-opacity="0.7"
+            stroke-width="1"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      </svg>
+    {/if}
+    {#if shownRect}
+      <svg
+        class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        viewBox="0 0 {width} {height}"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        data-square
+      >
+        <rect
+          x={shownRect.x}
+          y={shownRect.y}
+          width={shownRect.w}
+          height={shownRect.h}
+          fill="#38bdf8"
+          fill-opacity="0.15"
+          stroke="#0284c7"
+          stroke-width="2"
+          stroke-dasharray="4 3"
+          vector-effect="non-scaling-stroke"
+        />
       </svg>
     {/if}
     {#if svg && !inspecting && mode !== 'original'}

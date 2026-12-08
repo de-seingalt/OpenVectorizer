@@ -64,6 +64,8 @@
     editCorners(options, selection, { sharp: false, radius });
   }
 
+  /** Pixel art is traced on its grid: detail, corners and geometry do not apply (§4.1). */
+  const pixel = $derived(stats?.pixelArt ?? false);
   const auto = $derived(options.maxColors === 0);
   const maxSources = $derived(Math.max(2, palette?.sources.length ?? 24));
   function setAuto(on: boolean) {
@@ -116,7 +118,10 @@
     <p class="text-xs text-muted-foreground">{t(`quality.${options.quality}Hint`)}</p>
   </section>
 
-  <section class="flex flex-col gap-3">
+  {#if pixel}
+    <p class="rounded-md border p-2 text-xs" data-pixel-note>{t('pre.pixelArtSimple')}</p>
+  {/if}
+  <section class="flex flex-col gap-3" class:opacity-50={pixel} inert={pixel}>
     <div class="flex items-baseline justify-between">
       <Label for="detail">{t('detail.label')}</Label>
       <span class="flex items-center gap-1.5">
@@ -180,7 +185,7 @@
     {/if}
   </section>
 
-  <section class="flex flex-col gap-3" aria-labelledby="corners-label">
+  <section class="flex flex-col gap-3" aria-labelledby="corners-label" class:opacity-50={pixel} inert={pixel}>
     <div class="flex items-center justify-between">
       <span id="corners-label" class="text-sm leading-none font-medium">
         {t('corners.label')}
@@ -348,7 +353,7 @@
       {t('advanced.label')}
     </Collapsible.Trigger>
     <Collapsible.Content class="flex flex-col gap-5 pt-4">
-      <section class="flex flex-col gap-3">
+      <section class="flex flex-col gap-3" class:opacity-50={pixel} inert={pixel}>
         <div class="flex items-baseline justify-between">
           <Label for="geometry">{t('geometry.label')}</Label>
           <span class="flex items-center gap-1.5">
@@ -427,7 +432,7 @@
           </Button>
         {/if}
       </section>
-      <section class="flex flex-col gap-3">
+      <section class="flex flex-col gap-3" class:opacity-50={pixel} inert={pixel}>
         <div class="flex items-baseline justify-between">
           <Label for="smoothness">{t('advanced.smoothness')}</Label>
           <span class="flex items-center gap-1.5">
@@ -451,7 +456,7 @@
         />
         <p class="text-xs text-muted-foreground">{t('advanced.smoothnessHint')}</p>
       </section>
-      <section class="flex flex-col gap-3">
+      <section class="flex flex-col gap-3" class:opacity-50={pixel} inert={pixel}>
         <div class="flex items-baseline justify-between">
           <Label for="minarea">{t('advanced.minArea')}</Label>
           <span class="flex items-center gap-1.5">
@@ -485,7 +490,7 @@
           onCheckedChange={(c) => (options.stacking = c ? 'cutout' : 'stacked')}
         />
       </section>
-      <section class="flex items-start justify-between gap-3">
+      <section class="flex items-start justify-between gap-3" class:opacity-50={pixel} inert={pixel}>
         <div class="flex flex-col gap-1">
           <Label for="fill-gaps">{t('advanced.fillGaps')}</Label>
           <p class="text-xs text-muted-foreground">{t('advanced.fillGapsHint')}</p>

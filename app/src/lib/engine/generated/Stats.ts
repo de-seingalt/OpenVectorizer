@@ -15,4 +15,8 @@ bytes: number,
 /**
  * Corner candidates found, and how many of them are sharp.
  */
-corners: number, sharpCorners: number, };
+corners: number, sharpCorners: number, 
+/**
+ * Traced as pixel art, on its grid (docs/ALGORITHM.md §4.1).
+ */
+pixelArt: boolean, };

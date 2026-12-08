@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS } from '$lib/engine';
-import { FILTERS, factorToSlider, isManual, isOn, resetFilter, setOn, sliderToFactor } from './filters';
+import { FILTERS, SCRIPTS, factorToSlider, isManual, isOn, resetFilter, setOn, sliderToFactor } from './filters';
 
 describe('pre-processing filters', () => {
   it('are all on and automatic by default', () => {
@@ -33,6 +33,17 @@ describe('pre-processing filters', () => {
       expect(isManual(o, id)).toBe(false);
     }
     expect(o).toEqual(DEFAULT_OPTIONS);
+  });
+
+  it('split into the raster filters, in their fixed order, and the guide scripts', () => {
+    const ids = (tab: string) => FILTERS.filter((f) => f.tab === tab).map((f) => f.id);
+    expect(ids('preprocessing')).toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
+    expect(ids('detection')).toEqual(['edges', 'thresholds', 'shapes', 'zones', 'strokes', 'busy', 'grid']);
+    // Every script with guides has a minimum relevance, and the guides are their first view.
+    for (const f of FILTERS.filter((f) => f.script)) {
+      expect(SCRIPTS).toContain(f.script);
+      expect(f.views[0]).toBe('guides');
+    }
   });
 
   it('place factors on a log scale', () => {
