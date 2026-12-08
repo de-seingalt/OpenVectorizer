@@ -651,3 +651,108 @@ fn print_jpeg_calibration(stats: &BTreeMap<Variant, VariantStats>) {
         println!("threshold {t:.2}: JPEG found {tp}/{pos}, false alarms {fp}/{neg}");
     }
 }
+
+pub struct PresetArgs<'a> {
+    pub corpus: &'a Path,
+    pub variants: &'a [Variant],
+    pub filter: Option<&'a str>,
+    pub verbose: bool,
+}
+
+/// The image type intended for a benchmark folder.
+fn intended_preset(category: &str) -> openvectorizer_core::Preset {
+    use openvectorizer_core::Preset;
+    match category {
+        "photos" => Preset::Photo,
+        "illustrations" | "drawings" | "emblems" => Preset::Illustration,
+        _ => Preset::Logo,
+    }
+}
+
+/// The automatic choice of the image type on the benchmark (docs/UI.md, step 1): each case's
+/// features and choice, the confusion matrix and the accuracy, overall and on the clean inputs.
+pub fn presets(args: &PresetArgs) -> Result<()> {
+    use openvectorizer_core::Preset;
+    let mut sources = Vec::new();
+    collect(args.corpus, args.corpus, &mut sources)?;
+    sources.retain(|s| args.filter.is_none_or(|f| s.name.contains(f)));
+    sources.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut svg_options = usvg::Options::default();
+    let fonts = args.corpus.join("fonts");
+    if fonts.is_dir() {
+        svg_options.fontdb_mut().load_fonts_dir(&fonts);
+    }
+    let presets = [Preset::Logo, Preset::Illustration, Preset::Photo];
+    let index = |p: Preset| presets.iter().position(|&q| q == p).unwrap_or(0);
+    let mut confusion = [[0u32; 3]; 3];
+    let mut clean = [0u32; 2];
+    let mut wrong = Vec::new();
+    if args.verbose {
+        println!(
+            "{:<52} {:>12} {:>12} {:>6} {:>6} {:>6} {:>8} {:>5}",
+            "case", "intended", "chosen", "colors", "soft", "busy", "strokes", "conf"
+        );
+    }
+    for src in &sources {
+        let reference = if src.ground_truth {
+            let svg = fs::read_to_string(&src.path)?;
+            let (w, h) = svg_size(&svg)
+                .with_context(|| format!("{}: root <svg> needs width and height", src.path.display()))?;
+            render_svg_with(&svg, w, h, &svg_options)?
+        } else {
+            load_raster(&src.path)?
+        };
+        let applicable = args.variants.iter().copied().filter(|v| src.ground_truth || *v == Variant::Clean);
+        for variant in applicable {
+            let input = variant.apply(&reference)?;
+            let session = Session::new(&input, &Options::default(), &mut || 0.0)?;
+            let choice = session.auto_preset();
+            let intended = intended_preset(&src.category);
+            confusion[index(intended)][index(choice.preset)] += 1;
+            let key = format!("{}@{}", src.name, variant.name());
+            if variant == Variant::Clean {
+                clean[0] += 1;
+                clean[1] += u32::from(choice.preset == intended);
+            }
+            if choice.preset != intended {
+                wrong.push(format!("{key}: {:?} chosen, {intended:?} intended", choice.preset));
+            }
+            if args.verbose {
+                let f = choice.features;
+                println!(
+                    "{:<52} {:>12} {:>12} {:>6} {:>6.3} {:>6.3} {:>8.0} {:>5.2}",
+                    key,
+                    format!("{intended:?}"),
+                    format!("{:?}", choice.preset),
+                    f.colors,
+                    f.soft,
+                    f.busy,
+                    f.strokes,
+                    choice.confidence
+                );
+            }
+        }
+    }
+    println!("\nAutomatic image type: rows intended, columns chosen");
+    println!("{:<14} {:>8} {:>13} {:>8}", "", "Logo", "Illustration", "Photo");
+    for (i, p) in presets.iter().enumerate() {
+        let r = confusion[i];
+        println!("{:<14} {:>8} {:>13} {:>8}", format!("{p:?}"), r[0], r[1], r[2]);
+    }
+    let total: u32 = confusion.iter().flatten().sum();
+    let right: u32 = (0..3).map(|i| confusion[i][i]).sum();
+    println!(
+        "Accuracy: {right}/{total} ({:.1} %); clean inputs: {}/{} ({:.1} %)",
+        100.0 * f64::from(right) / f64::from(total.max(1)),
+        clean[1],
+        clean[0],
+        100.0 * f64::from(clean[1]) / f64::from(clean[0].max(1))
+    );
+    if !wrong.is_empty() && !args.verbose {
+        println!("\nMisclassified:");
+        for w in &wrong {
+            println!("  {w}");
+        }
+    }
+    Ok(())
+}

@@ -3,6 +3,8 @@ import type { BusyReport } from "./BusyReport";
 import type { CleanupReport } from "./CleanupReport";
 import type { EdgeReport } from "./EdgeReport";
 import type { NoiseReport } from "./NoiseReport";
+import type { PresetChoice } from "./PresetChoice";
+import type { ShapeCount } from "./ShapeCount";
 import type { Spread } from "./Spread";
 import type { Timing } from "./Timing";
 
@@ -43,6 +45,15 @@ sigma0: number, noise: NoiseReport,
  * Blur `σ_b` of the edges (px), over the edge points; `None` without edge points.
  */
 blur: Spread | null, edges: EdgeReport, busy: BusyReport, cleanup: CleanupReport, 
+/**
+ * The image type the engine chooses (used when the preset is on automatic).
+ */
+preset: PresetChoice, 
+/**
+ * Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
+ * junctions; the blobs are counted with the thin strokes).
+ */
+shapes: Array<ShapeCount>, 
 /**
  * Duration of each stage of the analysis (ms), in order; sub-stages are named
  * `stage: part`.

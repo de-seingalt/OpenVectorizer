@@ -2,6 +2,7 @@
 import type { Corners } from "./Corners";
 import type { GuideKey } from "./GuideKey";
 import type { PaletteEdit } from "./PaletteEdit";
+import type { Preprocessing } from "./Preprocessing";
 import type { Preset } from "./Preset";
 import type { Quality } from "./Quality";
 import type { Stacking } from "./Stacking";
@@ -10,7 +11,13 @@ import type { Stacking } from "./Stacking";
  * User-facing vectorization options. Keep this small: every field is a UI control.
  * Values outside their documented range are rejected by [`Options::validated`].
  */
-export type Options = { preset: Preset, 
+export type Options = { 
+/**
+ * Kind of image; `None`: chosen by the engine from the image (docs/UI.md, step 1). The
+ * engine traces every preset alike since P8 (§16): the preset is reported, saved with the
+ * settings and used by the interface.
+ */
+preset: Preset | null, 
 /**
  * 0.0 = coarse, 1.0 = maximum detail.
  */
@@ -58,9 +65,13 @@ forcedGuides: Array<GuideKey>,
 fillGaps: boolean, 
 /**
  * Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
- * 1 = strongest), edges are kept.
+ * 1 = strongest), edges are kept. `None`: chosen by the engine ([`AUTO_DENOISE`]).
  */
-denoise: number, 
+denoise: number | null, 
+/**
+ * The filters of step 1 (pre-processing): switches and overrides of the raster analysis.
+ */
+preprocessing: Preprocessing, 
 /**
  * Quality/time trade-off.
  */

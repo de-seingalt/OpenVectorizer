@@ -21,4 +21,8 @@ alpha: number | null,
 /**
  * Local factor of the noise (robust MAD ratio to the level function) over its tiles.
  */
-factor: Spread, factorTile: number, factorTiles: number, };
+factor: Spread, factorTile: number, factorTiles: number, 
+/**
+ * Manual factor applied to the measured model (1 = as measured).
+ */
+scale: number, };

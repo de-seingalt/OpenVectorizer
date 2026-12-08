@@ -2,6 +2,7 @@
 //! `openvectorizer-core` into `app/src/lib/engine/generated/`.
 
 use openvectorizer_core::inspect::{self, LayerKind};
+use openvectorizer_core::zones::ZoneSettings;
 use openvectorizer_core::{Options, RgbaImage, Session};
 use wasm_bindgen::prelude::*;
 
@@ -42,7 +43,14 @@ pub fn vectorize(rgba: Vec<u8>, width: u32, height: u32, options: JsValue) -> Re
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Analysis {
-    session: Session,
+    /// Always set, except while [`Analysis::renew`] moves it (and after it failed).
+    session: Option<Session>,
+}
+
+impl Analysis {
+    fn session(&self) -> Result<&Session, JsError> {
+        self.session.as_ref().ok_or_else(|| JsError::new("the analysis failed: make a new one"))
+    }
 }
 
 #[wasm_bindgen]
@@ -55,7 +63,21 @@ impl Analysis {
     pub fn new(rgba: Vec<u8>, width: u32, height: u32, options: JsValue) -> Result<Analysis, JsError> {
         let options = options_of(options)?;
         let image = RgbaImage::new(width, height, rgba)?;
-        Ok(Analysis { session: Session::new(&image, &options, &mut performance_now)? })
+        Ok(Analysis { session: Some(Session::new(&image, &options, &mut performance_now)?) })
+    }
+
+    /// Make this analysis serve `options` on the same image (`rgba`, `width`, `height`): the
+    /// stages whose settings did not change are kept, the others run again.
+    ///
+    /// # Errors
+    /// Throws a JS `Error` on invalid input; the analysis is then unusable (free it).
+    pub fn renew(&mut self, rgba: Vec<u8>, width: u32, height: u32, options: JsValue) -> Result<(), JsError> {
+        let options = options_of(options)?;
+        let image = RgbaImage::new(width, height, rgba)?;
+        let session =
+            self.session.take().ok_or_else(|| JsError::new("the analysis failed: make a new one"))?;
+        self.session = Some(session.renew(&image, &options, &mut performance_now)?);
+        Ok(())
     }
 
     /// Whether this analysis serves `options` (else make a new one).
@@ -63,7 +85,7 @@ impl Analysis {
     /// # Errors
     /// Throws a JS `Error` if `options` is not an `Options` object.
     pub fn reusable(&self, options: JsValue) -> Result<bool, JsError> {
-        Ok(self.session.reusable(&options_of(options)?))
+        Ok(self.session()?.reusable(&options_of(options)?))
     }
 
     /// Trace with `options`; returns an `Output` object.
@@ -72,7 +94,7 @@ impl Analysis {
     /// Throws a JS `Error` on invalid options.
     pub fn vectorize(&self, options: JsValue) -> Result<JsValue, JsError> {
         let options = options_of(options)?;
-        let (output, _) = self.session.trace(&options, false, &mut || 0.0)?;
+        let (output, _) = self.session()?.trace(&options, false, &mut || 0.0)?;
         Ok(serde_wasm_bindgen::to_value(&output)?)
     }
 
@@ -81,7 +103,29 @@ impl Analysis {
     /// # Errors
     /// Throws a JS `Error` if the report cannot be converted.
     pub fn report(&self) -> Result<JsValue, JsError> {
-        Ok(serde_wasm_bindgen::to_value(&self.session.analysis_report())?)
+        Ok(serde_wasm_bindgen::to_value(&self.session()?.analysis_report())?)
+    }
+
+    /// The base shapes of stage D: a `ShapeList` object.
+    ///
+    /// # Errors
+    /// Throws a JS `Error` if the list cannot be converted.
+    pub fn shapes(&self) -> Result<JsValue, JsError> {
+        Ok(serde_wasm_bindgen::to_value(&self.session()?.base_shapes())?)
+    }
+
+    /// The map of the similar-color zones with `settings` (a partial `ZoneSettings` object).
+    /// Free the result (`free()`) once its data is taken.
+    ///
+    /// # Errors
+    /// Throws a JS `Error` if `settings` is not a `ZoneSettings` object.
+    pub fn zones(&self, settings: JsValue) -> Result<Layer, JsError> {
+        let settings: ZoneSettings = if settings.is_undefined() || settings.is_null() {
+            ZoneSettings::default()
+        } else {
+            serde_wasm_bindgen::from_value(settings)?
+        };
+        Ok(Layer(self.session()?.zone_layer(&settings)))
     }
 
     /// The map `kind` (a `LayerKind` string) of the analysis. Free the result (`free()`) once
@@ -91,7 +135,7 @@ impl Analysis {
     /// Throws a JS `Error` for an unknown kind.
     pub fn layer(&self, kind: JsValue) -> Result<Layer, JsError> {
         let kind: LayerKind = serde_wasm_bindgen::from_value(kind)?;
-        Ok(Layer(self.session.layer(kind)))
+        Ok(Layer(self.session()?.layer(kind)))
     }
 }
 

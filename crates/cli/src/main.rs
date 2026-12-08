@@ -78,6 +78,19 @@ enum Command {
         #[arg(long)]
         filter: Option<String>,
     },
+    /// Measure the automatic choice of the image type (docs/UI.md, step 1) on the benchmark,
+    /// where each folder has an intended type: features per case, confusion matrix, accuracy.
+    Presets {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
+        variants: Vec<Variant>,
+        #[arg(long)]
+        filter: Option<String>,
+        /// Print the features of every case.
+        #[arg(long)]
+        verbose: bool,
+    },
     /// Measure the sub-pixel edge detection of the custom algorithm on synthetic scenes with an
     /// exact ground truth: position and blur errors, false edges, timings, memory.
     Edges {
@@ -238,9 +251,9 @@ impl OptArgs {
         let mut o = Options::default();
         if let Some(p) = self.preset {
             o.preset = match p {
-                PresetArg::Logo => Preset::Logo,
-                PresetArg::Illustration => Preset::Illustration,
-                PresetArg::Photo => Preset::Photo,
+                PresetArg::Logo => Some(Preset::Logo),
+                PresetArg::Illustration => Some(Preset::Illustration),
+                PresetArg::Photo => Some(Preset::Photo),
             };
         }
         if let Some(v) = self.detail {
@@ -277,7 +290,7 @@ impl OptArgs {
             o.scale = v;
         }
         if let Some(v) = self.denoise {
-            o.denoise = v;
+            o.denoise = Some(v);
         }
         if let Some(q) = self.quality {
             o.quality = match q {
@@ -307,6 +320,12 @@ fn main() -> Result<()> {
             corpus: &corpus,
             variants: &variants,
             filter: filter.as_deref(),
+        }),
+        Command::Presets { corpus, variants, filter, verbose } => bench::presets(&bench::PresetArgs {
+            corpus: &corpus,
+            variants: &variants,
+            filter: filter.as_deref(),
+            verbose,
         }),
         Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
         Command::Detect { scenes, size, no_timings, dump, images } => {

@@ -91,6 +91,8 @@ pub struct EdgeConfig {
     pub calibrate_thresholds: bool,
     /// And locally by the factor measured on λ+ by tile (P7, §12.2).
     pub local_thresholds: bool,
+    /// Manual factor on the calibrated thresholds (1 = none; docs/UI.md step 1).
+    pub threshold_factor: f64,
     /// Parabola on the logarithm of the response instead of the response (M4).
     pub log_devernay: bool,
     /// Windows along the dominant axis without interpolation (R5), instead of along the normal.
@@ -119,6 +121,7 @@ impl Default for EdgeConfig {
             exact_tail: true,
             calibrate_thresholds: true,
             local_thresholds: true,
+            threshold_factor: 1.0,
             log_devernay: false,
             axis_profiles: true,
             tile_skip: true,
@@ -505,7 +508,7 @@ pub fn detect(
         thresholds::threshold_scale(&found.histogram, channels)
     } else {
         1.0
-    };
+    } * config.threshold_factor;
     let factor = if config.local_thresholds && analysis.info.jpeg {
         let samples = std::mem::take(&mut found.local);
         LocalScale::new(

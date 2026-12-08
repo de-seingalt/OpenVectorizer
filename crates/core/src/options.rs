@@ -112,13 +112,117 @@ impl Default for Corners {
     }
 }
 
+/// The kinds of base shapes (stage D, docs/ALGORITHM.md §6) the pipeline may use as guides.
+#[allow(clippy::struct_excessive_bools)] // one switch per kind of shape
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ShapeKinds {
+    pub segment: bool,
+    pub corner: bool,
+    pub arc: bool,
+    pub circle: bool,
+    pub ellipse: bool,
+    pub junction: bool,
+}
+
+impl Default for ShapeKinds {
+    fn default() -> Self {
+        Self { segment: true, corner: true, arc: true, circle: true, ellipse: true, junction: true }
+    }
+}
+
+/// Base shapes measured on the raster (stage D): lines, corners, arcs, circles, ellipses and
+/// junctions, the guides that the tracing snaps to when they fit.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct BaseShapes {
+    /// Off: the detectors of lines, corners and conics do not run and no junction is placed;
+    /// the tracing follows only the patterns it finds on the boundaries.
+    pub enabled: bool,
+    /// Smallest significance (−log₁₀ NFA, 0..=[`MAX_MIN_SIGNIFICANCE`]) of a shape kept as a
+    /// guide; 0 keeps every meaningful one. Junctions carry no NFA and are not filtered by it.
+    pub min_significance: f32,
+    /// Kinds kept as guides.
+    pub kinds: ShapeKinds,
+}
+
+impl Default for BaseShapes {
+    fn default() -> Self {
+        Self { enabled: true, min_significance: 0.0, kinds: ShapeKinds::default() }
+    }
+}
+
+/// \[taste] Highest minimum significance offered for the base shapes (−log₁₀ NFA).
+pub const MAX_MIN_SIGNIFICANCE: f32 = 50.0;
+/// \[taste] Range of the manual factors on the measured noise and on the edge thresholds.
+pub const FACTOR_RANGE: (f32, f32) = (0.25, 4.0);
+
+/// The filters of step 1 (pre-processing, docs/UI.md §3.1): what the raster analysis may skip
+/// or override. `None` is the engine's automatic choice, and every default is automatic: the
+/// inspection report gives the values the engine resolved. The clean-up's strength is
+/// [`Options::denoise`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Preprocessing {
+    /// Input classification (§4.1): decoded JPEG (higher noise floor, local thresholds,
+    /// compression echoes dropped from the edges). `None`: as detected.
+    pub jpeg: Option<bool>,
+    /// Look for a pixel-art grid (off: never taken for pixel art; a grid cannot be forced).
+    pub pixel_art: bool,
+    /// Factor on the measured noise model (§4.3), in [`FACTOR_RANGE`]; `None`: as measured (1).
+    pub noise_scale: Option<f32>,
+    /// Factor on the edge thresholds (§5.4), in [`FACTOR_RANGE`]; `None`: as calibrated (1).
+    /// Lower finds fainter edges.
+    pub edge_threshold: Option<f32>,
+    /// Raise the edge thresholds locally from the noise of a JPEG's tiles (P7; JPEG only).
+    pub local_thresholds: bool,
+    /// Thin strokes (ridges, §5.7) and spots (blobs, §6.5), which the repair of stage F′ reads.
+    pub strokes: bool,
+    pub shapes: BaseShapes,
+}
+
+impl Default for Preprocessing {
+    fn default() -> Self {
+        Self {
+            jpeg: None,
+            pixel_art: true,
+            noise_scale: None,
+            edge_threshold: None,
+            local_thresholds: true,
+            strokes: true,
+            shapes: BaseShapes::default(),
+        }
+    }
+}
+
+impl Preprocessing {
+    /// The factor on the noise model, resolved.
+    pub fn noise_factor(&self) -> f32 {
+        self.noise_scale.unwrap_or(1.0)
+    }
+
+    /// The factor on the edge thresholds, resolved.
+    pub fn threshold_factor(&self) -> f32 {
+        self.edge_threshold.unwrap_or(1.0)
+    }
+}
+
+/// \[taste] Strength of the clean-up chosen by the engine (`denoise` on automatic, §13.2 M11).
+pub const AUTO_DENOISE: f32 = 0.3;
+
 /// User-facing vectorization options. Keep this small: every field is a UI control.
 /// Values outside their documented range are rejected by [`Options::validated`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Options {
-    pub preset: Preset,
+    /// Kind of image; `None`: chosen by the engine from the image (docs/UI.md, step 1). The
+    /// engine traces every preset alike since P8 (§16): the preset is reported, saved with the
+    /// settings and used by the interface.
+    pub preset: Option<Preset>,
     /// 0.0 = coarse, 1.0 = maximum detail.
     pub detail: f32,
     /// 0.0 = keep every corner sharp, 1.0 = round everything.
@@ -147,8 +251,10 @@ pub struct Options {
     /// background show through) with a stroke under the later shape.
     pub fill_gaps: bool,
     /// Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
-    /// 1 = strongest), edges are kept.
-    pub denoise: f32,
+    /// 1 = strongest), edges are kept. `None`: chosen by the engine ([`AUTO_DENOISE`]).
+    pub denoise: Option<f32>,
+    /// The filters of step 1 (pre-processing): switches and overrides of the raster analysis.
+    pub preprocessing: Preprocessing,
     /// Quality/time trade-off.
     pub quality: Quality,
     /// Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
@@ -213,7 +319,7 @@ impl Experimental {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            preset: Preset::Logo,
+            preset: None,
             detail: 0.6,
             smoothness: 0.4,
             min_area_px: 4,
@@ -226,7 +332,8 @@ impl Default for Options {
             disabled_guides: Vec::new(),
             forced_guides: Vec::new(),
             fill_gaps: true,
-            denoise: 0.3,
+            denoise: None,
+            preprocessing: Preprocessing::default(),
             quality: Quality::Balanced,
             max_pixels: 0,
             experimental: Experimental::default(),
@@ -241,6 +348,11 @@ impl Options {
     /// The cap on the pixels analyzed (§12.5).
     pub fn pixel_cap(&self) -> u64 {
         if self.max_pixels == 0 { self.quality.web_cap() } else { u64::from(self.max_pixels) }
+    }
+
+    /// Strength of the clean-up, resolved.
+    pub fn denoise_strength(&self) -> f32 {
+        self.denoise.unwrap_or(AUTO_DENOISE)
     }
 
     /// The options as the engine applies them: the quality mode turns some methods off.
@@ -269,7 +381,22 @@ impl Options {
         unit("smoothness", self.smoothness)?;
         unit("geometry", self.geometry)?;
         unit("scale", self.scale)?;
-        unit("denoise", self.denoise)?;
+        unit("denoise", self.denoise_strength())?;
+        let pre = &self.preprocessing;
+        for (name, v) in [("noiseScale", pre.noise_factor()), ("edgeThreshold", pre.threshold_factor())] {
+            if !(FACTOR_RANGE.0..=FACTOR_RANGE.1).contains(&v) {
+                return Err(Error::InvalidOption(format!(
+                    "preprocessing.{name} must be in {}..={}, got {v}",
+                    FACTOR_RANGE.0, FACTOR_RANGE.1
+                )));
+            }
+        }
+        if !(0.0..=MAX_MIN_SIGNIFICANCE).contains(&pre.shapes.min_significance) {
+            return Err(Error::InvalidOption(format!(
+                "preprocessing.shapes.minSignificance must be in 0..={MAX_MIN_SIGNIFICANCE}, got {}",
+                pre.shapes.min_significance
+            )));
+        }
         if self.max_pixels != 0 && self.max_pixels < MIN_PIXEL_CAP {
             return Err(Error::InvalidOption(format!(
                 "maxPixels must be 0 or at least {MIN_PIXEL_CAP}, got {}",

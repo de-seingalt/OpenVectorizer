@@ -51,6 +51,8 @@ pub struct DetectConfig {
     /// Partners per element and total pairwise tests (§14.3).
     pub max_partners: usize,
     pub max_tests: u64,
+    /// Look for segments, corners, arcs, circles and ellipses (off: only the blobs, if asked).
+    pub shapes: bool,
     /// Look for blobs on the pyramid (§6.5), up to this radius (px).
     pub blobs: bool,
     pub max_blob_radius: f64,
@@ -67,6 +69,7 @@ impl Default for DetectConfig {
             log_epsilon: 0.0,
             max_partners: 16,
             max_tests: 1_000_000,
+            shapes: true,
             blobs: true,
             max_blob_radius: 8.0,
             delta_e_min: 0.02,
@@ -388,24 +391,31 @@ pub fn detect(
     ctx.grad = mask_gradients(image, analysis, edges);
     lap("orientations", &mut timings, clock);
     let mut stats = DetectStats::default();
-    // Whole conics first: their points are not cut into chords by the segments.
-    let claim = 0.0;
-    let mut found = arcs::find(&mut ctx, claim);
-    lap("conics", &mut timings, clock);
-    let (segments, grown, fused) = lines::segments(&mut ctx);
-    stats.grown = grown;
-    stats.fused = fused;
-    lap("segments", &mut timings, clock);
-    let tables = config.tables.for_sigma0(analysis.sigma0);
-    let corners = corners::corners(&mut ctx, &segments, tables);
-    let forstner = corners::forstner(&mut ctx, analysis, &corners);
-    lap("corners", &mut timings, clock);
-    arcs::forget_explained(&ctx, &mut found, claim);
-    found.extend(arcs::find(&mut ctx, 0.0));
-    let (mut conics, grouped) = arcs::arcs(&mut ctx, found);
-    let absorbed = arcs::absorbed(&ctx, &segments, &mut conics);
-    stats.grouped = grouped;
-    lap("arcs", &mut timings, clock);
+    let (mut segments, mut corners, mut forstner, mut conics, mut absorbed) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    if config.shapes {
+        // Whole conics first: their points are not cut into chords by the segments.
+        let claim = 0.0;
+        let mut found = arcs::find(&mut ctx, claim);
+        lap("conics", &mut timings, clock);
+        let grown;
+        let fused;
+        (segments, grown, fused) = lines::segments(&mut ctx);
+        stats.grown = grown;
+        stats.fused = fused;
+        lap("segments", &mut timings, clock);
+        let tables = config.tables.for_sigma0(analysis.sigma0);
+        corners = corners::corners(&mut ctx, &segments, tables);
+        forstner = corners::forstner(&mut ctx, analysis, &corners);
+        lap("corners", &mut timings, clock);
+        arcs::forget_explained(&ctx, &mut found, claim);
+        found.extend(arcs::find(&mut ctx, 0.0));
+        let grouped;
+        (conics, grouped) = arcs::arcs(&mut ctx, found);
+        absorbed = arcs::absorbed(&ctx, &segments, &mut conics);
+        stats.grouped = grouped;
+        lap("arcs", &mut timings, clock);
+    }
     let blobs = if config.blobs { blobs::blobs(image, analysis, &ctx) } else { Vec::new() };
     lap("blobs", &mut timings, clock);
     let mut arena = Arena::default();

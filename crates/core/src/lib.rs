@@ -26,6 +26,7 @@ pub mod num;
 mod options;
 pub mod palette;
 pub mod planar;
+pub mod preset;
 pub mod raster;
 mod regular;
 pub mod repair;
@@ -33,10 +34,14 @@ mod shape;
 #[cfg(any(test, feature = "synth"))]
 pub mod synth;
 mod trace;
+pub mod zones;
 
 pub use error::Error;
 pub use image::RgbaImage;
-pub use options::{CornerEdit, CornerMode, Corners, Experimental, Options, Preset, Quality, Stacking};
+pub use options::{
+    BaseShapes, CornerEdit, CornerMode, Corners, Experimental, Options, Preprocessing, Preset, Quality,
+    ShapeKinds, Stacking,
+};
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
 
@@ -116,38 +121,94 @@ pub fn vectorize_traced(
     session.trace(&options, cracks, clock)
 }
 
+/// The settings that stages A to D depend on (raster analysis, edges, raster detections): the
+/// part of a [`Session`] kept when only later settings change.
+#[allow(clippy::struct_excessive_bools)] // one switch per filter of step 1
+#[derive(Debug, Clone, PartialEq)]
+struct RasterKey {
+    quality: Quality,
+    pixel_cap: u64,
+    repair: bool,
+    jpeg: Option<bool>,
+    pixel_art: bool,
+    noise_scale: u32,
+    edge_threshold: u32,
+    local_thresholds: bool,
+    strokes: bool,
+    shapes: bool,
+}
+
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
 #[derive(Debug, Clone, PartialEq)]
 struct SessionKey {
+    raster: RasterKey,
     denoise: u32,
     detail: u32,
     min_area_px: u32,
     max_colors: u32,
     palette_edit: Option<PaletteEdit>,
-    repair: bool,
-    quality: Quality,
-    pixel_cap: u64,
+    /// The filter of the base shapes kept as guides (kinds, minimum significance).
+    min_significance: u32,
+    kinds: options::ShapeKinds,
 }
 
 impl SessionKey {
     fn of(o: &Options) -> Self {
+        let pre = &o.preprocessing;
         SessionKey {
-            quality: o.quality,
-            pixel_cap: o.pixel_cap(),
-            denoise: o.denoise.to_bits(),
+            raster: RasterKey {
+                quality: o.quality,
+                pixel_cap: o.pixel_cap(),
+                repair: o.experimental.repair,
+                jpeg: pre.jpeg,
+                pixel_art: pre.pixel_art,
+                noise_scale: pre.noise_factor().to_bits(),
+                edge_threshold: pre.threshold_factor().to_bits(),
+                local_thresholds: pre.local_thresholds,
+                strokes: pre.strokes,
+                shapes: pre.shapes.enabled,
+            },
+            denoise: o.denoise_strength().to_bits(),
             detail: o.detail.to_bits(),
             min_area_px: o.min_area_px,
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
-            repair: o.experimental.repair,
+            min_significance: pre.shapes.min_significance.to_bits(),
+            kinds: pre.shapes.kinds,
         }
     }
+
+    /// Whether the colors (clean-up and palette) of a session with key `self` serve `other`.
+    fn same_colors(&self, other: &SessionKey) -> bool {
+        self.raster == other.raster
+            && self.denoise == other.denoise
+            && self.detail == other.detail
+            && self.min_area_px == other.min_area_px
+            && self.max_colors == other.max_colors
+            && self.palette_edit == other.palette_edit
+    }
+}
+
+/// Stages A to D of a session: what a new session with the same [`RasterKey`] reuses.
+#[derive(Debug)]
+struct RasterStages {
+    image: RgbaImage,
+    reduction: Option<Reduction>,
+    analysis: analysis::Analysis,
+    edges: edges::Edges,
+    busy: edges::busy::Busy,
+    /// Every guide of stage D, before the filter of the base shapes and the junctions.
+    raw: detect::Detections,
+    /// Laps of the stages (analysis, edges, detect) and of their parts.
+    laps: analysis::Timings,
+    inner: analysis::Timings,
 }
 
 /// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
 /// guides, clean-up, palette and junctions. Changing Geometry, Scale or Smoothness, or editing a
 /// corner or a guide, only traces again ([`Session::trace`], stages G to J); the other settings
-/// need a new session ([`Session::reusable`]).
+/// need a new session ([`Session::reusable`]), which [`Session::renew`] builds from the parts
+/// of this one that still apply.
 #[derive(Debug)]
 pub struct Session {
     key: SessionKey,
@@ -156,7 +217,10 @@ pub struct Session {
     reduction: Option<Reduction>,
     analysis: analysis::Analysis,
     edges: edges::Edges,
+    /// The guides of stage D kept by the filter of the base shapes, and the junctions.
     detections: detect::Detections,
+    /// Every guide of stage D (before the filter and the junctions).
+    raw_detections: detect::Detections,
     /// The image after the clean-up, when it changed anything.
     cleaned: Option<RgbaImage>,
     quantized: palette::Quantized,
@@ -168,13 +232,21 @@ pub struct Session {
     /// Small regions that the Scale setting may merge (§3.5), on the repaired map.
     small: repair::SmallZones,
     timings: analysis::Timings,
+    /// Laps inside the stages of step 1 (listed after the stages).
+    inner: analysis::Timings,
     /// Regions, runs and their association with the edges (stages F, F″).
     topology: planar::Topology,
     /// How busy each part of the image is (§12.2, M10).
     busy: edges::busy::Busy,
     /// Costs of the spans of the last tracing (R7), for the next one.
     memo: std::cell::RefCell<trace::memo::Memo>,
+    /// Raster guides (indices in `detections.arena`) that the last tracing followed.
+    followed: std::cell::RefCell<Vec<usize>>,
 }
+
+/// \[definition] Stage laps of a session, in pipeline order.
+const STAGES: [&str; 8] =
+    ["analysis", "edges", "detect", "denoise", "palette", "repair", "junctions", "topology"];
 
 impl Session {
     /// Run stages A to F″ on `image`.
@@ -186,19 +258,70 @@ impl Session {
         options: &Options,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Session, Error> {
+        Self::build(image, options, None, clock)
+    }
+
+    /// A session for `options` on the same `image` as this one: the stages whose settings did
+    /// not change are kept (raster analysis, edges and detections; clean-up and palette), the
+    /// others run again. `image` must be the image this session was made from.
+    ///
+    /// # Errors
+    /// Returns [`Error`] for invalid options.
+    pub fn renew(
+        self,
+        image: &RgbaImage,
+        options: &Options,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<Session, Error> {
+        if self.reusable(&options.validated()?) {
+            return Ok(self);
+        }
+        Self::build(image, options, Some(self), clock)
+    }
+
+    #[allow(clippy::too_many_lines)] // the stages in order, each a few lines
+    fn build(
+        source: &RgbaImage,
+        options: &Options,
+        previous: Option<Session>,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<Session, Error> {
         let options = options.validated()?;
         let key = SessionKey::of(&options);
-        // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
-        let reduced = raster::resample::reduced_size(image.width(), image.height(), options.pixel_cap())
-            .map(|(w, h)| (raster::resample::reduce(image, w, h), Reduction::new(image, w, h)));
-        let reduction = reduced.as_ref().map(|r| r.1);
-        let options = match reduction {
+        let previous = previous.filter(|p| p.key.raster == key.raster);
+        let effective = |reduction: Option<Reduction>| match reduction {
             Some(r) => r.edits_to_reduced(&options.effective()),
             None => options.effective(),
         };
-        let source = image;
-        let image = reduced.as_ref().map_or(image, |r| &r.0);
-        let mut timings = analysis::Timings::new();
+        // Stages A to D, kept from the previous session when their settings are the same.
+        let (raster, colors) = match previous {
+            Some(p) => {
+                let colors = p.key.same_colors(&key).then(|| {
+                    let mut q = p.quantized;
+                    q.labels = p.base_labels;
+                    let laps: analysis::Timings =
+                        p.timings.iter().filter(|t| matches!(t.0, "denoise" | "palette")).copied().collect();
+                    (p.cleaned, q, laps)
+                });
+                let laps =
+                    p.timings.iter().filter(|t| matches!(t.0, "analysis" | "edges" | "detect")).copied();
+                let raster = RasterStages {
+                    image: p.image,
+                    reduction: p.reduction,
+                    analysis: p.analysis,
+                    edges: p.edges,
+                    busy: p.busy,
+                    raw: p.raw_detections,
+                    laps: laps.collect(),
+                    inner: p.inner,
+                };
+                (raster, colors)
+            }
+            None => (raster_stages(source, &options, clock), None),
+        };
+        let options = effective(raster.reduction);
+        let image = &raster.image;
+        let mut timings = raster.laps.clone();
         let mut last = clock();
         let mut lap =
             |name: &'static str, timings: &mut analysis::Timings, clock: &mut dyn FnMut() -> f64| {
@@ -206,35 +329,25 @@ impl Session {
                 timings.push((name, now - last));
                 last = now;
             };
-        // Stages A–C on the source image: the noise is measured before any clean-up, and the
-        // edges are those of the image as it is (§4.3).
-        // The laps inside the stages are listed after the stages, under their stage's name.
-        let mut inner = analysis::Timings::new();
-        let (mut analysis, laps) = analyze(source, image, reduction.is_some(), clock);
-        inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
-        lap("analysis", &mut timings, clock);
-        // Thin strokes (Steger) are for the topology repair (§8.2).
-        let config = edges::EdgeConfig {
-            ridges: options.experimental.repair && analysis.info.pixel_art.is_none(),
-            erf: options.quality != Quality::Fast,
-            ..edges::EdgeConfig::default()
-        };
-        let (edges, laps) = edges::detect(image, &analysis, &config, clock);
-        let busy = edges::busy::Busy::new(&edges.points, image.width(), image.height());
-        inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
-        lap("edges", &mut timings, clock);
-        // Stage D: the raster guides.
-        let (mut detections, _) =
-            detect::detect(image, &analysis, &edges, &detect::DetectConfig::default(), &mut || 0.0);
-        lap("detect", &mut timings, clock);
-        // The association reads the colors, not the smoothed planes: free them.
-        analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
         // Compression artifacts are cleaned for the colors: the palette and the coverage
         // points are measured on the cleaned image.
-        let cleaned = denoise::denoise(image, options.denoise);
-        lap("denoise", &mut timings, clock);
-        let mut quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
-        lap("palette", &mut timings, clock);
+        let (cleaned, mut quantized) = if let Some((cleaned, quantized, laps)) = colors {
+            timings.extend(laps);
+            (cleaned, quantized)
+        } else {
+            let cleaned = denoise::denoise(image, options.denoise_strength());
+            lap("denoise", &mut timings, clock);
+            let quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
+            lap("palette", &mut timings, clock);
+            (cleaned, quantized)
+        };
+        // The base shapes kept as guides.
+        let mut detections = detect::Detections {
+            arena: filter_shapes(&raster.raw.arena, &options.preprocessing.shapes),
+            stats: raster.raw.stats,
+        };
+        let analysis = &raster.analysis;
+        let edges = &raster.edges;
         // Stage F′: the topology repaired by the thin strokes and the blobs (§8.2).
         let base_labels = quantized.labels.clone();
         let repair = if options.experimental.repair && analysis.info.pixel_art.is_none() {
@@ -266,23 +379,30 @@ impl Session {
             repair::SmallZones::default()
         };
         lap("repair", &mut timings, clock);
-        detections.stats.junctions =
-            detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, &edges);
+        let shapes = &options.preprocessing.shapes;
+        detections.stats.junctions = if shapes.enabled && shapes.kinds.junction {
+            detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, edges)
+        } else {
+            0
+        };
         lap("junctions", &mut timings, clock);
         // Stages F and F″: regions, runs and their association with the edges.
         let topology = {
-            let assoc = assoc::Association::new(image, &analysis, &edges);
+            let assoc = assoc::Association::new(image, analysis, edges);
             planar::Topology::new(&quantized, Some(cleaned.as_ref().unwrap_or(image)), Some(&assoc), false)
         };
         lap("topology", &mut timings, clock);
-        timings.extend(inner);
+        timings.sort_by_key(|t| STAGES.iter().position(|s| *s == t.0));
+        let inner = raster.inner;
+        timings.extend(inner.iter().copied());
         Ok(Session {
             key,
-            image: image.clone(),
-            reduction,
-            analysis,
-            edges,
+            image: raster.image,
+            reduction: raster.reduction,
+            analysis: raster.analysis,
+            edges: raster.edges,
             detections,
+            raw_detections: raster.raw,
             cleaned,
             quantized,
             repair,
@@ -290,9 +410,11 @@ impl Session {
             applied,
             small,
             timings,
+            inner,
             topology,
-            busy,
+            busy: raster.busy,
             memo: std::cell::RefCell::default(),
+            followed: std::cell::RefCell::default(),
         })
     }
 
@@ -374,6 +496,7 @@ impl Session {
         }
         association.followed.sort_unstable();
         association.followed.dedup();
+        self.followed.borrow_mut().clone_from(&association.followed);
         let r = self.repair.stats;
         let small = merges.len() as u64;
         association.repair =
@@ -405,21 +528,119 @@ impl Session {
     }
 }
 
+/// Stages A to D on `source`, reduced to the pixel cap of `options` when it is above.
+fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() -> f64) -> RasterStages {
+    // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
+    let reduced = raster::resample::reduced_size(source.width(), source.height(), options.pixel_cap())
+        .map(|(w, h)| (raster::resample::reduce(source, w, h), Reduction::new(source, w, h)));
+    let reduction = reduced.as_ref().map(|r| r.1);
+    let options = options.effective();
+    let pre = &options.preprocessing;
+    let image = reduced.as_ref().map_or(source, |r| &r.0);
+    let mut timings = analysis::Timings::new();
+    let mut last = clock();
+    let mut lap = |name: &'static str, timings: &mut analysis::Timings, clock: &mut dyn FnMut() -> f64| {
+        let now = clock();
+        timings.push((name, now - last));
+        last = now;
+    };
+    // Stages A–C on the source image: the noise is measured before any clean-up, and the
+    // edges are those of the image as it is (§4.3).
+    // The laps inside the stages are listed after the stages, under their stage's name.
+    let mut inner = analysis::Timings::new();
+    let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
+    inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
+    lap("analysis", &mut timings, clock);
+    // Thin strokes (Steger) are for the topology repair (§8.2).
+    let config = edges::EdgeConfig {
+        ridges: options.experimental.repair && analysis.info.pixel_art.is_none() && pre.strokes,
+        erf: options.quality != Quality::Fast,
+        local_thresholds: pre.local_thresholds,
+        threshold_factor: f64::from(pre.threshold_factor()),
+        ..edges::EdgeConfig::default()
+    };
+    let (edges, laps) = edges::detect(image, &analysis, &config, clock);
+    let busy = edges::busy::Busy::new(&edges.points, image.width(), image.height());
+    inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
+    lap("edges", &mut timings, clock);
+    // Stage D: the raster guides.
+    let config = detect::DetectConfig {
+        shapes: pre.shapes.enabled,
+        blobs: pre.strokes,
+        ..detect::DetectConfig::default()
+    };
+    let (raw, _) = detect::detect(image, &analysis, &edges, &config, &mut || 0.0);
+    lap("detect", &mut timings, clock);
+    // The association reads the colors, not the smoothed planes: free them.
+    analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
+    let image = match reduced {
+        Some((image, _)) => image,
+        None => source.clone(),
+    };
+    RasterStages { image, reduction, analysis, edges, busy, raw, laps: timings, inner }
+}
+
+/// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the
+/// thin strokes and spots, and are kept).
+fn filter_shapes(arena: &detect::Arena, shapes: &options::BaseShapes) -> detect::Arena {
+    if !shapes.enabled {
+        return detect::Arena {
+            guides: arena.guides.iter().filter(|g| g.kind == detect::Kind::Blob).cloned().collect(),
+            fusions: arena.fusions,
+        };
+    }
+    if *shapes == options::BaseShapes::default() {
+        return arena.clone();
+    }
+    detect::Arena {
+        guides: arena.guides.iter().filter(|g| shape_kept(g, shapes)).cloned().collect(),
+        fusions: arena.fusions,
+    }
+}
+
+/// Whether the filter `shapes` keeps the raster guide `g`.
+fn shape_kept(g: &detect::RasterGuide, shapes: &options::BaseShapes) -> bool {
+    let k = &shapes.kinds;
+    let kind = match g.kind {
+        detect::Kind::Blob => return true,
+        detect::Kind::Junction => return shapes.enabled && k.junction,
+        detect::Kind::Segment => k.segment,
+        detect::Kind::Corner => k.corner,
+        detect::Kind::Arc => k.arc,
+        detect::Kind::Circle => k.circle,
+        detect::Kind::Ellipse => k.ellipse,
+    };
+    shapes.enabled && kind && g.significance >= f64::from(shapes.min_significance)
+}
+
 /// Stages A–B of `image`, which is `source` or, when `reduced`, its reduction: the
 /// classification is then that of the original (a JPEG's block grid does not survive the
-/// reduction, nor does a pixel-art grid).
+/// reduction, nor does a pixel-art grid). The filters `pre` override the classification and
+/// scale the noise model.
 fn analyze(
     source: &RgbaImage,
     image: &RgbaImage,
     reduced: bool,
+    pre: &options::Preprocessing,
     clock: &mut dyn FnMut() -> f64,
 ) -> (analysis::Analysis, analysis::Timings) {
-    if reduced {
-        let info = raster::classify::InputInfo { pixel_art: None, ..raster::classify::classify(source) };
-        analysis::analyze_classified(image, info, false, clock)
+    let start = clock();
+    let mut info = if reduced {
+        raster::classify::InputInfo { pixel_art: None, ..raster::classify::classify(source) }
     } else {
-        analysis::analyze_levels(image, false, clock)
+        raster::classify::classify(image)
+    };
+    let mut laps = if reduced { Vec::new() } else { vec![("classify", clock() - start)] };
+    if !pre.pixel_art {
+        info.pixel_art = None;
     }
+    info.jpeg = pre.jpeg.unwrap_or(info.jpeg);
+    let (mut analysis, more) = analysis::analyze_classified(image, info, false, clock);
+    laps.extend(more);
+    if let Some(k) = pre.noise_scale.filter(|k| k.to_bits() != 1.0f32.to_bits()) {
+        analysis.noise = analysis.noise.scaled(f64::from(k));
+    }
+    (analysis, laps)
 }
 
 /// An image analyzed at a reduced size (§12.5): the factors from the reduced image's pixels to
@@ -551,7 +772,7 @@ mod tests {
             }
         }
         let image = RgbaImage::new(w, h, data).expect("valid buffer");
-        let options = Options { detail: 1.0, denoise: 0.0, max_colors: 8, ..Options::default() };
+        let options = Options { detail: 1.0, denoise: Some(0.0), max_colors: 8, ..Options::default() };
         let out = vectorize(&image, &options).expect("vectorize");
         assert!(out.svg.matches("<path").count() > 5, "bands expected: {}", out.stats.path_count);
         let lines: Vec<&guide::Guide> =
@@ -612,6 +833,168 @@ mod tests {
         let out = vectorize(&image, &edited).expect("vectorize");
         let c = out.corners.iter().find(|c| c.edited).expect("edited corner");
         assert!(!c.sharp && (c.radius - 20.0).abs() < 1.0, "{c:?}");
+    }
+
+    /// A 120 × 90 scene: a dark disc, a red square and a thin dark line on a light gradient, with
+    /// a little deterministic noise.
+    fn scene() -> RgbaImage {
+        let (w, h) = (120u32, 90u32);
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        let mut seed = 777u32;
+        for y in 0..h {
+            for x in 0..w {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                let n = ((seed >> 16) % 5) as i32 - 2;
+                let (dx, dy) = (f64::from(x) - 35.0, f64::from(y) - 40.0);
+                let px: [i32; 3] = if dx * dx + dy * dy < 400.0 {
+                    [30, 40, 90]
+                } else if (70..100).contains(&x) && (20..50).contains(&y) {
+                    [210, 30, 30]
+                } else if y == 70 && (10..110).contains(&x) {
+                    [20, 20, 20]
+                } else {
+                    let g = 180 + (x as i32) / 3;
+                    [g, g, 200]
+                };
+                data.extend(px.iter().map(|&v| (v + n).clamp(0, 255) as u8));
+                data.push(255);
+            }
+        }
+        RgbaImage::new(w, h, data).expect("valid buffer")
+    }
+
+    fn session(o: &Options) -> Session {
+        Session::new(&scene(), o, &mut || 0.0).expect("session")
+    }
+
+    #[test]
+    fn automatic_settings_are_the_engine_defaults() {
+        // Every filter on automatic, or set by hand to the value the engine resolves: the same bits.
+        let image = scene();
+        let auto = vectorize(&image, &Options::default()).expect("vectorize").svg;
+        let explicit = Options {
+            preset: Some(Preset::Photo),
+            denoise: Some(options::AUTO_DENOISE),
+            preprocessing: Preprocessing {
+                jpeg: Some(false),
+                noise_scale: Some(1.0),
+                edge_threshold: Some(1.0),
+                ..Preprocessing::default()
+            },
+            ..Options::default()
+        };
+        assert_eq!(vectorize(&image, &explicit).expect("vectorize").svg, auto);
+    }
+
+    #[test]
+    fn input_and_noise_overrides_reach_the_analysis() {
+        let pre = |p: Preprocessing| Options { preprocessing: p, ..Options::default() };
+        let auto = session(&Options::default()).analysis_report();
+        assert!(!auto.jpeg);
+        let jpeg =
+            session(&pre(Preprocessing { jpeg: Some(true), ..Preprocessing::default() })).analysis_report();
+        assert!(jpeg.jpeg && jpeg.noise.floor > auto.noise.floor, "JPEG floor");
+        let noisy = session(&pre(Preprocessing { noise_scale: Some(2.0), ..Preprocessing::default() }))
+            .analysis_report();
+        assert!((noisy.noise.floor - 2.0 * auto.noise.floor).abs() < 1e-9);
+        assert!(noisy.noise.channels[0].mean > 1.5 * auto.noise.channels[0].mean);
+        assert!(noisy.edges.points <= auto.edges.points);
+        let strict = session(&pre(Preprocessing { edge_threshold: Some(4.0), ..Preprocessing::default() }))
+            .analysis_report();
+        assert!(strict.edges.threshold_scale > 3.9 * auto.edges.threshold_scale);
+        assert!(strict.edges.points <= auto.edges.points);
+    }
+
+    #[test]
+    fn pixel_art_detection_can_be_turned_off() {
+        // A 4 × 4 checker of 8 px cells: pixel art.
+        let (w, h) = (32u32, 32u32);
+        let data: Vec<u8> = (0..w * h)
+            .flat_map(|i| {
+                if ((i % w) / 8 + (i / w) / 8) % 2 == 0 { [250, 200, 20, 255] } else { [20, 60, 200, 255] }
+            })
+            .collect();
+        let image = RgbaImage::new(w, h, data).expect("valid buffer");
+        let on = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        assert_eq!(on.analysis_report().pixel_art_cell, Some(8));
+        let o = Options {
+            preprocessing: Preprocessing { pixel_art: false, ..Preprocessing::default() },
+            ..Options::default()
+        };
+        let off = Session::new(&image, &o, &mut || 0.0).expect("session");
+        assert_eq!(off.analysis_report().pixel_art_cell, None);
+    }
+
+    #[test]
+    fn strokes_and_base_shapes_can_be_turned_off() {
+        let auto = session(&Options::default());
+        let r = auto.analysis_report();
+        assert!(r.edges.ridges > 0, "the thin line is a stroke");
+        let kept = |s: &Session, k: guide::GuideKind| {
+            s.base_shapes()
+                .shapes
+                .iter()
+                .filter(|b| b.kind == k && b.status != inspect::ShapeStatus::Dropped)
+                .count()
+        };
+        assert!(kept(&auto, guide::GuideKind::Segment) > 0, "the square's sides");
+        let pre = |p: Preprocessing| Options { preprocessing: p, ..Options::default() };
+        let strokes = session(&pre(Preprocessing { strokes: false, ..Preprocessing::default() }));
+        let r = strokes.analysis_report();
+        assert_eq!((r.edges.ridges, r.edges.blobs), (0, 0));
+        let off = pre(Preprocessing {
+            shapes: BaseShapes { enabled: false, ..BaseShapes::default() },
+            ..Preprocessing::default()
+        });
+        let none = session(&off);
+        assert_eq!(none.base_shapes().shapes.len(), 0);
+        let out = vectorize(&scene(), &off).expect("vectorize");
+        assert!(out.guides.iter().all(|g| !matches!(
+            g.kind,
+            guide::GuideKind::Segment | guide::GuideKind::Corner | guide::GuideKind::Junction
+        )));
+        // One kind off: its shapes are listed as dropped, and no longer offered as guides.
+        let no_segments = pre(Preprocessing {
+            shapes: BaseShapes {
+                kinds: ShapeKinds { segment: false, ..ShapeKinds::default() },
+                ..BaseShapes::default()
+            },
+            ..Preprocessing::default()
+        });
+        let s = session(&no_segments);
+        assert_eq!(kept(&s, guide::GuideKind::Segment), 0);
+        assert!(s.base_shapes().shapes.iter().any(|b| b.kind == guide::GuideKind::Segment));
+        let out = vectorize(&scene(), &no_segments).expect("vectorize");
+        assert!(out.guides.iter().all(|g| g.kind != guide::GuideKind::Segment));
+        // A high minimum significance keeps fewer shapes.
+        let strict = pre(Preprocessing {
+            shapes: BaseShapes { min_significance: 40.0, ..BaseShapes::default() },
+            ..Preprocessing::default()
+        });
+        let count = |s: &Session| s.analysis_report().shapes.iter().map(|c| c.kept).sum::<u32>();
+        assert!(count(&session(&strict)) < count(&auto));
+    }
+
+    #[test]
+    fn a_renewed_session_traces_like_a_new_one() {
+        let image = scene();
+        let pre = |p: Preprocessing| Options { preprocessing: p, ..Options::default() };
+        let mut s = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        for o in [
+            pre(Preprocessing {
+                shapes: BaseShapes { min_significance: 20.0, ..BaseShapes::default() },
+                ..Preprocessing::default()
+            }),
+            Options { denoise: Some(0.0), ..Options::default() },
+            Options { max_colors: 3, ..Options::default() },
+            pre(Preprocessing { strokes: false, ..Preprocessing::default() }),
+            Options::default(),
+        ] {
+            s = s.renew(&image, &o, &mut || 0.0).expect("renew");
+            assert!(s.reusable(&o));
+            let fresh = vectorize(&image, &o).expect("vectorize").svg;
+            assert_eq!(s.trace(&o, false, &mut || 0.0).expect("trace").0.svg, fresh, "{o:?}");
+        }
     }
 
     #[test]

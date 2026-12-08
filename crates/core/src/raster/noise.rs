@@ -142,6 +142,19 @@ impl NoiseModel {
         self.factors.iter().all(|f| f.to_bits() == first.to_bits()).then_some(f64::from(first))
     }
 
+    /// The model with every noise level and floor multiplied by `k` (a manual override of the
+    /// measurement, docs/UI.md step 1); the local factors are kept.
+    #[must_use]
+    pub fn scaled(&self, k: f64) -> NoiseModel {
+        let scale =
+            |f: &LevelFunction| LevelFunction { sigmas: f.sigmas.map(|s| s * k), floor: f.floor * k, ..*f };
+        NoiseModel {
+            channels: [scale(&self.channels[0]), scale(&self.channels[1]), scale(&self.channels[2])],
+            alpha: self.alpha.as_ref().map(scale),
+            ..self.clone()
+        }
+    }
+
     /// Noise covariance of (L, a, b) at a pixel of linear color `rgb` and SVG position (x, y):
     /// J · diag(σ²) · Jᵀ.
     pub fn oklab_covariance(&self, rgb: [f64; 3], x: f64, y: f64) -> [[f64; 3]; 3] {

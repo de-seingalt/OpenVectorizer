@@ -9,11 +9,14 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::detect::arena::{Geometry, Kind};
+use crate::detect::arena::{Geometry, Kind, RasterGuide, dto_kind, path};
 use crate::edges::{FLAG_CROWDED, FLAG_FALLBACK, FLAG_STROKE};
+use crate::guide::GuideKind;
 use crate::num::math::ln;
+use crate::preset::{COLOR_SHARE, PresetChoice, PresetFeatures, choose};
 use crate::raster::classify::{JPEG_SCORE, JPEG_SIGNIFICANCE};
 use crate::raster::noise::{FACTOR_RANGE, TILE as NOISE_TILE};
+use crate::zones::{ZoneSettings, zones};
 use crate::{RgbaImage, Session};
 
 /// What the raster analysis of a session measured (stages A to C).
@@ -49,9 +52,85 @@ pub struct AnalysisReport {
     pub edges: EdgeReport,
     pub busy: BusyReport,
     pub cleanup: CleanupReport,
+    /// The image type the engine chooses (used when the preset is on automatic).
+    pub preset: PresetChoice,
+    /// Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
+    /// junctions; the blobs are counted with the thin strokes).
+    pub shapes: Vec<ShapeCount>,
     /// Duration of each stage of the analysis (ms), in order; sub-stages are named
     /// `stage: part`.
     pub timings: Vec<Timing>,
+}
+
+/// How many base shapes of one kind were detected, kept by the filter, and followed by the last
+/// tracing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShapeCount {
+    pub kind: GuideKind,
+    pub detected: u32,
+    pub kept: u32,
+    pub followed: u32,
+}
+
+/// What became of a base shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ShapeStatus {
+    /// Kept as a guide, and the last tracing follows it.
+    Followed,
+    /// Kept as a guide; the tracing did not need it (or it does not snap to this kind).
+    Kept,
+    /// Left out by the filter (its kind is off, or it is less significant than the minimum).
+    Dropped,
+}
+
+/// A base shape of stage D, for the overlay of the pre-processing step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BaseShape {
+    pub kind: GuideKind,
+    /// Key point (its middle, vertex, topmost point or position; px of the analyzed image).
+    pub x: f32,
+    pub y: f32,
+    /// −log₁₀ NFA (0 for a junction, which has no a contrario test).
+    pub significance: f32,
+    pub status: ShapeStatus,
+    /// Length of a segment, radius of an arc, circle or rounded corner, semi-major axis of an
+    /// ellipse (px); opening of a corner (degrees); number of zones that meet at a junction.
+    pub size: f32,
+    /// SVG path drawing it, in px of the analyzed image.
+    pub d: String,
+}
+
+/// The base shapes of a session, most significant first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShapeList {
+    /// Size of the analyzed image (the coordinates of the shapes).
+    pub image_width: u32,
+    pub image_height: u32,
+    pub shapes: Vec<BaseShape>,
+    /// Shapes left out of the list beyond [`MAX_SHAPES`].
+    pub omitted: u32,
+}
+
+/// A family of the similar-color zones, in the legend of their map.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LegendEntry {
+    /// sRGB color on the map.
+    pub color: [u8; 3],
+    /// Mean hue (degrees); `None` for the neutral family.
+    pub hue: Option<f64>,
+    /// Share of the opaque pixels.
+    pub share: f64,
+    pub zones: u32,
 }
 
 /// Minimum, median, 90th percentile and maximum of a quantity.
@@ -80,6 +159,8 @@ pub struct NoiseReport {
     pub factor: Spread,
     pub factor_tile: u32,
     pub factor_tiles: u32,
+    /// Manual factor applied to the measured model (1 = as measured).
+    pub scale: f64,
 }
 
 /// The noise level function of one channel.
@@ -109,6 +190,10 @@ pub struct EdgeReport {
     /// local factor exceeds it (P7).
     pub threshold_scale: f64,
     pub raised_tiles: u32,
+    /// Manual factor in the threshold factor (1 = none), and whether the local thresholds
+    /// are on (they apply to a JPEG only).
+    pub manual_factor: f64,
+    pub local_thresholds: bool,
     pub t_low: f64,
     pub t_high: f64,
     /// Points flanking a thin stroke, crowded by another edge, or localized by the fallback.
@@ -185,6 +270,9 @@ pub enum LayerKind {
     Status,
     /// Thin-stroke center points (1) and blob outlines (2).
     Ridges,
+    /// Similar-color zones: hue families, lightness and contrast left out (RGBA, with a
+    /// legend).
+    Zones,
 }
 
 /// How the bytes of a layer are read.
@@ -219,8 +307,10 @@ pub struct LayerInfo {
     /// Amplification of a difference drawn as colors.
     pub gain: f64,
     /// Classes: number of cells or points of each class (index 0 = class 1); heat: number of
-    /// cells with a value.
+    /// cells with a value; zones: number of zones.
     pub counts: Vec<u32>,
+    /// Zones: the families of the map.
+    pub legend: Vec<LegendEntry>,
 }
 
 /// A map: its description and its bytes (1 per cell, 4 for RGBA).
@@ -245,6 +335,8 @@ const BLOCK_RATIO_MAX: f64 = 3.0;
 const BLOCK_MIN_STEPS: [u32; 2] = [4, 8];
 /// \[definition] Luma steps (×8) above this are edges, left out as in the classification (§4.1).
 const BLOCK_MAX_STEP: i32 = 96;
+/// \[budget] Most base shapes listed for the overlay, by decreasing significance.
+pub const MAX_SHAPES: usize = 5000;
 
 fn spread(values: &mut [f64]) -> Option<Spread> {
     if values.is_empty() {
@@ -299,6 +391,8 @@ impl Session {
             chains: self.edges.chains.len() as u32,
             threshold_scale: s.threshold_scale,
             raised_tiles: s.raised_tiles,
+            manual_factor: f64::from(f32::from_bits(self.key.raster.edge_threshold)),
+            local_thresholds: self.key.raster.local_thresholds,
             t_low: s.t_low,
             t_high: s.t_high,
             stroke_flanks: flagged(FLAG_STROKE),
@@ -323,7 +417,7 @@ impl Session {
             source_height,
             width: w,
             height: h,
-            pixel_cap: self.key.pixel_cap as f64,
+            pixel_cap: self.key.raster.pixel_cap as f64,
             jpeg: a.info.jpeg,
             jpeg_score: a.info.jpeg_score,
             jpeg_significance: if a.info.jpeg_significance.is_finite() {
@@ -342,6 +436,8 @@ impl Session {
             edges,
             busy,
             cleanup,
+            shapes: self.shape_counts(),
+            preset: self.auto_preset(),
             timings: self.timings.iter().map(|&(k, ms)| Timing { stage: k.to_owned(), ms }).collect(),
         }
     }
@@ -399,6 +495,164 @@ impl Session {
             factor: spread(&mut factor_values).unwrap_or(unit),
             factor_tile: NOISE_TILE,
             factor_tiles: tw * th,
+            scale: f64::from(f32::from_bits(self.key.raster.noise_scale)),
+        }
+    }
+
+    /// The base shapes of stage D, each with its index in the session's arena when the filter
+    /// kept it, then the junctions (placed after the filter). Blobs are left out.
+    fn shape_guides(&self) -> Vec<(&RasterGuide, Option<usize>)> {
+        let kept = &self.detections.arena.guides;
+        let same = |a: &RasterGuide, b: &RasterGuide| {
+            a.kind == b.kind
+                && a.key.0.to_bits() == b.key.0.to_bits()
+                && a.key.1.to_bits() == b.key.1.to_bits()
+                && a.significance.to_bits() == b.significance.to_bits()
+        };
+        // The filter keeps the order: walk both lists together.
+        let mut out = Vec::new();
+        let mut k = 0;
+        for g in self.raw_detections.arena.guides.iter().filter(|g| g.kind != Kind::Blob) {
+            while k < kept.len() && kept[k].kind == Kind::Blob {
+                k += 1;
+            }
+            if k < kept.len() && same(&kept[k], g) {
+                out.push((g, Some(k)));
+                k += 1;
+            } else {
+                out.push((g, None));
+            }
+        }
+        out.extend(
+            kept.iter().enumerate().filter(|(_, g)| g.kind == Kind::Junction).map(|(i, g)| (g, Some(i))),
+        );
+        out
+    }
+
+    /// What the automatic choice of the image type reads.
+    pub fn preset_features(&self) -> PresetFeatures {
+        let sources = &self.quantized.info.sources;
+        let total: u64 = sources.iter().map(|c| u64::from(c.pixels)).sum();
+        let colors =
+            sources.iter().filter(|c| f64::from(c.pixels) >= COLOR_SHARE * total as f64).count() as u32;
+        let status = self.topology.boundary_status();
+        let soft = status.iter().filter(|s| !s.2).count() as f64 / status.len().max(1) as f64;
+        let (bw, bh, kappa) = self.busy.tiles();
+        let busy = kappa.iter().filter(|&&k| k > 0.0).count() as f64 / f64::from((bw * bh).max(1));
+        let mp = f64::from(self.image.width()) * f64::from(self.image.height()) / 1e6;
+        let info = &self.analysis.info;
+        PresetFeatures {
+            colors,
+            soft,
+            busy,
+            strokes: self.edges.ridges.chains.len() as f64 / mp.max(1e-6),
+            jpeg: info.jpeg,
+            pixel_art: info.pixel_art.is_some(),
+        }
+    }
+
+    /// The image type the engine chooses for this image.
+    pub fn auto_preset(&self) -> PresetChoice {
+        choose(self.preset_features())
+    }
+
+    fn shape_counts(&self) -> Vec<ShapeCount> {
+        let kinds = [
+            GuideKind::Segment,
+            GuideKind::Corner,
+            GuideKind::Arc,
+            GuideKind::Circle,
+            GuideKind::Ellipse,
+            GuideKind::Junction,
+        ];
+        let mut counts: Vec<ShapeCount> =
+            kinds.iter().map(|&kind| ShapeCount { kind, detected: 0, kept: 0, followed: 0 }).collect();
+        let followed = self.followed.borrow();
+        for (g, index) in self.shape_guides() {
+            let kind = dto_kind(g.kind);
+            let Some(c) = counts.iter_mut().find(|c| c.kind == kind) else { continue };
+            c.detected += 1;
+            if let Some(i) = index {
+                c.kept += 1;
+                if followed.binary_search(&i).is_ok() {
+                    c.followed += 1;
+                }
+            }
+        }
+        counts
+    }
+
+    /// The base shapes of stage D for the overlay (docs/UI.md, step 1): kept ones (followed or
+    /// not by the last tracing) and those the filter left out, most significant first, at most
+    /// [`MAX_SHAPES`]. Blobs are left to the thin strokes and spots.
+    pub fn base_shapes(&self) -> ShapeList {
+        let followed = self.followed.borrow();
+        let mut all = self.shape_guides();
+        let total = all.len();
+        all.sort_by(|a, b| b.0.significance.total_cmp(&a.0.significance));
+        all.truncate(MAX_SHAPES);
+        let shapes = all
+            .into_iter()
+            .map(|(g, index)| {
+                let status = match index {
+                    Some(i) if followed.binary_search(&i).is_ok() => ShapeStatus::Followed,
+                    Some(_) => ShapeStatus::Kept,
+                    None => ShapeStatus::Dropped,
+                };
+                BaseShape {
+                    kind: dto_kind(g.kind),
+                    x: g.key.0 as f32,
+                    y: g.key.1 as f32,
+                    significance: g.significance as f32,
+                    status,
+                    size: shape_size(g) as f32,
+                    d: path(g),
+                }
+            })
+            .collect::<Vec<_>>();
+        ShapeList {
+            image_width: self.image.width(),
+            image_height: self.image.height(),
+            omitted: (total - shapes.len()) as u32,
+            shapes,
+        }
+    }
+
+    /// The map of the similar-color zones of the cleaned image (an inspection filter: the
+    /// vectorization does not read it).
+    pub fn zone_layer(&self, settings: &ZoneSettings) -> Layer {
+        let image = self.cleaned.as_ref().unwrap_or(&self.image);
+        let z = zones(image, settings);
+        let (w, h) = (z.width, z.height);
+        let opaque: u32 = z.families.iter().map(|f| f.pixels).sum();
+        let legend = z
+            .families
+            .iter()
+            .filter(|f| f.pixels > 0)
+            .map(|f| LegendEntry {
+                color: f.color,
+                hue: f.hue,
+                share: f64::from(f.pixels) / f64::from(opaque.max(1)),
+                zones: f.zones,
+            })
+            .collect();
+        Layer {
+            info: LayerInfo {
+                kind: LayerKind::Zones,
+                width: w,
+                height: h,
+                cell: 1,
+                image_width: w,
+                image_height: h,
+                encoding: Encoding::Rgba,
+                min: 0.0,
+                max: 0.0,
+                log: false,
+                gain: 1.0,
+                counts: vec![z.family_of.len() as u32],
+                legend,
+            },
+            data: z.paint(),
         }
     }
 
@@ -444,6 +698,7 @@ impl Session {
             log: false,
             gain: 1.0,
             counts: Vec::new(),
+            legend: Vec::new(),
         };
         match kind {
             LayerKind::Cleaned => Layer {
@@ -506,6 +761,7 @@ impl Session {
                 Layer { info: LayerInfo { counts, ..info(Encoding::Classes, w, h, 1) }, data }
             }
             LayerKind::Ridges => self.ridge_layer(&info(Encoding::Classes, w, h, 1)),
+            LayerKind::Zones => self.zone_layer(&ZoneSettings::default()),
         }
     }
 
@@ -614,6 +870,24 @@ impl Session {
     }
 }
 
+/// The size of a base shape shown in its description (see [`BaseShape::size`]).
+fn shape_size(g: &RasterGuide) -> f64 {
+    match &g.geometry {
+        Geometry::Segment { a, b } => (crate::num::sq(b.0 - a.0) + crate::num::sq(b.1 - a.1)).sqrt(),
+        Geometry::Corner { angle, radius, .. } => {
+            if *radius > 0.0 {
+                *radius
+            } else {
+                angle.to_degrees()
+            }
+        }
+        Geometry::Junction { order, .. } => f64::from(*order),
+        Geometry::Circle { circle, .. } => circle.r,
+        Geometry::Ellipse { ellipse, .. } => ellipse.a.max(ellipse.b),
+        Geometry::Blob { r, .. } => *r,
+    }
+}
+
 /// Index of the pixel holding the point (x, y) of SVG coordinates.
 fn cell_index(x: f64, y: f64, w: u32, h: u32) -> Option<usize> {
     let (fx, fy) = (x.floor(), y.floor());
@@ -702,6 +976,7 @@ pub fn block_layer(image: &RgbaImage) -> Layer {
             log: false,
             gain: 1.0,
             counts: vec![count],
+            legend: Vec::new(),
         },
         data,
     }

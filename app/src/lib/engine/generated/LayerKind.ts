@@ -3,4 +3,4 @@
 /**
  * A map of the analysis.
  */
-export type LayerKind = "cleaned" | "removed" | "noise" | "blocks" | "busy" | "thresholds" | "edges" | "blur" | "status" | "ridges";
+export type LayerKind = "cleaned" | "removed" | "noise" | "blocks" | "busy" | "thresholds" | "edges" | "blur" | "status" | "ridges" | "zones";

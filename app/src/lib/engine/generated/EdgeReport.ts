@@ -17,7 +17,12 @@ candidates: number, points: number, chains: number,
  * Factor applied to the thresholds (measured noise of the tensor, M2) and the tiles whose
  * local factor exceeds it (P7).
  */
-thresholdScale: number, raisedTiles: number, tLow: number, tHigh: number, 
+thresholdScale: number, raisedTiles: number, 
+/**
+ * Manual factor in the threshold factor (1 = none), and whether the local thresholds
+ * are on (they apply to a JPEG only).
+ */
+manualFactor: number, localThresholds: boolean, tLow: number, tHigh: number, 
 /**
  * Points flanking a thin stroke, crowded by another edge, or localized by the fallback.
  */

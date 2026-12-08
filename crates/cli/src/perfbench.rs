@@ -96,7 +96,7 @@ pub(crate) fn golden(dir: &Path) -> Result<()> {
             (openvectorizer_core::Preset::Illustration, "illustration"),
             (openvectorizer_core::Preset::Photo, "photo"),
         ] {
-            let o = Options { preset, ..Options::default() };
+            let o = Options { preset: Some(preset), ..Options::default() };
             let svg = openvectorizer_core::vectorize(image, &o)?.svg;
             println!("{name} {p} {:016x}", fnv1a(&svg));
         }
@@ -118,7 +118,7 @@ pub(crate) fn jpeg_case(options: &Options) -> Result<()> {
     );
     for scale in [0.0f32, 0.3] {
         for denoise in [0.0f32, 0.15, 0.3, 0.5, 0.7, 1.0] {
-            let o = Options { scale, denoise, ..options.clone() };
+            let o = Options { scale, denoise: Some(denoise), ..options.clone() };
             let a = openvectorizer_core::vectorize(&png, &o)?;
             let b = openvectorizer_core::vectorize(&jpeg, &o)?;
             let (ma, mb) =
