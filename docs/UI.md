@@ -9,7 +9,7 @@ The pipeline works in three steps, and the interface shows the same three:
 
 | Step | What it does | Engine stages |
 |---|---|---|
-| **1. Pre-processing** | The treatments applied to the raster before it is traced, each a *filter*: image type, input classification (JPEG, pixel art, small, transparent), noise model, clean-up (bilateral denoise), edge detection, local thresholds, thin strokes and spots, base shapes (stage D detectors and guide arena), busyness, similar-color zones | A, B, C, D, clean-up (§4–§7, §12.2) |
+| **1. Pre-processing** | The treatments applied to the raster before it is traced, each a *filter*: input classification (JPEG, pixel art, small, transparent), noise model, clean-up (bilateral denoise), edge detection, local thresholds, thin strokes and spots, base shapes (stage D detectors and guide arena), busyness, similar-color zones | A, B, C, D, clean-up (§4–§7, §12.2) |
 | **2. Tracing** | Sub-pixel edges, raster primitives, palette and posterization, association of the boundaries with the edges, first vector tracing with its geometry | C, D, E, F, F″, G, H, I (§5–§11) |
 | **3. Refinement** | Fine filters: corners (sharp or rounded, radius), small details blended into larger areas (topology repair, small-region merging, minimum area), seams | F′, corner decisions of G, §3.5, §8.2, §8.3 |
 
@@ -22,10 +22,10 @@ then (later) **Tracing** and **Refinement**.
 each one can be set by hand, and a setting changed by hand shows a small "Auto" reset control
 (`AutoReset.svelte`) that brings it back to the automatic value it displays. While a setting is on
 automatic, the same place shows "Auto: value", the value the engine resolved. In the options, a
-setting with an automatic choice is `null` (`Option<T>` in Rust) when automatic: `preset`, `denoise`,
+setting with an automatic choice is `null` (`Option<T>` in Rust) when automatic: `denoise`,
 `preprocessing.jpeg`, `preprocessing.noiseScale`, `preprocessing.edgeThreshold`; the inspection report
-(`AnalysisReport`) returns the values the engine resolved (`preset` with its confidence,
-`cleanup.strength`, `jpeg`, `noise.scale`, `edges.manualFactor`). The other settings are plain values
+(`AnalysisReport`) returns the values the engine resolved (`cleanup.strength`, `jpeg`, `noise.scale`,
+`edges.manualFactor`). The other settings are plain values
 whose automatic value is the engine's default (`DEFAULT_OPTIONS`, mirroring `Options::default()`);
 switches that are on by default (a filter of step 1) count as manual when turned off. Every default
 is automatic, and the automatic defaults reproduce the engine's output bit for bit.
@@ -39,7 +39,7 @@ Automatic processing, a few intuitive choices, each a single control with its re
 - **Colors** (`maxColors`): automatic, or a maximum number; the palette editor.
 - **Corners** (`corners.mode`, `sharpCount`, `radius`): automatic, all sharp, all rounded; corner editing.
 
-The image type and the clean-up moved to the Pre-processing tab (§3.1). Geometry, Scale, the guides
+The clean-up moved to the Pre-processing tab (§3.1); the image type was removed (it changed no output, docs/research/07). Geometry, Scale, the guides
 and the other fine settings wait in the collapsed "Advanced" group until the Tracing and Refinement
 tabs exist (§4); the Simple tab then keeps only the controls above and the export.
 
@@ -57,8 +57,7 @@ pixel cap, time of step 1, engine memory) and the stage timings at the bottom.
 
 | Filter | Role | Settings (automatic first) | Results shown | View |
 |---|---|---|---|---|
-| Image type | required: every image has a type | `preset`: auto, Logo, Illustration, Photo | type chosen, confidence, main colors, soft boundaries, thin strokes per MP | original |
-| Input classification | required: every later filter reads the input class | `preprocessing.jpeg`: auto / yes / no; `pixelArt`: look for a grid (off: never pixel art) | badges JPEG, pixel art (cell), small, transparent; JPEG ratio and significance against their thresholds; σ₀ | map: JPEG blocks (source image) |
+| Input classification | required: every later filter reads the input class | `preprocessing.jpeg`: auto / yes / no; `pixelArt`: look for a grid (off: never pixel art) | badges JPEG, pixel art (cell), small, transparent; JPEG ratio and significance against their thresholds; σ₀; what the image is made of (main colors, soft boundaries, thin strokes per MP: information only) | map: JPEG blocks (source image) |
 | Noise model | required: every threshold is in units of noise | `noiseScale`: auto (×1) or ×¼…×4 | per channel mean and range, alpha, floor, local factor of the 64 px tiles | map: local noise |
 | Clean-up | optional (off: strength 0) | `denoise`: auto (30 %) or 0…100 % | pixels changed, mean and largest change | raster with the filter applied, before/after split; alternative: what it removed (×8) |
 | Edge detection | required: shapes, boundary status and repair read the edges | `edgeThreshold`: auto (×1, the calibrated factor) or ×¼…×4 | points / candidates, chains, strength, blur, threshold factor, stroke flanks · crowded · fallback | edge points by strength; alternatives: blur, boundary status |
@@ -80,18 +79,12 @@ pixel cap, time of step 1, engine memory) and the stage timings at the bottom.
 - filters that **measure** something per pixel or per tile (noise, JPEG blocks, raised thresholds,
   busyness, edge points, zones) show it as a map over the image, with its legend, unit and cost. Edge
   points stay a map (one byte per pixel): there are up to millions of them.
-- the image type and the input classification change no pixel: the original (and the JPEG block map,
+- the input classification changes no pixel: the original (and the JPEG block map,
   which is what the JPEG detection reads).
 
 **What a disabled or overridden filter does to the pipeline** (the vectorization runs again; the
 worker *renews* its session, keeping the stages a change does not reach, `Session::renew`):
 
-- Image type: no effect on the output today (every preset is traced alike since P8, ALGORITHM.md
-  §16); it is reported and saved. Auto chooses from the main colors, the share of soft boundaries and
-  the thin strokes per megapixel (`crates/core/src/preset.rs`); `openvectorizer presets` measures it
-  on the benchmark, where each folder has an intended type (85.6 % of the 515 cases, 88.9 % of the
-  clean ones; the main confusion is flat emoji taken for logos). The benchmark itself runs with the
-  preset on automatic, which changes nothing in its output.
 - JPEG forced on or off: noise floor (2 or 0.5 levels), local thresholds, compression echoes dropped
   from the edges, localization tables. Pixel art off: thin strokes and the repair of stage F′ run.
 - Noise factor: every noise level and floor of the model is multiplied, so every threshold expressed

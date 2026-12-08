@@ -5,21 +5,6 @@ use crate::Error;
 use crate::guide::GuideKey;
 use crate::palette::PaletteEdit;
 
-/// Kind of source image; selects sensible defaults for the other options.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum Preset {
-    /// Logos, icons, flat illustrations: few colors, sharp corners.
-    #[default]
-    Logo,
-    /// Detailed illustrations and drawings.
-    Illustration,
-    /// Photographs. Since P8 the engine traces the three presets alike (docs/ALGORITHM.md §16);
-    /// the preset is kept in saved settings and for the interface.
-    Photo,
-}
-
 /// Trade-off between quality and time (docs/ALGORITHM.md §12.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -219,10 +204,6 @@ pub const AUTO_DENOISE: f32 = 0.3;
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Options {
-    /// Kind of image; `None`: chosen by the engine from the image (docs/UI.md, step 1). The
-    /// engine traces every preset alike since P8 (§16): the preset is reported, saved with the
-    /// settings and used by the interface.
-    pub preset: Option<Preset>,
     /// 0.0 = coarse, 1.0 = maximum detail.
     pub detail: f32,
     /// 0.0 = keep every corner sharp, 1.0 = round everything.
@@ -319,7 +300,6 @@ impl Experimental {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            preset: None,
             detail: 0.6,
             smoothness: 0.4,
             min_area_px: 4,

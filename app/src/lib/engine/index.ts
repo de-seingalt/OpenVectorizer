@@ -23,7 +23,7 @@ export type { LayerKind } from './generated/LayerKind';
 export type { Options } from './generated/Options';
 export type { Palette } from './generated/Palette';
 export type { Preprocessing } from './generated/Preprocessing';
-export type { PresetChoice } from './generated/PresetChoice';
+export type { ImageFeatures } from './generated/ImageFeatures';
 export type { ShapeCount } from './generated/ShapeCount';
 export type { ShapeKinds } from './generated/ShapeKinds';
 export type { ShapeList } from './generated/ShapeList';
@@ -31,14 +31,12 @@ export type { ShapeStatus } from './generated/ShapeStatus';
 export type { ZoneSettings } from './generated/ZoneSettings';
 export type { PaletteEdit } from './generated/PaletteEdit';
 export type { Output } from './generated/Output';
-export type { Preset } from './generated/Preset';
 export type { Quality } from './generated/Quality';
 export type { Stacking } from './generated/Stacking';
 export type { Stats } from './generated/Stats';
 
 /** Must mirror `Options::default()` in crates/core/src/options.rs. */
 export const DEFAULT_OPTIONS: Options = {
-  preset: null,
   detail: 0.6,
   smoothness: 0.4,
   minAreaPx: 4,

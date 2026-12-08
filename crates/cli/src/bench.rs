@@ -16,7 +16,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use openvectorizer_core::{AssocReport, Options, Preset, RgbaImage, Session, vectorize, vectorize_traced};
+use openvectorizer_core::{AssocReport, Options, RgbaImage, Session, vectorize, vectorize_traced};
 use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
@@ -168,9 +168,6 @@ pub struct CaseResult {
     /// With `--retrace`: the whole of a second tracing after a change of Geometry (ms).
     #[serde(default)]
     pub retrace_ms: f64,
-    /// With `--per-type`: the image type whose settings the case was traced with.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preset: Option<Preset>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
@@ -222,57 +219,22 @@ pub struct EvalArgs<'a> {
     /// Also time a second tracing after a change of Geometry, with the memo of the session (R7),
     /// and check it against a fresh vectorization.
     pub retrace: bool,
-    /// Settings per image type, applied over `options` (docs/research/07-image-type-evaluation.md).
-    pub per_type: Option<&'a PerType>,
     /// Write only report.json (no SVG, input or heatmap per case): parameter sweeps.
     pub report_only: bool,
 }
 
-/// Where the image type of a case comes from, for `--per-type`.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TypeFrom {
-    /// The type intended for the benchmark folder (an oracle).
-    Folder,
-    /// The engine's automatic choice (`Session::auto_preset`), made with `options`.
-    Detector,
-}
-
-/// Settings per image type: partial `Options` in JSON (camelCase, as saved by the app), keyed
-/// `logo`, `illustration`, `photo`; a type without an entry keeps the base options.
-pub struct PerType {
-    pub settings: Vec<(Preset, serde_json::Value)>,
-    pub from: TypeFrom,
-}
-
-impl PerType {
-    /// Read a JSON file `{"logo": {...}, "illustration": {...}, "photo": {...}}`.
-    ///
-    /// # Errors
-    /// Returns an error for an unreadable file or an unknown type.
-    pub fn load(path: &Path, from: TypeFrom) -> Result<Self> {
-        let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-        let raw: BTreeMap<String, serde_json::Value> =
-            serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
-        let mut settings = Vec::new();
-        for (name, value) in raw {
-            let preset: Preset = serde_json::from_value(serde_json::Value::String(name.clone()))
-                .with_context(|| format!("{}: unknown image type {name}", path.display()))?;
-            settings.push((preset, value));
-        }
-        Ok(Self { settings, from })
-    }
-
-    /// `base` with the settings of `preset` over it, and the preset set.
-    fn options(&self, base: &Options, preset: Preset) -> Result<Options> {
-        let mut value = serde_json::to_value(base)?;
-        if let Some((_, over)) = self.settings.iter().find(|(p, _)| *p == preset) {
-            merge(&mut value, over);
-        }
-        let mut o: Options = serde_json::from_value(value).context("per-type settings")?;
-        o.experimental = base.experimental; // not serialized
-        o.preset = Some(preset);
-        Ok(o)
-    }
+/// Options from a JSON file of partial options (camelCase, as the app sends them) merged over
+/// the defaults; unknown fields are ignored, like the app's (old saved settings still load).
+///
+/// # Errors
+/// Returns an error for an unreadable file or invalid values.
+pub fn options_file(path: &Path) -> Result<Options> {
+    let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let over: serde_json::Value =
+        serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+    let mut value = serde_json::to_value(Options::default())?;
+    merge(&mut value, &over);
+    Ok(serde_json::from_value(value)?)
 }
 
 /// Recursive merge of JSON objects: `over`'s fields replace `base`'s.
@@ -290,42 +252,6 @@ fn merge(base: &mut serde_json::Value, over: &serde_json::Value) {
         }
         (b, o) => *b = o.clone(),
     }
-}
-
-/// Vectorize one case: with the base options, or with those of its image type (`--per-type`).
-fn trace_case(
-    args: &EvalArgs,
-    input: &RgbaImage,
-    category: &str,
-    clock: &mut dyn FnMut() -> f64,
-) -> Result<(openvectorizer_core::Output, openvectorizer_core::Trace, Option<Preset>)> {
-    if let Some(p) = args.per_type {
-        let (r, t, preset) = vectorize_per_type(input, args.options, p, category, clock)?;
-        Ok((r, t, Some(preset)))
-    } else {
-        let (r, t) = vectorize_traced(input, args.options, false, clock)?;
-        Ok((r, t, None))
-    }
-}
-
-/// Vectorize `input` with the settings of its image type: the type from the folder or from the
-/// automatic choice on a session with the base options, which is then renewed for the type's.
-fn vectorize_per_type(
-    input: &RgbaImage,
-    base: &Options,
-    per_type: &PerType,
-    category: &str,
-    clock: &mut dyn FnMut() -> f64,
-) -> Result<(openvectorizer_core::Output, openvectorizer_core::Trace, Preset)> {
-    let session = Session::new(input, &base.validated()?, clock)?;
-    let preset = match per_type.from {
-        TypeFrom::Folder => intended_preset(category),
-        TypeFrom::Detector => session.auto_preset().preset,
-    };
-    let options = per_type.options(base, preset)?;
-    let session = session.renew(input, &options, clock)?;
-    let (output, trace) = session.trace(&options, false, clock)?;
-    Ok((output, trace, preset))
 }
 
 pub fn run(args: &EvalArgs) -> Result<()> {
@@ -370,8 +296,8 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             let input = variant.apply(&reference)?;
             let t = Instant::now();
             let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
-            let (result, trace, preset) =
-                trace_case(args, &input, &src.category, &mut clock).with_context(|| key.clone())?;
+            let (result, trace) =
+                vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
             let st = stages.entry(variant.name()).or_default();
@@ -397,7 +323,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             categories.entry(src.category.clone()).or_default().push(key.clone());
             let retrace_ms =
                 if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
-            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms, preset });
+            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms });
         }
     }
 
@@ -770,107 +696,4 @@ fn print_jpeg_calibration(stats: &BTreeMap<Variant, VariantStats>) {
         }
         println!("threshold {t:.2}: JPEG found {tp}/{pos}, false alarms {fp}/{neg}");
     }
-}
-
-pub struct PresetArgs<'a> {
-    pub corpus: &'a Path,
-    pub variants: &'a [Variant],
-    pub filter: Option<&'a str>,
-    pub verbose: bool,
-}
-
-/// The image type intended for a benchmark folder.
-fn intended_preset(category: &str) -> Preset {
-    match category {
-        "photos" => Preset::Photo,
-        "illustrations" | "drawings" | "emblems" => Preset::Illustration,
-        _ => Preset::Logo,
-    }
-}
-
-/// The automatic choice of the image type on the benchmark (docs/UI.md, step 1): each case's
-/// features and choice, the confusion matrix and the accuracy, overall and on the clean inputs.
-pub fn presets(args: &PresetArgs) -> Result<()> {
-    let mut sources = Vec::new();
-    collect(args.corpus, args.corpus, &mut sources)?;
-    sources.retain(|s| args.filter.is_none_or(|f| s.name.contains(f)));
-    sources.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut svg_options = usvg::Options::default();
-    let fonts = args.corpus.join("fonts");
-    if fonts.is_dir() {
-        svg_options.fontdb_mut().load_fonts_dir(&fonts);
-    }
-    let presets = [Preset::Logo, Preset::Illustration, Preset::Photo];
-    let index = |p: Preset| presets.iter().position(|&q| q == p).unwrap_or(0);
-    let mut confusion = [[0u32; 3]; 3];
-    let mut clean = [0u32; 2];
-    let mut wrong = Vec::new();
-    if args.verbose {
-        println!(
-            "{:<52} {:>12} {:>12} {:>6} {:>6} {:>6} {:>8} {:>5}",
-            "case", "intended", "chosen", "colors", "soft", "busy", "strokes", "conf"
-        );
-    }
-    for src in &sources {
-        let reference = if src.ground_truth {
-            let svg = fs::read_to_string(&src.path)?;
-            let (w, h) = svg_size(&svg)
-                .with_context(|| format!("{}: root <svg> needs width and height", src.path.display()))?;
-            render_svg_with(&svg, w, h, &svg_options)?
-        } else {
-            load_raster(&src.path)?
-        };
-        let applicable = args.variants.iter().copied().filter(|v| src.ground_truth || *v == Variant::Clean);
-        for variant in applicable {
-            let input = variant.apply(&reference)?;
-            let session = Session::new(&input, &Options::default(), &mut || 0.0)?;
-            let choice = session.auto_preset();
-            let intended = intended_preset(&src.category);
-            confusion[index(intended)][index(choice.preset)] += 1;
-            let key = format!("{}@{}", src.name, variant.name());
-            if variant == Variant::Clean {
-                clean[0] += 1;
-                clean[1] += u32::from(choice.preset == intended);
-            }
-            if choice.preset != intended {
-                wrong.push(format!("{key}: {:?} chosen, {intended:?} intended", choice.preset));
-            }
-            if args.verbose {
-                let f = choice.features;
-                println!(
-                    "{:<52} {:>12} {:>12} {:>6} {:>6.3} {:>6.3} {:>8.0} {:>5.2}",
-                    key,
-                    format!("{intended:?}"),
-                    format!("{:?}", choice.preset),
-                    f.colors,
-                    f.soft,
-                    f.busy,
-                    f.strokes,
-                    choice.confidence
-                );
-            }
-        }
-    }
-    println!("\nAutomatic image type: rows intended, columns chosen");
-    println!("{:<14} {:>8} {:>13} {:>8}", "", "Logo", "Illustration", "Photo");
-    for (i, p) in presets.iter().enumerate() {
-        let r = confusion[i];
-        println!("{:<14} {:>8} {:>13} {:>8}", format!("{p:?}"), r[0], r[1], r[2]);
-    }
-    let total: u32 = confusion.iter().flatten().sum();
-    let right: u32 = (0..3).map(|i| confusion[i][i]).sum();
-    println!(
-        "Accuracy: {right}/{total} ({:.1} %); clean inputs: {}/{} ({:.1} %)",
-        100.0 * f64::from(right) / f64::from(total.max(1)),
-        clean[1],
-        clean[0],
-        100.0 * f64::from(clean[1]) / f64::from(clean[0].max(1))
-    );
-    if !wrong.is_empty() && !args.verbose {
-        println!("\nMisclassified:");
-        for w in &wrong {
-            println!("  {w}");
-        }
-    }
-    Ok(())
 }

@@ -17,7 +17,6 @@
     type BaseShape,
     type LayerResult,
     type Options,
-    type Preset,
     type ReportResult,
     type ShapeList,
     type ZoneSettings,
@@ -106,8 +105,6 @@
     const v = sigmas.map((s) => Math.max(s, floor));
     return `${decimal(Math.min(...v), 2)}–${decimal(Math.max(...v), 2)}`;
   };
-  const presets: Preset[] = ['logo', 'illustration', 'photo'];
-  const autoPreset = $derived(r?.preset.preset ?? null);
 
   const kindCount = (k: ShapeKind) => r?.shapes.find((c) => c.kind === k);
   const shapesKept = $derived(r?.shapes.reduce((s, c) => s + c.kept, 0) ?? 0);
@@ -131,11 +128,6 @@
   function headline(id: FilterId): string {
     if (!r) return '';
     switch (id) {
-      case 'preset':
-        return t('pre.preset.headline', {
-          preset: t(`preset.${options.preset ?? r.preset.preset}`),
-          state: options.preset === null ? t('auto.label') : t('auto.manual'),
-        });
       case 'input': {
         const tags = [
           r.jpeg ? t('pre.input.jpeg') : null,
@@ -387,7 +379,7 @@
               onCheckedChange={(on) => setOn(options, f.id, on)}
             />
           {:else}
-            <Badge variant="outline" class="shrink-0" title={t(`pre.${f.id}.why` as 'pre.preset.why')}>
+            <Badge variant="outline" class="shrink-0" title={t(`pre.${f.id}.why` as 'pre.input.why')}>
               {t(`pre.role.${f.role}`)}
             </Badge>
           {/if}
@@ -414,45 +406,11 @@
             {#if f.role === 'required'}
               <p class="text-xs">
                 <span class="font-medium">{t(`pre.role.${f.role}`)}:</span>
-                {t(`pre.${f.id}.why` as 'pre.preset.why')}
+                {t(`pre.${f.id}.why` as 'pre.input.why')}
               </p>
             {/if}
 
-            {#if r && f.id === 'preset'}
-              <div class="flex items-center justify-between gap-2">
-                <span id="preset-label" class="text-sm font-medium">{t('preset.label')}</span>
-                <AutoReset
-                  manual={options.preset !== null}
-                  value={autoPreset ? t(`preset.${autoPreset}`) : ''}
-                  setting={t('preset.label')}
-                  onReset={() => resetFilter(options, 'preset')}
-                />
-              </div>
-              <ToggleGroup.Root
-                type="single"
-                variant="outline"
-                class="w-full"
-                aria-labelledby="preset-label"
-                value={options.preset ?? autoPreset ?? ''}
-                onValueChange={(v) => {
-                  if (v) options.preset = v as Preset;
-                }}
-              >
-                {#each presets as p (p)}
-                  <ToggleGroup.Item value={p} class="flex-1">{t(`preset.${p}`)}</ToggleGroup.Item>
-                {/each}
-              </ToggleGroup.Root>
-              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                {@render row(
-                  t('pre.preset.detected'),
-                  `${t(`preset.${r.preset.preset}`)} · ${percent(r.preset.confidence)}`,
-                )}
-                {@render row(t('pre.preset.colors'), int(r.preset.features.colors))}
-                {@render row(t('pre.preset.soft'), percent(r.preset.features.soft))}
-                {@render row(t('pre.preset.strokes'), int(r.preset.features.strokes))}
-              </dl>
-              <p class="text-xs text-muted-foreground">{t('pre.preset.hint')}</p>
-            {:else if r && f.id === 'input'}
+            {#if r && f.id === 'input'}
               <div class="flex flex-wrap gap-1">
                 {#if r.jpeg}<Badge>{t('pre.input.jpeg')}</Badge>{/if}
                 {#if typeof r.pixelArtCell === 'number'}<Badge>
@@ -474,6 +432,9 @@
                   `${r.jpegSignificance >= 1e6 ? '∞' : decimal(r.jpegSignificance, 1)} / ${decimal(r.jpegSignificanceThreshold, 1)}`,
                 )}
                 {@render row(t('pre.input.sigma0'), `${decimal(r.sigma0, 1)} px`)}
+                {@render row(t('pre.features.colors'), int(r.features.colors), t('pre.features.hint'))}
+                {@render row(t('pre.features.soft'), percent(r.features.soft), t('pre.features.hint'))}
+                {@render row(t('pre.features.strokes'), int(r.features.strokes), t('pre.features.hint'))}
               </dl>
               <div class="flex items-center justify-between gap-2">
                 <span id="jpeg-label" class="text-sm">{t('pre.input.jpegSetting')}</span>
@@ -750,10 +711,8 @@
                 </div>
               {/each}
             {/if}
-            {#if f.role !== 'required' || f.id !== 'preset'}
-              {@render viewControls(f.views)}
-            {/if}
-            {#if isManual(options, f.id) && f.id !== 'preset'}
+            {@render viewControls(f.views)}
+            {#if isManual(options, f.id)}
               <Button variant="outline" size="sm" onclick={() => resetFilter(options, f.id)}>
                 {t('pre.resetFilter', { name })}
               </Button>

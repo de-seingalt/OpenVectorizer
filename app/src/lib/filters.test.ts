@@ -25,10 +25,9 @@ describe('pre-processing filters', () => {
 
   it('reset a manual setting to automatic', () => {
     const o = structuredClone(DEFAULT_OPTIONS);
-    o.preset = 'photo';
     o.preprocessing.noiseScale = 2;
     o.preprocessing.shapes.kinds.arc = false;
-    for (const id of ['preset', 'noise', 'shapes'] as const) {
+    for (const id of ['noise', 'shapes'] as const) {
       expect(isManual(o, id)).toBe(true);
       resetFilter(o, id);
       expect(isManual(o, id)).toBe(false);

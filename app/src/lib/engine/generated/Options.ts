@@ -3,7 +3,6 @@ import type { Corners } from "./Corners";
 import type { GuideKey } from "./GuideKey";
 import type { PaletteEdit } from "./PaletteEdit";
 import type { Preprocessing } from "./Preprocessing";
-import type { Preset } from "./Preset";
 import type { Quality } from "./Quality";
 import type { Stacking } from "./Stacking";
 
@@ -12,12 +11,6 @@ import type { Stacking } from "./Stacking";
  * Values outside their documented range are rejected by [`Options::validated`].
  */
 export type Options = { 
-/**
- * Kind of image; `None`: chosen by the engine from the image (docs/UI.md, step 1). The
- * engine traces every preset alike since P8 (§16): the preset is reported, saved with the
- * settings and used by the interface.
- */
-preset: Preset | null, 
 /**
  * 0.0 = coarse, 1.0 = maximum detail.
  */

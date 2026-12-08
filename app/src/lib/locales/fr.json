@@ -40,12 +40,6 @@
     "previousResult": "résultat précédent",
     "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)"
   },
-  "preset": {
-    "label": "Type d’image",
-    "logo": "Logo",
-    "illustration": "Illustration",
-    "photo": "Photo"
-  },
   "quality": {
     "label": "Qualité / vitesse",
     "fast": "Rapide",
@@ -199,16 +193,11 @@
     "legend": {
       "empty": "Rien à montrer sur cette image."
     },
-    "preset": {
-      "name": "Type d’image",
-      "description": "Logo, illustration ou photo : choisi automatiquement d’après les couleurs, les frontières douces et le trait de l’image.",
-      "why": "toute image a un type ; il est choisi automatiquement sauf si vous en imposez un.",
-      "headline": "{preset} ({state})",
-      "detected": "Détecté (confiance)",
+    "features": {
       "colors": "Couleurs principales",
       "soft": "Frontières douces",
       "strokes": "Traits fins par mégapixel",
-      "hint": "Le tracé traite aujourd’hui les trois types de la même façon ; le type est enregistré avec les réglages et choisit les valeurs par défaut de l’interface."
+      "hint": "Information seulement : de quoi l’image est faite. Beaucoup de couleurs, de frontières douces ou de trait donnent un résultat plus lourd."
     },
     "input": {
       "name": "Classification de l’entrée",

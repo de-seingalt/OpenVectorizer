@@ -153,7 +153,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
 
   // Pre-processing tab (step 1): the filters in pipeline order, each with its own view.
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  await expect(page.locator('[data-filter]')).toHaveCount(10);
+  await expect(page.locator('[data-filter]')).toHaveCount(9);
   await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
   // The base shapes filter is selected: its shapes are drawn over the image as vectors.
   await expect(page.locator('[data-filter="shapes"]')).toHaveAttribute('data-selected', 'true');
@@ -187,13 +187,11 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-layer="status"]')).toBeVisible();
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
 
-  // Image type: detected automatically; a manual choice can be reset to automatic.
-  await page.locator('[data-filter="preset"] button[aria-expanded]').click();
-  await expect(page.locator('[data-filter="preset"]')).toContainText('(Auto)');
-  await page.getByRole('radio', { name: 'Photo' }).click();
-  await expect(page.locator('[data-filter="preset"]')).toContainText('Photo (Manual)');
-  await page.getByRole('button', { name: 'Reset Image type to automatic' }).click();
-  await expect(page.locator('[data-filter="preset"]')).toContainText('(Auto)');
+  // The image type is gone: no filter, no choice; what the image is made of is information only.
+  await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
+  await expect(page.getByText('Image type')).toHaveCount(0);
+  await page.locator('[data-filter="input"] button[aria-expanded]').click();
+  await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
 
   // Turning an optional filter off vectorizes again without it.
   await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();

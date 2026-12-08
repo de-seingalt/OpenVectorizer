@@ -1,8 +1,8 @@
 //! Stages A and B of the custom algorithm (docs/ALGORITHM.md §4, §5.1): what the image is,
 //! its noise, its Oklab planes smoothed at σ₀, and the pyramid for the large scales.
 //!
-//! [`crate::vectorize`] runs it on the source image for the Logo and Illustration presets
-//! (without the pyramids, which only the later stages read). The benchmark measures it
+//! [`crate::vectorize`] runs it on the source image (without the pyramids, which only the
+//! later stages read). The benchmark measures it
 //! (`openvectorizer analyze`).
 
 use crate::RgbaImage;

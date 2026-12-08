@@ -2,8 +2,7 @@
 // of the pipeline needs them, how each is turned off, and which views of the viewer help tune it.
 import { AUTO_VALUES, DEFAULT_OPTIONS, type GuideKind, type LayerKind, type Options } from '$lib/engine';
 
-export type FilterId =
-  'preset' | 'input' | 'noise' | 'cleanup' | 'edges' | 'thresholds' | 'strokes' | 'shapes' | 'busy' | 'zones';
+export type FilterId = 'input' | 'noise' | 'cleanup' | 'edges' | 'thresholds' | 'strokes' | 'shapes' | 'busy' | 'zones';
 
 /**
  * What the viewer shows for a filter: the image alone, a map of the analysis (or the image with
@@ -25,7 +24,6 @@ export type Filter = {
 };
 
 export const FILTERS: readonly Filter[] = [
-  { id: 'preset', role: 'required', views: ['original'] },
   { id: 'input', role: 'required', views: ['blocks', 'original'] },
   { id: 'noise', role: 'required', views: ['noise'] },
   { id: 'cleanup', role: 'optional', views: ['cleaned', 'removed'] },
@@ -82,8 +80,6 @@ export function isManual(o: Options, id: FilterId): boolean {
   const p = o.preprocessing;
   const d = DEFAULT_OPTIONS.preprocessing;
   switch (id) {
-    case 'preset':
-      return o.preset !== null;
     case 'input':
       return p.jpeg !== null || p.pixelArt !== d.pixelArt;
     case 'noise':
@@ -108,9 +104,6 @@ export function resetFilter(o: Options, id: FilterId) {
   const p = o.preprocessing;
   const d = DEFAULT_OPTIONS.preprocessing;
   switch (id) {
-    case 'preset':
-      o.preset = null;
-      break;
     case 'input':
       p.jpeg = null;
       p.pixelArt = d.pixelArt;

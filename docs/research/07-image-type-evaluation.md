@@ -3,6 +3,12 @@
 Since P8 (ALGORITHM.md §16) every preset runs the same pipeline with the same settings. This note
 measures whether the image type should go, or should drive the automatic settings, and how.
 
+> **Outcome.** The image type was removed as recommended (`Options::preset`, `--preset`, the
+> "Image type" filter, `openvectorizer presets` and `eval --per-type`, which depended on the
+> types; `eval --options FILE` now applies one set of partial options to every case). The
+> features stay in the inspection report (`ImageFeatures`). The tooling of §8 describes the code
+> as it was when this note was written.
+
 **Recommendation: remove the image type as a setting.** Per-type default sets beat today's single
 default, but a single *retuned* default captures most of that gain without a type; the detector's
 mistakes eat half of what remains; and the only large effect (photos) is a file-size trade-off

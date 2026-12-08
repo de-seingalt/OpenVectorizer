@@ -13,7 +13,6 @@ use crate::detect::arena::{Geometry, Kind, RasterGuide, dto_kind, path};
 use crate::edges::{FLAG_CROWDED, FLAG_FALLBACK, FLAG_STROKE};
 use crate::guide::GuideKind;
 use crate::num::math::ln;
-use crate::preset::{COLOR_SHARE, PresetChoice, PresetFeatures, choose};
 use crate::raster::classify::{JPEG_SCORE, JPEG_SIGNIFICANCE};
 use crate::raster::noise::{FACTOR_RANGE, TILE as NOISE_TILE};
 use crate::zones::{ZoneSettings, zones};
@@ -52,8 +51,8 @@ pub struct AnalysisReport {
     pub edges: EdgeReport,
     pub busy: BusyReport,
     pub cleanup: CleanupReport,
-    /// The image type the engine chooses (used when the preset is on automatic).
-    pub preset: PresetChoice,
+    /// What the image is made of: main colors, soft boundaries, thin strokes (information only).
+    pub features: ImageFeatures,
     /// Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
     /// junctions; the blobs are counted with the thin strokes).
     pub shapes: Vec<ShapeCount>,
@@ -61,6 +60,28 @@ pub struct AnalysisReport {
     /// `stage: part`.
     pub timings: Vec<Timing>,
 }
+
+/// What an image is made of, measured on its analysis and posterization. Information only:
+/// it explains why a result is heavy (many colors, shading, line work); no setting reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ImageFeatures {
+    /// Source colors of the posterization that cover at least [`COLOR_SHARE`] of the pixels
+    /// each.
+    pub colors: u32,
+    /// Share of the region boundaries that no edge explains (posterization edges: gradients,
+    /// shading, texture).
+    pub soft: f64,
+    /// Share of the tiles busier than the image's median (§12.2).
+    pub busy: f64,
+    /// Thin strokes per megapixel (§5.7): line work.
+    pub strokes: f64,
+}
+
+/// \[taste] Share of the pixels a counted main color must cover (under it: anti-aliasing,
+/// specks).
+pub const COLOR_SHARE: f64 = 0.003;
 
 /// How many base shapes of one kind were detected, kept by the filter, and followed by the last
 /// tracing.
@@ -437,7 +458,7 @@ impl Session {
             busy,
             cleanup,
             shapes: self.shape_counts(),
-            preset: self.auto_preset(),
+            features: self.image_features(),
             timings: self.timings.iter().map(|&(k, ms)| Timing { stage: k.to_owned(), ms }).collect(),
         }
     }
@@ -529,8 +550,9 @@ impl Session {
         out
     }
 
-    /// What the automatic choice of the image type reads.
-    pub fn preset_features(&self) -> PresetFeatures {
+    /// What the image is made of (information for the pre-processing summary: no setting
+    /// reads it).
+    pub fn image_features(&self) -> ImageFeatures {
         let sources = &self.quantized.info.sources;
         let total: u64 = sources.iter().map(|c| u64::from(c.pixels)).sum();
         let colors =
@@ -540,20 +562,7 @@ impl Session {
         let (bw, bh, kappa) = self.busy.tiles();
         let busy = kappa.iter().filter(|&&k| k > 0.0).count() as f64 / f64::from((bw * bh).max(1));
         let mp = f64::from(self.image.width()) * f64::from(self.image.height()) / 1e6;
-        let info = &self.analysis.info;
-        PresetFeatures {
-            colors,
-            soft,
-            busy,
-            strokes: self.edges.ridges.chains.len() as f64 / mp.max(1e-6),
-            jpeg: info.jpeg,
-            pixel_art: info.pixel_art.is_some(),
-        }
-    }
-
-    /// The image type the engine chooses for this image.
-    pub fn auto_preset(&self) -> PresetChoice {
-        choose(self.preset_features())
+        ImageFeatures { colors, soft, busy, strokes: self.edges.ridges.chains.len() as f64 / mp.max(1e-6) }
     }
 
     fn shape_counts(&self) -> Vec<ShapeCount> {

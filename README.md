@@ -8,8 +8,8 @@ simply than today's open-source vectorizers, and that developers can easily embe
 engine, usable natively or as WebAssembly).
 
 > 🚧 Under active development. The engine is the project's own algorithm, described in
-> [docs/ALGORITHM.md](docs/ALGORITHM.md), for all three image types (Logo, Illustration, Photo);
-> VTracer, which served as its starting point, is no longer used (see [the roadmap](docs/ROADMAP.md)).
+> [docs/ALGORITHM.md](docs/ALGORITHM.md), the same for every image (logos, illustrations, photos,
+> pixel art); VTracer, which served as its starting point, is no longer used (see [the roadmap](docs/ROADMAP.md)).
 
 ## Use it
 - **Web**: https://de-seingalt.github.io/OpenVectorizer/

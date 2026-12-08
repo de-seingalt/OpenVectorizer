@@ -40,12 +40,6 @@
     "previousResult": "previous result",
     "vectorStale": "Vector (previous result, updating)"
   },
-  "preset": {
-    "label": "Image type",
-    "logo": "Logo",
-    "illustration": "Illustration",
-    "photo": "Photo"
-  },
   "quality": {
     "label": "Quality / speed",
     "fast": "Fast",
@@ -193,16 +187,11 @@
     "legend": {
       "empty": "Nothing to show on this image."
     },
-    "preset": {
-      "name": "Image type",
-      "description": "Logo, illustration or photo: chosen automatically from the colors, the soft boundaries and the line work of the image.",
-      "why": "every image has a type; it is chosen automatically unless you pick one.",
-      "headline": "{preset} ({state})",
-      "detected": "Detected (confidence)",
+    "features": {
       "colors": "Main colors",
       "soft": "Soft boundaries",
       "strokes": "Thin strokes per megapixel",
-      "hint": "The tracing currently treats the three types alike; the type is saved with the settings and selects the defaults of the interface."
+      "hint": "Information only: what the image is made of. Many colors, soft boundaries or much line work make a heavier result."
     },
     "input": {
       "name": "Input classification",

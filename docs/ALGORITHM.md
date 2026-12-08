@@ -45,7 +45,7 @@ Raster detections become **guides**: segments, corners, junctions, arcs, circles
 - the interface gains guide types (Corner, Junction, Stroke, Blob), a Quality/time setting, and a mapping table from the old settings (§12.4);
 - saved edits (corners, forced or disabled guides) are preserved by a tested migration rule (§7.3).
 
-**Scope**: the new pipeline first targets the Logo and Illustration presets. The Photo preset keeps its current path (VTracer) until the new pipeline beats it on the photo corpus (phase P8). **P8**: done; all three presets go through the new pipeline and VTracer has been removed (§12.7).
+**Scope**: the new pipeline first targets the Logo and Illustration presets. The Photo preset keeps its current path (VTracer) until the new pipeline beats it on the photo corpus (phase P8). **P8**: done; all three presets go through the new pipeline and VTracer has been removed (§12.7). Since then the image type (preset) is no longer a setting at all: it changed no output, and per-type settings were measured not to beat a single default ([research/07](research/07-image-type-evaluation.md)); what its detector measured (main colors, soft boundaries, thin strokes) stays in the inspection report as information.
 
 ---
 

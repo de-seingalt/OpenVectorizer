@@ -1,5 +1,5 @@
 //! Stages G and H of docs/ALGORITHM.md (phases P5a, P5b): the optimal segmentation of each
-//! boundary under the single criterion of §3, then its drawing: the tracer of every preset since
+//! boundary under the single criterion of §3, then its drawing: the tracer of every image since
 //! P8 (the fitter of the first milestones was removed then, §16).
 //!
 //! [`plan_span`] segments one span between the fixed anchors of a run (corners, ends, changes of

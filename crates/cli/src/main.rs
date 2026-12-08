@@ -1,7 +1,7 @@
 //! `openvectorizer` command-line tool.
 //!
 //! ```text
-//! openvectorizer convert logo.png -o logo.svg --preset logo --detail 0.7
+//! openvectorizer convert logo.png -o logo.svg --detail 0.7
 //! openvectorizer eval testdata --baseline testdata/baseline.json [--variants clean,jpeg35] [--filter flags]
 //! openvectorizer detect                 # primitive detectors on synthetic ground truth
 //! openvectorizer edges [--compare]      # sub-pixel edge detection on synthetic ground truth
@@ -22,7 +22,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use bench::Variant;
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use openvectorizer_core::{CornerMode, Options, Preset, Quality, Stacking, vectorize};
+use openvectorizer_core::{CornerMode, Options, Quality, Stacking, vectorize};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "Convert raster images to clean SVG.")]
@@ -66,14 +66,6 @@ enum Command {
         /// checked against a fresh vectorization.
         #[arg(long)]
         retrace: bool,
-        /// Settings per image type, over the other options: a JSON file of partial options
-        /// keyed `logo`, `illustration`, `photo` (docs/research/07-image-type-evaluation.md).
-        #[arg(long)]
-        per_type: Option<PathBuf>,
-        /// With `--per-type`: the image type of a case from its benchmark folder (oracle) or
-        /// from the engine's automatic choice.
-        #[arg(long, value_enum, default_value = "detector")]
-        type_from: bench::TypeFrom,
         /// Write only report.json, no SVG, input or heatmap per case (parameter sweeps).
         #[arg(long)]
         report_only: bool,
@@ -88,19 +80,6 @@ enum Command {
         variants: Vec<Variant>,
         #[arg(long)]
         filter: Option<String>,
-    },
-    /// Measure the automatic choice of the image type (docs/UI.md, step 1) on the benchmark,
-    /// where each folder has an intended type: features per case, confusion matrix, accuracy.
-    Presets {
-        #[arg(default_value = "testdata")]
-        corpus: PathBuf,
-        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
-        variants: Vec<Variant>,
-        #[arg(long)]
-        filter: Option<String>,
-        /// Print the features of every case.
-        #[arg(long)]
-        verbose: bool,
     },
     /// Measure the sub-pixel edge detection of the custom algorithm on synthetic scenes with an
     /// exact ground truth: position and blur errors, false edges, timings, memory.
@@ -187,8 +166,10 @@ enum Command {
 
 #[derive(Args, Debug)]
 struct OptArgs {
-    #[arg(long, value_enum)]
-    preset: Option<PresetArg>,
+    /// Partial options in JSON (camelCase, as the app sends them), applied before the other
+    /// flags, e.g. `{"detection": {"shapes": {"kinds": {"corner": false}}}}`.
+    #[arg(long, value_name = "FILE")]
+    options: Option<PathBuf>,
     /// 0..1
     #[arg(long)]
     detail: Option<f32>,
@@ -250,23 +231,18 @@ enum QualityArg {
     Precise,
 }
 
-#[derive(ValueEnum, Clone, Copy, Debug)]
-enum PresetArg {
-    Logo,
-    Illustration,
-    Photo,
-}
-
 impl OptArgs {
     fn to_options(&self) -> Options {
-        let mut o = Options::default();
-        if let Some(p) = self.preset {
-            o.preset = match p {
-                PresetArg::Logo => Some(Preset::Logo),
-                PresetArg::Illustration => Some(Preset::Illustration),
-                PresetArg::Photo => Some(Preset::Photo),
-            };
-        }
+        let mut o = match &self.options {
+            Some(path) => match bench::options_file(path) {
+                Ok(o) => o,
+                Err(e) => {
+                    eprintln!("--options {}: {e:#}", path.display());
+                    std::process::exit(2);
+                }
+            },
+            None => Options::default(),
+        };
         if let Some(v) = self.detail {
             o.detail = v;
         }
@@ -332,12 +308,6 @@ fn main() -> Result<()> {
             variants: &variants,
             filter: filter.as_deref(),
         }),
-        Command::Presets { corpus, variants, filter, verbose } => bench::presets(&bench::PresetArgs {
-            corpus: &corpus,
-            variants: &variants,
-            filter: filter.as_deref(),
-            verbose,
-        }),
         Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
@@ -367,25 +337,19 @@ fn main() -> Result<()> {
             variants,
             filter,
             retrace,
-            per_type,
-            type_from,
             report_only,
             opts,
-        } => {
-            let per_type = per_type.map(|p| bench::PerType::load(&p, type_from)).transpose()?;
-            bench::run(&bench::EvalArgs {
-                corpus: &corpus,
-                out: &out,
-                baseline: baseline.as_deref(),
-                max_regression,
-                variants: &variants,
-                filter: filter.as_deref(),
-                options: &opts.to_options(),
-                retrace,
-                per_type: per_type.as_ref(),
-                report_only,
-            })
-        }
+        } => bench::run(&bench::EvalArgs {
+            corpus: &corpus,
+            out: &out,
+            baseline: baseline.as_deref(),
+            max_regression,
+            variants: &variants,
+            filter: filter.as_deref(),
+            options: &opts.to_options(),
+            retrace,
+            report_only,
+        }),
     }
 }
 

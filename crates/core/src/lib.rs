@@ -8,7 +8,7 @@
 //! sub-pixel edges of the source, [`palette`] cleans the colors, [`planar`] traces shared
 //! boundaries, with the status of each part (real edge or posterization edge, [`assoc`]), and
 //! writes the SVG; [`detect`] measures the primitives on the raster (guides that the tracing
-//! follows when they fit). Every preset runs this pipeline (docs/ALGORITHM.md §16, P8).
+//! follows when they fit). Every image runs this pipeline (docs/ALGORITHM.md §16, P8).
 
 pub mod analysis;
 pub mod assoc;
@@ -26,7 +26,6 @@ pub mod num;
 mod options;
 pub mod palette;
 pub mod planar;
-pub mod preset;
 pub mod raster;
 mod regular;
 pub mod repair;
@@ -39,8 +38,8 @@ pub mod zones;
 pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{
-    BaseShapes, CornerEdit, CornerMode, Corners, Experimental, Options, Preprocessing, Preset, Quality,
-    ShapeKinds, Stacking,
+    BaseShapes, CornerEdit, CornerMode, Corners, Experimental, Options, Preprocessing, Quality, ShapeKinds,
+    Stacking,
 };
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
@@ -873,7 +872,6 @@ mod tests {
         let image = scene();
         let auto = vectorize(&image, &Options::default()).expect("vectorize").svg;
         let explicit = Options {
-            preset: Some(Preset::Photo),
             denoise: Some(options::AUTO_DENOISE),
             preprocessing: Preprocessing {
                 jpeg: Some(false),
@@ -995,6 +993,14 @@ mod tests {
             let fresh = vectorize(&image, &o).expect("vectorize").svg;
             assert_eq!(s.trace(&o, false, &mut || 0.0).expect("trace").0.svg, fresh, "{o:?}");
         }
+    }
+
+    #[test]
+    fn old_saved_settings_still_load() {
+        // Settings saved before the image type was removed: the unknown field is ignored.
+        let old = r#"{"preset": "photo", "detail": 0.7, "preprocessing": {"pixelArt": false}}"#;
+        let o: Options = serde_json::from_str(old).expect("old settings load");
+        assert!((o.detail - 0.7).abs() < 1e-6 && !o.preprocessing.pixel_art);
     }
 
     #[test]

@@ -2,8 +2,8 @@
 import type { BusyReport } from "./BusyReport";
 import type { CleanupReport } from "./CleanupReport";
 import type { EdgeReport } from "./EdgeReport";
+import type { ImageFeatures } from "./ImageFeatures";
 import type { NoiseReport } from "./NoiseReport";
-import type { PresetChoice } from "./PresetChoice";
 import type { ShapeCount } from "./ShapeCount";
 import type { Spread } from "./Spread";
 import type { Timing } from "./Timing";
@@ -46,9 +46,9 @@ sigma0: number, noise: NoiseReport,
  */
 blur: Spread | null, edges: EdgeReport, busy: BusyReport, cleanup: CleanupReport, 
 /**
- * The image type the engine chooses (used when the preset is on automatic).
+ * What the image is made of: main colors, soft boundaries, thin strokes (information only).
  */
-preset: PresetChoice, 
+features: ImageFeatures, 
 /**
  * Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
  * junctions; the blobs are counted with the thin strokes).
