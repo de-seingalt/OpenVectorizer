@@ -50,7 +50,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), PRELIMINARY-STUDY.
 - Changing `Options`/`Output` in core regenerates `app/src/lib/engine/generated/*.ts` on `cargo test`;
   commit them, and update `DEFAULT_OPTIONS` in `app/src/lib/engine/index.ts` to mirror `Options::default()`.
 - UI code talks to the engine **only** through `$lib/engine` and to the OS **only** through `$lib/platform`.
-- All user-visible strings go in `app/src/lib/i18n.ts` (fr + en).
+- All user-visible strings go in `app/src/lib/locales/*.json`, read with `t(key, params)` from `$lib/i18n`. `en.json` is the reference locale (keys are typed from it); other locales may omit keys, which fall back to English.
 - Use shadcn-svelte components (`pnpm dlx shadcn-svelte@latest add <name>`) rather than hand-rolled widgets;
   don't edit `src/lib/components/ui/` except to regenerate it.
 - Licenses: dependencies must be permissive (MIT/Apache/BSD/Zlib/ISC/MPL). **No GPL code** (Potrace,
