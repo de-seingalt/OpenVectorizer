@@ -1,0 +1,794 @@
+//! Inspection of stages A to C of a [`Session`] for the interface (docs/UI.md, step 1): what the
+//! raster analysis measured, and maps of it drawn over the image. Read-only: nothing here
+//! changes a vectorization, and nothing is computed unless asked for.
+//!
+//! A map is a [`Layer`]: a grid of bytes, one per cell of `cell` × `cell` pixels of the image it
+//! was measured on, encoded as colors (RGBA), as a heat value (0 = nothing, 1..=255 spread
+//! linearly, or logarithmically, from `min` to `max`), or as classes (0 = nothing).
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::detect::arena::{Geometry, Kind};
+use crate::edges::{FLAG_CROWDED, FLAG_FALLBACK, FLAG_STROKE};
+use crate::num::math::ln;
+use crate::raster::classify::{JPEG_SCORE, JPEG_SIGNIFICANCE};
+use crate::raster::noise::{FACTOR_RANGE, TILE as NOISE_TILE};
+use crate::{RgbaImage, Session};
+
+/// What the raster analysis of a session measured (stages A to C).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AnalysisReport {
+    /// Size of the image given to the engine.
+    pub source_width: u32,
+    pub source_height: u32,
+    /// Size analyzed: the source, or its reduction to the pixel cap of the quality mode.
+    pub width: u32,
+    pub height: u32,
+    /// Largest number of pixels analyzed.
+    pub pixel_cap: f64,
+    /// JPEG detection (§4.1): the block-boundary step ratio and its significance (standard
+    /// errors), with the thresholds both must reach.
+    pub jpeg: bool,
+    pub jpeg_score: f64,
+    pub jpeg_significance: f64,
+    pub jpeg_score_threshold: f64,
+    pub jpeg_significance_threshold: f64,
+    /// Cell of the native grid of a pixel-art image (px).
+    pub pixel_art_cell: Option<u32>,
+    /// Smaller side under 128 px: finer detection scale.
+    pub small: bool,
+    pub transparent: bool,
+    /// Detection scale σ₀ (px).
+    pub sigma0: f64,
+    pub noise: NoiseReport,
+    /// Blur `σ_b` of the edges (px), over the edge points; `None` without edge points.
+    pub blur: Option<Spread>,
+    pub edges: EdgeReport,
+    pub busy: BusyReport,
+    pub cleanup: CleanupReport,
+    /// Duration of each stage of the analysis (ms), in order; sub-stages are named
+    /// `stage: part`.
+    pub timings: Vec<Timing>,
+}
+
+/// Minimum, median, 90th percentile and maximum of a quantity.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Spread {
+    pub min: f64,
+    pub median: f64,
+    pub p90: f64,
+    pub max: f64,
+}
+
+/// The noise model (§4.3), in 8-bit codes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NoiseReport {
+    /// Red, green, blue.
+    pub channels: Vec<NoiseChannel>,
+    /// Floor of the noise (codes): 2 for a JPEG, else 0.5.
+    pub floor: f64,
+    /// Mean noise of the alpha channel over the image (codes), when alpha varies.
+    pub alpha: Option<f64>,
+    /// Local factor of the noise (robust MAD ratio to the level function) over its tiles.
+    pub factor: Spread,
+    pub factor_tile: u32,
+    pub factor_tiles: u32,
+}
+
+/// The noise level function of one channel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NoiseChannel {
+    /// Level classes measured (codes) and the noise at each (codes).
+    pub levels: Vec<f64>,
+    pub sigmas: Vec<f64>,
+    /// Mean noise over the pixels of the image (codes, local factor and floor included).
+    pub mean: f64,
+}
+
+/// The edge detection (§5).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EdgeReport {
+    /// Active channels (3 colors, plus alpha).
+    pub channels: u32,
+    /// Local maxima above the low threshold, then the points kept by the chaining.
+    pub candidates: u32,
+    pub points: u32,
+    pub chains: u32,
+    /// Factor applied to the thresholds (measured noise of the tensor, M2) and the tiles whose
+    /// local factor exceeds it (P7).
+    pub threshold_scale: f64,
+    pub raised_tiles: u32,
+    pub t_low: f64,
+    pub t_high: f64,
+    /// Points flanking a thin stroke, crowded by another edge, or localized by the fallback.
+    pub stroke_flanks: u32,
+    pub crowded: u32,
+    pub fallback: u32,
+    /// Strength E = √λ+ of the points (units of noise).
+    pub strength: Option<Spread>,
+    /// Thin strokes (Steger, §5.7): center points and strokes; blobs (§6.5).
+    pub ridge_points: u32,
+    pub ridges: u32,
+    pub blobs: u32,
+}
+
+/// Local complexity (§12.2): tiles whose edge density exceeds the image's.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BusyReport {
+    pub tile: u32,
+    pub tiles: u32,
+    pub busy_tiles: u32,
+    /// Largest `κ_loc`.
+    pub max: f64,
+    /// Whether the tracing reads it (an engine variant, off by default).
+    pub used: bool,
+}
+
+/// The clean-up (bilateral filter) before the colors are analyzed.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CleanupReport {
+    /// The setting used (0..=1).
+    pub strength: f32,
+    /// Share of the pixels changed, and their mean and largest change (RGB distance, codes).
+    pub changed: f64,
+    pub mean_change: f64,
+    pub max_change: f64,
+}
+
+/// Duration of one stage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Timing {
+    pub stage: String,
+    pub ms: f64,
+}
+
+/// A map of the analysis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum LayerKind {
+    /// The image after the clean-up.
+    Cleaned,
+    /// What the clean-up removed, amplified around mid gray.
+    Removed,
+    /// Local noise (codes): level function × local factor, floor included.
+    Noise,
+    /// JPEG block artifacts: ratio of the steps across each 8 × 8 block's boundaries to the
+    /// steps inside it (measured on the source image).
+    Blocks,
+    /// Local complexity `κ_loc` by tile (0: clear).
+    Busy,
+    /// Local factor of the edge thresholds, where it exceeds the global one.
+    Thresholds,
+    /// Edge points by strength (log scale).
+    Edges,
+    /// Edge points by blur `σ_b`.
+    Blur,
+    /// Boundary points of the posterization: on a real edge (1) or a posterization edge (2).
+    Status,
+    /// Thin-stroke center points (1) and blob outlines (2).
+    Ridges,
+}
+
+/// How the bytes of a layer are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Encoding {
+    Rgba,
+    Heat,
+    Classes,
+}
+
+/// Description of the bytes of a [`Layer`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LayerInfo {
+    pub kind: LayerKind,
+    /// Size of the grid (cells).
+    pub width: u32,
+    pub height: u32,
+    /// Side of a cell, in pixels of the image measured.
+    pub cell: u32,
+    /// Size of the image measured: the analyzed image, or the source for [`LayerKind::Blocks`].
+    pub image_width: u32,
+    pub image_height: u32,
+    pub encoding: Encoding,
+    /// Heat: values of bytes 1 and 255 (in between: linear, or linear in the logarithm).
+    pub min: f64,
+    pub max: f64,
+    pub log: bool,
+    /// Amplification of a difference drawn as colors.
+    pub gain: f64,
+    /// Classes: number of cells or points of each class (index 0 = class 1); heat: number of
+    /// cells with a value.
+    pub counts: Vec<u32>,
+}
+
+/// A map: its description and its bytes (1 per cell, 4 for RGBA).
+#[derive(Debug, Clone)]
+pub struct Layer {
+    pub info: LayerInfo,
+    pub data: Vec<u8>,
+}
+
+/// \[taste] Amplification of what the clean-up removed.
+const REMOVED_GAIN: f64 = 8.0;
+/// \[taste] Quantile of a per-pixel quantity at the top of its heat scale (the rare extremes
+/// saturate instead of flattening the rest).
+const HEAT_QUANTILE: f64 = 0.99;
+/// \[definition] Block side of JPEG compression.
+const JPEG_BLOCK: u32 = 8;
+/// \[numeric] Bins of the histogram that places [`HEAT_QUANTILE`] of the noise map.
+const HISTOGRAM_BINS: usize = 4096;
+/// \[taste] Block-step ratio at the top of the scale of [`LayerKind::Blocks`].
+const BLOCK_RATIO_MAX: f64 = 3.0;
+/// \[numeric] Fewest steps on the boundaries, and inside, for a block to have a ratio.
+const BLOCK_MIN_STEPS: [u32; 2] = [4, 8];
+/// \[definition] Luma steps (×8) above this are edges, left out as in the classification (§4.1).
+const BLOCK_MAX_STEP: i32 = 96;
+
+fn spread(values: &mut [f64]) -> Option<Spread> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_unstable_by(f64::total_cmp);
+    let at = |q: f64| values[((values.len() - 1) as f64 * q).round() as usize];
+    Some(Spread { min: values[0], median: at(0.5), p90: at(0.9), max: values[values.len() - 1] })
+}
+
+fn quantile(values: &[f32], q: f64) -> f64 {
+    let mut v: Vec<f32> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    if v.is_empty() {
+        return 0.0;
+    }
+    let k = ((v.len() - 1) as f64 * q).round() as usize;
+    f64::from(*v.select_nth_unstable_by(k, f32::total_cmp).1)
+}
+
+/// Byte of `v` on a heat scale from `min` to `max` (1..=255).
+fn heat(v: f64, min: f64, max: f64, log: bool) -> u8 {
+    let t = if log {
+        let (a, b) = (ln(min.max(1e-12)), ln(max.max(1e-12)));
+        if b > a { (ln(v.max(1e-12)) - a) / (b - a) } else { 1.0 }
+    } else if max > min {
+        (v - min) / (max - min)
+    } else {
+        1.0
+    };
+    1 + (t.clamp(0.0, 1.0) * 254.0).round() as u8
+}
+
+impl Session {
+    /// What the raster analysis measured. Reads the session; the per-pixel means cost one pass
+    /// over the image.
+    pub fn analysis_report(&self) -> AnalysisReport {
+        let a = &self.analysis;
+        let image = &self.image;
+        let (w, h) = (image.width(), image.height());
+        let (source_width, source_height) = self.reduction.map_or((w, h), |r| (r.width, r.height));
+        let noise_report = self.noise_report();
+        let pts = &self.edges.points;
+        let mut blur: Vec<f64> =
+            pts.sigma_b.iter().map(|&s| f64::from(s)).filter(|s| s.is_finite()).collect();
+        let mut strength: Vec<f64> = pts.strength.iter().map(|&s| f64::from(s)).collect();
+        let flagged = |f: u8| pts.flags.iter().filter(|&&g| g & f != 0).count() as u32;
+        let s = &self.edges.stats;
+        let edges = EdgeReport {
+            channels: s.channels,
+            candidates: s.candidates,
+            points: pts.len() as u32,
+            chains: self.edges.chains.len() as u32,
+            threshold_scale: s.threshold_scale,
+            raised_tiles: s.raised_tiles,
+            t_low: s.t_low,
+            t_high: s.t_high,
+            stroke_flanks: flagged(FLAG_STROKE),
+            crowded: flagged(FLAG_CROWDED),
+            fallback: flagged(FLAG_FALLBACK),
+            strength: spread(&mut strength),
+            ridge_points: self.edges.ridges.len() as u32,
+            ridges: self.edges.ridges.chains.len() as u32,
+            blobs: self.detections.arena.count(Kind::Blob),
+        };
+        let (bw, bh, kappa) = self.busy.tiles();
+        let busy = BusyReport {
+            tile: crate::edges::busy::TILE,
+            tiles: bw * bh,
+            busy_tiles: kappa.iter().filter(|&&k| k > 0.0).count() as u32,
+            max: kappa.iter().fold(0.0f64, |m, &k| m.max(f64::from(k))),
+            used: crate::options::Experimental::default().busy,
+        };
+        let cleanup = self.cleanup_report();
+        AnalysisReport {
+            source_width,
+            source_height,
+            width: w,
+            height: h,
+            pixel_cap: self.key.pixel_cap as f64,
+            jpeg: a.info.jpeg,
+            jpeg_score: a.info.jpeg_score,
+            jpeg_significance: if a.info.jpeg_significance.is_finite() {
+                a.info.jpeg_significance
+            } else {
+                1e9
+            },
+            jpeg_score_threshold: JPEG_SCORE,
+            jpeg_significance_threshold: JPEG_SIGNIFICANCE,
+            pixel_art_cell: a.info.pixel_art.map(|g| g.cell),
+            small: a.info.small,
+            transparent: a.info.transparent,
+            sigma0: a.sigma0,
+            noise: noise_report,
+            blur: spread(&mut blur),
+            edges,
+            busy,
+            cleanup,
+            timings: self.timings.iter().map(|&(k, ms)| Timing { stage: k.to_owned(), ms }).collect(),
+        }
+    }
+
+    fn noise_report(&self) -> NoiseReport {
+        let noise = &self.analysis.noise;
+        let image = &self.image;
+        let (w, h) = (image.width(), image.height());
+        let codes = |v: f64| v * 255.0;
+        // Mean noise per channel over the pixels: the level function at each code, by table.
+        let tables: Vec<[f64; 256]> =
+            noise.channels.iter().map(|f| std::array::from_fn(|c| f.model(c as f64 / 255.0))).collect();
+        let mut sums = [0.0f64; 3];
+        let mut alpha_sum = 0.0;
+        let px = image.data().as_chunks::<4>().0;
+        for y in 0..h {
+            for x in 0..w {
+                let p = px[(y * w + x) as usize];
+                let k = noise.factor(f64::from(x) + 0.5, f64::from(y) + 0.5);
+                for c in 0..3 {
+                    sums[c] += (tables[c][p[c] as usize] * k).max(noise.channels[c].floor);
+                }
+                if let Some(f) = &noise.alpha {
+                    alpha_sum += f.sigma(f64::from(p[3]) / 255.0, k);
+                }
+            }
+        }
+        let n = f64::from(w) * f64::from(h);
+        let channels = noise
+            .channels
+            .iter()
+            .zip(sums)
+            .map(|(f, sum)| {
+                let known: Vec<(f64, f64)> = f
+                    .centers
+                    .iter()
+                    .zip(&f.sigmas)
+                    .filter(|(c, _)| !c.is_nan())
+                    .map(|(&c, &s)| (c, s))
+                    .collect();
+                NoiseChannel {
+                    levels: known.iter().map(|k| codes(k.0)).collect(),
+                    sigmas: known.iter().map(|k| codes(k.1)).collect(),
+                    mean: codes(sum / n),
+                }
+            })
+            .collect();
+        let (tw, th, factors) = noise.tile_factors();
+        let mut factor_values: Vec<f64> = factors.iter().map(|&f| f64::from(f)).collect();
+        let unit = Spread { min: 1.0, median: 1.0, p90: 1.0, max: 1.0 };
+        NoiseReport {
+            channels,
+            floor: codes(noise.channels[0].floor),
+            alpha: noise.alpha.as_ref().map(|_| codes(alpha_sum / n)),
+            factor: spread(&mut factor_values).unwrap_or(unit),
+            factor_tile: NOISE_TILE,
+            factor_tiles: tw * th,
+        }
+    }
+
+    fn cleanup_report(&self) -> CleanupReport {
+        let strength = f32::from_bits(self.key.denoise);
+        let Some(cleaned) = &self.cleaned else {
+            return CleanupReport { strength, changed: 0.0, mean_change: 0.0, max_change: 0.0 };
+        };
+        let (mut changed, mut sum, mut max) = (0u64, 0.0f64, 0.0f64);
+        let pairs = self.image.data().as_chunks::<4>().0.iter().zip(cleaned.data().as_chunks::<4>().0);
+        for (a, b) in pairs {
+            let d = rgb_distance(*a, *b);
+            if d > 0.0 {
+                changed += 1;
+                sum += d;
+                max = max.max(d);
+            }
+        }
+        let n = f64::from(self.image.width()) * f64::from(self.image.height());
+        CleanupReport {
+            strength,
+            changed: changed as f64 / n,
+            mean_change: if changed > 0 { sum / changed as f64 } else { 0.0 },
+            max_change: max,
+        }
+    }
+
+    /// The map `kind` of the analysis. [`LayerKind::Blocks`] is measured on the source image,
+    /// which the session does not keep: see [`block_layer`] (here, on the analyzed image).
+    pub fn layer(&self, kind: LayerKind) -> Layer {
+        let image = &self.image;
+        let (w, h) = (image.width(), image.height());
+        let info = |encoding, width, height, cell| LayerInfo {
+            kind,
+            width,
+            height,
+            cell,
+            image_width: w,
+            image_height: h,
+            encoding,
+            min: 0.0,
+            max: 0.0,
+            log: false,
+            gain: 1.0,
+            counts: Vec::new(),
+        };
+        match kind {
+            LayerKind::Cleaned => Layer {
+                info: info(Encoding::Rgba, w, h, 1),
+                data: self.cleaned.as_ref().unwrap_or(image).data().to_vec(),
+            },
+            LayerKind::Removed => {
+                let data = match &self.cleaned {
+                    Some(c) => removed(image, c),
+                    None => {
+                        image.data().as_chunks::<4>().0.iter().flat_map(|p| [128, 128, 128, p[3]]).collect()
+                    }
+                };
+                Layer { info: LayerInfo { gain: REMOVED_GAIN, ..info(Encoding::Rgba, w, h, 1) }, data }
+            }
+            LayerKind::Noise => self.noise_layer(&info(Encoding::Heat, w, h, 1)),
+            LayerKind::Blocks => block_layer(image),
+            LayerKind::Busy => {
+                let (tw, th, kappa) = self.busy.tiles();
+                let max = kappa.iter().fold(1.0f64, |m, &k| m.max(f64::from(k)));
+                let data: Vec<u8> = kappa
+                    .iter()
+                    .map(|&k| if k > 0.0 { heat(f64::from(k), 0.0, max, false) } else { 0 })
+                    .collect();
+                let busy = data.iter().filter(|&&b| b > 0).count() as u32;
+                let cell = crate::edges::busy::TILE;
+                Layer {
+                    info: LayerInfo { max, counts: vec![busy], ..info(Encoding::Heat, tw, th, cell) },
+                    data,
+                }
+            }
+            LayerKind::Thresholds => {
+                let local = &self.edges.local;
+                let (tw, th, tiles) = local.tiles();
+                let global = local.global;
+                let max = tiles.iter().fold(global, |m, &t| m.max(f64::from(t)));
+                let data: Vec<u8> = tiles
+                    .iter()
+                    .map(|&t| if f64::from(t) > global { heat(f64::from(t), global, max, true) } else { 0 })
+                    .collect();
+                let raised = data.iter().filter(|&&b| b > 0).count() as u32;
+                let cell = crate::edges::thresholds::LOCAL_TILE;
+                let i = info(Encoding::Heat, tw, th, cell);
+                Layer { info: LayerInfo { min: global, max, log: true, counts: vec![raised], ..i }, data }
+            }
+            LayerKind::Edges | LayerKind::Blur => self.point_layer(kind, &info(Encoding::Heat, w, h, 1)),
+            LayerKind::Status => {
+                let mut data = vec![0u8; (w * h) as usize];
+                let mut counts = vec![0u32; 2];
+                for (x, y, real) in self.topology.boundary_status() {
+                    let class = if real { 1 } else { 2 };
+                    counts[usize::from(!real)] += 1;
+                    if let Some(i) = cell_index(x, y, w, h) {
+                        // A posterization point does not hide a real one.
+                        if data[i] != 1 {
+                            data[i] = class;
+                        }
+                    }
+                }
+                Layer { info: LayerInfo { counts, ..info(Encoding::Classes, w, h, 1) }, data }
+            }
+            LayerKind::Ridges => self.ridge_layer(&info(Encoding::Classes, w, h, 1)),
+        }
+    }
+
+    fn ridge_layer(&self, info: &LayerInfo) -> Layer {
+        let (w, h) = (info.image_width, info.image_height);
+        let mut data = vec![0u8; (w * h) as usize];
+        let mut counts = vec![0u32; 2];
+        for g in &self.detections.arena.guides {
+            if let Geometry::Blob { c, r } = g.geometry {
+                counts[1] += 1;
+                let steps = ((2.0 * std::f64::consts::PI * r).ceil() as usize).clamp(8, 4096) * 2;
+                for k in 0..steps {
+                    let t = k as f64 / steps as f64;
+                    let (s, co) = crate::num::math::sin_cos(2.0 * std::f64::consts::PI * t);
+                    if let Some(i) = cell_index(c.0 + r * co, c.1 + r * s, w, h) {
+                        data[i] = 2;
+                    }
+                }
+            }
+        }
+        let ridges = &self.edges.ridges;
+        for (&x, &y) in ridges.x.iter().zip(&ridges.y) {
+            counts[0] += 1;
+            if let Some(i) = cell_index(x, y, w, h) {
+                data[i] = 1;
+            }
+        }
+        Layer { info: LayerInfo { counts, ..info.clone() }, data }
+    }
+
+    fn noise_layer(&self, info: &LayerInfo) -> Layer {
+        let noise = &self.analysis.noise;
+        let image = &self.image;
+        let w = image.width();
+        let tables: Vec<[f64; 256]> = noise
+            .channels
+            .iter()
+            .map(|f| std::array::from_fn(|c| f.model(c as f64 / 255.0) * 255.0))
+            .collect();
+        let floors: Vec<f64> = noise.channels.iter().map(|f| f.floor * 255.0).collect();
+        let px = image.data().as_chunks::<4>().0;
+        let transparent = self.analysis.info.transparent;
+        // The noise at each pixel, computed twice (cheap: tables and a bilinear factor) rather
+        // than kept: the WASM memory never shrinks. First pass: a histogram for the top of the
+        // scale; second: the bytes.
+        let at = |i: usize| -> Option<f64> {
+            let p = px[i];
+            if transparent && p[3] == 0 {
+                return None;
+            }
+            let (x, y) = ((i % w as usize) as f64 + 0.5, (i / w as usize) as f64 + 0.5);
+            let k = noise.factor(x, y);
+            Some((0..3).map(|c| (tables[c][p[c] as usize] * k).max(floors[c])).sum::<f64>() / 3.0)
+        };
+        let top = tables.iter().flatten().fold(0.0f64, |m, &v| m.max(v)) * f64::from(FACTOR_RANGE.1);
+        let top = top.max(floors.iter().fold(0.0f64, |m, &f| m.max(f))) + 1e-9;
+        let mut histogram = vec![0u32; HISTOGRAM_BINS];
+        let mut n = 0u64;
+        for i in 0..px.len() {
+            if let Some(v) = at(i) {
+                histogram[((v / top * HISTOGRAM_BINS as f64) as usize).min(HISTOGRAM_BINS - 1)] += 1;
+                n += 1;
+            }
+        }
+        let rank = (n as f64 * HEAT_QUANTILE) as u64;
+        let (mut seen, mut bin) = (0u64, 0);
+        while bin + 1 < HISTOGRAM_BINS && seen + u64::from(histogram[bin]) <= rank {
+            seen += u64::from(histogram[bin]);
+            bin += 1;
+        }
+        let max = ((bin + 1) as f64 / HISTOGRAM_BINS as f64 * top).max(floors[0] * 2.0);
+        let data: Vec<u8> = (0..px.len()).map(|i| at(i).map_or(0, |v| heat(v, 0.0, max, false))).collect();
+        let counts = vec![data.iter().filter(|&&b| b > 0).count() as u32];
+        Layer { info: LayerInfo { max, counts, ..info.clone() }, data }
+    }
+
+    fn point_layer(&self, kind: LayerKind, info: &LayerInfo) -> Layer {
+        let pts = &self.edges.points;
+        let (w, h) = (info.image_width, info.image_height);
+        let source = if kind == LayerKind::Edges { &pts.strength } else { &pts.sigma_b };
+        let values = source.as_slice();
+        let (min, max, log) = if kind == LayerKind::Edges {
+            let min = values
+                .iter()
+                .map(|&v| f64::from(v))
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .fold(f64::INFINITY, f64::min);
+            let min = if min.is_finite() { min } else { 1.0 };
+            (min, quantile(values, HEAT_QUANTILE).max(min * 2.0), true)
+        } else {
+            (0.0, quantile(values, HEAT_QUANTILE).max(1.0), false)
+        };
+        let mut data = vec![0u8; (w * h) as usize];
+        let mut count = 0;
+        for ((&x, &y), &v) in pts.x.iter().zip(&pts.y).zip(values) {
+            let v = f64::from(v);
+            if !v.is_finite() {
+                continue;
+            }
+            if let Some(i) = cell_index(x, y, w, h) {
+                count += 1;
+                data[i] = data[i].max(heat(v, min, max, log));
+            }
+        }
+        Layer { info: LayerInfo { min, max, log, counts: vec![count], ..info.clone() }, data }
+    }
+}
+
+/// Index of the pixel holding the point (x, y) of SVG coordinates.
+fn cell_index(x: f64, y: f64, w: u32, h: u32) -> Option<usize> {
+    let (fx, fy) = (x.floor(), y.floor());
+    (fx >= 0.0 && fy >= 0.0 && fx < f64::from(w) && fy < f64::from(h))
+        .then(|| fy as usize * w as usize + fx as usize)
+}
+
+fn rgb_distance(a: [u8; 4], b: [u8; 4]) -> f64 {
+    let d = |c: usize| f64::from(a[c]) - f64::from(b[c]);
+    (d(0) * d(0) + d(1) * d(1) + d(2) * d(2)).sqrt()
+}
+
+/// `image − cleaned`, amplified by [`REMOVED_GAIN`] around mid gray.
+fn removed(image: &RgbaImage, cleaned: &RgbaImage) -> Vec<u8> {
+    let pairs = image.data().as_chunks::<4>().0.iter().zip(cleaned.data().as_chunks::<4>().0);
+    pairs
+        .flat_map(|(a, b)| {
+            let c = |k: usize| {
+                (128.0 + REMOVED_GAIN * (f64::from(a[k]) - f64::from(b[k]))).clamp(0.0, 255.0) as u8
+            };
+            [c(0), c(1), c(2), a[3]]
+        })
+        .collect()
+}
+
+/// Integer luma (×8), as in the classification.
+fn luma(p: [u8; 4]) -> i32 {
+    2 * i32::from(p[0]) + 5 * i32::from(p[1]) + i32::from(p[2])
+}
+
+/// [`LayerKind::Blocks`] of `image`: for each 8 × 8 block, the mean step across its right and
+/// bottom boundaries over the mean step inside it, counting the steps as the classification
+/// does (§4.1: small steps whose neighbors along the line are small and not zero). About 1
+/// without block structure; byte 0 where too few steps were counted.
+pub fn block_layer(image: &RgbaImage) -> Layer {
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    let px = image.data().as_chunks::<4>().0;
+    let b = JPEG_BLOCK as usize;
+    let (bw, bh) = (w.div_ceil(b), h.div_ceil(b));
+    // Per block: [boundary, inside] × (sum of steps, count).
+    let mut acc = vec![[[0u64; 2]; 2]; bw * bh];
+    let small = |s: i32| s.abs() <= BLOCK_MAX_STEP;
+    // Steps between positions i and i + 1 along a line of `n` values, with `at(i)` the value
+    // and `block(i)` the block of position i.
+    let mut line = |n: usize, at: &dyn Fn(usize) -> i32, block: &dyn Fn(usize) -> usize| {
+        for i in 1..n.saturating_sub(2) {
+            let (a, d, c) = (at(i) - at(i - 1), at(i + 1) - at(i), at(i + 2) - at(i + 1));
+            if small(a) && small(d) && small(c) && a != 0 && c != 0 {
+                let slot = &mut acc[block(i)][usize::from(i % b != b - 1)];
+                slot[0] += u64::from(d.unsigned_abs());
+                slot[1] += 1;
+            }
+        }
+    };
+    for y in 0..h {
+        line(w, &|x| luma(px[y * w + x]), &|x| (y / b) * bw + x / b);
+    }
+    for x in 0..w {
+        line(h, &|y| luma(px[y * w + x]), &|y| (y / b) * bw + x / b);
+    }
+    let max = BLOCK_RATIO_MAX;
+    let mut count = 0;
+    let data: Vec<u8> = acc
+        .iter()
+        .map(|[on, off]| {
+            if on[1] < u64::from(BLOCK_MIN_STEPS[0]) || off[1] < u64::from(BLOCK_MIN_STEPS[1]) || off[0] == 0
+            {
+                return 0;
+            }
+            count += 1;
+            let ratio = (on[0] as f64 / on[1] as f64) / (off[0] as f64 / off[1] as f64);
+            heat(ratio, 1.0, max, false)
+        })
+        .collect();
+    Layer {
+        info: LayerInfo {
+            kind: LayerKind::Blocks,
+            width: bw as u32,
+            height: bh as u32,
+            cell: JPEG_BLOCK,
+            image_width: w as u32,
+            image_height: h as u32,
+            encoding: Encoding::Heat,
+            min: 1.0,
+            max,
+            log: false,
+            gain: 1.0,
+            counts: vec![count],
+        },
+        data,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Options;
+
+    /// A 96 × 64 image: a dark disc on a light gradient, with a little deterministic noise.
+    fn scene() -> RgbaImage {
+        let (w, h) = (96u32, 64u32);
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        let mut seed = 12345u32;
+        for y in 0..h {
+            for x in 0..w {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                let n = ((seed >> 16) % 7) as i32 - 3;
+                let (dx, dy) = (f64::from(x) - 40.0, f64::from(y) - 30.0);
+                let inside = dx * dx + dy * dy < 300.0;
+                let base = if inside { 40 } else { 150 + (x as i32) };
+                let v = (base + n).clamp(0, 255) as u8;
+                data.extend_from_slice(&[v, v / 2 + 60, 255 - v, 255]);
+            }
+        }
+        RgbaImage::new(w, h, data).expect("valid buffer")
+    }
+
+    #[test]
+    fn the_report_describes_the_session() {
+        let image = scene();
+        let session = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        let r = session.analysis_report();
+        assert_eq!((r.width, r.height, r.source_width, r.source_height), (96, 64, 96, 64));
+        assert!(r.small && !r.transparent && !r.jpeg);
+        assert_eq!(r.noise.channels.len(), 3);
+        assert!(r.noise.channels.iter().all(|c| c.mean >= r.noise.floor && c.levels.len() == c.sigmas.len()));
+        assert!(r.edges.points > 0 && r.blur.is_some());
+        assert!(r.cleanup.strength > 0.0 && r.cleanup.changed > 0.0);
+        assert!(r.timings.iter().any(|t| t.stage == "edges"));
+    }
+
+    #[test]
+    fn every_layer_fits_its_grid_and_inspection_changes_nothing() {
+        let image = scene();
+        let options = Options::default();
+        let session = Session::new(&image, &options, &mut || 0.0).expect("session");
+        let before = session.trace(&options, false, &mut || 0.0).expect("trace").0.svg;
+        for kind in [
+            LayerKind::Cleaned,
+            LayerKind::Removed,
+            LayerKind::Noise,
+            LayerKind::Blocks,
+            LayerKind::Busy,
+            LayerKind::Thresholds,
+            LayerKind::Edges,
+            LayerKind::Blur,
+            LayerKind::Status,
+            LayerKind::Ridges,
+        ] {
+            let l = session.layer(kind);
+            let bytes = if l.info.encoding == Encoding::Rgba { 4 } else { 1 };
+            assert_eq!(l.data.len(), (l.info.width * l.info.height * bytes) as usize, "{kind:?}");
+            assert!(l.info.width * l.info.cell >= l.info.image_width || l.info.width == 0, "{kind:?}");
+        }
+        let edges = session.layer(LayerKind::Edges);
+        assert!(edges.data.iter().any(|&b| b > 0));
+        let status = session.layer(LayerKind::Status);
+        assert!(status.info.counts[0] > 0, "the disc's outline is a real edge");
+        assert_eq!(session.trace(&options, false, &mut || 0.0).expect("trace").0.svg, before);
+    }
+
+    #[test]
+    fn block_steps_show_on_a_block_grid() {
+        // A ramp of 1 code per pixel inside each 8 × 8 block, and of 5 codes across its edges.
+        let (w, h) = (64u32, 64u32);
+        let mut data = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let v = (60 + 12 * (x / 8) + x % 8 + 12 * (y / 8) + y % 8) as u8;
+                data.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        let layer = block_layer(&RgbaImage::new(w, h, data).expect("valid buffer"));
+        assert_eq!((layer.info.width, layer.info.height), (8, 8));
+        assert!(layer.info.counts[0] > 0);
+        assert!(layer.data.iter().filter(|&&b| b > 0).all(|&b| b > 128), "{:?}", layer.data);
+    }
+}

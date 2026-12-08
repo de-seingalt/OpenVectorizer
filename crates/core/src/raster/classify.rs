@@ -34,6 +34,9 @@ pub struct InputInfo {
     pub height: u32,
     /// Block-boundary discontinuity ratio (see `jpeg_score`), about 1 without block structure.
     pub jpeg_score: f64,
+    /// Standard errors by which the mean step at block boundaries exceeds the mean step
+    /// elsewhere (0 when not measured).
+    pub jpeg_significance: f64,
     pub jpeg: bool,
     pub pixel_art: Option<PixelGrid>,
     pub small: bool,
@@ -51,6 +54,7 @@ pub fn classify(image: &RgbaImage) -> InputInfo {
         width: w,
         height: h,
         jpeg_score,
+        jpeg_significance: significance,
         jpeg: jpeg_score >= JPEG_SCORE && significance >= JPEG_SIGNIFICANCE,
         pixel_art,
         small: w.min(h) < SMALL_SIDE,

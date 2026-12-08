@@ -132,6 +132,11 @@ impl NoiseModel {
     }
 
     /// The local factor when it is the same everywhere (one tile, or nothing measured).
+    /// The local factor of each tile of [`TILE`] px: columns, rows and factors (row-major).
+    pub fn tile_factors(&self) -> (u32, u32, &[f32]) {
+        (self.tiles_w, self.tiles_h, &self.factors)
+    }
+
     pub fn uniform_factor(&self) -> Option<f64> {
         let first = self.factors[0];
         self.factors.iter().all(|f| f.to_bits() == first.to_bits()).then_some(f64::from(first))

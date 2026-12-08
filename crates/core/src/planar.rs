@@ -534,6 +534,22 @@ impl Topology {
     pub fn logs_cracks(&self) -> bool {
         self.report.cracks.is_some()
     }
+
+    /// Every boundary point off the image frame, and whether it lies on a real edge (§9.3):
+    /// read from the runs as measured, for inspection.
+    pub fn boundary_status(&self) -> Vec<(f64, f64, bool)> {
+        let (w, h) = (self.w as f64, self.h as f64);
+        let mut out = Vec::new();
+        for run in &self.prepared {
+            for (i, p) in run.pts().iter().enumerate() {
+                if p.x <= 0.0 || p.y <= 0.0 || p.x >= w || p.y >= h {
+                    continue;
+                }
+                out.push((p.x, p.y, !run.poster.get(i).copied().unwrap_or(false)));
+            }
+        }
+        out
+    }
 }
 
 /// [`to_svg`] with the association of the boundaries with the edges of the source image and the

@@ -180,6 +180,12 @@ impl LocalScale {
         LocalScale { global, tiles_w, tiles_h, tiles }
     }
 
+    /// Columns, rows and factor of each tile of [`LOCAL_TILE`] px (row-major; empty when the
+    /// global factor holds everywhere).
+    pub fn tiles(&self) -> (u32, u32, &[f32]) {
+        (self.tiles_w, self.tiles_h, &self.tiles)
+    }
+
     /// Tiles whose factor exceeds the global one.
     pub fn raised(&self) -> usize {
         self.tiles.iter().filter(|&&t| f64::from(t) > self.global).count()

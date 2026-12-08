@@ -6,7 +6,7 @@
 use super::EdgePoints;
 
 /// \[technique] Side of the tiles (px).
-const TILE: u32 = 32;
+pub const TILE: u32 = 32;
 /// \[calibration] Density of edge points (per px²) at which a part of the image starts to count as busy: an
 /// edge every 21 px (calibration on the "local adaptation" scene of §13.2: the badge of a logo,
 /// dots included, stays under it; foliage is 1.5 to 3 times over).
@@ -63,6 +63,11 @@ impl Busy {
         }
         let (tx, ty) = (((x as u32) / TILE).min(self.tiles_w - 1), ((y as u32) / TILE).min(self.tiles_h - 1));
         f64::from(self.kappa[(ty * self.tiles_w + tx) as usize])
+    }
+
+    /// Columns, rows and `κ_loc` of each tile of [`TILE`] px (row-major).
+    pub fn tiles(&self) -> (u32, u32, &[f32]) {
+        (self.tiles_w, self.tiles_h, &self.kappa)
     }
 
     /// Whether some tile is busy.

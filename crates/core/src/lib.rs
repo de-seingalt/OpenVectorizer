@@ -21,6 +21,7 @@ mod error;
 mod fit;
 pub mod guide;
 mod image;
+pub mod inspect;
 pub mod num;
 mod options;
 pub mod palette;

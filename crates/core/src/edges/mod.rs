@@ -242,6 +242,8 @@ pub struct Edges {
     pub chains: Vec<Chain>,
     pub ridges: steger::Ridges,
     pub stats: EdgeStats,
+    /// Local factor of the thresholds (P7), kept for inspection.
+    pub local: LocalScale,
 }
 
 /// A candidate turned into a point, before the per-point analysis.
@@ -706,7 +708,7 @@ pub fn detect(
             + chains.len() * size_of::<Chain>()
             + ridges.len() * steger::Ridges::BYTES_PER_POINT) as u64,
     };
-    (Edges { points, chains, ridges, stats }, timings)
+    (Edges { points, chains, ridges, stats, local: factor }, timings)
 }
 
 /// Drop the points from index `len` on.
