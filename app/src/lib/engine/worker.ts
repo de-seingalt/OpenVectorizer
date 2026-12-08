@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Runs the WASM engine off the main thread so the UI never freezes.
-import init, { Analysis, vectorize } from './pkg/openvectorizer_wasm.js';
+import init, { Analysis } from './pkg/openvectorizer_wasm.js';
 import type { Options } from './generated/Options';
 import type { Output } from './generated/Output';
 
@@ -26,7 +26,6 @@ let current: { imageId: number; analysis: Analysis } | null = null;
 
 function trace(req: WorkerRequest): Output {
   const { imageId, rgba, width, height, options } = req;
-  if (options.preset === 'photo') return vectorize(new Uint8Array(rgba.buffer), width, height, options) as Output;
   if (!current || current.imageId !== imageId || !current.analysis.reusable(options)) {
     current?.analysis.free();
     current = null;

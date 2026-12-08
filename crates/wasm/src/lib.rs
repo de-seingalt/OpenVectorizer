@@ -42,7 +42,7 @@ impl Analysis {
     /// Analyse an RGBA buffer with `options` (a partial `Options` object).
     ///
     /// # Errors
-    /// Throws a JS `Error` on invalid input or for the Photo preset.
+    /// Throws a JS `Error` on invalid input.
     #[wasm_bindgen(constructor)]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32, options: JsValue) -> Result<Analysis, JsError> {
         let options = options_of(options)?;

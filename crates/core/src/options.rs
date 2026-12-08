@@ -15,7 +15,8 @@ pub enum Preset {
     Logo,
     /// Detailed illustrations and drawings.
     Illustration,
-    /// Photographs: many colors, smooth shapes.
+    /// Photographs. Since P8 the engine traces the three presets alike (docs/ALGORITHME.md §16);
+    /// the preset is kept in saved settings and for the interface.
     Photo,
 }
 
@@ -125,7 +126,7 @@ pub struct Options {
     /// Discard shapes smaller than this many pixels (0..=128).
     pub min_area_px: u32,
     pub stacking: Stacking,
-    /// Maximum number of colors: 0 = automatic, otherwise 2..=64. Ignored by the Photo preset.
+    /// Maximum number of colors: 0 = automatic, otherwise 2..=64.
     pub max_colors: u32,
     /// Manual regrouping of the colors (palette editor). Ignored when it was made for other
     /// source colors (its key no longer matches).

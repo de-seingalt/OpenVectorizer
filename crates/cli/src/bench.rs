@@ -16,7 +16,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use openvectorizer_core::{AssocReport, Options, Preset, RgbaImage, Session, vectorize, vectorize_traced};
+use openvectorizer_core::{AssocReport, Options, RgbaImage, Session, vectorize, vectorize_traced};
 use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
@@ -418,9 +418,6 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
 /// Trace `input` once, then again after a change of Geometry, in the same session (R7): the time of
 /// the second tracing (ms), checked bit for bit against a fresh vectorization.
 fn retrace(input: &RgbaImage, options: &Options) -> Result<f64> {
-    if options.preset == Preset::Photo {
-        return Ok(0.0);
-    }
     let session = Session::new(input, options, &mut || 0.0)?;
     session.trace(options, false, &mut || 0.0)?;
     let g = options.geometry;

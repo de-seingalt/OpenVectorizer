@@ -3,8 +3,9 @@
 Convertissez vos images (PNG, JPG, WebP, GIF, BMP) en **SVG propres**, **hors ligne** : rien n'est envoyé sur
 un serveur. Disponible en application web et en application de bureau portable (Linux, Windows, macOS).
 
-> 🚧 En développement actif. Le moteur actuel s'appuie sur VTracer et sera remplacé étape par étape
-> (voir [la feuille de route](docs/ROADMAP.md)).
+> 🚧 En développement actif. Le moteur est un algorithme propre au projet, décrit dans
+> [docs/ALGORITHME.md](docs/ALGORITHME.md), pour les trois types d'image (Logo, Illustration, Photo) ;
+> VTracer, qui lui a servi de point de départ, n'est plus utilisé (voir [la feuille de route](docs/ROADMAP.md)).
 
 ## Utiliser
 - **Web** : https://de-seingalt.github.io/OpenVectorizer/

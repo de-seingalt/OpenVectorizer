@@ -7,14 +7,11 @@
 //! Pipeline (see `docs/ROADMAP.md`): [`analysis`] and [`edges`] measure the noise and the
 //! sub-pixel edges of the source, [`palette`] cleans the colors, [`planar`] traces shared
 //! boundaries, with the status of each part (real edge or posterization edge, [`assoc`]), and
-//! writes the SVG; [`detect`] measures the primitives on the raster (shown as candidate guides,
-//! not yet followed). The Photo preset still uses `VTracer` ([`baseline`]).
-//! Each future stage (palette, planar map, sub-pixel edges, corners, primitives,
-//! SVG writer) gets its own module and replaces part of the baseline.
+//! writes the SVG; [`detect`] measures the primitives on the raster (guides that the tracing
+//! follows when they fit). Every preset runs this pipeline (docs/ALGORITHME.md §16, P8).
 
 pub mod analysis;
 pub mod assoc;
-pub mod baseline;
 pub mod calib;
 mod color;
 mod denoise;
@@ -53,11 +50,11 @@ pub struct Output {
     /// Complete SVG document (UTF-8).
     pub svg: String,
     pub stats: Stats,
-    /// Source colors and output groups. `None` for the Photo preset.
+    /// Source colors and output groups.
     pub palette: Option<Palette>,
-    /// Every corner of the result (empty for the Photo preset).
+    /// Every corner of the result.
     pub corners: Vec<CornerInfo>,
-    /// Guides found on the boundaries (empty for the Photo preset).
+    /// Guides found on the boundaries.
     pub guides: Vec<guide::Guide>,
 }
 
@@ -90,7 +87,7 @@ pub fn vectorize(image: &RgbaImage, options: &Options) -> Result<Output, Error> 
 pub struct Trace {
     /// Duration of each stage, in the unit of the clock.
     pub timings: analysis::Timings,
-    /// Status of the boundaries (empty for the Photo preset).
+    /// Status of the boundaries.
     pub association: planar::AssocReport,
     /// Edge points found on the source image.
     pub edge_points: u32,
@@ -114,20 +111,6 @@ pub fn vectorize_traced(
     clock: &mut dyn FnMut() -> f64,
 ) -> Result<(Output, Trace), Error> {
     let options = options.validated()?;
-    if options.preset == Preset::Photo {
-        // Photos keep VTracer's own gradient layering for now.
-        let svg = baseline::trace(image, &options)?;
-        let stats = Stats {
-            width: image.width(),
-            height: image.height(),
-            path_count: svg.matches("<path").count() as u32,
-            bytes: svg.len() as u32,
-            corners: 0,
-            sharp_corners: 0,
-        };
-        let output = Output { svg, stats, palette: None, corners: Vec::new(), guides: Vec::new() };
-        return Ok((output, Trace::default()));
-    }
     let session = Session::new(image, &options, clock)?;
     session.trace(&options, cracks, clock)
 }
@@ -163,7 +146,7 @@ impl SessionKey {
 /// Stages A to F″ of a vectorization (docs/ALGORITHME.md §14.6): raster analysis, edges, raster
 /// guides, clean-up, palette and junctions. Changing Geometry, Scale or Smoothness, or editing a
 /// corner or a guide, only traces again ([`Session::trace`], stages G to J); the other settings
-/// need a new session ([`Session::reusable`]). Logo and Illustration presets only.
+/// need a new session ([`Session::reusable`]).
 #[derive(Debug)]
 pub struct Session {
     key: SessionKey,
@@ -196,16 +179,13 @@ impl Session {
     /// Run stages A to F″ on `image`.
     ///
     /// # Errors
-    /// Returns [`Error`] for invalid options or the Photo preset.
+    /// Returns [`Error`] for invalid options.
     pub fn new(
         image: &RgbaImage,
         options: &Options,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Session, Error> {
         let options = options.validated()?;
-        if options.preset == Preset::Photo {
-            return Err(Error::InvalidOption("the Photo preset has no analysis session".into()));
-        }
         let key = SessionKey::of(&options);
         // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
         let reduced = raster::resample::reduced_size(image.width(), image.height(), options.pixel_cap())
@@ -318,7 +298,7 @@ impl Session {
     /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
     /// Smoothness, corner and guide edits, stacking and the seam filler differ).
     pub fn reusable(&self, options: &Options) -> bool {
-        options.preset != Preset::Photo && SessionKey::of(options) == self.key
+        SessionKey::of(options) == self.key
     }
 
     /// Stages G to J: trace the boundaries and write the SVG. `options` must be

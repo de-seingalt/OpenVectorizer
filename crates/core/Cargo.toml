@@ -15,7 +15,6 @@ synth = []
 serde.workspace = true
 thiserror.workspace = true
 ts-rs.workspace = true
-vtracer.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

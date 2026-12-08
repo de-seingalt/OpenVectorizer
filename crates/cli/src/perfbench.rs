@@ -84,17 +84,20 @@ fn golden_scenes() -> Result<Vec<RgbaImage>> {
 }
 
 /// The golden test of §13.6: writes the small scenes as raw RGBA in `dir` and prints the hash of
-/// the SVG of each for the Logo and Illustration presets (scripts/golden-wasm.sh compares them
+/// the SVG of each for the three presets (scripts/golden-wasm.sh compares them
 /// with the WASM build's).
 pub(crate) fn golden(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     for (k, image) in golden_scenes()?.iter().enumerate() {
         let name = format!("golden{k}-{}x{}.rgba", image.width(), image.height());
         std::fs::write(dir.join(&name), image.data())?;
-        for preset in [openvectorizer_core::Preset::Logo, openvectorizer_core::Preset::Illustration] {
+        for (preset, p) in [
+            (openvectorizer_core::Preset::Logo, "logo"),
+            (openvectorizer_core::Preset::Illustration, "illustration"),
+            (openvectorizer_core::Preset::Photo, "photo"),
+        ] {
             let o = Options { preset, ..Options::default() };
             let svg = openvectorizer_core::vectorize(image, &o)?.svg;
-            let p = if preset == openvectorizer_core::Preset::Logo { "logo" } else { "illustration" };
             println!("{name} {p} {:016x}", fnv1a(&svg));
         }
     }

@@ -24,7 +24,7 @@ smoothness: number,
  */
 minAreaPx: number, stacking: Stacking, 
 /**
- * Maximum number of colors: 0 = automatic, otherwise 2..=64. Ignored by the Photo preset.
+ * Maximum number of colors: 0 = automatic, otherwise 2..=64.
  */
 maxColors: number, 
 /**

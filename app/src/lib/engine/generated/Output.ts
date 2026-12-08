@@ -13,14 +13,14 @@ export type Output = {
  */
 svg: string, stats: Stats, 
 /**
- * Source colors and output groups. `None` for the Photo preset.
+ * Source colors and output groups.
  */
 palette: Palette | null, 
 /**
- * Every corner of the result (empty for the Photo preset).
+ * Every corner of the result.
  */
 corners: Array<CornerInfo>, 
 /**
- * Guides found on the boundaries (empty for the Photo preset).
+ * Guides found on the boundaries.
  */
 guides: Array<Guide>, };

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Golden test (docs/ALGORITHME.md §13.6): the SVGs of small scenes, Logo and Illustration presets,
+# Golden test (docs/ALGORITHME.md §13.6): the SVGs of small scenes, Logo, Illustration and Photo presets,
 # must be the same bits natively and in WebAssembly (simd128). Usage: scripts/golden-wasm.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

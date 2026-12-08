@@ -5,6 +5,4 @@ pub enum Error {
     InvalidImage(String),
     #[error("invalid option: {0}")]
     InvalidOption(String),
-    #[error("tracing failed: {0}")]
-    Trace(String),
 }

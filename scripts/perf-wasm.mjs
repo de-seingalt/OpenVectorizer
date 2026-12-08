@@ -7,8 +7,8 @@
 //     --target nodejs --out-dir target/wasm-node
 //   node scripts/perf-wasm.mjs target/perf-scenes [runs] [options-json]
 //
-// With `--hash`, prints the FNV-1a hash of the SVG of each image for the Logo and Illustration
-// presets instead of timing (the golden test, scripts/golden-wasm.sh).
+// With `--hash`, prints the FNV-1a hash of the SVG of each image for the Logo, Illustration and
+// Photo presets instead of timing (the golden test, scripts/golden-wasm.sh).
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -35,7 +35,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.rgba')).sort()) {
   const [, w, h] = /(\d+)x(\d+)\.rgba$/.exec(file);
   const rgba = readFileSync(join(dir, file));
   if (hash) {
-    for (const preset of ['logo', 'illustration']) {
+    for (const preset of ['logo', 'illustration', 'photo']) {
       const out = engine.vectorize(rgba, Number(w), Number(h), { ...options, preset });
       console.log(`${file} ${preset} ${fnv1a(out.svg)}`);
     }
