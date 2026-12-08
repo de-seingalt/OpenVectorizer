@@ -5,165 +5,220 @@ How the interface follows the pipeline. The engine stages (A to J) are described
 
 ## 1. Principle
 
-The pipeline works in three steps, and the interface shows the same three:
+The pipeline works in four steps, and the interface follows them:
 
 | Step | What it does | Engine stages |
 |---|---|---|
-| **1. Pre-processing** | The treatments applied to the raster before it is traced, each a *filter*: input classification (JPEG, pixel art, small, transparent), noise model, clean-up (bilateral denoise), edge detection, local thresholds, thin strokes and spots, base shapes (stage D detectors and guide arena), busyness, similar-color zones | A, B, C, D, clean-up (§4–§7, §12.2) |
-| **2. Tracing** | Sub-pixel edges, raster primitives, palette and posterization, association of the boundaries with the edges, first vector tracing with its geometry | C, D, E, F, F″, G, H, I (§5–§11) |
-| **3. Refinement** | Fine filters: corners (sharp or rounded, radius), small details blended into larger areas (topology repair, small-region merging, minimum area), seams | F′, corner decisions of G, §3.5, §8.2, §8.3 |
+| **1. Pre-processing** | Raster processing only, in a fixed order: input classification (JPEG) and noise model, which set the thresholds; downscale to the quality cap; pixel art (its own pipeline when active); clean-up. Its output is the image the posterization reads | A, clean-up, `pixel` (§4, §12.2) |
+| **2. Guide detection** | Scripts that read the raster and produce vector guides: edges, base shapes (segments, arcs, circles, ellipses), similar-color zones, thin strokes and spots, and the pixel-art grid when active. Each guide gets a relevance | B, C, D (§5–§7) |
+| **3. Tracing** | Palette and posterization, association of the boundaries with the edges, the vector tracing with its geometry, its corners and junctions | E, F, F″, G, H, I (§8–§11) |
+| **4. Refinement** | Fine filters: corners (sharp or rounded, radius), small details blended into larger areas, seams | F′, corner decisions of G, §3.5, §8.2, §8.3 |
 
 By default everything is automatic and the user sees a single, simple panel. Advanced users open one
-tab per step: its detailed settings, a view to check what the step produced, and the manual choice of
-which traces and guides of that step to keep or drop. The tabs read **Simple**, **Pre-processing**,
-then (later) **Tracing** and **Refinement**.
+tab per step: its detailed settings, a view to check what the step produced, and the choice of what to
+keep. The tabs read **Simple** (default), **Pre-processing**, **Guide detection**; Tracing and
+Refinement are designed below (§3.3, §3.4) but not built. There is no separate overview tab: the
+Simple tab compares the original with the vector, and each step tab has its own overview.
 
 **Automatic by default, every setting overridable.** The engine always chooses every setting itself;
 each one can be set by hand, and a setting changed by hand shows a small "Auto" reset control
 (`AutoReset.svelte`) that brings it back to the automatic value it displays. While a setting is on
 automatic, the same place shows "Auto: value", the value the engine resolved. In the options, a
 setting with an automatic choice is `null` (`Option<T>` in Rust) when automatic: `denoise`,
-`preprocessing.jpeg`, `preprocessing.noiseScale`, `preprocessing.edgeThreshold`; the inspection report
-(`AnalysisReport`) returns the values the engine resolved (`cleanup.strength`, `jpeg`, `noise.scale`,
-`edges.manualFactor`). The other settings are plain values
-whose automatic value is the engine's default (`DEFAULT_OPTIONS`, mirroring `Options::default()`);
-switches that are on by default (a filter of step 1) count as manual when turned off. Every default
-is automatic, and the automatic defaults reproduce the engine's output bit for bit.
+`preprocessing.jpeg`, `preprocessing.noiseScale`, `preprocessing.pixelGrid`,
+`preprocessing.pixelMerge`, `detection.edges.threshold`; the inspection report (`AnalysisReport`)
+returns the values the engine resolved. The other settings are plain values whose automatic value is
+the engine's default (`DEFAULT_OPTIONS`, mirroring `Options::default()`); switches that are on by
+default count as manual when turned off. Every default is automatic, and the automatic defaults
+reproduce the engine's output bit for bit.
 
 ## 2. Simple tab
 
 Automatic processing, a few intuitive choices, each a single control with its reset to automatic:
 
-- **Quality / speed** (`quality`).
+- **Quality / speed** (`quality`): also sets the pixel cap of the Downscale filter.
 - **Detail** (`detail`): fewer or more colors and shapes.
 - **Colors** (`maxColors`): automatic, or a maximum number; the palette editor.
 - **Corners** (`corners.mode`, `sharpCount`, `radius`): automatic, all sharp, all rounded; corner editing.
 
-The clean-up moved to the Pre-processing tab (§3.1); the image type was removed (it changed no output, docs/research/07). Geometry, Scale, the guides
-and the other fine settings wait in the collapsed "Advanced" group until the Tracing and Refinement
-tabs exist (§4); the Simple tab then keeps only the controls above and the export.
+The clean-up moved to the Pre-processing tab (§3.1); the image type was removed (it changed no
+output, docs/research/07). Geometry, Scale, the guides and the other fine settings wait in the
+collapsed "Advanced" group until the Tracing and Refinement tabs exist (§4). In pixel-art mode, Detail,
+Corners, Geometry, Scale, Smoothness, the minimum area and seam filling do not apply: they are
+disabled with a note that the pixel-art settings are in the Pre-processing tab.
 
 ## 3. Step tabs
 
-### 3.1 Step 1 — Pre-processing (delivered)
+Both built tabs share one layout (`PreprocessingPanel.svelte`): the filters (or scripts) in pipeline
+order, each with a switch (optional ones), a badge saying why it cannot be turned off (required ones,
+with a one-line reason) or that it only measures (inspection ones), a one-line result in its header,
+and, once selected, its description, results, settings, view and "Reset to automatic". A dot marks a
+filter changed by hand. Only the open tab is rendered, and inspections are computed only while a step
+tab is open, from the analysis the worker already holds (`Analysis.report()`, `layer(kind)`,
+`guides()`, `zones(settings)`, `block_layer()`, `snap_grid()` in `crates/wasm`): the vectorization is
+not slowed down and its output is unchanged.
 
-Purpose: prepare the raster for the tracing, and let the user check and tune each treatment. Each
-treatment is a **filter**: the tab lists them in pipeline order, each with a switch (optional
-filters) or a badge saying why it cannot be turned off (required filters) or that it only measures
-(inspection filters), a one-line result in its header, and, once selected, its description, its own
-results, its own settings and its view. A dot marks a filter whose settings were changed by hand;
-"Reset to automatic" puts the filter back. A compact summary sits on top (sizes, reduction to the
-pixel cap, time of step 1, engine memory) and the stage timings at the bottom.
+**Choice of view per filter.** Each filter's preview is the most useful one for tuning it:
+
+- a filter that outputs **a modified raster** (clean-up, pixel art) shows it against the original
+  with the before/after split, so the change is judged where it happens; a difference map is the
+  alternative for subtle changes;
+- a filter that **measures** something per pixel or per tile (noise, JPEG blocks, raised thresholds,
+  busyness, edge points, zones) shows it as a map over the image, with its legend, unit and cost;
+- a script that outputs **vector guides** draws them as SVG over the image its script reads, each
+  clickable to see its relevance (§3.2);
+- the input classification and the downscale change no pixel of the analysis: the original (and the
+  JPEG block map, which is what the JPEG detection reads).
+
+### 3.1 Step 1 — Pre-processing
+
+Purpose: prepare the raster. Fixed order; its output is the image the posterization reads.
 
 | Filter | Role | Settings (automatic first) | Results shown | View |
 |---|---|---|---|---|
-| Input classification | required: every later filter reads the input class | `preprocessing.jpeg`: auto / yes / no; `pixelArt`: look for a grid (off: never pixel art) | badges JPEG, pixel art (cell), small, transparent; JPEG ratio and significance against their thresholds; σ₀; what the image is made of (main colors, soft boundaries, thin strokes per MP: information only) | map: JPEG blocks (source image) |
-| Noise model | required: every threshold is in units of noise | `noiseScale`: auto (×1) or ×¼…×4 | per channel mean and range, alpha, floor, local factor of the 64 px tiles | map: local noise |
-| Clean-up | optional (off: strength 0) | `denoise`: auto (30 %) or 0…100 % | pixels changed, mean and largest change | raster with the filter applied, before/after split; alternative: what it removed (×8) |
-| Edge detection | required: shapes, boundary status and repair read the edges | `edgeThreshold`: auto (×1, the calibrated factor) or ×¼…×4 | points / candidates, chains, strength, blur, threshold factor, stroke flanks · crowded · fallback | edge points by strength; alternatives: blur, boundary status |
-| Local thresholds | optional, JPEG only (inactive otherwise) | `localThresholds` | raised tiles, threshold factor | map: raised tiles |
-| Thin strokes and spots | optional | `strokes` (ridges and blobs) | strokes, their points, spots | ridge points and spot outlines |
-| Base shapes | optional | `shapes.enabled`, `shapes.minSignificance` (0…50), `shapes.kinds` (segment, arc, circle, ellipse, junction) | per kind: kept / found · followed; the selected shape (kind, status, significance, size) | vectors over the dimmed image |
-| Busyness | inspection: the tracing does not read it | — | busy tiles, largest κ | map: κ per tile |
-| Similar-color zones | inspection: changes no result | hue tolerance, gray chroma, smallest zone (not engine options) | zone count; legend of the hue families (share, zones) | map: zones painted by family |
+| Input classification | required: every later filter reads the input class | `preprocessing.jpeg`: auto / yes / no | badges JPEG, small, transparent; JPEG ratio and significance against their thresholds; σ₀; what the image is made of (main colors, soft boundaries, thin strokes per MP: information only) | JPEG blocks (source image); original |
+| Noise model | required: every threshold is in units of noise | `noiseScale`: auto (×1) or ×¼…×4 | per channel mean and range, alpha, floor, local factor of the 64 px tiles | local noise |
+| Downscale | required: time and memory grow with the pixels | the quality mode of the Simple tab | source and analyzed sizes, the cap | original |
+| Pixel art | optional (off: never pixel art) | `pixelArt`; grid `pixelGrid` (auto, snapped from a selection, drawn, or typed); color merging `pixelMerge` (auto from the spread inside the cells); `rounding` 0–100 % | cell, offset, cells, fit quality, drift, detected or set by hand, colors (cells → output) | normalized pixel art against the original (split), grid drawn over it; original |
+| Clean-up | optional (off: strength 0); not used in pixel-art mode | `denoise`: auto (30 %) or 0…100 % | pixels changed, mean and largest change | before/after split; what it removed (×8) |
 
-**Choice of view per filter.** What helps tune a filter depends on what it outputs:
-
-- filters that output **vector data** draw it over the image, which is dimmed so the vectors read: the
-  base shapes are SVG paths, each clickable to inspect it, colored by kind; solid and thick when the
-  last tracing followed it, solid when kept as a guide, dashed gray when the settings dropped it. An
-  eye per kind hides that kind from the overlay without changing the result.
-- filters that output **a modified raster** (the clean-up) show it against the original with the
-  before/after split, so the change is judged where it happens; the difference map is the
-  alternative for subtle changes.
-- filters that **measure** something per pixel or per tile (noise, JPEG blocks, raised thresholds,
-  busyness, edge points, zones) show it as a map over the image, with its legend, unit and cost. Edge
-  points stay a map (one byte per pixel): there are up to millions of them.
-- the input classification changes no pixel: the original (and the JPEG block map,
-  which is what the JPEG detection reads).
+**Pixel-art grid tool.** "Draw a square around one pixel", then a drag on the preview draws a
+rectangle; on release the grid is **snapped** from it (the default action, `pixel::snap`): a
+constrained search with the cell within ±25 % of the rectangle and any phase (±½ cell), whose fit
+quality (share of the color steps on the grid lines) is shown. The snapped grid becomes
+`preprocessing.pixelGrid` at once (accept); then the user can keep the rectangle as drawn instead,
+adjust the four numbers (cell width and height, offset x and y, px), or reset the grid to automatic.
+The grid is drawn over the preview while the pixel-art filter is selected.
 
 **What a disabled or overridden filter does to the pipeline** (the vectorization runs again; the
 worker *renews* its session, keeping the stages a change does not reach, `Session::renew`):
 
 - JPEG forced on or off: noise floor (2 or 0.5 levels), local thresholds, compression echoes dropped
-  from the edges, localization tables. Pixel art off: thin strokes and the repair of stage F′ run.
+  from the edges, localization tables.
 - Noise factor: every noise level and floor of the model is multiplied, so every threshold expressed
-  in units of noise moves with it. Edge threshold factor: multiplies the calibrated factor of the
-  thresholds (M2). Both rebuild the analysis from stage A.
+  in units of noise moves with it; the analysis is rebuilt from stage A.
+- Pixel art off: never pixel art, the normal pipeline runs. A grid set by hand makes the image pixel
+  art with that grid. When pixel art is active, the base shapes, thin strokes, the repair, the
+  sub-pixel edge machinery and the fine palette settings are skipped; their cards say "Not used in
+  pixel-art mode".
 - Clean-up off: the palette and the coverage are measured on the original (the analysis and edges are
   kept).
-- Local thresholds off: the global threshold factor applies everywhere (edges and later run again).
-- Thin strokes and spots off: no ridge detection, no blob detection; the repair still merges blend
-  bands but reconnects no stroke and restores no dot, and the small-region merge no longer protects
-  them.
-- Base shapes off: stage D runs only the blob detector (when the previous filter is on) and no
-  junction is placed: the tracing follows only the patterns it finds on the boundaries. A kind off, or
-  a minimum significance, drops shapes from the guide arena before the repair and the tracing (the
-  analysis, edges and detections are kept; junctions have no NFA and ignore the minimum). On simple
-  logos the tracing's own region shapes often find the same circles and lines, so the output may not
-  change.
 
-**How base shapes relate to later steps.** They are the guides of the tracing (step 2): segments,
-arcs, circles and ellipses that a boundary snaps to when they fit (§7.3), which keeps the result
-faithful to the source while drawing clean geometry; junctions anchor the meeting points; blobs feed the repair of step 3 (dots restored). The guides list of step 2 will show
-the same shapes with their status per tracing.
+### 3.2 Step 2 — Guide detection
+
+Purpose: produce the vector guides the tracing reads, and show which ones matter. The guides are
+global, aesthetic guides (the lines that structure the drawing), not details.
+
+| Script | Role | Input settings | Other settings | Results | Views |
+|---|---|---|---|---|---|
+| Edge detection | required: everything below and the boundary status read the edges | image (original by default, or pre-processed), blur (px) | threshold factor (auto ×1) | points, chains, strength, blur, threshold factor, flags | guides; script input; points; blur; boundary status |
+| Local thresholds | optional, JPEG only | (edges) | `localThresholds` | raised tiles | raised tiles |
+| Base shapes | optional | (edges) | kinds (segment, arc, circle, ellipse), minimum significance | per kind: kept / found | guides; script input |
+| Similar-color zones | inspection: changes no result | image (pre-processed by default), blur | hue tolerance, gray chroma, smallest zone (not engine options) | zone count, hue families | zones |
+| Thin strokes and spots | optional | (edges) | `strokes` | strokes, points, spots | guides; strokes and spots map; script input |
+| Busyness | inspection | — | — | busy tiles, largest κ | κ per tile |
+| Pixel-art grid | information, pixel art only | — | (Pre-processing) | cells | grid lines over the normalized pixel art |
+
+Defaults are today's inputs: the edges read the analyzed image, the zones the cleaned one; the output
+with the defaults is bit-identical. The base shapes, thin strokes and spots are found on the edges, so
+they share the edges' input. Resolution changes go through the quality cap (Downscale); the zones
+neutralize lightness and contrast by construction (hue families), so no separate setting was added.
+
+**Views.** The tab opens on its **overview**: the processed raster (the cleaned image, or the
+normalized pixel art) with the retained guides of every script overlaid, which is exactly what the
+vectorization receives. Selecting a script switches the preview to that script's input (the `Input`
+layer: the image it reads after its input settings) and its output (all its guides). A second click
+on the selected script, or the Overview card, goes back.
+
+**Relevance** (`crates/core/src/relevance.rs`, `Session::guide_set`). Every guide gets a
+deterministic relevance in 0..1, shown with its factors when it is clicked: the weighted geometric
+mean of
+
+- *scale*: its length against a share of the image's diagonal (long guides structure the image);
+- *contrast*: the median strength of its edge points against the image's range;
+- *significance*: −log₁₀ NFA (shapes; the edges' own chains are significant by construction);
+- *persistence*: its extent against the blur of a coarser pyramid level (closed contours by their
+  diameter), whether it would survive a lower level of detail;
+- *isolation*: one of many similar small guides nearby is texture, not structure.
+
+By default only relevant guides are shown: each script has a minimum relevance, automatic
+(`GuideSet.autoMinRelevance`: edges and shapes 0.45, strokes and spots 0.30, grid 0) and overridable
+with a slider and its reset. Guides under it are hidden in the overview and drawn faint and dashed when
+their script is selected. **Display only**: the tracing receives the same guides whatever the minimum
+(a guide's "Used by the tracing" says whether the tracing reads it).
+
+Measured, not adopted (whole benchmark, 515 cases, against the baseline):
+
+- (a) edges and shapes reading the pre-processed image: mean ΔE 0.8044 → 0.8033, p95 2.594 → 2.590,
+  nodes −0.03 %, no case worse by more than 10 %. Too small to justify changing the default; the
+  setting is there to try per image.
+- (b) only the relevant base shapes and spots given to the repair and the tracing (`--experiment
+  relevant_guides=true`): mean ΔE 0.7894 → 0.7892, p95 2.556 → 2.555, nodes −0.16 %, 107 cases
+  changed, none worse by more than 10 %. Neutral on fidelity, slightly lighter; kept as an
+  experiment until the detail triage below is designed.
+
+**Detail triage (plan).** The relevance is the first piece of a triage between what the tracing must
+keep and what it may simplify. Later: (1) feed the relevance into the tracing as a weight: a
+boundary that follows a relevant guide keeps its geometry (snapped, never simplified away), a boundary
+on texture only (no relevant guide) may be simplified harder or merged; (2) link the minimum
+relevance to the Simple tab's **Detail**: a lower Detail raises the minimum (fewer, larger guides kept,
+simpler result), a higher one lowers it, so that one control moves the colors, the shapes and the
+guides together; (3) measure each step on the benchmark (ΔE, p95, nodes) and on the round-trip corpus
+before adopting it, as for (b).
+
+**Junctions and the followed status** are not shown in Pre-processing or Guide detection: junctions are
+still computed as before (they anchor the meeting points of the tracing), and whether the tracing
+followed a guide is a fact of the tracing. Both belong to the Tracing tab (§3.3).
 
 **Similar-color zones** (`crates/core/src/zones.rs`, inspection only). Each pixel's hue and chroma in
 Oklab's a/b plane, lightness left out; pixels under the gray chroma are one neutral family. Hues are
-grouped by leader clustering of their histogram (most frequent first; a hue joins the nearest family
-within the tolerance, else starts one); zones are the 4-connected components of one family; zones
-under the smallest area join the neighbor they share the longest border with. Measured on the cleaned
-image. Later uses (not wired): a prior for the palette (merging shades of one hue family into one
-color with a gradient instead of bands), a test for posterization edges (a boundary inside one zone
-is shading, not a drawn edge, §9.3), and a guide for the Tracing tab's "flat colors" mode.
+grouped by leader clustering of their histogram; zones are the 4-connected components of one family;
+zones under the smallest area join the neighbor they share the longest border with. Later uses (not
+wired): a prior for the palette (shades of one hue family as one color with a gradient), a test for
+posterization edges (a boundary inside one zone is shading), and a guide for a "flat colors" mode.
 
-Inspections are computed only while the tab is open, on demand, from the analysis the worker already
-holds (`Analysis.report()`, `layer(kind)`, `shapes()`, `zones(settings)`, `block_layer()` in
-`crates/wasm`): normal vectorization is not slowed down and its output is unchanged. A map is one byte
-per cell (four for RGBA), copied out of the WASM memory and freed at once.
-
-### 3.2 Step 2 — Tracing
+### 3.3 Step 3 — Tracing (not built)
 
 Settings, moved from the Simple tab's Advanced group: Geometry (`geometry`), Scale as a geometric
 tolerance (`scale`), cut-out shapes (`stacking`). Detail and Colors stay in the Simple tab, with the
 palette editor here as well.
 
-Views: edge chains; the palette and the label map (posterization) over the image; the boundaries by
-status (real or posterization edge, a view of the edge detection filter of step 1 today); the guides.
+Views: the palette and the label map (posterization) over the image; the boundaries by status (real or
+posterization edge); the guides with their status per tracing (followed, forced, off, candidate), the
+junctions.
 
 Manual choices: the guides of the tracing, by kind — lines, arcs, circles, ellipses, symmetries,
 repetitions, alignments (`line`, `arc`, `circle`, `ellipse`, `symmetry`, `repeat`, `align`) and the
 primitives measured on the raster (`segment`, `junction`): turn a followed guide off
-(`disabledGuides`) or force a candidate (`forcedGuides`), with a filter by kind and by status
-(followed, forced, off, candidate). This is the "Show guides" tool of today, filtered to these kinds.
-
-### 3.3 Step 3 — Refinement
+(`disabledGuides`) or force a candidate (`forcedGuides`). This is the "Show guides" tool of today.
 
 Corners and junctions between color regions are where vectorizers usually deform shapes and lose
-detail; they will get a dedicated design. Corners only exist once there is a vector tracing: the
-raster corner detector of stage D was removed (ALGORITHM.md §6.2).
+detail; they will get a dedicated, careful design at this vector step (where they exist: the raster
+corner detector of stage D was removed, ALGORITHM.md §6.2).
+
+### 3.4 Step 4 — Refinement (not built)
 
 Settings: the fine corner settings (`sharpCount`, `radius`, per-corner edits, minimum corner angle
-`smoothness`; the corner mode stays in the Simple tab), Scale as the size under which small regions merge with their neighbor
-(`scale`, §3.5), minimum area (`minAreaPx`), seam filling (`fillGaps`).
+`smoothness`; the corner mode stays in the Simple tab), Scale as the size under which small regions
+merge with their neighbor (`scale`, §3.5), minimum area (`minAreaPx`), seam filling (`fillGaps`).
+In pixel-art mode the only refinement is Rounding (Pre-processing).
 
 Views: corners (sharp, rounded, edited); the regions created or merged by the repair (strokes
 reconnected, spots restored, blend bands merged); the small regions merged by Scale.
 
 Manual choices: per-corner edits (`corners.edits`: sharp or rounded, radius; by group); the repair
-guides (`stroke`, `blob`): turn one off to undo its overlay (§8.2); later, keep a single small region
-from being merged.
+guides (`stroke`, `blob`): turn one off to undo its overlay (§8.2).
 
 ## 4. Order of delivery
 
-1. **Step 1 — Pre-processing tab**: the filters, their results, settings, switches and views; image
-   type on automatic; the Simple tab with its reset-to-automatic controls.
-2. **Step 2 — Tracing tab**: its settings moved, the guide list filtered by kind, the posterization
-   and edge-chain views.
-3. **Step 3 — Refinement tab**: corner and repair tools moved, the repair and merge views.
-4. **Simple tab, final**: once every setting has a home in a step tab, the "Advanced" group of the
-   Simple tab goes.
-5. Step 1, later: paint areas where the clean-up is stronger, weaker or off.
+1. **Pre-processing and Guide detection tabs** (round 3): the filters and scripts, their results,
+   settings, switches and views; relevance; the pixel-art pipeline and its grid tool.
+2. **Tracing tab**: its settings moved, the guide list with its status and the junctions, the
+   posterization views; the design of corners and junctions between color regions.
+3. **Refinement tab**: corner and repair tools moved, the repair and merge views.
+4. **Simple tab, final**: once every setting has a home in a step tab, the "Advanced" group goes.
+5. Later: detail triage driven by relevance (§3.2); paint areas where the clean-up is stronger, weaker
+   or off.
 
 ## 5. Conventions
 
@@ -189,7 +244,7 @@ Deviations are recorded under the item with their reason.
 1. **Tabs.** Simple (default: original vs vector) | Pre-processing | Guide detection; Tracing and
    Refinement documented only, no overview tab. · `app/src/App.svelte`, panels, locales,
    `docs/UI.md` · e2e: the three tabs, Simple selected by default · the tabs show, Simple is the
-   default, Tracing/Refinement content is described in §3.
+   default, Tracing/Refinement content is described in §3. *Done: `e47df28`.*
 2. **Remove the image type.** `Options::preset`, `--preset`, the filter and its strings, the
    automatic choice; its measured features stay as information. · `crates/core` (options,
    inspect), `crates/cli`, app filters/panel/locales, docs · unit test: old settings load; e2e:
@@ -200,7 +255,9 @@ Deviations are recorded under the item with their reason.
    posterization reads. Automatic settings with per-setting reset; switches for optional filters,
    a one-line reason for required ones; each filter's most useful preview. · panels, `filters.ts`,
    locales · unit tests of the filter list, e2e · cards in that order, edge/shape/stroke/zone
-   cards moved out.
+   cards moved out. *Done: `e47df28`. Deviation: Downscale has no setting of its own (its cap is
+   the Simple tab's quality mode) and its view is the original; Busyness (an inspection of the
+   edges) moved to Guide detection with the edge scripts.*
 4. **Guide detection tab**: edges, base shapes (segments, arcs, circles, ellipses; no corners, no
    junctions), similar-color zones, thin strokes and spots, the pixel-art grid when active. Each
    script's input settings (image, blur; defaults = today's inputs, bit-identical). Default view:
@@ -214,14 +271,28 @@ Deviations are recorded under the item with their reason.
    edges), e2e (overview draws guides; selecting a script changes the preview) · bit-identical
    benchmark with defaults; numbers of (a) and (b) recorded here. *Options and edge input: done in
    `1c97371`; (a) mean ΔE 0.8044 → 0.8033, p95 2.594 → 2.590, nodes −0.03 %, 0 cases worse by more
-   than 10 %.*
+   than 10 %. Relevance, script inputs, layers and WASM API: `e182189`; UI: `e47df28`; (b) mean ΔE
+   0.7894 → 0.7892, p95 2.556 → 2.555, nodes −0.16 %, 107 cases changed, none worse by more than
+   10 % (experiment `relevant_guides`, not adopted). Deviations: the shapes, strokes and spots
+   share the edges' input (they are found on the edges), so only the edges and the zones have input
+   settings; no separate resolution setting (the quality cap is the resolution) and no
+   lightness/contrast neutralization setting (the zones neutralize them by construction; the
+   edges are a color gradient, where neutralizing contrast would change what an edge is). The
+   automatic minimum is per script (edges and shapes 0.45, strokes and spots 0.30: thin strokes
+   are thin and broken and score lower than boundaries of the same importance).*
 5. **Pixel art**: grid (automatic, robust to fake pixel art; manual square + "Snap grid from
    selection"), one pixel per cell, color merging, shapes on the grid, Rounding 0–100 %, other
    stages skipped and their settings disabled in the UI; synthetic tests; new baseline in its own
    commit. · `crates/core/src/pixel`, `synth/pixel.rs`, `lib.rs`, wasm, Pre-processing card,
    Viewer grid tool · `pixel/tests.rs`; e2e: square + snap draws a grid on a generated image ·
    only pixel-art cases change. *Engine done: `9852054`, baseline `506c787` (18 cases changed,
-   497 bit-identical). UI pending.*
+   497 bit-identical; mean ΔE 0.8045 → 0.7894, nodes −0.39 %). UI: `e47df28`. Deviations:
+   detection plausibility needs at least 8 cells, an occupancy of 0.75 and a contrast ratio of 4
+   (synthetic scenes of a few large flat shapes were taken for pixel art otherwise); Rounding is
+   `Options.rounding`; rounding is applied only at vertices where one cell differs from its three
+   same-colored neighbors (a convex arc for it and the same arc as a concave fillet for the
+   others), which keeps every boundary shared and so leaves no gap or overlap; an enlargement
+   with full bilinear smoothing (a ramp as wide as the cell) is not detected, slight blur is.*
 6. **Remove raster corner detection** (detector, Förstner, guide kind, options/UI/strings, their
    calibration tables), the tracer's own corners untouched; baseline in its own commit. ·
    `detect/`, `calib/`, `guide.rs`, app · detect tests, old settings with corner edits load ·
@@ -229,7 +300,8 @@ Deviations are recorded under the item with their reason.
    2.598, nodes +0.01 %).*
 7. **Junctions and the followed status** not shown in Pre-processing or Guide detection (still
    computed); noted for the Tracing tab with the dedicated design of corners and junctions. ·
-   panels, `inspect.rs`, `docs/UI.md` · e2e: no junction kind in Guide detection.
+   panels, `inspect.rs`, `docs/UI.md` · e2e: no junction kind in Guide detection. *Done:
+   `e47df28` (UI) and §3.2–3.3 (notes).*
 8. **Docs**: `docs/UI.md` (structure, filters/scripts, previews, relevance and detail triage),
    `docs/ALGORITHM.md` (presets removed, pixel art, corners removed, future work), README,
    CLAUDE.md.

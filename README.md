@@ -11,6 +11,11 @@ engine, usable natively or as WebAssembly).
 > [docs/ALGORITHM.md](docs/ALGORITHM.md), the same for every image (logos, illustrations, photos,
 > pixel art); VTracer, which served as its starting point, is no longer used (see [the roadmap](docs/ROADMAP.md)).
 
+Everything is automatic in the **Simple** tab. The **Pre-processing** tab shows and tunes the raster
+processing (JPEG detection, noise, downscale, pixel art with its grid tool, clean-up); the **Guide
+detection** tab shows the guides the tracing reads (edges, base shapes, color zones, thin strokes),
+the relevant ones first ([docs/UI.md](docs/UI.md)).
+
 ## Use it
 - **Web**: https://de-seingalt.github.io/OpenVectorizer/
 - **Desktop**: download the latest version from [Releases](https://github.com/de-seingalt/OpenVectorizer/releases)

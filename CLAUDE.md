@@ -30,7 +30,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
 | Golden test, native = WASM (§13.6) | `scripts/golden-wasm.sh` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
-| Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`) |
+| Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`; only the relevant raster guides, off by default: `relevant_guides`) |
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localizer) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |
 | Convert one file | `cargo run --release -p openvectorizer-cli -- convert in.png -o out.svg` |
@@ -56,6 +56,8 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
   don't edit `src/lib/components/ui/` except to regenerate it.
 - Licenses: dependencies must be permissive (MIT/Apache/BSD/Zlib/ISC/MPL). **No GPL code** (Potrace,
   AutoTrace, libimagequant, libdepixelize) — not even "inspired by" copies.
+- Pixel art stays on its grid: no depixelizing or smoothing of diagonals (patented technique); the
+  only refinement is Rounding (docs/ALGORITHM.md §4.1).
 - clippy pedantic with `-D warnings`, TS `strict`: fix warnings, don't silence them without a comment.
 - `wasm-bindgen` crate version is pinned (`=x.y.z`) and must match `wasm-bindgen-cli` used in scripts/CI.
 

@@ -520,6 +520,35 @@ A test checks that more than 95% of the edits saved on the old pipeline still ap
 
 **Done in P5a.** Mapping rule (`guide::compatible`): Line → Line, Segment or Align; Arc → Arc or Circle (and rounded Corner until its removal, §6.2); and the reverse. An edit applies to a compatible guide if its key is within GUIDE_REACH of the guide's key **or within 1 px of its path** (`guide::edit_applies`, on the guides' paths): the segmented tracer cuts lines at different places from the old one, so their midpoints move, but not their path. "Disabled" edits of line or arc type become prohibitions in the dynamic programming (a line or an arc that would pass through the key is not proposed); raster guides follow the same rule, plus the 3σ tolerance of their key. Measurement (`openvectorizer migrate`, whole benchmark, 515 cases: each guide of the legacy tracer, followed or candidate, stands in for an edit; segmented tracer at Geometry + 0.05): **99.4%** of the 303,054 edits find their guide (lines 99.8%, arcs 98.1%, alignments 98.9%, circles 99.3%, ellipses 99.0%, symmetries 99.7%, repetitions 100%): **95% target met**. The "on the path" rule is lenient in dense areas (a neighboring line within 1 px is enough). Known limitation: a disabled line is no longer proposed by the segmentation, and hence no longer drawn in gray; it is re-enabled via "Undo guide choices".
 
+### 7.4 Relevance of the guides (display; detail triage as future work)
+
+The guides of the Guide detection step (docs/UI.md §3.2) are listed by `Session::guide_set`
+(`relevance.rs`): the edge chains, the base shapes of the arena (segments, arcs, circles, ellipses;
+junctions are left to the tracing), the thin strokes and spots; for pixel art, the grid lines. Each
+gets a relevance R in 0..1, the weighted geometric mean (weights 0.4, 0.15, 0.15, 0.15, 0.15) of five
+factors in 0..1 (a zero factor is floored at 10⁻⁶ in the logarithm):
+
+- **scale**: min(1, L / (0.15 · D)), L the length (perimeter of a closed shape), D the diagonal;
+- **contrast**: c / (c + 0.05), c the mean color step (Oklab) of its edge points; 1 for spots;
+- **significance**: min(1, −log₁₀ NFA / 10) for a detected shape; 1 for edge chains and thin
+  strokes, which passed the noise thresholds but have no a contrario test;
+- **persistence**: E / (E + 8 px), E the extent (L for an open line, L/π for a closed contour), what
+  survives the blur of a coarser pyramid level;
+- **isolation**: 1 / (1 + n / 4), n the guides of the same script whose key point lies within
+  0.1 · D and that are at most twice as long: one of many similar small features is texture.
+
+All are computed in f64 from the engine's own data, deterministic and identical natively and in WASM.
+The automatic minimum relevance shown is per script (edges and shapes 0.45, strokes and spots 0.30,
+grid 0); at most 1,500 guides per script are listed, the most relevant first. **Display only**: the
+tracing receives the same guides. Measured: giving the repair and the tracing only the relevant base
+shapes and spots (`--experiment relevant_guides=true`) changes 107 cases of 515, mean ΔE
+0.7894 → 0.7892, p95 2.556 → 2.555, nodes −0.16 %, none worse by more than 10 %: not adopted.
+
+**Future work: detail triage.** Use the relevance to decide which details the tracing keeps and which
+it simplifies: a boundary that follows a relevant guide keeps its geometry, a boundary on texture
+alone may be simplified or merged; the Simple tab's Detail would move the minimum relevance with the
+palette. Each step to be measured on the benchmark and the round-trip corpus before adoption.
+
 ---
 
 ## 8. Stage F — Topology
