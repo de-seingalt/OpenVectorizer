@@ -1,4 +1,4 @@
-// Maps of the raster analysis (docs/UI.md, step 1): which exist, and how their bytes become
+// Maps of the raster analysis (docs/UI.md §3.1, pre-processing): how their bytes become
 // colors and legends. Pure helpers; the engine computes the bytes (`Engine.layer`).
 import type { LayerInfo, LayerKind } from '$lib/engine';
 
@@ -12,22 +12,6 @@ export type Overlay = {
   tiles: boolean;
   label: string;
 };
-
-/** Layers of the Analysis tab, in the order of the pipeline; `original` needs no engine. */
-export type LayerChoice = LayerKind | 'original';
-export const LAYERS: readonly LayerChoice[] = [
-  'original',
-  'cleaned',
-  'removed',
-  'noise',
-  'blocks',
-  'busy',
-  'thresholds',
-  'edges',
-  'blur',
-  'status',
-  'ridges',
-];
 
 /** Sequential scale (dark violet → yellow, after viridis): readable on light and dark images. */
 const HEAT_STOPS: readonly [number, number, number][] = [

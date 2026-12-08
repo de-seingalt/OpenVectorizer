@@ -15,6 +15,7 @@ const info = (over: Partial<LayerInfo>): LayerInfo => ({
   log: false,
   gain: 1,
   counts: [],
+  legend: [],
   ...over,
 });
 

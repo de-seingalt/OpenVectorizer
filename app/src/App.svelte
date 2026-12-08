@@ -13,18 +13,20 @@
   import { ModeWatcher, toggleMode } from 'mode-watcher';
   import { toast } from 'svelte-sonner';
   import { untrack } from 'svelte';
-  import AnalysisPanel from '$lib/components/AnalysisPanel.svelte';
+  import PreprocessingPanel from '$lib/components/PreprocessingPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import Viewer from '$lib/components/Viewer.svelte';
   import { Button } from '$lib/components/ui/button';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Tabs from '$lib/components/ui/tabs';
-  import { coverage, render, type LayerChoice, type Overlay } from '$lib/analysis';
+  import { coverage, render, type Overlay } from '$lib/analysis';
+  import { FILTERS, SHAPE_KINDS, type FilterId, type ShapeKind, type View } from '$lib/filters';
   import { editCorners, findCorner, targets } from '$lib/corners';
   import { toggleGuide } from '$lib/guides';
   import {
     DEFAULT_OPTIONS,
+    DEFAULT_ZONE_SETTINGS,
     Engine,
     SupersededError,
     type CornerInfo,
@@ -33,7 +35,10 @@
     type Options,
     type Palette,
     type ReportResult,
+    type BaseShape,
+    type ShapeList,
     type Stats,
+    type ZoneSettings,
   } from '$lib/engine';
   import { Delayed } from '$lib/delayed.svelte';
   import { decimal, t } from '$lib/i18n';
@@ -43,7 +48,7 @@
   const engine = new Engine();
 
   let image = $state<LoadedImage | null>(null);
-  let options = $state<Options>({ ...DEFAULT_OPTIONS });
+  let options = $state<Options>(structuredClone(DEFAULT_OPTIONS));
   let svg = $state<string | null>(null);
   let stats = $state<Stats | null>(null);
   let palette = $state<Palette | null>(null);
@@ -61,17 +66,22 @@
   const vectorizing = $derived(requested !== settled);
   let dragging = $state(false);
 
-  // Analysis tab (docs/UI.md, step 1): inspections of the last vectorization's analysis, made
-  // only while the tab is open.
-  let panel = $state<'settings' | 'analysis'>('settings');
+  // Pre-processing tab (docs/UI.md §3.1): inspections of the last vectorization's analysis,
+  // made only while the tab is open.
+  let panel = $state<'simple' | 'preprocessing'>('simple');
   /** Image and options of the last result: the analysis the worker holds. */
   let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
-  let layer = $state<LayerChoice>('original');
+  let filter = $state<FilterId>('shapes');
+  let view = $state<View>(FILTERS.find((f) => f.id === 'shapes')!.views[0]!);
   let layerOpacity = $state(1);
-  let dimImage = $state(false);
+  let dimImage = $state(true);
   let report = $state.raw<ReportResult | null>(null);
   let layerResult = $state.raw<Omit<LayerResult, 'data'> | null>(null);
   let overlay = $state.raw<Overlay | null>(null);
+  let shapes = $state.raw<ShapeList | null>(null);
+  let shownKinds = $state(Object.fromEntries(SHAPE_KINDS.map((k) => [k, true])) as Record<ShapeKind, boolean>);
+  let selectedShape = $state.raw<BaseShape | null>(null);
+  let zoneSettings = $state<ZoneSettings>({ ...DEFAULT_ZONE_SETTINGS });
   let inspecting = $state(0);
   let inspectError = $state<string | null>(null);
 
@@ -79,9 +89,14 @@
   const busyVector = new Delayed(() => vectorizing);
   const busyAnalysis = new Delayed(() => vectorizing || inspecting > 0);
   const busyLabel = $derived.by(() => {
-    if (panel === 'analysis') return busyAnalysis.current ? t('viewer.updating') : null;
+    if (panel === 'preprocessing') return busyAnalysis.current ? t('viewer.updating') : null;
     if (!busyVector.current) return null;
     return svg ? t('viewer.updating') : t('app.working');
+  });
+
+  // Dimming helps read vectors over the image; a map or a before/after split reads best without.
+  $effect(() => {
+    dimImage = view === 'shapes';
   });
 
   function inspectionFailed(e: unknown) {
@@ -91,7 +106,7 @@
 
   $effect(() => {
     const a = analyzed;
-    if (panel !== 'analysis' || !a) return;
+    if (panel !== 'preprocessing' || !a) return;
     untrack(() => inspecting++);
     engine
       .report(a.image, a.options)
@@ -101,28 +116,51 @@
       .finally(() => inspecting--);
   });
 
+  // The view of the selected filter: a map (or the image with the filter applied), the base
+  // shapes as vectors, or the similar-color zones.
   $effect(() => {
     const a = analyzed;
-    const kind = layer;
-    if (panel !== 'analysis' || !a) return;
+    const kind = view;
+    const zones = $state.snapshot(zoneSettings);
+    if (panel !== 'preprocessing' || !a) return;
     if (kind === 'original') {
       overlay = null;
       layerResult = null;
+      shapes = null;
       return;
     }
     untrack(() => inspecting++);
     inspectError = null;
-    engine
-      .layer(a.image, a.options, kind)
+    if (kind === 'shapes') {
+      overlay = null;
+      layerResult = null;
+      engine
+        .shapes(a.image, a.options)
+        .then((res) => {
+          if (analyzed !== a || view !== kind) return;
+          shapes = res.shapes;
+          // Follow the selected shape into the new list.
+          if (selectedShape) {
+            const s = selectedShape;
+            selectedShape =
+              res.shapes.shapes.find((x) => x.kind === s.kind && Math.hypot(x.x - s.x, x.y - s.y) < 1) ?? null;
+          }
+        }, inspectionFailed)
+        .finally(() => inspecting--);
+      return;
+    }
+    shapes = null;
+    const request = kind === 'zones' ? engine.zones(a.image, a.options, zones) : engine.layer(a.image, a.options, kind);
+    request
       .then(({ info, data, ms, memory }) => {
-        if (analyzed !== a || layer !== kind) return;
+        if (analyzed !== a || view !== kind) return;
         layerResult = { info, ms, memory };
         overlay = {
           kind,
           image: render(info, data),
           cover: coverage(info),
           tiles: info.cell > 1,
-          label: t(`analysis.layer.${kind}.label`),
+          label: t(`pre.views.${kind}.label`),
         };
       }, inspectionFailed)
       .finally(() => inspecting--);
@@ -144,6 +182,8 @@
       report = null;
       overlay = null;
       layerResult = null;
+      shapes = null;
+      selectedShape = null;
       if (loaded.pixels.width !== loaded.originalWidth) {
         toast.info(t('app.downscaled', { width: loaded.pixels.width, height: loaded.pixels.height }));
       }
@@ -331,7 +371,17 @@
           {guides}
           {showGuides}
           onToggleGuide={(g) => toggleGuide(options, g)}
-          inspection={panel === 'analysis' ? { overlay, opacity: layerOpacity, dim: dimImage } : null}
+          inspection={panel === 'preprocessing'
+            ? {
+                overlay,
+                shapes: view === 'shapes' ? shapes : null,
+                shownKinds,
+                selectedShape,
+                onSelectShape: (s: BaseShape | null) => (selectedShape = s),
+                opacity: layerOpacity,
+                dim: dimImage,
+              }
+            : null}
           busy={busyLabel}
         />
       {:else}
@@ -366,16 +416,16 @@
     >
       <Tabs.Root
         value={panel}
-        onValueChange={(v) => (panel = v === 'analysis' ? 'analysis' : 'settings')}
+        onValueChange={(v) => (panel = v === 'preprocessing' ? 'preprocessing' : 'simple')}
         class="gap-0"
       >
         <div class="sticky top-0 z-10 border-b bg-background p-2">
           <Tabs.List class="w-full" aria-label={t('tabs.label')}>
-            <Tabs.Trigger value="settings">{t('tabs.settings')}</Tabs.Trigger>
-            <Tabs.Trigger value="analysis">{t('tabs.analysis')}</Tabs.Trigger>
+            <Tabs.Trigger value="simple">{t('tabs.simple')}</Tabs.Trigger>
+            <Tabs.Trigger value="preprocessing">{t('tabs.preprocessing')}</Tabs.Trigger>
           </Tabs.List>
         </div>
-        <Tabs.Content value="settings">
+        <Tabs.Content value="simple">
           <SettingsPanel
             bind:options
             {palette}
@@ -388,19 +438,25 @@
             bind:showGuides
           />
         </Tabs.Content>
-        <Tabs.Content value="analysis">
+        <Tabs.Content value="preprocessing">
           {#if image}
-            <AnalysisPanel
+            <PreprocessingPanel
+              bind:options
               {report}
-              bind:layer
+              bind:selected={filter}
+              bind:view
               bind:opacity={layerOpacity}
               bind:dim={dimImage}
               {layerResult}
+              {shapes}
+              bind:shownKinds
+              bind:selectedShape
+              bind:zoneSettings
               loading={busyAnalysis.current}
               error={inspectError}
             />
           {:else}
-            <p class="p-4 text-xs text-muted-foreground">{t('analysis.noImage')}</p>
+            <p class="p-4 text-xs text-muted-foreground">{t('pre.noImage')}</p>
           {/if}
         </Tabs.Content>
       </Tabs.Root>

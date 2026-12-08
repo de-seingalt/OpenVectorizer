@@ -6,7 +6,8 @@
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import type { Overlay } from '$lib/analysis';
-  import type { CornerInfo, Guide, GuideKind } from '$lib/engine';
+  import type { BaseShape, CornerInfo, Guide, ShapeList } from '$lib/engine';
+  import { GUIDE_COLORS } from '$lib/guides';
   import { percent, t } from '$lib/i18n';
   import { svgParts } from '$lib/svg';
 
@@ -49,7 +50,16 @@
      * Analysis tab (docs/UI.md, step 1): a map of the analysis takes the place of the result
      * (none: the original alone), drawn with `opacity`; `dim` darkens the original under it.
      */
-    inspection?: { overlay: Overlay | null; opacity: number; dim: boolean } | null;
+    inspection?: {
+      overlay: Overlay | null;
+      /** Base shapes of stage D drawn as vectors (the kinds shown), with the one selected. */
+      shapes?: ShapeList | null;
+      shownKinds?: Partial<Record<string, boolean>>;
+      selectedShape?: BaseShape | null;
+      onSelectShape?: (shape: BaseShape | null) => void;
+      opacity: number;
+      dim: boolean;
+    } | null;
     /**
      * What is being computed, shown over the view (already delayed by the caller so that fast
      * updates don't flicker); the result or map on screen is then the previous one, drawn faded.
@@ -59,6 +69,10 @@
 
   const inspecting = $derived(inspection !== null);
   const overlay = $derived(inspection?.overlay ?? null);
+  const shapes = $derived(inspection?.shapes ?? null);
+  const shownShapes = $derived(shapes ? shapes.shapes.filter((s) => inspection?.shownKinds?.[s.kind] !== false) : []);
+  const sameShape = (a: BaseShape, b: BaseShape | null | undefined) =>
+    b != null && a.kind === b.kind && a.x === b.x && a.y === b.y;
   /** Whether there is something to compare the original with. */
   const second = $derived(inspecting ? overlay !== null : svg !== null);
   /** The result or map on screen is out of date: a newer one is being computed. */
@@ -74,20 +88,7 @@
     c.getContext('2d')?.putImageData(o.image, 0, 0);
   });
 
-  const guideColor: Record<GuideKind, string> = {
-    line: '#0891b2',
-    arc: '#c026d3',
-    circle: '#ea580c',
-    ellipse: '#ea580c',
-    symmetry: '#7c3aed',
-    repeat: '#16a34a',
-    align: '#0284c7',
-    segment: '#0d9488',
-    corner: '#65a30d',
-    junction: '#db2777',
-    blob: '#ca8a04',
-    stroke: '#9333ea',
-  };
+  const guideColor = GUIDE_COLORS;
 
   /** Path of a corner drawn as its two sides near the apex, joined by its arc when rounded. */
   function cornerShape(k: CornerInfo, r: number) {
@@ -249,7 +250,7 @@
         draggable="false"
         class="absolute inset-0 h-full w-full"
         style:image-rendering={pixelated ? 'pixelated' : 'auto'}
-        style:filter={inspection?.dim ? 'brightness(0.45) grayscale(0.7)' : 'none'}
+        style:filter={inspection?.dim && (overlay || shapes) ? 'brightness(0.45) grayscale(0.7)' : 'none'}
       />
     {/if}
     {#if overlay && mode !== 'original'}
@@ -271,6 +272,57 @@
           style:image-rendering={overlay.tiles || pixelated ? 'pixelated' : 'auto'}
         ></canvas>
       </div>
+    {/if}
+    {#if shapes && mode !== 'original'}
+      <!-- Base shapes of step 1, in the analyzed image's pixels, stretched over the image. -->
+      <svg
+        class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        viewBox="0 0 {shapes.imageWidth} {shapes.imageHeight}"
+        preserveAspectRatio="none"
+        role="group"
+        aria-label={t('pre.shapes.markers')}
+        data-shapes={shownShapes.length}
+        style:opacity={inspection?.opacity ?? 1}
+        style:filter={stale ? STALE_FILTER : 'none'}
+      >
+        {#each shownShapes as s, i (i)}
+          {@const sel = sameShape(s, inspection?.selectedShape)}
+          <g
+            class="pointer-events-auto cursor-pointer outline-none"
+            role="button"
+            tabindex={shownShapes.length <= 300 ? 0 : -1}
+            aria-label={t('pre.shapes.item', {
+              kind: t(`guides.kind.${s.kind}`),
+              status: t(`pre.shapes.status.${s.status}`),
+              significance: Math.round(s.significance * 10) / 10,
+              x: Math.round(s.x),
+              y: Math.round(s.y),
+            })}
+            aria-pressed={sel}
+            data-shape={s.kind}
+            data-status={s.status}
+            onpointerdown={(e) => e.stopPropagation()}
+            onclick={() => inspection?.onSelectShape?.(sel ? null : s)}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                inspection?.onSelectShape?.(sel ? null : s);
+              }
+            }}
+          >
+            <path d={s.d} fill="none" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke" />
+            <path
+              d={s.d}
+              fill="none"
+              stroke={s.status === 'dropped' ? '#9ca3af' : guideColor[s.kind]}
+              stroke-width={sel ? 4 : s.status === 'followed' ? 2.75 : 1.75}
+              stroke-dasharray={s.status === 'dropped' ? `${3 / scale} ${3 / scale}` : 'none'}
+              stroke-linecap="round"
+              vector-effect="non-scaling-stroke"
+            />
+          </g>
+        {/each}
+      </svg>
     {/if}
     {#if svg && !inspecting && mode !== 'original'}
       <!-- The result is drawn inline, covering the viewport only, with a viewBox on the visible

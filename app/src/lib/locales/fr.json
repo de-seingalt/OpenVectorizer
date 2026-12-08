@@ -1,5 +1,7 @@
 {
-  "_meta": { "name": "Français" },
+  "_meta": {
+    "name": "Français"
+  },
   "app": {
     "open": "Ouvrir",
     "paste": "Coller",
@@ -15,7 +17,10 @@
     "privacy": "Tout est traité sur votre appareil. Aucune image n’est envoyée.",
     "working": "Vectorisation…",
     "updating": "Mise à jour…",
-    "shapes": { "one": "{count} forme", "other": "{count} formes" },
+    "shapes": {
+      "one": "{count} forme",
+      "other": "{count} formes"
+    },
     "bytes": "{value} o",
     "kilobytes": "{value} Ko",
     "error": "Erreur : {message}",
@@ -65,14 +70,20 @@
     "reset": "Annuler les modifications de palette",
     "area": "Couleurs du résultat et teintes qu’elles regroupent",
     "help": "Glissez une petite bulle vers une autre couleur pour l’y déplacer, ou dans le vide pour en faire une nouvelle couleur. Glissez une couleur sur une autre pour les fusionner. Cliquez sur une couleur pour la modifier.",
-    "color": { "one": "Couleur {color}, {count} teinte", "other": "Couleur {color}, {count} teintes" },
+    "color": {
+      "one": "Couleur {color}, {count} teinte",
+      "other": "Couleur {color}, {count} teintes"
+    },
     "shade": "Teinte {color}",
     "newColor": "Nouvelle couleur",
     "revert": "Rétablir"
   },
   "corners": {
     "label": "Coins",
-    "sharpOfTotal": { "one": "{count} vif sur {total}", "other": "{count} vifs sur {total}" },
+    "sharpOfTotal": {
+      "one": "{count} vif sur {total}",
+      "other": "{count} vifs sur {total}"
+    },
     "auto": "Auto",
     "allSharp": "Tous vifs",
     "allRounded": "Tous arrondis",
@@ -106,8 +117,14 @@
   "guides": {
     "show": "Afficher les guides",
     "hint": "Trait plein : suivi par le tracé. Pointillés colorés : candidat (hors tolérance, ou mesuré sur l’image mais non retenu par le tracé) ; un clic le force. Un clic sur un guide suivi le désactive (gris).",
-    "followed": { "one": "{count} suivi", "other": "{count} suivis" },
-    "candidates": { "one": "{count} candidat", "other": "{count} candidats" },
+    "followed": {
+      "one": "{count} suivi",
+      "other": "{count} suivis"
+    },
+    "candidates": {
+      "one": "{count} candidat",
+      "other": "{count} candidats"
+    },
     "markers": "Guides géométriques",
     "marker": "{kind}, {status} ({x}, {y})",
     "reset": "Annuler les choix de guides ({count})",
@@ -144,41 +161,197 @@
     "reset": "Réinitialiser tous les réglages"
   },
   "common": {
-    "close": "Fermer"
+    "close": "Fermer",
+    "yes": "Oui",
+    "no": "Non",
+    "on": "Activé"
   },
   "language": {
     "label": "Langue"
   },
   "tabs": {
     "label": "Panneaux",
-    "settings": "Réglages",
-    "analysis": "Analyse"
+    "simple": "Simple",
+    "preprocessing": "Pré-traitement"
   },
-  "analysis": {
-    "noImage": "Ouvrez une image pour voir ce que l'analyse a mesuré.",
-    "intro": "Étape 1 du traitement : ce que le moteur a mesuré sur l'image avant de la tracer. Vérifiez que le bruit, la compression et les contours correspondent à ce que vous voyez ; rien ici ne modifie le résultat.",
-    "layers": "Calque",
+  "pre": {
+    "noImage": "Ouvrez une image pour voir son pré-traitement.",
+    "intro": "Étape 1 du traitement : les filtres qui préparent l’image avant de la tracer, dans l’ordre. Tout est automatique ; sélectionnez un filtre pour voir ce qu’il a mesuré, le régler, ou le désactiver quand il est facultatif.",
     "computing": "Calcul…",
-    "waiting": "Analyse de l'image…",
-    "opacity": "Opacité du calque",
-    "dim": "Assombrir l'image sous le calque",
+    "waiting": "Analyse de l’image…",
+    "summary": "Résumé",
+    "size": "Taille (px)",
+    "reduced": "Analysée à taille réduite : le plafond du mode de qualité est de {cap} Mpx.",
+    "memory": "Mémoire du moteur",
+    "filters": "Filtres",
+    "toggle": "Utiliser le filtre {name}",
+    "off": "Désactivé",
+    "resetFilter": "Remettre {name} en automatique",
+    "role": {
+      "required": "Requis",
+      "optional": "Facultatif",
+      "inspection": "Inspection"
+    },
+    "view": "Vue",
+    "opacity": "Opacité",
+    "dim": "Assombrir l’image dessous",
     "cost": "Calculé en {ms} ms · {width}×{height} cellules · mémoire du moteur {memory} Mo",
-    "layer": {
+    "legend": {
+      "empty": "Rien à montrer sur cette image."
+    },
+    "preset": {
+      "name": "Type d’image",
+      "description": "Logo, illustration ou photo : choisi automatiquement d’après les couleurs, les frontières douces et le trait de l’image.",
+      "why": "toute image a un type ; il est choisi automatiquement sauf si vous en imposez un.",
+      "headline": "{preset} ({state})",
+      "detected": "Détecté (confiance)",
+      "colors": "Couleurs principales",
+      "soft": "Frontières douces",
+      "strokes": "Traits fins par mégapixel",
+      "hint": "Le tracé traite aujourd’hui les trois types de la même façon ; le type est enregistré avec les réglages et choisit les valeurs par défaut de l’interface."
+    },
+    "input": {
+      "name": "Classification de l’entrée",
+      "description": "La nature du fichier : JPEG décodé, pixel art, petite image, transparence. Mesurée sur l’original, avant toute réduction.",
+      "why": "tous les filtres suivants lisent la classe de l’entrée (plancher de bruit, seuils, échelle de détection).",
+      "jpeg": "JPEG",
+      "pixelArt": "Pixel art (grille de {cell} px)",
+      "small": "Petite image",
+      "transparent": "Transparence",
+      "plain": "Opaque, pas de JPEG détecté",
+      "jpegScore": "Rapport des blocs JPEG / seuil",
+      "jpegSignificance": "Significativité / seuil (σ)",
+      "sigma0": "Échelle de détection σ₀",
+      "jpegSetting": "Traiter comme un JPEG",
+      "pixelArtSetting": "Chercher une grille de pixel art",
+      "hint": "Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil. Cela relève le plancher de bruit et retire les échos de compression des contours."
+    },
+    "noise": {
+      "name": "Modèle de bruit",
+      "description": "Le bruit de chaque canal à chaque niveau de luminosité, et par tuile de 64 px. Les seuils des contours sont exprimés en unités de ce bruit.",
+      "why": "tous les seuils de la détection des contours et des formes sont exprimés en unités de bruit.",
+      "headline": "≈ {value} niveaux",
+      "channel": "Canal {channel}",
+      "codes": "{value} niveaux",
+      "alpha": "Canal alpha",
+      "floor": "Plancher",
+      "factor": "Facteur local (tuiles de {tile} px)",
+      "scale": "Facteur de bruit",
+      "hint": "Augmentez le facteur si le grain ou une texture produit des contours ; baissez-le pour garder des contours faibles sur une image propre."
+    },
+    "cleanup": {
+      "name": "Nettoyage",
+      "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit avant la mesure des couleurs. Les contours sont détectés sur l’original.",
+      "headline": "{strength} · {changed} des pixels modifiés",
+      "strength": "Force",
+      "changed": "Pixels modifiés",
+      "change": "Changement moyen"
+    },
+    "edges": {
+      "name": "Détection des contours",
+      "description": "Les contours sous-pixel de l’image originale, avec leur force et leur flou.",
+      "why": "les formes, le statut des frontières et la réparation reposent tous sur les contours.",
+      "headline": "{points} points · {chains} chaînes",
+      "points": "Points / candidats",
+      "chains": "Chaînes",
+      "strength": "Force (médiane)",
+      "blur": "Flou σ (médiane)",
+      "thresholds": "Facteur des seuils",
+      "flags": "Flancs de trait · serrés · repli",
+      "sensitivity": "Facteur des seuils (manuel)",
+      "hint": "Baissez le facteur pour trouver des contours plus faibles, augmentez-le pour ignorer les contours faibles. Le facteur automatique suit le bruit propre à l’image."
+    },
+    "thresholds": {
+      "name": "Seuils locaux",
+      "description": "Sur un JPEG, relève les seuils des contours dans les tuiles dont le bruit dépasse l’estimation globale, pour que le grain de compression ne crée pas de contours.",
+      "headline": "{tiles} tuiles relevées",
+      "inactive": "Inactif : cette image n’est pas traitée comme un JPEG.",
+      "raised": "Tuiles aux seuils relevés"
+    },
+    "strokes": {
+      "name": "Traits fins et taches",
+      "description": "Les lignes plus fines que l’échelle de détection (crêtes) et les petites taches rondes. La réparation des régions s’en sert pour reconnecter les traits brisés et restaurer les points.",
+      "headline": "{strokes} traits · {spots} taches",
+      "ridges": "Traits fins",
+      "points": "points",
+      "blobs": "Taches",
+      "pixelArt": "Pixel art : les traits fins ne sont pas recherchés."
+    },
+    "shapes": {
+      "name": "Formes de base",
+      "description": "Droites, coins, arcs, cercles, ellipses et jonctions mesurés sur les contours du raster. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
+      "headline": "{kept} sur {detected} gardées",
+      "minSignificance": "Significativité minimale",
+      "kinds": "Formes de base par type",
+      "kind": "Type",
+      "show": "Afficher",
+      "counts": "Gardées / trouvées · suivies",
+      "use": "Utiliser",
+      "countsHint": "Gardées : utilisées comme guides. Suivies : le dernier tracé s’y est accroché. La significativité est −log₁₀ NFA : l’improbabilité de la forme par hasard.",
+      "showKind": "Afficher {kind} sur l’image",
+      "useKind": "Utiliser {kind} comme guides",
+      "omitted": "{count} formes moins significatives ne sont pas dessinées.",
+      "clickHint": "Cliquez une forme sur l’image pour l’inspecter.",
+      "markers": "Formes de base",
+      "item": "{kind}, {status}, significativité {significance} ({x}, {y})",
+      "status": {
+        "followed": "suivie",
+        "kept": "gardée",
+        "dropped": "écartée"
+      },
+      "size": {
+        "segment": "Longueur {value} px",
+        "corner": "Ouverture {value}° (ou rayon en px s’il est arrondi)",
+        "arc": "Rayon {value} px",
+        "circle": "Rayon {value} px",
+        "ellipse": "Demi-grand axe {value} px",
+        "junction": "{value} zones se rejoignent"
+      }
+    },
+    "busy": {
+      "name": "Densité",
+      "description": "Densité de contours de chaque tuile comparée à la médiane de l’image. Mesurée seulement : le tracé ne l’utilise pas encore.",
+      "why": "mesurée seulement, rien à désactiver : le tracé ne la lit pas.",
+      "headline": "{tiles} tuiles chargées sur {total}",
+      "tiles": "Tuiles chargées ({tile} px)",
+      "max": "κ le plus grand"
+    },
+    "zones": {
+      "name": "Zones de couleur similaire",
+      "description": "Zones de même teinte quelles que soient leur luminosité et leur contraste, pour que les ombres et l’éclairage ne coupent pas une zone. Pour l’inspection : la vectorisation ne l’utilise pas.",
+      "why": "un filtre d’inspection : il ne modifie pas le résultat.",
+      "headline": "Zones de teinte, luminosité ignorée",
+      "hueTolerance": "Tolérance de teinte",
+      "grayChroma": "Gris sous la chroma",
+      "minArea": "Plus petite zone",
+      "count": {
+        "one": "{count} zone",
+        "other": "{count} zones"
+      },
+      "hue": "Teinte {hue}°",
+      "neutral": "Neutre (gris)",
+      "family": {
+        "one": "{share} · {count} zone",
+        "other": "{share} · {count} zones"
+      },
+      "more": "{count} autres teintes"
+    },
+    "views": {
       "original": {
         "label": "Original",
-        "hint": "L'image telle quelle, sans calque."
+        "hint": "L’image telle quelle."
       },
       "cleaned": {
-        "label": "Image nettoyée",
-        "hint": "L'image après le nettoyage (un filtre qui préserve les contours). Les couleurs et la palette sont mesurées dessus ; les contours sont détectés sur l'original."
+        "label": "Avant / après",
+        "hint": "Déplacez la séparation : l’original à gauche, l’image nettoyée à droite. Les couleurs et la palette sont mesurées sur l’image nettoyée."
       },
       "removed": {
-        "label": "Retiré par le nettoyage",
+        "label": "Retiré",
         "hint": "Original moins image nettoyée, amplifié ×{gain} autour du gris moyen. Motifs de blocs ou grain : des artefacts ont été lissés. Détails ou textures reconnaissables : le nettoyage est trop fort."
       },
       "noise": {
-        "label": "Bruit",
-        "hint": "Estimation locale du bruit : le bruit de chaque canal au niveau du pixel, multiplié par le facteur local de sa tuile, plancher compris. Les seuils des contours le suivent : là où le bruit est fort, les contours faibles sont ignorés."
+        "label": "Carte du bruit",
+        "hint": "Estimation locale du bruit : le bruit de chaque canal au niveau du pixel, multiplié par le facteur local de sa tuile, plancher compris. Là où le bruit est fort, les contours faibles sont ignorés."
       },
       "blocks": {
         "label": "Blocs JPEG",
@@ -186,27 +359,35 @@
       },
       "busy": {
         "label": "Densité",
-        "hint": "Densité de contours de chaque tuile comparée à la médiane de l'image (κ). Transparent : peu chargé. Élevée dans les textures (feuillage, grain, hachures), dont les formes ne sont pas dessinées."
+        "hint": "Densité de contours de chaque tuile comparée à la médiane de l’image (κ). Transparent : peu chargé. Élevée dans les textures (feuillage, grain, hachures)."
       },
       "thresholds": {
-        "label": "Seuils locaux",
+        "label": "Tuiles relevées",
         "hint": "Tuiles où les seuils des contours ont été relevés au-dessus du facteur global (×{global}), d'après le bruit local d'un JPEG. Transparent : le facteur global s'applique."
       },
       "edges": {
-        "label": "Points de contour",
+        "label": "Points",
         "hint": "Points de contour sous-pixel trouvés sur l'original, colorés par force (contraste en unités de bruit, échelle logarithmique). Des points manquants sur un contour visible, ou présents dans les aplats, montrent où la détection se trompe."
       },
       "blur": {
-        "label": "Flou des contours",
+        "label": "Flou",
         "hint": "Points de contour colorés par leur flou estimé σ (px) : les contours nets d'un dessin sont sous 1 px ; une image floue ou agrandie donne des valeurs plus grandes."
       },
       "status": {
-        "label": "Statut des contours",
+        "label": "Statut",
         "hint": "Frontières des régions de couleur : vert là où un contour détecté les explique (vrai contour), orange là où aucun ne le fait (contour de postérisation, par exemple entre les bandes d'un dégradé). Seuls les vrais contours reçoivent droites, arcs et coins."
       },
       "ridges": {
-        "label": "Traits fins et taches",
-        "hint": "Points centraux des traits fins trouvés par le détecteur de crêtes, et contours des taches (blobs). Ils servent à réparer les régions (traits reconnectés, points restaurés)."
+        "label": "Traits et taches",
+        "hint": "Points centraux des traits fins trouvés par le détecteur de crêtes, et contours des taches."
+      },
+      "shapes": {
+        "label": "Formes",
+        "hint": "Formes de base dessinées sur l’image, colorées par type. Trait plein épais : suivie par le tracé ; trait plein : gardée comme guide ; tirets gris : écartée par les réglages."
+      },
+      "zones": {
+        "label": "Zones",
+        "hint": "Chaque zone peinte de la teinte moyenne de sa famille (gris : neutre), son contour plus sombre."
       }
     },
     "unit": {
@@ -227,63 +408,19 @@
         "1": "Contour de tache"
       }
     },
-    "legend": {
-      "empty": "Rien à montrer sur cette image."
-    },
-    "input": {
-      "title": "Entrée",
-      "jpeg": "JPEG détecté",
-      "pixelArt": "Pixel art (grille de {cell} px)",
-      "small": "Petite image",
-      "transparent": "Transparence",
-      "plain": "Opaque, pas de JPEG détecté",
-      "size": "Taille (px)",
-      "reduced": "Analysée à taille réduite : le plafond du mode de qualité est de {cap} Mpx.",
-      "jpegScore": "Rapport des blocs JPEG / seuil",
-      "jpegSignificance": "Significativité / seuil (σ)",
-      "sigma0": "Échelle de détection σ₀",
-      "jpegHint": "Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil. Il relève le plancher de bruit et retire les échos de compression des contours."
-    },
-    "noise": {
-      "title": "Modèle de bruit",
-      "channel": "Canal {channel}",
-      "codes": "{value} niveaux",
-      "alpha": "Canal alpha",
-      "floor": "Plancher",
-      "factor": "Facteur local (tuiles de {tile} px)",
-      "hint": "Bruit moyen sur l'image (facteur local compris), et entre parenthèses l'étendue de la fonction de niveau de bruit selon la luminosité. Facteur local : bruit de chaque tuile rapporté à cette fonction (1 = comme prévu)."
-    },
-    "edges": {
-      "title": "Contours",
-      "points": "Points / candidats",
-      "chains": "Chaînes",
-      "strength": "Force (médiane)",
-      "blur": "Flou σ (médiane)",
-      "thresholds": "Facteur des seuils",
-      "raised": "Tuiles aux seuils relevés",
-      "flags": "Bords de traits · encombrés · repli",
-      "ridges": "Traits fins · taches",
-      "hint": "Le facteur des seuils augmente quand l'image est plus bruitée que ne le prévoit son modèle de bruit ; les candidats sous les seuils sont écartés."
-    },
-    "cleanup": {
-      "title": "Nettoyage",
-      "strength": "Réglage",
-      "changed": "Pixels modifiés",
-      "change": "Changement moyen"
-    },
-    "busy": {
-      "title": "Densité",
-      "tiles": "Tuiles chargées ({tile} px)",
-      "max": "κ le plus grand",
-      "used": "Le tracé cherche moins de géométrie dans les tuiles chargées.",
-      "unused": "Mesurée seulement : le tracé ne l'utilise pas encore."
-    },
     "timings": {
-      "title": "Durées",
-      "stepOne": "Total de l'étape 1",
-      "session": "Analyse jusqu'aux régions",
-      "none": "Non mesurées dans cet environnement.",
-      "memory": "Mémoire du moteur : {memory} Mo"
+      "title": "Temps de calcul",
+      "stepOne": "Total de l’étape 1",
+      "session": "Analyse jusqu’aux régions"
     }
+  },
+  "auto": {
+    "label": "Auto",
+    "withValue": "Auto : {value}",
+    "manual": "Manuel",
+    "reset": "Auto",
+    "resetTo": "Revenir à l’automatique ({value})",
+    "resetLabel": "Remettre {setting} en automatique",
+    "hint": "Choisi par le moteur. Modifiez-le pour le régler à la main."
   }
 }

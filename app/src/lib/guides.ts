@@ -26,3 +26,19 @@ export function toggleGuide(options: Options, g: Guide) {
       break;
   }
 }
+
+/** Color of each kind of guide (and of the base shapes of step 1) over the image. */
+export const GUIDE_COLORS: Record<Guide['kind'], string> = {
+  line: '#0891b2',
+  arc: '#c026d3',
+  circle: '#ea580c',
+  ellipse: '#ea580c',
+  symmetry: '#7c3aed',
+  repeat: '#16a34a',
+  align: '#0284c7',
+  segment: '#0d9488',
+  corner: '#65a30d',
+  junction: '#db2777',
+  blob: '#ca8a04',
+  stroke: '#9333ea',
+};

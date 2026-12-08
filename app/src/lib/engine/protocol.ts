@@ -4,6 +4,8 @@ import type { LayerInfo } from './generated/LayerInfo';
 import type { LayerKind } from './generated/LayerKind';
 import type { Options } from './generated/Options';
 import type { Output } from './generated/Output';
+import type { ShapeList } from './generated/ShapeList';
+import type { ZoneSettings } from './generated/ZoneSettings';
 
 export type Common = {
   id: number;
@@ -17,12 +19,18 @@ export type Common = {
 };
 
 export type WorkerRequest =
-  (Common & { type: 'vectorize' }) | (Common & { type: 'report' }) | (Common & { type: 'layer'; layer: LayerKind });
+  | (Common & { type: 'vectorize' })
+  | (Common & { type: 'report' })
+  | (Common & { type: 'layer'; layer: LayerKind })
+  | (Common & { type: 'shapes' })
+  | (Common & { type: 'zones'; settings: ZoneSettings });
 
 export type WorkerResponse =
   | { id: number; ok: true; type: 'vectorize'; output: Output; ms: number }
   | { id: number; ok: true; type: 'report'; report: AnalysisReport; ms: number; memory: number }
   | { id: number; ok: true; type: 'layer'; info: LayerInfo; data: Uint8Array; ms: number; memory: number }
+  | { id: number; ok: true; type: 'zones'; info: LayerInfo; data: Uint8Array; ms: number; memory: number }
+  | { id: number; ok: true; type: 'shapes'; shapes: ShapeList; ms: number; memory: number }
   | { id: number; ok: false; error: string };
 
 /** Error of an inspection sent without pixels when the worker no longer holds its analysis. */

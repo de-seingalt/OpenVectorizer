@@ -15,10 +15,10 @@
     type Guide,
     type Options,
     type Palette,
-    type Preset,
     type Quality,
     type Stats,
   } from '$lib/engine';
+  import AutoReset from './AutoReset.svelte';
   import PaletteEditor from './PaletteEditor.svelte';
   import { decimal, i18n, locales, percent, setLocale, t } from '$lib/i18n';
 
@@ -77,31 +77,28 @@
     options.maxColors = v;
   }
 
-  const presets: Preset[] = ['logo', 'illustration', 'photo'];
   const qualities: Quality[] = ['fast', 'balanced', 'precise'];
+  /** The automatic values (docs/UI.md §2): the engine's defaults. */
+  const D = DEFAULT_OPTIONS;
+  const cornersManual = $derived(
+    options.corners.mode !== D.corners.mode ||
+      options.corners.sharpCount !== null ||
+      options.corners.radius !== D.corners.radius,
+  );
   const localeName = $derived(locales.find((l) => l.code === i18n.locale)?.name ?? i18n.locale);
 </script>
 
 <div class="flex flex-col gap-6 p-4">
-  <section class="flex flex-col gap-2">
-    <Label class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('preset.label')}</Label>
-    <ToggleGroup.Root
-      type="single"
-      variant="outline"
-      class="w-full"
-      value={options.preset}
-      onValueChange={(v) => {
-        if (v) options.preset = v as Preset;
-      }}
-    >
-      {#each presets as p (p)}
-        <ToggleGroup.Item value={p} class="flex-1">{t(`preset.${p}`)}</ToggleGroup.Item>
-      {/each}
-    </ToggleGroup.Root>
-  </section>
-
   <section class="flex flex-col gap-2" aria-labelledby="quality-label">
-    <span id="quality-label" class="text-sm leading-none font-medium">{t('quality.label')}</span>
+    <div class="flex items-center justify-between gap-2">
+      <span id="quality-label" class="text-sm leading-none font-medium">{t('quality.label')}</span>
+      <AutoReset
+        manual={options.quality !== D.quality}
+        value={t(`quality.${D.quality}`)}
+        setting={t('quality.label')}
+        onReset={() => (options.quality = D.quality)}
+      />
+    </div>
     <ToggleGroup.Root
       type="single"
       variant="outline"
@@ -122,7 +119,15 @@
   <section class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between">
       <Label for="detail">{t('detail.label')}</Label>
-      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.detail)}</span>
+      <span class="flex items-center gap-1.5">
+        <span class="text-xs text-muted-foreground tabular-nums">{percent(options.detail)}</span>
+        <AutoReset
+          manual={options.detail !== D.detail}
+          value={percent(D.detail)}
+          setting={t('detail.label')}
+          onReset={() => (options.detail = D.detail)}
+        />
+      </span>
     </div>
     <Slider
       id="detail"
@@ -134,23 +139,6 @@
       bind:value={options.detail}
     />
     <p class="text-xs text-muted-foreground">{t('detail.hint')}</p>
-  </section>
-
-  <section class="flex flex-col gap-3">
-    <div class="flex items-baseline justify-between">
-      <Label for="denoise">{t('cleanup.label')}</Label>
-      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.denoise)}</span>
-    </div>
-    <Slider
-      id="denoise"
-      label={t('cleanup.label')}
-      type="single"
-      min={0}
-      max={1}
-      step={0.05}
-      bind:value={options.denoise}
-    />
-    <p class="text-xs text-muted-foreground">{t('cleanup.hint')}</p>
   </section>
 
   <section class="flex flex-col gap-3" aria-labelledby="colors-label">
@@ -202,6 +190,12 @@
           </span>
         {/if}
       </span>
+      <AutoReset
+        manual={cornersManual}
+        value={t('corners.auto')}
+        setting={t('corners.label')}
+        onReset={() => (options.corners = { ...options.corners, mode: D.corners.mode, sharpCount: null, radius: 0 })}
+      />
     </div>
     <ToggleGroup.Root
       type="single"
@@ -346,67 +340,6 @@
     {/if}
   </section>
 
-  <section class="flex flex-col gap-3">
-    <div class="flex items-baseline justify-between">
-      <Label for="geometry">{t('geometry.label')}</Label>
-      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.geometry)}</span>
-    </div>
-    <Slider
-      id="geometry"
-      label={t('geometry.label')}
-      type="single"
-      min={0}
-      max={1}
-      step={0.05}
-      bind:value={options.geometry}
-    />
-    <div class="flex justify-between text-xs text-muted-foreground">
-      <span>{t('geometry.off')}</span><span>{t('geometry.strong')}</span>
-    </div>
-    <p class="text-xs text-muted-foreground">{t('geometry.hint')}</p>
-    <div class="flex items-baseline justify-between">
-      <Label for="scale">{t('geometry.scale')}</Label>
-      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.scale)}</span>
-    </div>
-    <Slider
-      id="scale"
-      label={t('geometry.scale')}
-      type="single"
-      min={0}
-      max={1}
-      step={0.05}
-      bind:value={options.scale}
-    />
-    <p class="text-xs text-muted-foreground">{t('geometry.scaleHint')}</p>
-    <div class="flex items-start justify-between gap-3">
-      <div class="flex flex-col gap-1">
-        <Label for="show-guides">
-          {t('guides.show')}
-          <span id="guides-count" class="ml-1 text-xs font-normal text-muted-foreground tabular-nums">
-            {t('guides.followed', { count: guidesFollowed })}{#if guidesCandidates > 0}&nbsp;· {t('guides.candidates', {
-                count: guidesCandidates,
-              })}{/if}
-          </span>
-        </Label>
-        <p class="text-xs text-muted-foreground">{t('guides.hint')}</p>
-      </div>
-      <Switch id="show-guides" bind:checked={showGuides} />
-    </div>
-    {#if guideChoices > 0}
-      <Button
-        variant="outline"
-        size="sm"
-        onclick={() => {
-          options.disabledGuides = [];
-          options.forcedGuides = [];
-        }}
-      >
-        <RotateCcw />
-        {t('guides.reset', { count: guideChoices })}
-      </Button>
-    {/if}
-  </section>
-
   <Collapsible.Root>
     <Collapsible.Trigger
       class="group flex w-full items-center gap-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:text-foreground"
@@ -417,8 +350,95 @@
     <Collapsible.Content class="flex flex-col gap-5 pt-4">
       <section class="flex flex-col gap-3">
         <div class="flex items-baseline justify-between">
+          <Label for="geometry">{t('geometry.label')}</Label>
+          <span class="flex items-center gap-1.5">
+            <span class="text-xs text-muted-foreground tabular-nums">{percent(options.geometry)}</span>
+            <AutoReset
+              manual={options.geometry !== D.geometry}
+              value={percent(D.geometry)}
+              setting={t('geometry.label')}
+              onReset={() => (options.geometry = D.geometry)}
+            />
+          </span>
+        </div>
+        <Slider
+          id="geometry"
+          label={t('geometry.label')}
+          type="single"
+          min={0}
+          max={1}
+          step={0.05}
+          bind:value={options.geometry}
+        />
+        <div class="flex justify-between text-xs text-muted-foreground">
+          <span>{t('geometry.off')}</span><span>{t('geometry.strong')}</span>
+        </div>
+        <p class="text-xs text-muted-foreground">{t('geometry.hint')}</p>
+        <div class="flex items-baseline justify-between">
+          <Label for="scale">{t('geometry.scale')}</Label>
+          <span class="flex items-center gap-1.5">
+            <span class="text-xs text-muted-foreground tabular-nums">{percent(options.scale)}</span>
+            <AutoReset
+              manual={options.scale !== D.scale}
+              value={percent(D.scale)}
+              setting={t('geometry.scale')}
+              onReset={() => (options.scale = D.scale)}
+            />
+          </span>
+        </div>
+        <Slider
+          id="scale"
+          label={t('geometry.scale')}
+          type="single"
+          min={0}
+          max={1}
+          step={0.05}
+          bind:value={options.scale}
+        />
+        <p class="text-xs text-muted-foreground">{t('geometry.scaleHint')}</p>
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <Label for="show-guides">
+              {t('guides.show')}
+              <span id="guides-count" class="ml-1 text-xs font-normal text-muted-foreground tabular-nums">
+                {t('guides.followed', { count: guidesFollowed })}{#if guidesCandidates > 0}&nbsp;· {t(
+                    'guides.candidates',
+                    {
+                      count: guidesCandidates,
+                    },
+                  )}{/if}
+              </span>
+            </Label>
+            <p class="text-xs text-muted-foreground">{t('guides.hint')}</p>
+          </div>
+          <Switch id="show-guides" bind:checked={showGuides} />
+        </div>
+        {#if guideChoices > 0}
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={() => {
+              options.disabledGuides = [];
+              options.forcedGuides = [];
+            }}
+          >
+            <RotateCcw />
+            {t('guides.reset', { count: guideChoices })}
+          </Button>
+        {/if}
+      </section>
+      <section class="flex flex-col gap-3">
+        <div class="flex items-baseline justify-between">
           <Label for="smoothness">{t('advanced.smoothness')}</Label>
-          <span class="text-xs text-muted-foreground tabular-nums">{percent(options.smoothness)}</span>
+          <span class="flex items-center gap-1.5">
+            <span class="text-xs text-muted-foreground tabular-nums">{percent(options.smoothness)}</span>
+            <AutoReset
+              manual={options.smoothness !== D.smoothness}
+              value={percent(D.smoothness)}
+              setting={t('advanced.smoothness')}
+              onReset={() => (options.smoothness = D.smoothness)}
+            />
+          </span>
         </div>
         <Slider
           id="smoothness"
@@ -434,7 +454,15 @@
       <section class="flex flex-col gap-3">
         <div class="flex items-baseline justify-between">
           <Label for="minarea">{t('advanced.minArea')}</Label>
-          <span class="text-xs text-muted-foreground tabular-nums">{options.minAreaPx}</span>
+          <span class="flex items-center gap-1.5">
+            <span class="text-xs text-muted-foreground tabular-nums">{options.minAreaPx}</span>
+            <AutoReset
+              manual={options.minAreaPx !== D.minAreaPx}
+              value={String(D.minAreaPx)}
+              setting={t('advanced.minArea')}
+              onReset={() => (options.minAreaPx = D.minAreaPx)}
+            />
+          </span>
         </div>
         <Slider
           id="minarea"
@@ -464,7 +492,7 @@
         </div>
         <Switch id="fill-gaps" bind:checked={options.fillGaps} />
       </section>
-      <Button variant="outline" size="sm" onclick={() => (options = { ...DEFAULT_OPTIONS })}>
+      <Button variant="outline" size="sm" onclick={() => (options = structuredClone(DEFAULT_OPTIONS))}>
         <RotateCcw />
         {t('advanced.reset')}
       </Button>

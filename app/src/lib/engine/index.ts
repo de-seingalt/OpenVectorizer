@@ -4,9 +4,13 @@ import type { LayerInfo } from './generated/LayerInfo';
 import type { LayerKind } from './generated/LayerKind';
 import type { Options } from './generated/Options';
 import type { Output } from './generated/Output';
+import type { ShapeList } from './generated/ShapeList';
+import type { ZoneSettings } from './generated/ZoneSettings';
 import { STALE, type Common, type WorkerRequest, type WorkerResponse } from './protocol';
 
 export type { AnalysisReport } from './generated/AnalysisReport';
+export type { BaseShape } from './generated/BaseShape';
+export type { BaseShapes } from './generated/BaseShapes';
 export type { CornerEdit } from './generated/CornerEdit';
 export type { CornerInfo } from './generated/CornerInfo';
 export type { CornerMode } from './generated/CornerMode';
@@ -18,6 +22,13 @@ export type { LayerInfo } from './generated/LayerInfo';
 export type { LayerKind } from './generated/LayerKind';
 export type { Options } from './generated/Options';
 export type { Palette } from './generated/Palette';
+export type { Preprocessing } from './generated/Preprocessing';
+export type { PresetChoice } from './generated/PresetChoice';
+export type { ShapeCount } from './generated/ShapeCount';
+export type { ShapeKinds } from './generated/ShapeKinds';
+export type { ShapeList } from './generated/ShapeList';
+export type { ShapeStatus } from './generated/ShapeStatus';
+export type { ZoneSettings } from './generated/ZoneSettings';
 export type { PaletteEdit } from './generated/PaletteEdit';
 export type { Output } from './generated/Output';
 export type { Preset } from './generated/Preset';
@@ -27,7 +38,7 @@ export type { Stats } from './generated/Stats';
 
 /** Must mirror `Options::default()` in crates/core/src/options.rs. */
 export const DEFAULT_OPTIONS: Options = {
-  preset: 'logo',
+  preset: null,
   detail: 0.6,
   smoothness: 0.4,
   minAreaPx: 4,
@@ -40,12 +51,32 @@ export const DEFAULT_OPTIONS: Options = {
   disabledGuides: [],
   forcedGuides: [],
   fillGaps: true,
-  denoise: 0.3,
+  denoise: null,
+  preprocessing: {
+    jpeg: null,
+    pixelArt: true,
+    noiseScale: null,
+    edgeThreshold: null,
+    localThresholds: true,
+    strokes: true,
+    shapes: {
+      enabled: true,
+      minSignificance: 0,
+      kinds: { segment: true, corner: true, arc: true, circle: true, ellipse: true, junction: true },
+    },
+  },
   quality: 'balanced',
   maxPixels: 0,
 };
 
+/** The values the engine resolves when a setting is on automatic (mirrors `options.rs`). */
+export const AUTO_VALUES = { denoise: 0.3, noiseScale: 1, edgeThreshold: 1 } as const;
+
+/** Must mirror `ZoneSettings::default()` in crates/core/src/zones.rs. */
+export const DEFAULT_ZONE_SETTINGS: ZoneSettings = { hueTolerance: 20, grayChroma: 0.04, minArea: 64 };
+
 export type Result = { output: Output; ms: number };
+export type ShapesResult = { shapes: ShapeList; ms: number; memory: number };
 export type ReportResult = { report: AnalysisReport; ms: number; memory: number };
 export type LayerResult = { info: LayerInfo; data: Uint8Array; ms: number; memory: number };
 
@@ -159,10 +190,24 @@ export class Engine {
     return { info: res.info, data: res.data, ms: res.ms, memory: res.memory };
   }
 
+  /** The base shapes of stage D of `image` with `options`. */
+  async shapes(image: ImageData, options: Options): Promise<ShapesResult> {
+    const res = await this.#inspect(image, options, (c) => ({ ...c, type: 'shapes' }));
+    if (res.type !== 'shapes') throw new Error('unexpected response');
+    return { shapes: res.shapes, ms: res.ms, memory: res.memory };
+  }
+
+  /** The map of the similar-color zones of `image` with `options` and `settings`. */
+  async zones(image: ImageData, options: Options, settings: ZoneSettings): Promise<LayerResult> {
+    const res = await this.#inspect(image, options, (c) => ({ ...c, type: 'zones', settings: { ...settings } }));
+    if (res.type !== 'zones') throw new Error('unexpected response');
+    return { info: res.info, data: res.data, ms: res.ms, memory: res.memory };
+  }
+
   #pump() {
     if (this.#busy) return;
     // Vectorizations first: an inspection reads the analysis they make.
-    const kind = (['vectorize', 'report', 'layer'] as const).find((k) => this.#queued[k]);
+    const kind = (['vectorize', 'report', 'layer', 'shapes', 'zones'] as const).find((k) => this.#queued[k]);
     if (!kind) return;
     const job = this.#queued[kind]!;
     delete this.#queued[kind];

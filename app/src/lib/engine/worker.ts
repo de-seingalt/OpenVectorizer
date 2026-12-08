@@ -4,23 +4,35 @@ import init, { Analysis, block_layer, type Layer } from './pkg/openvectorizer_wa
 import type { AnalysisReport } from './generated/AnalysisReport';
 import type { LayerInfo } from './generated/LayerInfo';
 import type { Output } from './generated/Output';
+import type { ShapeList } from './generated/ShapeList';
 import { STALE, type WorkerRequest, type WorkerResponse } from './protocol';
 
 const ready = init();
 
 // The analysis of the current image (docs/ALGORITHM.md §14.6): moving Geometry, Scale or
-// Smoothness, or editing a corner or a guide, only traces again. The previous one is freed
+// Smoothness, or editing a corner or a guide, only traces again; changing a filter of step 1
+// renews it, keeping the stages that filter does not reach. The previous image's is freed
 // explicitly: the WASM memory is never given back.
 let current: { imageId: number; analysis: Analysis } | null = null;
 
 function analysisFor(req: WorkerRequest): Analysis {
   const { imageId, rgba, width, height, options } = req;
-  if (!current || current.imageId !== imageId || !current.analysis.reusable(options)) {
-    if (!rgba) throw new Error(STALE);
-    current?.analysis.free();
-    current = null;
-    current = { imageId, analysis: new Analysis(new Uint8Array(rgba.buffer), width, height, options) };
+  if (current && current.imageId === imageId && current.analysis.reusable(options)) return current.analysis;
+  if (!rgba) throw new Error(STALE);
+  const pixels = new Uint8Array(rgba.buffer);
+  if (current && current.imageId === imageId) {
+    try {
+      current.analysis.renew(pixels, width, height, options);
+      return current.analysis;
+    } catch (e) {
+      current.analysis.free();
+      current = null;
+      throw e;
+    }
   }
+  current?.analysis.free();
+  current = null;
+  current = { imageId, analysis: new Analysis(pixels, width, height, options) };
   return current.analysis;
 }
 
@@ -55,6 +67,14 @@ async function handle(req: WorkerRequest): Promise<WorkerResponse> {
       const { info, data } = take(layer);
       return { id: req.id, ok: true, type: 'layer', info, data, ms: ms(), memory: memory.buffer.byteLength };
     }
+    case 'zones': {
+      const { info, data } = take(analysisFor(req).zones(req.settings));
+      return { id: req.id, ok: true, type: 'zones', info, data, ms: ms(), memory: memory.buffer.byteLength };
+    }
+    case 'shapes': {
+      const shapes = analysisFor(req).shapes() as ShapeList;
+      return { id: req.id, ok: true, type: 'shapes', shapes, ms: ms(), memory: memory.buffer.byteLength };
+    }
   }
 }
 
@@ -65,5 +85,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   } catch (e) {
     response = { id: event.data.id, ok: false, error: e instanceof Error ? e.message : String(e) };
   }
-  self.postMessage(response, response.ok && response.type === 'layer' ? [response.data.buffer] : []);
+  self.postMessage(
+    response,
+    response.ok && (response.type === 'layer' || response.type === 'zones') ? [response.data.buffer] : [],
+  );
 };
