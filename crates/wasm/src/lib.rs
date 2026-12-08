@@ -106,6 +106,14 @@ impl Analysis {
         Ok(serde_wasm_bindgen::to_value(&self.session()?.analysis_report())?)
     }
 
+    /// The guides of the Guide detection step with their relevance: a `GuideSet` object.
+    ///
+    /// # Errors
+    /// Throws a JS `Error` if the set cannot be converted.
+    pub fn guides(&self) -> Result<JsValue, JsError> {
+        Ok(serde_wasm_bindgen::to_value(&self.session()?.guide_set())?)
+    }
+
     /// The base shapes of stage D: a `ShapeList` object.
     ///
     /// # Errors
@@ -169,6 +177,18 @@ impl Layer {
 pub fn block_layer(rgba: Vec<u8>, width: u32, height: u32) -> Result<Layer, JsError> {
     let image = RgbaImage::new(width, height, rgba)?;
     Ok(Layer(inspect::block_layer(&image)))
+}
+
+/// The pixel-art grid of an RGBA buffer that best fits a rough one (`guess`, a `GridSpec`: a
+/// square drawn around one cell): a `GridFit` object (cell within ±25 %, any phase).
+///
+/// # Errors
+/// Throws a JS `Error` on invalid input.
+#[wasm_bindgen]
+pub fn snap_grid(rgba: Vec<u8>, width: u32, height: u32, guess: JsValue) -> Result<JsValue, JsError> {
+    let image = RgbaImage::new(width, height, rgba)?;
+    let guess: openvectorizer_core::GridSpec = serde_wasm_bindgen::from_value(guess)?;
+    Ok(serde_wasm_bindgen::to_value(&openvectorizer_core::pixel::snap(&image, guess))?)
 }
 
 /// Engine version, shown in the UI "About" box.

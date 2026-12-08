@@ -72,7 +72,13 @@ export const DEFAULT_OPTIONS: Options = {
 export const AUTO_VALUES = { denoise: 0.3, noiseScale: 1, edgeThreshold: 1 } as const;
 
 /** Must mirror `ZoneSettings::default()` in crates/core/src/zones.rs. */
-export const DEFAULT_ZONE_SETTINGS: ZoneSettings = { hueTolerance: 20, grayChroma: 0.04, minArea: 64 };
+export const DEFAULT_ZONE_SETTINGS: ZoneSettings = {
+  hueTolerance: 20,
+  grayChroma: 0.04,
+  minArea: 64,
+  image: 'preprocessed',
+  blur: 0,
+};
 
 export type Result = { output: Output; ms: number };
 export type ShapesResult = { shapes: ShapeList; ms: number; memory: number };

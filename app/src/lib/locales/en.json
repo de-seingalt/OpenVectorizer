@@ -369,6 +369,14 @@
       "zones": {
         "label": "Zones",
         "hint": "Each zone painted with the mean hue of its family (gray: neutral), its outline darker."
+      },
+      "input": {
+        "label": "Script input",
+        "hint": "The image this script reads, after its input settings."
+      },
+      "pixelArt": {
+        "label": "Normalized pixel art",
+        "hint": "One color per cell, near-identical colors merged, at the original size."
       }
     },
     "unit": {

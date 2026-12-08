@@ -27,6 +27,10 @@ pub struct ZoneSettings {
     pub gray_chroma: f32,
     /// Zones smaller than this (px) join a neighbor, 0..=[`MAX_MIN_AREA`].
     pub min_area: u32,
+    /// The image read: the pre-processed one (default) or the original, blurred by `blur` px
+    /// (0..=[`crate::options::MAX_INPUT_BLUR`]).
+    pub image: crate::options::InputImage,
+    pub blur: f32,
 }
 
 /// \[taste] Default hue tolerance (degrees): shading keeps the hue within it, distinct paints
@@ -55,7 +59,13 @@ const NEUTRAL_L: f32 = 0.6;
 
 impl Default for ZoneSettings {
     fn default() -> Self {
-        Self { hue_tolerance: HUE_TOLERANCE, gray_chroma: GRAY_CHROMA, min_area: MIN_AREA }
+        Self {
+            hue_tolerance: HUE_TOLERANCE,
+            gray_chroma: GRAY_CHROMA,
+            min_area: MIN_AREA,
+            image: crate::options::InputImage::Preprocessed,
+            blur: 0.0,
+        }
     }
 }
 
@@ -68,6 +78,12 @@ impl ZoneSettings {
             hue_tolerance: finite(self.hue_tolerance, HUE_TOLERANCE).clamp(1.0, 180.0),
             gray_chroma: finite(self.gray_chroma, GRAY_CHROMA).clamp(0.0, 0.3),
             min_area: self.min_area.min(MAX_MIN_AREA),
+            image: self.image,
+            blur: if self.blur.is_finite() {
+                self.blur.clamp(0.0, crate::options::MAX_INPUT_BLUR)
+            } else {
+                0.0
+            },
         }
     }
 }

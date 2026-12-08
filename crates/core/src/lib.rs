@@ -29,6 +29,7 @@ pub mod pixel;
 pub mod planar;
 pub mod raster;
 mod regular;
+pub mod relevance;
 pub mod repair;
 mod shape;
 #[cfg(any(test, feature = "synth"))]
@@ -381,6 +382,16 @@ impl Session {
             arena: filter_shapes(&raster.raw.arena, &options.detection.shapes),
             stats: raster.raw.stats,
         };
+        if options.experimental.relevant_guides {
+            let (w, h) = (raster.image.width(), raster.image.height());
+            let score = relevance::raster_relevance(&detections.arena.guides, &raster.edges, w, h);
+            let mut k = 0;
+            detections.arena.guides.retain(|g| {
+                k += 1;
+                let script = if g.kind == detect::Kind::Blob { 2 } else { 1 };
+                score[k - 1] >= relevance::AUTO_MIN_RELEVANCE[script]
+            });
+        }
         let analysis = &raster.analysis;
         let edges = &raster.edges;
         // Stage F′: the topology repaired by the thin strokes and the blobs (§8.2).

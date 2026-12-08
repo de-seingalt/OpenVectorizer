@@ -294,6 +294,11 @@ pub enum LayerKind {
     /// Similar-color zones: hue families, lightness and contrast left out (RGBA, with a
     /// legend).
     Zones,
+    /// The image the edge detection reads (and the base shapes, thin strokes and spots that
+    /// come from its edges), after its input treatments (RGBA).
+    Input,
+    /// Pixel art: each cell painted with its output color, at the size of the source (RGBA).
+    PixelArt,
 }
 
 /// How the bytes of a layer are read.
@@ -623,9 +628,49 @@ impl Session {
 
     /// The map of the similar-color zones of the cleaned image (an inspection filter: the
     /// vectorization does not read it).
+    /// The image the zones read with `settings`.
+    fn zone_input(&self, settings: &ZoneSettings) -> RgbaImage {
+        let base = match settings.image {
+            crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
+            crate::options::InputImage::Original => &self.image,
+        };
+        if settings.blur > 0.0 {
+            crate::raster::gauss::blur_image(base, f64::from(settings.blur))
+        } else {
+            base.clone()
+        }
+    }
+
+    /// The image the edge detection read (docs/UI.md §3.2): the analyzed image or its clean-up,
+    /// blurred as its input settings say.
+    pub fn edge_input(&self) -> RgbaImage {
+        let r = &self.key.raster;
+        let base = match r.edge_input {
+            crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
+            crate::options::InputImage::Original => &self.image,
+        };
+        let blur = f32::from_bits(r.edge_blur);
+        if blur > 0.0 { crate::raster::gauss::blur_image(base, f64::from(blur)) } else { base.clone() }
+    }
+
+    /// The guides of the Guide detection step with their relevance (docs/UI.md §3.2): edge
+    /// chains, base shapes (no junctions), thin strokes and spots; for pixel art, its grid.
+    pub fn guide_set(&self) -> crate::relevance::GuideSet {
+        if let Some(p) = self.pixel_art() {
+            let (w, h) = self.source_size();
+            return crate::relevance::grid_set(p, self.pixel_cells(), w, h);
+        }
+        let mut shapes: Vec<(&RasterGuide, bool)> =
+            self.shape_guides().into_iter().map(|(g, kept)| (g, kept.is_some())).collect();
+        shapes.extend(
+            self.raw_detections.arena.guides.iter().filter(|g| g.kind == Kind::Blob).map(|g| (g, true)),
+        );
+        crate::relevance::guide_set(&self.edges, &shapes, self.image.width(), self.image.height())
+    }
+
     pub fn zone_layer(&self, settings: &ZoneSettings) -> Layer {
-        let image = self.cleaned.as_ref().unwrap_or(&self.image);
-        let z = zones(image, settings);
+        let input = self.zone_input(settings);
+        let z = zones(&input, settings);
         let (w, h) = (z.width, z.height);
         let opaque: u32 = z.families.iter().map(|f| f.pixels).sum();
         let legend = z
@@ -704,6 +749,18 @@ impl Session {
             legend: Vec::new(),
         };
         match kind {
+            LayerKind::Input => {
+                Layer { info: info(Encoding::Rgba, w, h, 1), data: self.edge_input().data().to_vec() }
+            }
+            LayerKind::PixelArt => {
+                let (sw, sh) = self.source_size();
+                let data = self.pixel_art().map_or_else(Vec::new, |p| p.render(sw, sh).data().to_vec());
+                let (gw, gh) = if data.is_empty() { (0, 0) } else { (sw, sh) };
+                Layer {
+                    info: LayerInfo { image_width: sw, image_height: sh, ..info(Encoding::Rgba, gw, gh, 1) },
+                    data,
+                }
+            }
             LayerKind::Cleaned => Layer {
                 info: info(Encoding::Rgba, w, h, 1),
                 data: self.cleaned.as_ref().unwrap_or(image).data().to_vec(),

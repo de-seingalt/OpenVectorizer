@@ -345,11 +345,21 @@ pub struct Experimental {
     /// Geometric primitives cost more where the image is busy (§12.2, M10, P7). Off: the edge
     /// density takes striped logos and small lettering for texture (benchmark ΔE +0.035).
     pub busy: bool,
+    /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
+    /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
+    pub relevant_guides: bool,
 }
 
 impl Default for Experimental {
     fn default() -> Self {
-        Self { ellipses: true, repeats: true, symmetries: true, repair: true, busy: false }
+        Self {
+            ellipses: true,
+            repeats: true,
+            symmetries: true,
+            repair: true,
+            busy: false,
+            relevant_guides: false,
+        }
     }
 }
 
@@ -371,6 +381,7 @@ impl Experimental {
             "symmetries" => self.symmetries = flag,
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
+            "relevant_guides" => self.relevant_guides = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())

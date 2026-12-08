@@ -375,6 +375,14 @@
       "zones": {
         "label": "Zones",
         "hint": "Chaque zone peinte de la teinte moyenne de sa famille (gris : neutre), son contour plus sombre."
+      },
+      "input": {
+        "label": "Entrée du script",
+        "hint": "L’image que lit ce script, après ses réglages d’entrée."
+      },
+      "pixelArt": {
+        "label": "Pixel art normalisé",
+        "hint": "Une couleur par case, couleurs presque identiques fusionnées, à la taille d’origine."
       }
     },
     "unit": {
