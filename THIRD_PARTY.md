@@ -1,7 +1,7 @@
 # Third-party code
 
-Source code from other projects included (copied or ported) in this repository, with its licence.
-Cargo and npm dependencies are not listed here: their licences ship with their packages.
+Source code from other projects included (copied or ported) in this repository, with its license.
+Cargo and npm dependencies are not listed here: their licenses ship with their packages.
 
 ## Methods implemented from the papers (no code taken)
 
@@ -32,10 +32,10 @@ the publications:
   parametrization of N. Chernov & C. Lesort (2005);
 - the direct ellipse fit of R. Halíř & J. Flusser (1998);
 - D. Eberly's point–ellipse distance ("Distance from a Point to an Ellipse, an Ellipsoid,
-  or a Hyperellipsoid", Geometric Tools; Boost licence): the algorithm is rewritten from the
+  or a Hyperellipsoid", Geometric Tools; Boost license): the algorithm is rewritten from the
   document, without copying code;
 - arc grouping after M. Fornaciari, A. Prati & R. Cucchiara (2014); the authors' code, which has
-  no licence, was not read;
+  no license, was not read;
 - blobs by the normalized Laplacian and the determinant of the Hessian (T. Lindeberg, 1998).
 
 ## libm (Rust) — `crates/core/src/num/math/`
