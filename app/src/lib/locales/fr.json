@@ -499,7 +499,7 @@
     "length": "Longueur",
     "significance": "Significativité",
     "position": "Position",
-    "used": "Utilisé par le tracé",
+    "used": "Transmis au tracé",
     "usedHint": "La pertinence est seulement affichée : le tracé reçoit les mêmes repères quel que soit le minimum.",
     "clickHint": "Cliquez sur un repère dans l’image pour voir sa pertinence.",
     "input": {

@@ -62,6 +62,8 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 - `wasm-bindgen` crate version is pinned (`=x.y.z`) and must match `wasm-bindgen-cli` used in scripts/CI.
 
 ## Workflow
+- **Before any large coding session, present a detailed plan (ordered items with goal, files, tests and
+  acceptance check) and get the operator's explicit approval.** Agents work from that one consolidated plan.
 - One milestone task per branch/PR (`feat/m1-planar-map`, …). See `docs/ROADMAP.md`.
 - Each pipeline stage = its own module in `crates/core/src/` with unit tests (docs/ALGORITHM.md). Every
   tuning constant carries its nature tag (`\[taste]`, `\[budget]`… §12.1), checked by `scripts/check-constants.mjs`.

@@ -493,7 +493,7 @@
     "length": "Length",
     "significance": "Significance",
     "position": "Position",
-    "used": "Used by the tracing",
+    "used": "Sent to the tracing",
     "usedHint": "The relevance is shown only: the tracing receives the same guides whatever the minimum.",
     "clickHint": "Click a guide on the image to see its relevance.",
     "input": {
