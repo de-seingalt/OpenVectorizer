@@ -104,6 +104,8 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(autoCorners).toBeChecked();
   await page.screenshot({ path: 'test-results/screens/02c-corners.png' });
 
+  // Geometry and guides live in the Advanced group of the Simple tab.
+  await page.getByRole('button', { name: 'Advanced' }).click();
   // Guides: show them, turn one line off (the tracing ignores it), then undo the choice.
   await page.getByRole('switch', { name: /Show guides/ }).click();
   const guidesCount = page.locator('#guides-count');
@@ -134,17 +136,41 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('radio', { name: 'Balanced' }).click();
   await expect(page.getByText(/Analyzes up to 4 MP/)).toBeVisible();
 
-  // Changing an option triggers a new vectorization.
-  await page.getByRole('radio', { name: 'Photo' }).click();
+  // Changing an option triggers a new vectorization; a manual setting offers its reset to automatic.
+  const detail = page.getByRole('slider', { name: 'Detail' });
+  await detail.focus();
+  await detail.press('ArrowRight');
   await expect(page.locator('footer')).toContainText('shapes');
+  await page.getByRole('button', { name: 'Reset Detail to automatic' }).click();
+  await expect(page.getByRole('button', { name: 'Reset Detail to automatic' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Vector' }).click();
   await page.screenshot({ path: 'test-results/screens/03-vector-only.png' });
+  const vectorPaths = () => page.locator('svg[data-result]').innerHTML();
+  // (Once the vectorization after the reset has answered.)
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 15_000 });
+  const vectorBefore = await vectorPaths();
 
-  // Analysis tab (step 1): the summary of the raster analysis, and its maps drawn over the image.
-  await page.getByRole('tab', { name: 'Analysis' }).click();
-  await expect(page.getByRole('heading', { name: 'Noise model' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/Engine memory/)).toBeVisible();
-  await page.getByRole('radio', { name: 'Edge points', exact: true }).click();
+  // Pre-processing tab (step 1): the filters in pipeline order, each with its own view.
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expect(page.locator('[data-filter]')).toHaveCount(10);
+  await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
+  // The base shapes filter is selected: its shapes are drawn over the image as vectors.
+  await expect(page.locator('[data-filter="shapes"]')).toHaveAttribute('data-selected', 'true');
+  await expect.poll(() => page.locator('[data-shape]').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.locator('[data-shape]').first().dispatchEvent('click');
+  await expect(page.locator('[data-selected-shape]')).toContainText(/significance/);
+  // Hiding a kind removes its shapes from the overlay (the result is unchanged).
+  const kinds = await page.locator('[data-shape]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shape')));
+  const kind = kinds[0]!;
+  const eye = (await page.locator(`tr[data-kind="${kind}"] button[aria-pressed]`).getAttribute('aria-label')) ?? '';
+  await page.getByRole('button', { name: eye }).click();
+  await expect(page.locator(`[data-shape="${kind}"]`)).toHaveCount(0);
+  await page.getByRole('button', { name: eye }).click();
+  await page.screenshot({ path: 'test-results/screens/04-preprocessing-shapes.png' });
+
+  // Edge detection: its map of edge points.
+  await page.locator('[data-filter="edges"] button[aria-expanded]').click();
   const edgeLayer = page.locator('[data-layer="edges"]');
   await expect(edgeLayer).toBeVisible();
   await expect(page.locator('#layer-legend')).toContainText('Computed in');
@@ -157,13 +183,28 @@ test('example image is vectorized and can be compared', async ({ page }) => {
       return n;
     });
   await expect.poll(drawn).toBeGreaterThan(0);
-  await page.screenshot({ path: 'test-results/screens/04-analysis.png' });
-  await page.getByRole('radio', { name: 'Edge status', exact: true }).click();
+  await page.getByRole('radio', { name: 'Status', exact: true }).click();
   await expect(page.locator('[data-layer="status"]')).toBeVisible();
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
-  // Back to the settings: the result is shown again.
-  await page.getByRole('tab', { name: 'Settings' }).click();
+
+  // Image type: detected automatically; a manual choice can be reset to automatic.
+  await page.locator('[data-filter="preset"] button[aria-expanded]').click();
+  await expect(page.locator('[data-filter="preset"]')).toContainText('(Auto)');
+  await page.getByRole('radio', { name: 'Photo' }).click();
+  await expect(page.locator('[data-filter="preset"]')).toContainText('Photo (Manual)');
+  await page.getByRole('button', { name: 'Reset Image type to automatic' }).click();
+  await expect(page.locator('[data-filter="preset"]')).toContainText('(Auto)');
+
+  // Turning an optional filter off vectorizes again without it.
+  await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();
+  await expect(page.locator('[data-filter="cleanup"]')).toContainText('Off');
+  await page.getByRole('tab', { name: 'Simple' }).click();
   await expect(page.getByRole('img', { name: 'Vector' })).toBeVisible();
+  await expect.poll(vectorPaths, { timeout: 15_000 }).not.toBe(vectorBefore);
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  await expect.poll(vectorPaths, { timeout: 15_000 }).toBe(vectorBefore);
 
   // Language: switching to French translates the UI and <html lang>; the choice survives a reload.
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
