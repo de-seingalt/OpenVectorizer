@@ -16,7 +16,7 @@ crates/wasm    wasm-bindgen wrapper used by the UI's Web Worker.
 app/           Svelte 5 + TS strict + Tailwind 4 + shadcn-svelte UI (Vite).
 app/src-tauri  Tauri 2 desktop shell (dialogs + file access only; engine stays in WASM).
 testdata/      benchmark: ground-truth SVGs (synthetic, flags, emoji, icons) × degradations (jpeg, half, blur, noise); see testdata/README.md.
-docs/          STACK.md (decisions), ROADMAP.md (milestones), PRELIMINARY-STUDY.md (research), COMPARISON.md (vs open-source vectorizers).
+docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: the three pipeline steps), PRELIMINARY-STUDY.md (research), COMPARISON.md (vs open-source vectorizers).
 ```
 
 ## Commands
