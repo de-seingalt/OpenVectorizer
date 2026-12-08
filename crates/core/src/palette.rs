@@ -36,8 +36,10 @@ const EDGE_WEIGHT: f32 = 0.2;
 const EDGE_RADIUS: i64 = 3;
 /// \[budget] Lloyd iterations of the first k-means.
 const KMEANS_ITERATIONS: usize = 12;
-/// \[budget] Maximum number of source colors offered to the user.
-pub const MAX_SOURCES: usize = 24;
+/// \[budget] Maximum number of source colors (offered to the user in the palette editor). 24
+/// until P8: no benchmark image reaches it, but the random scenes of 160 shapes of `openvectorizer
+/// perf --caps` lost colours to it (16 MP: ΔE 2.11 → 1.44 uncapped, 0.92 → 0.83 at 1 Mi px).
+pub const MAX_SOURCES: usize = 64;
 /// \[perception] Sources closer than this (Oklab units, ×100 ≈ ΔE) are the same color.
 const SOURCE_MERGE: f32 = 0.035;
 /// \[taste] An edge-only cluster this close to a heavier color is its anti-aliasing fringe.
