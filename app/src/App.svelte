@@ -29,7 +29,7 @@
     type Palette,
     type Stats,
   } from '$lib/engine';
-  import { t } from '$lib/i18n';
+  import { decimal, t } from '$lib/i18n';
   import { ACCEPTED_TYPES, baseName, loadImage, type LoadedImage } from '$lib/image';
   import { analysisCap, pickImage, saveText } from '$lib/platform';
 
@@ -56,10 +56,10 @@
       if (image) URL.revokeObjectURL(image.url);
       image = loaded;
       if (loaded.pixels.width !== loaded.originalWidth) {
-        toast.info(`${t.downscaled} ${loaded.pixels.width}×${loaded.pixels.height}`);
+        toast.info(t('app.downscaled', { width: loaded.pixels.width, height: loaded.pixels.height }));
       }
     } catch {
-      toast.error(t.invalidImage);
+      toast.error(t('app.invalidImage'));
     }
   }
 
@@ -74,7 +74,7 @@
         const type = item.types.find((ty) => ty.startsWith('image/'));
         if (type) return openBlob(await item.getType(type), 'clipboard.png');
       }
-      toast.error(t.invalidImage);
+      toast.error(t('app.invalidImage'));
     } catch (e) {
       toast.error(String(e));
     }
@@ -106,7 +106,7 @@
       } catch (e) {
         if (e instanceof SupersededError) return;
         working = false;
-        toast.error(`${t.error} : ${e instanceof Error ? e.message : String(e)}`);
+        toast.error(t('app.error', { message: e instanceof Error ? e.message : String(e) }));
       }
     }, 120);
     return () => clearTimeout(timer);
@@ -123,13 +123,13 @@
 
   async function exportSvg() {
     if (!svg || !image) return;
-    if (await saveText(svg, `${baseName(image.name)}.svg`, 'image/svg+xml')) toast.success(t.saved);
+    if (await saveText(svg, `${baseName(image.name)}.svg`, 'image/svg+xml')) toast.success(t('app.saved'));
   }
 
   async function copySvg() {
     if (!svg) return;
     await navigator.clipboard.writeText(svg);
-    toast.success(t.copied);
+    toast.success(t('app.copied'));
   }
 
   function onPaste(e: ClipboardEvent) {
@@ -145,7 +145,7 @@
     dragging = false;
     const file = [...(e.dataTransfer?.files ?? [])].find((f) => ACCEPTED_TYPES.includes(f.type));
     if (file) void openBlob(file, file.name);
-    else toast.error(t.invalidImage);
+    else toast.error(t('app.invalidImage'));
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -160,7 +160,8 @@
     }
   }
 
-  const kb = (n: number) => (n < 1024 ? `${n} o` : `${(n / 1024).toFixed(1)} Ko`);
+  const size = (n: number) =>
+    n < 1024 ? t('app.bytes', { value: n }) : t('app.kilobytes', { value: decimal(n / 1024) });
 </script>
 
 <svelte:window
@@ -184,28 +185,36 @@
   <header class="flex h-14 shrink-0 items-center gap-2 border-b px-4">
     <img src="./favicon.svg" alt="" class="size-7" />
     <h1 class="mr-4 text-base font-semibold tracking-tight">OpenVectorizer</h1>
-    <Button variant="outline" size="sm" onclick={openFile} title="Ctrl+O"><FolderOpen /> {t.open}</Button>
-    <Button variant="ghost" size="sm" onclick={pasteFromClipboard} title="Ctrl+V"><ClipboardPaste /> {t.paste}</Button>
+    <Button variant="outline" size="sm" onclick={openFile} title="Ctrl+O"><FolderOpen /> {t('app.open')}</Button>
+    <Button variant="ghost" size="sm" onclick={pasteFromClipboard} title="Ctrl+V">
+      <ClipboardPaste />
+      {t('app.paste')}
+    </Button>
     <div class="flex-1"></div>
-    <Button variant="ghost" size="icon" aria-label={t.theme} onclick={toggleMode}>
+    <Button variant="ghost" size="icon" aria-label={t('app.toggleTheme')} onclick={toggleMode}>
       <Sun class="dark:hidden" /><Moon class="hidden dark:block" />
     </Button>
     <div class="flex">
       <Button size="sm" class="rounded-r-none" disabled={!svg} onclick={exportSvg} title="Ctrl+S">
         <Download />
-        {t.exportSvg}
+        {t('app.exportSvg')}
       </Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger disabled={!svg}>
           {#snippet child({ props })}
-            <Button {...props} size="sm" class="rounded-l-none border-l border-l-white/20 px-2" aria-label={t.export}>
+            <Button
+              {...props}
+              size="sm"
+              class="rounded-l-none border-l border-l-white/20 px-2"
+              aria-label={t('app.exportOptions')}
+            >
               <ChevronDown />
             </Button>
           {/snippet}
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end">
-          <DropdownMenu.Item onclick={exportSvg}><Download /> {t.exportSvg}</DropdownMenu.Item>
-          <DropdownMenu.Item onclick={copySvg}><Copy /> {t.copySvg}</DropdownMenu.Item>
+          <DropdownMenu.Item onclick={exportSvg}><Download /> {t('app.exportSvg')}</DropdownMenu.Item>
+          <DropdownMenu.Item onclick={copySvg}><Copy /> {t('app.copySvg')}</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     </div>
@@ -237,12 +246,12 @@
             class="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-dashed p-12 text-center transition-colors hover:border-primary hover:bg-muted/50"
           >
             <ImagePlus class="size-12 text-muted-foreground" />
-            <span class="text-xl font-semibold">{t.dropTitle}</span>
-            <span class="text-sm text-muted-foreground">{t.dropHint}</span>
+            <span class="text-xl font-semibold">{t('app.dropTitle')}</span>
+            <span class="text-sm text-muted-foreground">{t('app.dropHint')}</span>
           </button>
         </div>
         <div class="absolute bottom-6 flex w-full justify-center">
-          <Button variant="link" onclick={openExample}>{t.tryExample}</Button>
+          <Button variant="link" onclick={openExample}>{t('app.tryExample')}</Button>
         </div>
       {/if}
 
@@ -250,7 +259,7 @@
         <div
           class="pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-primary/10"
         >
-          <span class="text-lg font-semibold">{t.dropTitle}</span>
+          <span class="text-lg font-semibold">{t('app.dropTitle')}</span>
         </div>
       {/if}
     </main>
@@ -277,12 +286,12 @@
       <span>{image.name}</span>
       <span>{image.pixels.width}×{image.pixels.height} px</span>
       {#if working}
-        <span class="flex items-center gap-1"><Loader2 class="size-3 animate-spin" /> {t.working}</span>
+        <span class="flex items-center gap-1"><Loader2 class="size-3 animate-spin" /> {t('app.working')}</span>
       {:else if stats}
-        <span>→ {stats.pathCount} {t.shapes} · {kb(stats.bytes)} · {Math.round(ms)} ms</span>
+        <span>→ {t('app.shapes', { count: stats.pathCount })} · {size(stats.bytes)} · {Math.round(ms)} ms</span>
       {/if}
     {:else}
-      <span>{t.privacy}</span>
+      <span>{t('app.privacy')}</span>
     {/if}
   </footer>
 </div>

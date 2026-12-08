@@ -146,7 +146,7 @@
   <div
     data-palette-area
     role="group"
-    aria-label={t.paletteArea}
+    aria-label={t('colors.area')}
     class={[
       'relative flex min-h-36 flex-wrap content-center items-center justify-center gap-2 rounded-lg border p-3 transition-colors',
       dragging?.kind === 'source' ? 'border-dashed border-primary bg-primary/5' : 'bg-muted/40',
@@ -159,7 +159,7 @@
         data-group={g}
         role="button"
         tabindex="0"
-        aria-label={`${t.colorLabel} ${group.color}, ${membersOf(g).length} ${membersOf(g).length > 1 ? t.tints : t.tintOne}`}
+        aria-label={t('colors.color', { color: group.color, count: membersOf(g).length })}
         aria-pressed={selected === g}
         class={[
           'flex shrink-0 cursor-grab touch-none flex-wrap content-center items-center justify-center gap-0.5 overflow-hidden rounded-full p-2 shadow-sm outline-offset-2 transition-transform select-none focus-visible:outline-2 focus-visible:outline-ring',
@@ -185,7 +185,7 @@
             style:height="{ss}px"
             style:background-color={s.color}
             style:border-color={ring}
-            aria-label={`${t.tint} ${s.color}`}
+            aria-label={t('colors.shade', { color: s.color })}
             aria-pressed={picked === s.index}
             onpointerdown={(e) => start(e, 'source', s.index)}
             onkeydown={(e) => keySource(e, s.index)}
@@ -196,7 +196,7 @@
     {#if picked !== null}
       <Button variant="outline" size="sm" onclick={() => (splitSource(picked!), (picked = null))}>
         <Plus />
-        {t.newColor}
+        {t('colors.newColor')}
       </Button>
     {/if}
   </div>
@@ -225,14 +225,14 @@
       {#if group.custom}
         <Button variant="ghost" size="sm" onclick={() => setColor(selected!, null)}>
           <RotateCcw />
-          {t.revertColor}
+          {t('colors.revert')}
         </Button>
       {/if}
-      <Button variant="ghost" size="icon-sm" aria-label={t.close} onclick={() => (selected = null)}>
+      <Button variant="ghost" size="icon-sm" aria-label={t('common.close')} onclick={() => (selected = null)}>
         <X />
       </Button>
     </div>
   {/if}
 
-  <p class="text-xs text-muted-foreground">{t.paletteHelp}</p>
+  <p class="text-xs text-muted-foreground">{t('colors.help')}</p>
 </div>

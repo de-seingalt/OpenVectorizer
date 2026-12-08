@@ -1,0 +1,158 @@
+{
+  "_meta": {
+    "name": "English"
+  },
+  "app": {
+    "open": "Open",
+    "paste": "Paste",
+    "toggleTheme": "Toggle theme",
+    "exportSvg": "Export SVG",
+    "exportOptions": "More export options",
+    "copySvg": "Copy SVG code",
+    "copied": "SVG copied to clipboard",
+    "saved": "SVG saved",
+    "dropTitle": "Drop an image here",
+    "dropHint": "or paste it (Ctrl+V), or open a file. PNG, JPG, WebP, GIF, BMP.",
+    "tryExample": "Try an example",
+    "privacy": "Everything runs on your device. No image is uploaded.",
+    "working": "Vectorizing…",
+    "shapes": {
+      "one": "{count} shape",
+      "other": "{count} shapes"
+    },
+    "bytes": "{value} B",
+    "kilobytes": "{value} KB",
+    "error": "Error: {message}",
+    "invalidImage": "Can't read this image",
+    "downscaled": "Image downscaled to {width}×{height}"
+  },
+  "viewer": {
+    "preview": "Preview",
+    "compare": "Compare",
+    "original": "Original",
+    "vector": "Vector",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to view"
+  },
+  "preset": {
+    "label": "Image type",
+    "logo": "Logo",
+    "illustration": "Illustration",
+    "photo": "Photo"
+  },
+  "quality": {
+    "label": "Quality / speed",
+    "fast": "Fast",
+    "balanced": "Balanced",
+    "precise": "Precise",
+    "fastHint": "Analyzes up to 1 MP with simplified methods: for trying settings quickly.",
+    "balancedHint": "Analyzes up to 4 MP; larger images are downscaled for analysis.",
+    "preciseHint": "Analyzes up to 8 MP: slower, and uses a lot of memory on large images."
+  },
+  "detail": {
+    "label": "Detail",
+    "hint": "More detail means more colors and shapes."
+  },
+  "cleanup": {
+    "label": "Clean-up",
+    "hint": "Smooths out JPEG artifacts and noise without softening edges. If set too high, similar shades merge."
+  },
+  "colors": {
+    "label": "Colors",
+    "auto": "Automatic",
+    "max": "Maximum number of colors",
+    "reset": "Undo palette changes",
+    "area": "Result colors and the shades they group",
+    "help": "Drag a small bubble onto another color to move it there, or onto empty space to make it a new color. Drag one color onto another to merge them. Click a color to edit it.",
+    "color": {
+      "one": "Color {color}, {count} shade",
+      "other": "Color {color}, {count} shades"
+    },
+    "shade": "Shade {color}",
+    "newColor": "New color",
+    "revert": "Revert"
+  },
+  "corners": {
+    "label": "Corners",
+    "sharpOfTotal": "{count} of {total} sharp",
+    "auto": "Auto",
+    "allSharp": "All sharp",
+    "allRounded": "All rounded",
+    "sharpCount": "Sharp corners",
+    "fewer": "Fewer",
+    "more": "More",
+    "radius": "Corner radius",
+    "sharper": "Sharper",
+    "bestFit": "Best fit",
+    "rounder": "Rounder",
+    "show": "Show corners",
+    "showHint": "Green: sharp, orange: rounded, blue: edited. Click to select, double-click to switch between sharp and rounded, drag the arc handle to set the radius.",
+    "markers": "Result corners",
+    "marker": "{state} ({x}, {y})",
+    "selected": "Selected corner",
+    "sharp": "Sharp",
+    "rounded": "Rounded",
+    "cornerRadius": "Radius",
+    "wholeGroup": "All {count} corners in the group",
+    "revert": "Use the global setting",
+    "reset": "Undo corner edits ({count})"
+  },
+  "geometry": {
+    "label": "Geometry",
+    "off": "Plain tracing",
+    "strong": "Regular shapes",
+    "hint": "Lines, arcs, equal radii, circles and ellipses (even on shapes that touch others), symmetries and repeated shapes.",
+    "scale": "Scale",
+    "scaleHint": "Tolerance relative to size: large, slightly irregular shapes are still recognized, while small ones must be exact."
+  },
+  "guides": {
+    "show": "Show guides",
+    "hint": "Solid line: followed by the tracing. Colored dotted line: candidate (outside the tolerance, or measured on the image but not used by the tracing); click it to force it. Click a followed guide to disable it (gray).",
+    "followed": "{count} followed",
+    "candidates": {
+      "one": "{count} candidate",
+      "other": "{count} candidates"
+    },
+    "markers": "Geometric guides",
+    "marker": "{kind}, {status} ({x}, {y})",
+    "reset": "Undo guide choices ({count})",
+    "status": {
+      "followed": "followed",
+      "forced": "forced",
+      "off": "disabled",
+      "candidate": "candidate"
+    },
+    "kind": {
+      "line": "Line",
+      "arc": "Arc",
+      "circle": "Circle",
+      "ellipse": "Ellipse",
+      "symmetry": "Symmetry",
+      "repeat": "Repetition",
+      "align": "Alignment",
+      "segment": "Measured segment",
+      "corner": "Measured corner",
+      "junction": "Junction",
+      "blob": "Spot",
+      "stroke": "Thin stroke"
+    }
+  },
+  "advanced": {
+    "label": "Advanced",
+    "smoothness": "Minimum corner angle (auto)",
+    "smoothnessHint": "Low: even wide corners stay sharp. High: only acute corners do.",
+    "minArea": "Minimum area (px)",
+    "cutout": "Cut-out shapes",
+    "cutoutHint": "No overlap between shapes (instead of stacking them).",
+    "fillGaps": "Fill seams",
+    "fillGapsHint": "Removes thin light or dark lines between neighboring shapes (slightly larger file).",
+    "reset": "Reset all settings"
+  },
+  "common": {
+    "close": "Close"
+  },
+  "language": {
+    "label": "Language"
+  }
+}

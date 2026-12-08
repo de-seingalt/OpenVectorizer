@@ -6,7 +6,7 @@
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import type { CornerInfo, Guide, GuideKind } from '$lib/engine';
-  import { t } from '$lib/i18n';
+  import { percent, t } from '$lib/i18n';
 
   type Mode = 'compare' | 'original' | 'vector';
 
@@ -200,7 +200,7 @@
   onpointerup={endDrag}
   onpointercancel={endDrag}
   role="application"
-  aria-label="Aperçu"
+  aria-label={t('viewer.preview')}
 >
   <div
     class="absolute shadow-lg"
@@ -212,7 +212,7 @@
     {#if mode !== 'vector' || !svg}
       <img
         src={rasterUrl}
-        alt={t.viewOriginal}
+        alt={t('viewer.original')}
         draggable="false"
         class="absolute inset-0 h-full w-full"
         style:image-rendering={pixelated ? 'pixelated' : 'auto'}
@@ -231,7 +231,7 @@
         viewBox="{-tx / scale} {-ty / scale} {boxW / scale} {boxH / scale}"
         preserveAspectRatio="none"
         role="img"
-        aria-label={t.viewVector}
+        aria-label={t('viewer.vector')}
         style:clip-path={mode === 'compare' ? `inset(0 0 0 ${Math.max(0, tx + width * scale * split)}px)` : 'none'}
       >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- engine output: paths with fill colours only -->
@@ -243,14 +243,19 @@
         class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
         viewBox="0 0 {width} {height}"
         role="group"
-        aria-label={t.guideMarkers}
+        aria-label={t('guides.markers')}
       >
         {#each guides as g, i (i)}
           <g
             class="pointer-events-auto cursor-pointer outline-none"
             role="button"
             tabindex={guides.length <= 300 ? 0 : -1}
-            aria-label={`${t.guideKinds[g.kind]} ${t.guideStatus[g.status]} (${Math.round(g.x)}, ${Math.round(g.y)})`}
+            aria-label={t('guides.marker', {
+              kind: t(`guides.kind.${g.kind}`),
+              status: t(`guides.status.${g.status}`),
+              x: Math.round(g.x),
+              y: Math.round(g.y),
+            })}
             aria-pressed={g.status === 'followed' || g.status === 'forced'}
             data-status={g.status}
             data-guide={i}
@@ -287,7 +292,7 @@
         class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
         viewBox="0 0 {width} {height}"
         role="group"
-        aria-label={t.cornerMarkers}
+        aria-label={t('corners.markers')}
       >
         {#each corners as k, i (i)}
           {@const sel = isSelected(k)}
@@ -297,7 +302,11 @@
             class="pointer-events-auto cursor-pointer outline-none"
             role="button"
             tabindex={corners.length <= 300 ? 0 : -1}
-            aria-label={`${k.sharp ? t.cornerSharp : t.cornerRound} (${Math.round(k.x)}, ${Math.round(k.y)})`}
+            aria-label={t('corners.marker', {
+              state: k.sharp ? t('corners.sharp') : t('corners.rounded'),
+              x: Math.round(k.x),
+              y: Math.round(k.y),
+            })}
             aria-pressed={sel}
             data-corner={i}
             onpointerdown={(e) => e.stopPropagation()}
@@ -328,7 +337,7 @@
               class="pointer-events-auto cursor-move"
               role="slider"
               tabindex="-1"
-              aria-label={t.cornerRadius}
+              aria-label={t('corners.cornerRadius')}
               aria-valuemin={0}
               aria-valuemax={Math.round(k.maxRadius * 10) / 10}
               aria-valuenow={Math.round(g.r * 10) / 10}
@@ -354,7 +363,7 @@
       style:left="{tx + width * scale * split}px"
       onpointerdown={(e) => onPointerDown(e, 'split')}
       role="slider"
-      aria-label={t.viewCompare}
+      aria-label={t('viewer.compare')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(split * 100)}
@@ -371,8 +380,8 @@
         ⇆
       </div>
     </div>
-    <span class="absolute top-3 left-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t.viewOriginal}</span>
-    <span class="absolute top-3 right-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t.viewVector}</span>
+    <span class="absolute top-3 left-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t('viewer.original')}</span>
+    <span class="absolute top-3 right-3 rounded bg-background/80 px-2 py-0.5 text-xs">{t('viewer.vector')}</span>
   {/if}
 
   <!-- Toolbar -->
@@ -390,15 +399,21 @@
         if (v) mode = v as Mode;
       }}
     >
-      <ToggleGroup.Item value="compare">{t.viewCompare}</ToggleGroup.Item>
-      <ToggleGroup.Item value="original">{t.viewOriginal}</ToggleGroup.Item>
-      <ToggleGroup.Item value="vector" disabled={!svg}>{t.viewVector}</ToggleGroup.Item>
+      <ToggleGroup.Item value="compare">{t('viewer.compare')}</ToggleGroup.Item>
+      <ToggleGroup.Item value="original">{t('viewer.original')}</ToggleGroup.Item>
+      <ToggleGroup.Item value="vector" disabled={!svg}>{t('viewer.vector')}</ToggleGroup.Item>
     </ToggleGroup.Root>
     <div class="h-5 w-px bg-border"></div>
-    <Button variant="ghost" size="icon-sm" aria-label={t.zoomOut} onclick={() => zoomAt(1 / 1.25)}><Minus /></Button>
-    <span class="w-12 text-center text-xs tabular-nums">{Math.round(scale * 100)} %</span>
-    <Button variant="ghost" size="icon-sm" aria-label={t.zoomIn} onclick={() => zoomAt(1.25)}><Plus /></Button>
-    <Button variant="ghost" size="icon-sm" aria-label={t.fit} title={t.fit} onclick={fit}><Maximize /></Button>
+    <Button variant="ghost" size="icon-sm" aria-label={t('viewer.zoomOut')} onclick={() => zoomAt(1 / 1.25)}>
+      <Minus />
+    </Button>
+    <span class="w-12 text-center text-xs tabular-nums">{percent(scale)}</span>
+    <Button variant="ghost" size="icon-sm" aria-label={t('viewer.zoomIn')} onclick={() => zoomAt(1.25)}>
+      <Plus />
+    </Button>
+    <Button variant="ghost" size="icon-sm" aria-label={t('viewer.fit')} title={t('viewer.fit')} onclick={fit}>
+      <Maximize />
+    </Button>
   </div>
 </div>
 

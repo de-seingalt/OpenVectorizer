@@ -1,0 +1,147 @@
+{
+  "_meta": { "name": "Français" },
+  "app": {
+    "open": "Ouvrir",
+    "paste": "Coller",
+    "toggleTheme": "Changer de thème",
+    "exportSvg": "Exporter en SVG",
+    "exportOptions": "Autres options d’export",
+    "copySvg": "Copier le code SVG",
+    "copied": "SVG copié dans le presse-papiers",
+    "saved": "SVG enregistré",
+    "dropTitle": "Déposez une image ici",
+    "dropHint": "ou collez-la (Ctrl+V), ou ouvrez un fichier. PNG, JPG, WebP, GIF, BMP.",
+    "tryExample": "Essayer un exemple",
+    "privacy": "Tout est traité sur votre appareil. Aucune image n’est envoyée.",
+    "working": "Vectorisation…",
+    "shapes": { "one": "{count} forme", "other": "{count} formes" },
+    "bytes": "{value} o",
+    "kilobytes": "{value} Ko",
+    "error": "Erreur : {message}",
+    "invalidImage": "Impossible de lire cette image",
+    "downscaled": "Image réduite à {width}×{height}"
+  },
+  "viewer": {
+    "preview": "Aperçu",
+    "compare": "Comparer",
+    "original": "Original",
+    "vector": "Vecteur",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "fit": "Ajuster à la vue"
+  },
+  "preset": {
+    "label": "Type d’image",
+    "logo": "Logo",
+    "illustration": "Illustration",
+    "photo": "Photo"
+  },
+  "quality": {
+    "label": "Qualité / vitesse",
+    "fast": "Rapide",
+    "balanced": "Équilibré",
+    "precise": "Précis",
+    "fastHint": "Analyse jusqu’à 1 MP avec des méthodes simplifiées : pour essayer vite des réglages.",
+    "balancedHint": "Analyse jusqu’à 4 MP ; au-delà, l’image est analysée réduite.",
+    "preciseHint": "Analyse jusqu’à 8 MP : plus lent, et beaucoup de mémoire pour les grandes images."
+  },
+  "detail": {
+    "label": "Détail",
+    "hint": "Plus de détail = plus de couleurs et de formes."
+  },
+  "cleanup": {
+    "label": "Nettoyage",
+    "hint": "Lisse les artefacts JPEG et le bruit sans adoucir les bords. Trop fort, des teintes proches se confondent."
+  },
+  "colors": {
+    "label": "Couleurs",
+    "auto": "Automatique",
+    "max": "Nombre maximal de couleurs",
+    "reset": "Annuler les modifications de palette",
+    "area": "Couleurs du résultat et teintes qu’elles regroupent",
+    "help": "Glissez une petite bulle vers une autre couleur pour l’y déplacer, ou dans le vide pour en faire une nouvelle couleur. Glissez une couleur sur une autre pour les fusionner. Cliquez sur une couleur pour la modifier.",
+    "color": { "one": "Couleur {color}, {count} teinte", "other": "Couleur {color}, {count} teintes" },
+    "shade": "Teinte {color}",
+    "newColor": "Nouvelle couleur",
+    "revert": "Rétablir"
+  },
+  "corners": {
+    "label": "Coins",
+    "sharpOfTotal": { "one": "{count} vif sur {total}", "other": "{count} vifs sur {total}" },
+    "auto": "Auto",
+    "allSharp": "Tous vifs",
+    "allRounded": "Tous arrondis",
+    "sharpCount": "Coins vifs",
+    "fewer": "Moins",
+    "more": "Plus",
+    "radius": "Rayon des arrondis",
+    "sharper": "Plus vif",
+    "bestFit": "Fidèle",
+    "rounder": "Plus rond",
+    "show": "Afficher les coins",
+    "showHint": "Vert : vif, orange : arrondi, bleu : retouché. Clic pour sélectionner, double-clic pour basculer vif/arrondi, faites glisser la poignée de l’arc pour régler le rayon.",
+    "markers": "Coins du résultat",
+    "marker": "{state} ({x}, {y})",
+    "selected": "Coin sélectionné",
+    "sharp": "Vif",
+    "rounded": "Arrondi",
+    "cornerRadius": "Rayon",
+    "wholeGroup": "Les {count} coins du groupe",
+    "revert": "Rétablir le réglage global",
+    "reset": "Annuler les retouches de coins ({count})"
+  },
+  "geometry": {
+    "label": "Géométrie",
+    "off": "Tracé brut",
+    "strong": "Formes régulières",
+    "hint": "Droites, arcs, rayons égaux, cercles et ellipses (même sur des formes qui en touchent d’autres), symétries et formes répétées.",
+    "scale": "Échelle",
+    "scaleHint": "Tolérance proportionnelle à la taille : les grandes formes un peu irrégulières sont reconnues, les petites doivent être exactes."
+  },
+  "guides": {
+    "show": "Afficher les guides",
+    "hint": "Trait plein : suivi par le tracé. Pointillés colorés : candidat (hors tolérance, ou mesuré sur l’image mais non retenu par le tracé) ; un clic le force. Un clic sur un guide suivi le désactive (gris).",
+    "followed": { "one": "{count} suivi", "other": "{count} suivis" },
+    "candidates": { "one": "{count} candidat", "other": "{count} candidats" },
+    "markers": "Guides géométriques",
+    "marker": "{kind}, {status} ({x}, {y})",
+    "reset": "Annuler les choix de guides ({count})",
+    "status": {
+      "followed": "suivi",
+      "forced": "forcé",
+      "off": "désactivé",
+      "candidate": "candidat"
+    },
+    "kind": {
+      "line": "Droite",
+      "arc": "Arc",
+      "circle": "Cercle",
+      "ellipse": "Ellipse",
+      "symmetry": "Symétrie",
+      "repeat": "Répétition",
+      "align": "Alignement",
+      "segment": "Segment mesuré",
+      "corner": "Coin mesuré",
+      "junction": "Jonction",
+      "blob": "Tache",
+      "stroke": "Trait fin"
+    }
+  },
+  "advanced": {
+    "label": "Avancé",
+    "smoothness": "Angle minimal des coins (auto)",
+    "smoothnessHint": "Faible : même les coins ouverts restent vifs. Élevé : seuls les coins aigus le restent.",
+    "minArea": "Surface minimale (px)",
+    "cutout": "Formes découpées",
+    "cutoutHint": "Aucun chevauchement entre formes (au lieu d’un empilement).",
+    "fillGaps": "Combler les jointures",
+    "fillGapsHint": "Supprime les fins liserés clairs ou foncés entre deux formes voisines (fichier un peu plus lourd).",
+    "reset": "Réinitialiser tous les réglages"
+  },
+  "common": {
+    "close": "Fermer"
+  },
+  "language": {
+    "label": "Langue"
+  }
+}
