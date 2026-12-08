@@ -1,4 +1,4 @@
-//! Chaining of edge points and hysteresis (docs/ALGORITHME.md §5.4), after Grompone von Gioi &
+//! Chaining of edge points and hysteresis (docs/ALGORITHM.md §5.4), after Grompone von Gioi &
 //! Randall (IPOL 2017), implemented from the article.
 //!
 //! Everything runs on the global list of points, sorted by row then column, so the result does

@@ -1,4 +1,4 @@
-//! Deterministic ordering of floating-point data (docs/ALGORITHME.md §14.4).
+//! Deterministic ordering of floating-point data (docs/ALGORITHM.md §14.4).
 //!
 //! Rules: compare floats with `total_cmp`, never sort on a key that can tie unless the sort is
 //! stable (equal keys then keep their input order, which is itself deterministic), and keep NaN

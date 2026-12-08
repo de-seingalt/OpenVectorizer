@@ -1,4 +1,4 @@
-//! What kind of image this is (docs/ALGORITHME.md §4.1): JPEG, pixel art, small, transparent.
+//! What kind of image this is (docs/ALGORITHM.md §4.1): JPEG, pixel art, small, transparent.
 
 use crate::RgbaImage;
 

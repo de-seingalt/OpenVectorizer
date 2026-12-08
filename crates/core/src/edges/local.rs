@@ -1,4 +1,4 @@
-//! Per-point analysis (docs/ALGORITHME.md §5.5, §5.6): blur, final position, variance.
+//! Per-point analysis (docs/ALGORITHM.md §5.5, §5.6): blur, final position, variance.
 //!
 //! Everything is computed on a small window of raw pixels around the point, in the
 //! localisation channels (gamma-encoded sRGB by default, Oklab L alone for JPEG), projected on

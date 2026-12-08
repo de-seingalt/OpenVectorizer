@@ -1,4 +1,4 @@
-//! Deterministic transcendental functions (docs/ALGORITHME.md §14.4).
+//! Deterministic transcendental functions (docs/ALGORITHM.md §14.4).
 //!
 //! `std`'s `f64::exp`, `sin`, `powf`… call the platform's libm, whose last bit can differ between
 //! native targets and WebAssembly. These are pure-Rust ports of the musl / FreeBSD msun (Sun

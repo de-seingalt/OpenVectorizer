@@ -1,4 +1,4 @@
-//! Local complexity of the image (docs/ALGORITHME.md §12.2 point 3, M10): how busy each part of
+//! Local complexity of the image (docs/ALGORITHM.md §12.2 point 3, M10): how busy each part of
 //! the image is, from the density of its edge points. In a texture (foliage, grain, hatching),
 //! edges are a few pixels apart and the boundaries they bound are not drawn shapes: the tracing
 //! looks for less geometry there.

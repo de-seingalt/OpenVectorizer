@@ -27,7 +27,7 @@ pub fn vectorize(rgba: Vec<u8>, width: u32, height: u32, options: JsValue) -> Re
     Ok(serde_wasm_bindgen::to_value(&output)?)
 }
 
-/// Stages A to F″ of an image kept between two tracings (docs/ALGORITHME.md §14.6): moving
+/// Stages A to F″ of an image kept between two tracings (docs/ALGORITHM.md §14.6): moving
 /// Geometry, Scale or Smoothness, or editing a corner or a guide, only traces again. The worker
 /// keeps one and frees it (`free()`) when the image or a setting of those stages changes: the
 /// WASM memory is never given back.

@@ -1,5 +1,5 @@
 //! `openvectorizer detect`: measurement of the primitive detectors of stage D on synthetic
-//! scenes with an exact ground truth (docs/ALGORITHME.md §13.1): segments, corners, circles,
+//! scenes with an exact ground truth (docs/ALGORITHM.md §13.1): segments, corners, circles,
 //! ellipses, false detections on images without structure, timings.
 
 use std::time::Instant;

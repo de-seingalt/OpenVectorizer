@@ -1,4 +1,4 @@
-//! Linear-light and Oklab planes, and the Jacobian of the conversion (docs/ALGORITHME.md §4.2,
+//! Linear-light and Oklab planes, and the Jacobian of the conversion (docs/ALGORITHM.md §4.2,
 //! §4.3). Standard Oklab (Ottosson 2020, MIT): unlike `crate::color`, no linear toe, so that the
 //! noise propagation below is the exact derivative of the conversion used for detection.
 

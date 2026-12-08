@@ -1,4 +1,4 @@
-//! Repeated shapes (docs/ALGORITHME.md §11.4, phase P6a): isolated outlines that are copies of
+//! Repeated shapes (docs/ALGORITHM.md §11.4, phase P6a): isolated outlines that are copies of
 //! one another, up to a rotation and a translation (the stars of a flag, dots, letters). The
 //! first one of a group is its master: its outline becomes the mean of all the copies (the noise
 //! drops as 1/√k), it is traced once, and every copy is that tracing moved (`<use>` in the SVG).

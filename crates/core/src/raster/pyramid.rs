@@ -1,4 +1,4 @@
-//! Image pyramid (docs/ALGORITHME.md §2, §5.1; §18.1 R4).
+//! Image pyramid (docs/ALGORITHM.md §2, §5.1; §18.1 R4).
 //!
 //! Level o + 1 is level o smoothed by a Gaussian of σ = `PRE_SIGMA` (in level-o pixels) and
 //! averaged over 2×2 blocks, both in one pass: the combined kernel h = g ∗ [½, ½] is evaluated

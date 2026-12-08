@@ -1,4 +1,4 @@
-//! Phase P1 exit tests (docs/ALGORITHME.md §16): filters against analytic references, noise
+//! Phase P1 exit tests (docs/ALGORITHM.md §16): filters against analytic references, noise
 //! estimates against known noise, pyramid geometry, input classification.
 
 use super::classify::classify;

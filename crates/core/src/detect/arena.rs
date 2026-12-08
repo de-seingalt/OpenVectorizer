@@ -1,4 +1,4 @@
-//! The guide arena of stage E (docs/ALGORITHME.md §7.1, §7.2): every primitive of stage D with
+//! The guide arena of stage E (docs/ALGORITHM.md §7.1, §7.2): every primitive of stage D with
 //! its geometry, covariance, scale, significance and support, in a `Vec` with a spatial grid.
 //! Same-kind guides are fused by the test of §3.4 on their parameters, with the covariance of the
 //! difference Σ₁ + Σ₂ − 2Σ₁₂ when they share points. The exported `guide::Guide` stays a separate

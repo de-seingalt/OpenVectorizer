@@ -1,4 +1,4 @@
-//! Arcs, circles and ellipses (docs/ALGORITHME.md §6.4). What the segments and corners left of
+//! Arcs, circles and ellipses (docs/ALGORITHM.md §6.4). What the segments and corners left of
 //! each chain is cut into convex arcs at sharp turns and inflections. Each arc is fitted by a
 //! circle (Hyper, then Levenberg–Marquardt in Chernov's parametrisation) and, when it turns by
 //! at least 120°, by an ellipse (Halíř–Flusser with guards, refined on Eberly's distance); the

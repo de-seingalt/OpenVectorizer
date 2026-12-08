@@ -1,4 +1,4 @@
-//! Exit tests of stage D (docs/ALGORITHME.md §13.1, phase P4): synthetic scenes of at most
+//! Exit tests of stage D (docs/ALGORITHM.md §13.1, phase P4): synthetic scenes of at most
 //! 256 px with fixed seeds.
 
 use super::arena::JunctionClass;

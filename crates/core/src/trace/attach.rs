@@ -1,4 +1,4 @@
-//! Raster guides offered to the segmentation as the "on guide" model (docs/ALGORITHME.md §10.2):
+//! Raster guides offered to the segmentation as the "on guide" model (docs/ALGORITHM.md §10.2):
 //! a piece of boundary that lies on a guide measured elsewhere costs the deviations of its points
 //! with the guide's uncertainty as an error common to all of them, plus an Occam term, instead of
 //! the λ·c(m) of a free model.

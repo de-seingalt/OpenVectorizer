@@ -1,4 +1,4 @@
-//! Stage C of the custom algorithm (docs/ALGORITHME.md §5): sub-pixel colour edges.
+//! Stage C of the custom algorithm (docs/ALGORITHM.md §5): sub-pixel colour edges.
 //!
 //! [`detect`] runs, in order: the whitened colour tensor and its non-maximum suppression row by
 //! row ([`tensor`]); thresholds from the noise model ([`thresholds`]); chaining and hysteresis

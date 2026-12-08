@@ -1,4 +1,4 @@
-//! Scenes of the complaint suite (docs/ALGORITHME.md §13.2): gradients and seams (phase P3);
+//! Scenes of the complaint suite (docs/ALGORITHM.md §13.2): gradients and seams (phase P3);
 //! interrupted lines, circles cut by bands and small details (phase P5a). Shared by the tests
 //! and by `openvectorizer seams` / `openvectorizer complaints`.
 

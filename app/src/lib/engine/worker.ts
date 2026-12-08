@@ -19,7 +19,7 @@ export type WorkerResponse =
 
 const ready = init();
 
-// The analysis of the current image (docs/ALGORITHME.md §14.6): moving Geometry, Scale or
+// The analysis of the current image (docs/ALGORITHM.md §14.6): moving Geometry, Scale or
 // Smoothness, or editing a corner or a guide, only traces again. The previous one is freed
 // explicitly: the WASM memory is never given back.
 let current: { imageId: number; analysis: Analysis } | null = null;

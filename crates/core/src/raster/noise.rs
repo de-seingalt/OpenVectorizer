@@ -1,4 +1,4 @@
-//! Noise model of the image (docs/ALGORITHME.md §4.3).
+//! Noise model of the image (docs/ALGORITHM.md §4.3).
 //!
 //! Per channel, a noise level function measured on the encoded values by robust Immerkær
 //! estimates per intensity class over the flat, unclipped pixels; a floor that keeps flat digital

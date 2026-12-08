@@ -1,4 +1,4 @@
-//! Raster building blocks (docs/ALGORITHME.md §14.1): image planes, colour conversion, noise
+//! Raster building blocks (docs/ALGORITHM.md §14.1): image planes, colour conversion, noise
 //! model, input classification, Gaussian filters, pyramid, and the exact-coverage rasterizer.
 
 pub mod classify;

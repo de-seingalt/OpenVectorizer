@@ -1,4 +1,4 @@
-//! Reduction of an image above the pixel cap of the quality mode (docs/ALGORITHME.md §12.5): area
+//! Reduction of an image above the pixel cap of the quality mode (docs/ALGORITHM.md §12.5): area
 //! resampling, each output pixel the mean of the source area it covers.
 
 use crate::RgbaImage;

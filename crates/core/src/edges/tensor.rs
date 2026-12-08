@@ -1,4 +1,4 @@
-//! Whitened colour tensor and non-maximum suppression, row by row (docs/ALGORITHME.md §5.1–5.3).
+//! Whitened colour tensor and non-maximum suppression, row by row (docs/ALGORITHM.md §5.1–5.3).
 //!
 //! The derivative rows of the channels advance together ([`Stream`]); the tensor of a row is
 //! kept in a ring of three rows, on which the suppression runs. Nothing but the candidate

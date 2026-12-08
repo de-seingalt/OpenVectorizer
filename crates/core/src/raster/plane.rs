@@ -1,4 +1,4 @@
-//! One channel of an image, stored row by row (planar layout, docs/ALGORITHME.md §14.4).
+//! One channel of an image, stored row by row (planar layout, docs/ALGORITHM.md §14.4).
 
 /// A `width × height` grid of values. Pixel (x, y) covers the square [x, x+1] × [y, y+1].
 #[derive(Debug, Clone, PartialEq)]

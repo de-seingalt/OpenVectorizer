@@ -1,4 +1,4 @@
-//! Mirror and rotational symmetry of a closed outline (docs/ALGORITHME.md §11.1, phase P6a).
+//! Mirror and rotational symmetry of a closed outline (docs/ALGORITHM.md §11.1, phase P6a).
 //!
 //! Candidates come from the area moments: a mirror axis of a shape is a principal axis of its
 //! inertia, unless the inertia is isotropic (then the shape may also have a rotational symmetry

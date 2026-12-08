@@ -1,4 +1,4 @@
-//! Phase P2 exit tests (docs/ALGORITHME.md §13.1, stage C): the edge detection against
+//! Phase P2 exit tests (docs/ALGORITHM.md §13.1, stage C): the edge detection against
 //! synthetic scenes with an exact ground truth. Measurement seeds are small; the calibration
 //! uses its own (`calib::generate::SEED`). The full report is `openvectorizer edges`.
 

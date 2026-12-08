@@ -3,8 +3,9 @@
 Offline, open-source (MIT) raster→SVG vectorizer: a solid engine with a modern, simple UI that aims to do better and
 simpler than existing open-source vectorizers, and that developers can embed easily. Rust engine compiled to WASM,
 Svelte UI, shipped as a static web app (PWA) and a portable Tauri desktop app.
-The project owner is French-speaking and does not write Rust: **answer and write docs/UI text in
-French**; code, identifiers, comments and commit messages in English.
+The project owner is French-speaking and does not write Rust. **Everything in the repo is in English**: docs, code,
+identifiers, comments, commit messages, CLI output, test names. Only the conversation between the operator and the
+coordinating agent is in French. UI text lives in locale files (English is the default and reference locale).
 
 ## Layout
 ```
@@ -15,7 +16,7 @@ crates/wasm    wasm-bindgen wrapper used by the UI's Web Worker.
 app/           Svelte 5 + TS strict + Tailwind 4 + shadcn-svelte UI (Vite).
 app/src-tauri  Tauri 2 desktop shell (dialogs + file access only; engine stays in WASM).
 testdata/      benchmark: ground-truth SVGs (synthetic, flags, emoji, icons) × degradations (jpeg, half, blur, noise); see testdata/README.md.
-docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md (research), COMPARAISON.md (vs open-source vectorizers).
+docs/          STACK.md (decisions), ROADMAP.md (milestones), PRELIMINARY-STUDY.md (research), COMPARISON.md (vs open-source vectorizers).
 ```
 
 ## Commands
@@ -32,7 +33,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localiser) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |
 | Convert one file | `cargo run --release -p openvectorizer-cli -- convert in.png -o out.svg` |
-| Score SVGs from any tool against a raster (comparisons, docs/COMPARAISON.md) | `cargo run --release -p openvectorizer-cli -- score ref.png a.svg b.svg` |
+| Score SVGs from any tool against a raster (comparisons, docs/COMPARISON.md) | `cargo run --release -p openvectorizer-cli -- score ref.png a.svg b.svg` |
 | Build WASM for the UI | `scripts/build-wasm.sh` |
 | UI dev server | `cd app && pnpm dev` (http://localhost:5173) |
 | UI checks | `cd app && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` |
@@ -59,7 +60,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 
 ## Workflow
 - One milestone task per branch/PR (`feat/m1-planar-map`, …). See `docs/ROADMAP.md`.
-- Each pipeline stage = its own module in `crates/core/src/` with unit tests (docs/ALGORITHME.md). Every
+- Each pipeline stage = its own module in `crates/core/src/` with unit tests (docs/ALGORITHM.md). Every
   tuning constant carries its nature tag (`\[taste]`, `\[budget]`… §12.1), checked by `scripts/check-constants.mjs`.
 - Run `scripts/check.sh` before committing. Conventional commits (`feat:`, `fix:`, `perf:`, `docs:`…).
 - **No AI attribution in commits or PRs**: no `Co-Authored-By: Claude …` trailer (whatever the model), no session
@@ -69,5 +70,5 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), ETUDE-PREALABLE.md
 
 ## Public documentation
 - Proprietary services that inspired the UI are **not** cited in the repo (docs, code, commits): they are an
-  inspiration, not a benchmark. The benchmark is the existing open-source vectorizers (`docs/COMPARAISON.md`).
+  inspiration, not a benchmark. The benchmark is the existing open-source vectorizers (`docs/COMPARISON.md`).
 - Private notes live in `prive/` (git-ignored), never in `docs/`.

@@ -8,7 +8,7 @@ plus simplement que les outils open source de vectorisation actuels, et que les 
 facilement à leurs propres logiciels (moteur Rust, utilisable en natif ou en WebAssembly).
 
 > 🚧 En développement actif. Le moteur est un algorithme propre au projet, décrit dans
-> [docs/ALGORITHME.md](docs/ALGORITHME.md), pour les trois types d'image (Logo, Illustration, Photo) ;
+> [docs/ALGORITHM.md](docs/ALGORITHM.md), pour les trois types d'image (Logo, Illustration, Photo) ;
 > VTracer, qui lui a servi de point de départ, n'est plus utilisé (voir [la feuille de route](docs/ROADMAP.md)).
 
 ## Utiliser
@@ -19,7 +19,7 @@ facilement à leurs propres logiciels (moteur Rust, utilisable en natif ou en We
   - macOS : `.dmg`
 - **Ligne de commande** : `openvectorizer convert logo.png -o logo.svg`
   (`openvectorizer score ref.png a.svg b.svg` mesure des SVG de n'importe quel outil contre l'image de départ :
-  [comparaison avec les vectoriseurs open source](docs/COMPARAISON.md))
+  [comparaison avec les vectoriseurs open source](docs/COMPARISON.md))
 
 ## Développer
 Prérequis : Rust (stable), Node 22+ avec pnpm (`corepack enable pnpm`), et

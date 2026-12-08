@@ -1,7 +1,7 @@
 //! Seeded pseudo-random numbers: PCG32 (O'Neill 2014, XSH-RR variant) and FNV-1a seeds.
 //!
 //! Never seeded from the system: a seed is derived from the image and the settings, so the
-//! same input gives the same output everywhere (docs/ALGORITHME.md §14.4). All arithmetic
+//! same input gives the same output everywhere (docs/ALGORITHM.md §14.4). All arithmetic
 //! uses explicit `u32`/`u64`, never `usize`, whose width differs between native and WASM.
 
 /// PCG32 generator: 64-bit state, 32-bit output.

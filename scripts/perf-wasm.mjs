@@ -1,5 +1,5 @@
 // Time the WASM engine (simd128) on the 2 MP scenes of `openvectorizer perf`, best of N runs, and
-// check that it writes the same SVG as the native build (docs/ALGORITHME.md §13.6, §16 P7).
+// check that it writes the same SVG as the native build (docs/ALGORITHM.md §13.6, §16 P7).
 //
 //   cargo run --release -p openvectorizer-cli -- perf --dump target/perf-scenes
 //   cargo build -p openvectorizer-wasm --target wasm32-unknown-unknown --release

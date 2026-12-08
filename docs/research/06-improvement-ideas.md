@@ -1,6 +1,6 @@
 # 06 — Pistes d'amélioration : mathématiques et optimisation Rust/WASM
 
-Lecture unique de `docs/ALGORITHME.md` (version 4). Ce document ne refait pas l'audit de justesse ; il propose des idées nouvelles. Chaque piste indique la section visée, l'idée, son intérêt et son risque. Rien n'a été compilé ni mesuré : les gains sont des ordres de grandeur estimés, et les formules marquées « dérivée ici » sont à revérifier par un test avant adoption.
+Lecture unique de `docs/ALGORITHM.md` (version 4). Ce document ne refait pas l'audit de justesse ; il propose des idées nouvelles. Chaque piste indique la section visée, l'idée, son intérêt et son risque. Rien n'a été compilé ni mesuré : les gains sont des ordres de grandeur estimés, et les formules marquées « dérivée ici » sont à revérifier par un test avant adoption.
 
 Contraintes respectées : tout en Rust sans bibliothèque externe, sources GPL/AGPL par les articles seulement, WASM mono-thread, sortie identique au bit près en natif et en WASM.
 

@@ -1,6 +1,6 @@
 //! Weighted moments of a block of boundary points up to the fourth order, about a local origin,
 //! moved to another origin by the binomial translation formulas (Pébay): the block moments of
-//! docs/ALGORITHME.md §18.1 R6. A span is the union of the blocks between its nodes; its moments
+//! docs/ALGORITHM.md §18.1 R6. A span is the union of the blocks between its nodes; its moments
 //! are gathered about an origin inside it and centred on its own barycentre before use, so no
 //! large sums are ever subtracted. They give the line cost (smallest eigenvalue of the scatter
 //! matrix) and the Pratt circle (R11: Newton on the characteristic polynomial, from N. Chernov,

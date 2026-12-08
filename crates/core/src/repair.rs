@@ -1,4 +1,4 @@
-//! Stage F′: topology repair proposed by the raster guides (docs/ALGORITHME.md §8.2).
+//! Stage F′: topology repair proposed by the raster guides (docs/ALGORITHM.md §8.2).
 //!
 //! The posterization breaks a thin stroke into dashes, loses a small dot, or keeps the
 //! anti-aliasing of an edge as a band of its own colour. No geometric guide can mend that once the

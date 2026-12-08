@@ -1,4 +1,4 @@
-//! Optimal segmentation of one span of a boundary (docs/ALGORITHME.md §10.1): dynamic
+//! Optimal segmentation of one span of a boundary (docs/ALGORITHM.md §10.1): dynamic
 //! programming over candidate break points, each piece a line, a circular arc, a cubic Bézier or
 //! a raster guide ("on guide", §10.2), under the single criterion of §3:
 //!

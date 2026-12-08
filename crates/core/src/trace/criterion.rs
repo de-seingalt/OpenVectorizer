@@ -1,4 +1,4 @@
-//! The single decision criterion of docs/ALGORITHME.md §3, in χ² units (−2 log-likelihood):
+//! The single decision criterion of docs/ALGORITHM.md §3, in χ² units (−2 log-likelihood):
 //! per-point variance, correlation of neighbouring points (`κ_c`, M5), dead-zone loss under the
 //! perception scale `τ_perc`, the penalty λ between G-AIC and G-MDL, and the Jensen bounds of the
 //! dead-zone cost (M6).
@@ -11,7 +11,7 @@ use crate::num::sq;
 pub const TAU_ABS: f64 = 4.0;
 /// \[calibration] Largest relative perception scale, reached at Scale = 1 (§12.4). The design said 0.01;
 /// measured in P5a on the benchmark, the dead zone at that value costs 3.7 % of mean ΔE for no
-/// fewer nodes, at a third of it 1.1 %: calibrated to 0.0033 (docs/ALGORITHME.md §3.5).
+/// fewer nodes, at a third of it 1.1 %: calibrated to 0.0033 (docs/ALGORITHM.md §3.5).
 const RHO_MAX: f64 = 0.0033;
 /// \[taste] A thin shape gets the tolerance of a shape this many times its thickness (§3.5).
 const THICKNESS_SPAN: f64 = 20.0;

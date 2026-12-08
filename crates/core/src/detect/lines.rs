@@ -1,4 +1,4 @@
-//! Straight segments (docs/ALGORITHME.md §6.1): growth along the chains under the maximum
+//! Straight segments (docs/ALGORITHM.md §6.1): growth along the chains under the maximum
 //! deviation of §3.4, weighted total least squares with covariances × `κ_c`, a contrario
 //! validation on the 2×2-mask orientations, and fusion of the fragments of one edge.
 

@@ -1,4 +1,4 @@
-//! Memo of the span costs between two tracings of one session (docs/ALGORITHME.md §18.1 R7): the
+//! Memo of the span costs between two tracings of one session (docs/ALGORITHM.md §18.1 R7): the
 //! exact cost of a model over a span of a boundary depends on its points, their variances, the
 //! perception scale and the end tangents, but neither on Geometry (λ only weighs the penalties) nor
 //! on Smoothness. A change of those settings, or an edit of a corner or a guide elsewhere, traces

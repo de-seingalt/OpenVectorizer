@@ -1,4 +1,4 @@
-//! Thin strokes as ridges (docs/ALGORITHME.md §5.7), after Steger, "An unbiased detector of
+//! Thin strokes as ridges (docs/ALGORITHM.md §5.7), after Steger, "An unbiased detector of
 //! curvilinear structures" (PAMI 1998), implemented from the article.
 //!
 //! On the lightness plane smoothed at σ₀: Hessian by three-point differences, ridge points where

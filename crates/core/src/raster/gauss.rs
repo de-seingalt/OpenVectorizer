@@ -1,4 +1,4 @@
-//! Gaussian smoothing and derivatives, computed row by row (docs/ALGORITHME.md §5.1, §5.2).
+//! Gaussian smoothing and derivatives, computed row by row (docs/ALGORITHM.md §5.1, §5.2).
 //!
 //! Kernels are symmetric (smoothing) or antisymmetric (derivative) and are applied in the
 //! paired form `k_j·(x₋ⱼ + x₊ⱼ)` / `k_j·(x₊ⱼ − x₋ⱼ)`, one tap at a time over whole rows

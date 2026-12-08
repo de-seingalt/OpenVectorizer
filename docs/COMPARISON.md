@@ -1,6 +1,6 @@
 # Comparaison avec les vectoriseurs open source — protocole
 
-Ce protocole met en œuvre la comparaison prévue au §13.4 de [`ALGORITHME.md`](ALGORITHME.md) (objectif de fin de chantier, phase P8). Le but d'OpenVectorizer est de faire **mieux et plus simple** que les outils open source de vectorisation existants : c'est à eux qu'il se mesure. Tout se fait en local ; les SVG produits par les autres outils restent dans un dossier hors du dépôt.
+Ce protocole met en œuvre la comparaison prévue au §13.4 de [`ALGORITHM.md`](ALGORITHM.md) (objectif de fin de chantier, phase P8). Le but d'OpenVectorizer est de faire **mieux et plus simple** que les outils open source de vectorisation existants : c'est à eux qu'il se mesure. Tout se fait en local ; les SVG produits par les autres outils restent dans un dossier hors du dépôt.
 
 ## 1. Ce qu'on compare
 
@@ -75,7 +75,7 @@ Prérequis : le dépôt compilé (`cargo build --release -p openvectorizer-cli`)
 | Potrace | GPL | noir et blanc | référence du tracé monochrome ; utilisé comme programme externe, aucun code repris |
 | AutoTrace | GPL | couleur, lignes centrales | idem |
 
-Seuls les programmes sont exécutés : aucun code GPL n'entre dans le dépôt (§15 d'`ALGORITHME.md`).
+Seuls les programmes sont exécutés : aucun code GPL n'entre dans le dépôt (§15 d'`ALGORITHM.md`).
 
 ## 5. Résultats
 

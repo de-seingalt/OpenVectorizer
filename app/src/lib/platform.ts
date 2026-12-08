@@ -5,7 +5,7 @@ import { ACCEPTED_TYPES } from './image';
 export const isTauri = (): boolean => '__TAURI_INTERNALS__' in globalThis;
 
 /**
- * Largest number of pixels the engine analyses for a quality mode (docs/ALGORITHME.md §12.5):
+ * Largest number of pixels the engine analyses for a quality mode (docs/ALGORITHM.md §12.5):
  * 0 keeps the engine's web caps (1, 4 and 8 Mi px); the desktop app, with more memory and
  * computing power, doubles them.
  */

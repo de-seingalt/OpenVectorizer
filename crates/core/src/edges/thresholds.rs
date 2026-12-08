@@ -1,4 +1,4 @@
-//! Detection thresholds from the noise model (docs/ALGORITHME.md §5.4).
+//! Detection thresholds from the noise model (docs/ALGORITHM.md §5.4).
 //!
 //! In a flat area, after whitening, the two derivative vectors are independent standard normal
 //! vectors of dimension C (the number of active channels), in units of `σ_g`. The trace of the

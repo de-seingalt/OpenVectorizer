@@ -1,4 +1,4 @@
-//! Stage F″ of the custom algorithm (docs/ALGORITHME.md §9): association of the region
+//! Stage F″ of the custom algorithm (docs/ALGORITHM.md §9): association of the region
 //! boundaries with the sub-pixel edge points.
 //!
 //! The topology comes from the posterization (label map, shared boundaries), the geometry from

@@ -1,5 +1,5 @@
 //! Rendering of the engine's own SVG output with the coverage rasterizer of `core`, and the
-//! seam measurement of docs/ALGORITHME.md §8.3.
+//! seam measurement of docs/ALGORITHM.md §8.3.
 //!
 //! Browsers anti-alias each shape on its own and then compose it over what is already drawn:
 //! where two shapes share a boundary, the boundary pixel is covered at, say, 75 % then 25 %,

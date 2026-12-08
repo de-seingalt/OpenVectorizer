@@ -8,7 +8,7 @@
 //! sub-pixel edges of the source, [`palette`] cleans the colors, [`planar`] traces shared
 //! boundaries, with the status of each part (real edge or posterization edge, [`assoc`]), and
 //! writes the SVG; [`detect`] measures the primitives on the raster (guides that the tracing
-//! follows when they fit). Every preset runs this pipeline (docs/ALGORITHME.md §16, P8).
+//! follows when they fit). Every preset runs this pipeline (docs/ALGORITHM.md §16, P8).
 
 pub mod analysis;
 pub mod assoc;
@@ -143,7 +143,7 @@ impl SessionKey {
     }
 }
 
-/// Stages A to F″ of a vectorization (docs/ALGORITHME.md §14.6): raster analysis, edges, raster
+/// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
 /// guides, clean-up, palette and junctions. Changing Geometry, Scale or Smoothness, or editing a
 /// corner or a guide, only traces again ([`Session::trace`], stages G to J); the other settings
 /// need a new session ([`Session::reusable`]).

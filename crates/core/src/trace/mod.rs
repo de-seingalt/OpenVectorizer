@@ -1,4 +1,4 @@
-//! Stages G and H of docs/ALGORITHME.md (phases P5a, P5b): the optimal segmentation of each
+//! Stages G and H of docs/ALGORITHM.md (phases P5a, P5b): the optimal segmentation of each
 //! boundary under the single criterion of §3, then its drawing: the tracer of every preset since
 //! P8 (the fitter of the first milestones was removed then, §16).
 //!

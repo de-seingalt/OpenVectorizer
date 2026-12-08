@@ -161,7 +161,7 @@ struct Runs {
 /// [`AssocReport::pieces_log`]).
 pub type LoggedPiece = (u8, Vec<(f64, f64)>, [f64; 3]);
 
-/// What the association of the boundaries with the edges found (docs/ALGORITHME.md §9), in
+/// What the association of the boundaries with the edges found (docs/ALGORITHM.md §9), in
 /// crack edges (about one pixel of boundary each) and in runs.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AssocReport {
@@ -456,7 +456,7 @@ pub fn to_svg(
     (svg, corners)
 }
 
-/// Stages F and F″ of a tracing (docs/ALGORITHME.md §14.6): the regions, their boundary cycles and
+/// Stages F and F″ of a tracing (docs/ALGORITHM.md §14.6): the regions, their boundary cycles and
 /// runs with the points, variances and status of each (association with the edges). None of it
 /// depends on Geometry, Scale, Smoothness or the edits, so a [`crate::Session`] keeps it.
 #[derive(Debug, Clone)]

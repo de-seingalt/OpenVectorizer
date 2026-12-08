@@ -94,8 +94,8 @@ Chaque étape doit l'améliorer, ou au moins ne pas le dégrader.
 - Les deux points restants (cercles communs, parallèles, concentriques ; position de Devernay) sont repris par
   l'algorithme sur mesure ci-dessous (modèle « sur repère », régularisation, bords sous-pixel).
 
-## Algorithme sur mesure (docs/ALGORITHME.md)
-Conception validée après quatre tournées de relecture (docs/ALGORITHME.md, synthèses dans docs/recherche/).
+## Algorithme sur mesure (docs/ALGORITHM.md)
+Conception validée après quatre tournées de relecture (docs/ALGORITHM.md, synthèses dans docs/research/).
 Construction en phases, chacune fermée par des tests chiffrés (§16).
 - [x] P0 — Boîte à outils : fonctions mathématiques déterministes portées de `libm` (≤ 1 ulp, mêmes bits en natif et
       en WASM), interdiction des fonctions de `std` et des `HashMap` dans le moteur (règles clippy), PCG32, tri total,
@@ -208,7 +208,7 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       traits des images transparentes non réparés, critère de couleur sur le rendu par couverture.
       Restent pour P7 : vitesse de G–J sur les gravures, traits multi-teintes en JPEG, points de 2 px (taches à petite
       échelle), traits par l'opacité
-- [x] P7 — Seuils locaux, réglage Qualité/temps, SIMD, débruitage (détail au §12.6 de docs/ALGORITHME.md) :
+- [x] P7 — Seuils locaux, réglage Qualité/temps, SIMD, débruitage (détail au §12.6 de docs/ALGORITHM.md) :
       seuils locaux des bords sur les JPEG (médiane de λ+ par tuile de 32 px contre celle du modèle) ; réglage
       **Qualité/temps** Rapide / Équilibré / Précis dans le moteur et l'interface, plafond de pixels (1, 4, 8 Mi px sur
       le web, doublés sur le bureau) au-delà duquel tout le pipeline tourne sur l'image réduite par surfaces, SVG remis
@@ -239,7 +239,7 @@ Construction en phases, chacune fermée par des tests chiffrés (§16).
       6,1 Mo / 2,4 s, Hokusai 5,48 / 15,6 / 1,2 Mo contre 5,06 / 21,8 / 3,2 Mo (meilleur à taille égale) ; tous les
       réglages et le cache en Photo. Palette jusqu'à 64 sources (16 MP sans plafond ΔE 2,11 → 1,44, à 1 Mi px 0,92 →
       0,83 ; benchmark inchangé). Commande `openvectorizer score` et protocole de comparaison avec les vectoriseurs
-      open source (`docs/COMPARAISON.md`).
+      open source (`docs/COMPARISON.md`).
       Mesures : benchmark ΔE 0,8044, p95 2,594, nœuds 1 128 121, SVG 25,12 Mo ; 2 MP WASM SIMD 0,72 à 1,20 s ; test
       doré sur les trois préréglages (15 SVG).
       **Non tenus** : nœuds +10,8 % et 12 images dégradées de plus de 10 % par rapport à l'ancien tracé ; mémoire sur

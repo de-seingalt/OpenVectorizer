@@ -22,7 +22,7 @@ Métriques : ΔE moyen et p95 (écart de couleur perceptuel, Oklab ×100 ; < 1 i
 nœuds (simplicité d'édition). Le rapport est ventilé par catégorie et par variante.
 
 ## Contenu
-Le corpus couvre les cas d'usage décrits dans [docs/CAS-USAGE.md](../docs/CAS-USAGE.md) :
+Le corpus couvre les cas d'usage décrits dans [docs/USE-CASES.md](../docs/USE-CASES.md) :
 90 sources, soit 515 cas une fois les dégradations appliquées (environ 1 min en release).
 
 | Dossier | Contenu |

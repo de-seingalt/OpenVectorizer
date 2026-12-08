@@ -1,4 +1,4 @@
-//! The joint fit of stage H (docs/ALGORITHME.md §10.5) where it is a constraint eliminated by
+//! The joint fit of stage H (docs/ALGORITHM.md §10.5) where it is a constraint eliminated by
 //! parametrization: a line or an arc whose end is a fixed point of the boundary (a corner, a
 //! junction, the end of a span) is refitted through that point, instead of being linked to it by a
 //! short straight join.

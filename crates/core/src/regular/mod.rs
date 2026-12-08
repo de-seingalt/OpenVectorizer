@@ -1,4 +1,4 @@
-//! Stage I of docs/ALGORITHME.md §11 on whole outlines (phase P6a): symmetries of a closed
+//! Stage I of docs/ALGORITHM.md §11 on whole outlines (phase P6a): symmetries of a closed
 //! outline ([`symmetry`]) and repeated shapes ([`repeat`], drawn once and placed with `<use>`,
 //! §11.4). They replaced (P6a, removed in P8) the first tracer's symmetrization and repeat
 //! unification, whose tolerances were fixed lengths: here a relation is accepted when the

@@ -1,5 +1,5 @@
 //! `openvectorizer edges` and `openvectorizer calibrate`: measurement and calibration of the
-//! sub-pixel edge detection on synthetic scenes (docs/ALGORITHME.md §13.1).
+//! sub-pixel edge detection on synthetic scenes (docs/ALGORITHM.md §13.1).
 
 use std::fs;
 use std::time::Instant;

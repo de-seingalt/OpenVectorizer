@@ -1,4 +1,4 @@
-// Every tuning constant of the engine carries its nature (docs/ALGORITHME.md §12.1): a tag
+// Every tuning constant of the engine carries its nature (docs/ALGORITHM.md §12.1): a tag
 // `\[nature]` (escaped for rustdoc) in the comment above it, or above the group of consts it
 // belongs to. Exits with an error listing the constants without one. Usage: node scripts/check-constants.mjs [--list]
 //
@@ -79,7 +79,7 @@ for (const path of files(ROOT)) {
 }
 if (missing.length > 0) {
   console.error(
-    `Constants without their nature (docs/ALGORITHME.md §12.1):\n${missing.join("\n")}`,
+    `Constants without their nature (docs/ALGORITHM.md §12.1):\n${missing.join("\n")}`,
   );
   process.exit(1);
 }

@@ -1,4 +1,4 @@
-//! Corners (docs/ALGORITHME.md §6.2, §6.3): a corner is a pair of branches (segments) whose lines
+//! Corners (docs/ALGORITHM.md §6.2, §6.3): a corner is a pair of branches (segments) whose lines
 //! meet beyond their ends. Its vertex is the covariance-weighted intersection of the branch
 //! lines, fitted without the points mixed by the blur near the vertex; whether it is sharp or
 //! rounded is the §3.4 test between two models of the *observed* locus (a sharp corner blurred

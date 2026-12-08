@@ -1,4 +1,4 @@
-//! Stage D of the custom algorithm (docs/ALGORITHME.md §6): primitive detectors on the chains of
+//! Stage D of the custom algorithm (docs/ALGORITHM.md §6): primitive detectors on the chains of
 //! stage C, gathered in the guide arena of stage E (§7).
 //!
 //! [`detect`] runs, in order: straight segments grown along the chains, validated a contrario

@@ -1,4 +1,4 @@
-# docs/ALGORITHME.md §14.4: the engine must give the same bits natively and in WebAssembly.
+# docs/ALGORITHM.md §14.4: the engine must give the same bits natively and in WebAssembly.
 # The transcendental methods of `std` call the platform's maths library, whose last bit may
 # differ; use `crate::num::math` instead. `sqrt` and the basic operations are exact IEEE and
 # stay allowed. Tests may compare against `std` with `#[allow(clippy::disallowed_methods)]`.

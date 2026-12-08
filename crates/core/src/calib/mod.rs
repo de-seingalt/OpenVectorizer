@@ -1,4 +1,4 @@
-//! Calibration tables (docs/ALGORITHME.md §13.1, §14.1): what the localisers cannot know from
+//! Calibration tables (docs/ALGORITHM.md §13.1, §14.1): what the localisers cannot know from
 //! theory — their residual biases, their systematic error `σ_sys`, the correlation of
 //! neighbouring points — measured on synthetic scenes with an exact ground truth.
 //!

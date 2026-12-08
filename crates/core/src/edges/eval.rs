@@ -1,4 +1,4 @@
-//! Measurement of the edge detection against synthetic ground truth (docs/ALGORITHME.md §13.1):
+//! Measurement of the edge detection against synthetic ground truth (docs/ALGORITHM.md §13.1):
 //! scenes of separate shapes, distance of each detected point to the exact outlines, blur
 //! error, recall, false points. Used by the tests, the calibration and `openvectorizer edges`.
 

@@ -1,4 +1,4 @@
-//! Numerical toolbox shared by every stage (docs/ALGORITHME.md §14.1).
+//! Numerical toolbox shared by every stage (docs/ALGORITHM.md §14.1).
 //!
 //! Everything here is deterministic: the same inputs give the same bits natively and in
 //! WebAssembly. `math` replaces the transcendental functions of `std`, whose results may

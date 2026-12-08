@@ -15,12 +15,12 @@ pub enum Preset {
     Logo,
     /// Detailed illustrations and drawings.
     Illustration,
-    /// Photographs. Since P8 the engine traces the three presets alike (docs/ALGORITHME.md §16);
+    /// Photographs. Since P8 the engine traces the three presets alike (docs/ALGORITHM.md §16);
     /// the preset is kept in saved settings and for the interface.
     Photo,
 }
 
-/// Trade-off between quality and time (docs/ALGORITHME.md §12.5).
+/// Trade-off between quality and time (docs/ALGORITHM.md §12.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -155,7 +155,7 @@ pub struct Options {
     /// ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
     /// resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
     pub max_pixels: u32,
-    /// Engine variants under measurement (docs/ALGORITHME.md §16): not a user setting, not sent
+    /// Engine variants under measurement (docs/ALGORITHM.md §16): not a user setting, not sent
     /// to the UI; set by the command-line tools.
     #[serde(skip)]
     #[ts(skip)]
@@ -163,7 +163,7 @@ pub struct Options {
 }
 
 /// Engine variants that are measured against each other before one is adopted. The variants
-/// adopted since P5a are the engine itself (docs/ALGORITHME.md §16, P8); what remains is turned off
+/// adopted since P5a are the engine itself (docs/ALGORITHM.md §16, P8); what remains is turned off
 /// by the Fast quality mode (§12.5), by the tests, or still under measurement.
 #[allow(clippy::struct_excessive_bools)] // independent switches, each measured on its own
 #[derive(Debug, Clone, Copy, PartialEq)]

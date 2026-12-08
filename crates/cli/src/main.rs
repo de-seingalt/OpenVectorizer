@@ -87,14 +87,14 @@ enum Command {
         /// Side of the scenes (px).
         #[arg(long, default_value_t = 256)]
         size: u32,
-        /// Also measure the method alternatives (docs/ALGORITHME.md §18.2), each with tables
+        /// Also measure the method alternatives (docs/ALGORITHM.md §18.2), each with tables
         /// calibrated for it.
         #[arg(long)]
         compare: bool,
     },
     /// Measure the primitive detectors of the custom algorithm (segments, corners, circles,
     /// ellipses, blobs) on synthetic scenes with an exact ground truth, their false detections
-    /// on images without structure, and their time (docs/ALGORITHME.md §6, §13.1).
+    /// on images without structure, and their time (docs/ALGORITHM.md §6, §13.1).
     Detect {
         /// Scenes per condition.
         #[arg(long, default_value_t = 12)]
@@ -111,12 +111,12 @@ enum Command {
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
-    /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHME.md
+    /// Measure the seams of shared boundaries on the complaint-suite scenes (docs/ALGORITHM.md
     /// §8.3, §13.2): colour error of the browser-like composition against the seamless one, at
     /// 1× and 4×, with and without the gap filler.
     Seams,
     /// Time the whole vectorization by stage on 2 MP scenes (clean, noisy, JPEG), best of N
-    /// runs, or on the given image files (docs/ALGORITHME.md §14.2).
+    /// runs, or on the given image files (docs/ALGORITHM.md §14.2).
     Perf {
         /// Runs per image; the fastest is reported.
         #[arg(long, default_value_t = 3)]
@@ -142,7 +142,7 @@ enum Command {
     },
     /// Score SVGs made by any tool against a reference raster, with the metrics of `eval` (mean
     /// and p95 ΔE, PSNR, paths, nodes, bytes) and their drawing segments counted alike whatever
-    /// wrote them; docs/COMPARAISON.md.
+    /// wrote them; docs/COMPARISON.md.
     Score {
         /// Reference raster (PNG, JPEG, WebP): the image the SVGs should reproduce.
         reference: PathBuf,
@@ -150,7 +150,7 @@ enum Command {
         #[arg(required = true)]
         svgs: Vec<PathBuf>,
     },
-    /// Generate the calibration tables of the edge detection (docs/ALGORITHME.md §13.1).
+    /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
         /// Write the tables to `crates/core/src/calib/tables.rs` instead of printing them.
         #[arg(long)]
@@ -207,7 +207,7 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `repair`, `busy` (docs/ALGORITHME.md §16, §18.2).
+    /// `symmetries`, `repair`, `busy` (docs/ALGORITHM.md §16, §18.2).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
 }

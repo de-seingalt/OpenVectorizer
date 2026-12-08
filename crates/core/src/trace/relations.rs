@@ -1,4 +1,4 @@
-//! Stage I of docs/ALGORITHME.md §11 (phase P6a): relations between the primitives of the whole
+//! Stage I of docs/ALGORITHM.md §11 (phase P6a): relations between the primitives of the whole
 //! image, once every run is segmented (G) and before the drawing (H). Lines become parallel,
 //! orthogonal or aligned on the axes, then collinear; arcs get equal radii or a common centre.
 //! Raster guides that several boundaries follow are one element, refitted on all their points.

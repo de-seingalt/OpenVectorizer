@@ -1,4 +1,4 @@
-//! Synthetic scenes with an exact ground truth (docs/ALGORITHME.md §13.1).
+//! Synthetic scenes with an exact ground truth (docs/ALGORITHM.md §13.1).
 //!
 //! A [`Scene`] lists shapes with their exact geometry ([`Geom`]) and fill. It is rendered with
 //! exact area coverage, shape by shape like an SVG renderer, then optionally degraded (blur,

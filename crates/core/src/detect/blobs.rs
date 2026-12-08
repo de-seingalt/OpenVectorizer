@@ -1,4 +1,4 @@
-//! Blobs (docs/ALGORITHME.md §6.5): extrema in (x, y, t) of the scale-normalised Laplacian
+//! Blobs (docs/ALGORITHM.md §6.5): extrema in (x, y, t) of the scale-normalised Laplacian
 //! `t(L_xx` + `L_yy`) of Oklab lightness, two scales per octave, each scale computed on the
 //! coarsest pyramid level where it spans at least √2 pixels; the determinant of the Hessian
 //! rejects edges and saddles. A disc of radius r gives its extremum at σ = r/√2. Thresholds:

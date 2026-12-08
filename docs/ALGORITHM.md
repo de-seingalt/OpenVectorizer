@@ -1,6 +1,6 @@
 # Algorithme de vectorisation sur mesure — document de conception
 
-**Version 4.1** : intègre quatre tournées de relecture indépendante (rigueur mathématique, faisabilité Rust/WASM, couverture des objectifs et robustesse), puis les pistes de la relecture finale (§18). Les synthèses de recherche qui alimentent ce document sont dans [`docs/recherche/`](recherche/) (en anglais) ; un renvoi `[R1 §2.3]` désigne la synthèse 01, section 2.3. Un glossaire (annexe A) et un exemple complet (annexe B) aident à la lecture. Les pistes d'amélioration proposées après la dernière relecture (mathématiques et optimisation Rust) sont détaillées dans [`docs/recherche/06-pistes-amelioration.md`](recherche/06-pistes-amelioration.md), notées M1–M11 et R1–R11 ; le §18 dit lesquelles sont adoptées et lesquelles restent à trancher par la mesure.
+**Version 4.1** : intègre quatre tournées de relecture indépendante (rigueur mathématique, faisabilité Rust/WASM, couverture des objectifs et robustesse), puis les pistes de la relecture finale (§18). Les synthèses de recherche qui alimentent ce document sont dans [`docs/research/`](research/) (en anglais) ; un renvoi `[R1 §2.3]` désigne la synthèse 01, section 2.3. Un glossaire (annexe A) et un exemple complet (annexe B) aident à la lecture. Les pistes d'amélioration proposées après la dernière relecture (mathématiques et optimisation Rust) sont détaillées dans [`docs/research/06-improvement-ideas.md`](research/06-improvement-ideas.md), notées M1–M11 et R1–R11 ; le §18 dit lesquelles sont adoptées et lesquelles restent à trancher par la mesure.
 
 ---
 
@@ -1123,7 +1123,7 @@ La réduction ne coûte rien en ΔE sur ces scènes ; c'est même l'inverse : à
 
 L'aire minimale relative (un dix-millième de l'image) n'y est pour rien (sans elle, même résultat). L'écart restant à 16 MP nette sans plafond (1,44 contre 0,83 à 1 Mi px) n'est **pas expliqué** ; les plafonds par défaut restent donc en place, et la pleine résolution n'est pas conseillée au-delà de 8 MP.
 
-**Comparaison avec les vectoriseurs open source.** Protocole dans [`COMPARAISON.md`](COMPARAISON.md) : vingt images du domaine public du corpus, mesures du benchmark par la nouvelle commande `openvectorizer score` (n'importe quel SVG contre une image de référence, avec un compte de segments commun à tous les outils), comparaison A/B à l'aveugle. La comparaison reste à exécuter.
+**Comparaison avec les vectoriseurs open source.** Protocole dans [`COMPARISON.md`](COMPARISON.md) : vingt images du domaine public du corpus, mesures du benchmark par la nouvelle commande `openvectorizer score` (n'importe quel SVG contre une image de référence, avec un compte de segments commun à tous les outils), comparaison A/B à l'aveugle. La comparaison reste à exécuter.
 
 **Temps (fin de P8).** `perf`, 2 MP, meilleur de 3 : natif 585 / 999 / 722 / 1 078 ms ; WASM SIMD 724 / 1 124 / 899 / **1 200 ms** (critère ≤ 1,2 s tenu, à la limite). Relance de G–J (`eval --retrace`) : médiane 13 ms, p95 69 ms ; premier tracé : médiane 15 ms, p95 84 ms ; gravures 0,94 s (Alice) et 0,75 s (Dürer) : **cible de 300 ms non tenue**. Test doré : 15 SVG (cinq scènes × trois préréglages) identiques en natif et en WASM.
 
@@ -1237,7 +1237,7 @@ Ce benchmark est surtout fait de rendus synthétiques. Il ne suffit pas pour les
   - nombre de nœuds ;
   - part des primitives régularisées.
 - Les données sont téléchargées à la demande et jamais commitées. Les jeux de recherche (YorkUrban, Prasad, Fornaciari, BIPED) sont utilisés ponctuellement, en local.
-- **Comparaison avec les vectoriseurs open source** (VTracer, Potrace pour le noir et blanc, AutoTrace), en local : une vingtaine d'images libres. Mesures : ΔE, segments, temps, comparaison visuelle A/B. Objectif : ΔE et segments au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil. Protocole détaillé : [`COMPARAISON.md`](COMPARAISON.md) (P8 ; pas encore exécuté).
+- **Comparaison avec les vectoriseurs open source** (VTracer, Potrace pour le noir et blanc, AutoTrace), en local : une vingtaine d'images libres. Mesures : ΔE, segments, temps, comparaison visuelle A/B. Objectif : ΔE et segments au moins aussi bons sur 60 % des images, et aucune image nettement moins bonne à l'œil. Protocole détaillé : [`COMPARISON.md`](COMPARISON.md) (P8 ; pas encore exécuté).
 
 ### 13.5 Performance, mémoire, robustesse
 
@@ -1457,7 +1457,7 @@ Les phases P3 et suivantes améliorent le pipeline existant pièce par pièce, a
 
 ## 18. Pistes de la relecture finale
 
-La relecture finale (agent Fable) a proposé 22 pistes, détaillées dans [`docs/recherche/06-pistes-amelioration.md`](recherche/06-pistes-amelioration.md). Elles se répartissent en deux groupes.
+La relecture finale (agent Fable) a proposé 22 pistes, détaillées dans [`docs/research/06-improvement-ideas.md`](research/06-improvement-ideas.md). Elles se répartissent en deux groupes.
 
 ### 18.1 Optimisations adoptées
 
@@ -1573,7 +1573,7 @@ Le moteur est maintenant entièrement celui de ce document, pour les trois prér
 | Déterminisme | natif = WASM au bit près | 15 SVG du test doré, trois préréglages | tenu |
 | Constantes | aucune sans nature | 282 étiquetées, vérifiées par script (85 « goût ») | tenu |
 | Préréglage Photo | décision mesurée | nouveau pipeline : meilleur p95, SVG plus petits, 2–3 × plus rapide que VTracer | fait |
-| Comparaison avec les vectoriseurs open source | ≥ 60 % des images au moins aussi bonnes | protocole et outil de mesure prêts (`COMPARAISON.md`), **non exécutée** | à faire |
+| Comparaison avec les vectoriseurs open source | ≥ 60 % des images au moins aussi bonnes | protocole et outil de mesure prêts (`COMPARISON.md`), **non exécutée** | à faire |
 | Cas de la batterie (§13.2) | tous réussis | réussis sauf « artefacts JPEG » (ΔE 0,42 contre 0,04 pour le PNG : décalage de couleur des aplats) et « adaptation locale » réussi seulement avec `busy`, éteint | en partie |
 
 **Questions ouvertes**, par ordre d'effet attendu :

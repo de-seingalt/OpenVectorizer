@@ -1,4 +1,4 @@
-//! `openvectorizer perf`: time of the whole vectorization by stage on 2 MP scenes (docs/ALGORITHME.md
+//! `openvectorizer perf`: time of the whole vectorization by stage on 2 MP scenes (docs/ALGORITHM.md
 //! §14.2, §16 P7), best of N runs, and on image files.
 
 use std::path::{Path, PathBuf};
@@ -136,7 +136,7 @@ pub(crate) fn jpeg_case(options: &Options) -> Result<()> {
     Ok(())
 }
 
-/// The reduction above the pixel cap (docs/ALGORITHME.md §12.5, §13.5): large synthetic scenes
+/// The reduction above the pixel cap (docs/ALGORITHM.md §12.5, §13.5): large synthetic scenes
 /// (clean, and blurred, noisy and saved as JPEG) vectorized under several caps; ΔE against the
 /// clean scene, nodes, time and memory.
 pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {

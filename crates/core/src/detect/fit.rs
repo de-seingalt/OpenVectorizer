@@ -1,4 +1,4 @@
-//! Fits of the primitives of stage D (docs/ALGORITHME.md §6): weighted total least squares
+//! Fits of the primitives of stage D (docs/ALGORITHM.md §6): weighted total least squares
 //! lines, circles (Hyper, then Levenberg–Marquardt in Chernov's parametrisation), ellipses
 //! (Halíř–Flusser with guards, then a geometric refinement on Eberly's point–ellipse distance)
 //! and the straight–arc–straight composite of a fillet (§6.3).

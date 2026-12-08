@@ -219,7 +219,7 @@ pub struct Prepared {
     /// The circle or ellipse of `shape`, and whether its curve runs the other way.
     round: Option<(crate::shape::Ellipse, bool)>,
     /// A boundary that is mostly a posterization edge (a band boundary inside a gradient, not
-    /// an edge of the drawing, docs/ALGORITHME.md §9.3): no whole-shape geometry is imposed on
+    /// an edge of the drawing, docs/ALGORITHM.md §9.3): no whole-shape geometry is imposed on
     /// it.
     pub soft: bool,
     /// Per point, whether it lies on a posterization edge; empty when none does. Those
@@ -829,7 +829,7 @@ pub fn fit_plain(run: &Prepared, styles: &[CornerStyle], params: FitParams, guid
     Curve { start: anchors[0].p, segs }
 }
 
-/// What the segmented tracer (docs/ALGORITHME.md §10, phase P5a) needs besides a run.
+/// What the segmented tracer (docs/ALGORITHM.md §10, phase P5a) needs besides a run.
 #[derive(Debug)]
 pub(crate) struct Segmented<'a> {
     pub settings: crate::trace::segment::Settings,

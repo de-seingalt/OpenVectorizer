@@ -377,7 +377,7 @@ fn save_png(path: &Path, img: &RgbaImage) -> Result<()> {
     Ok(())
 }
 
-/// Per variant: time of each stage, and status of the boundaries (docs/ALGORITHME.md §9.3).
+/// Per variant: time of each stage, and status of the boundaries (docs/ALGORITHM.md §9.3).
 fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, AssocReport)>) {
     println!("\nBoundary status (share of the boundary length off the image frame) and time per stage (s)");
     for (variant, (times, a)) in stages {

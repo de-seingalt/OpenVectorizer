@@ -1,4 +1,4 @@
-//! Memo of a function of an 8-bit RGB colour (docs/ALGORITHME.md §14.2, P7).
+//! Memo of a function of an 8-bit RGB colour (docs/ALGORITHM.md §14.2, P7).
 //!
 //! An image has far fewer distinct colours than pixels: a flat logo a few hundred, a noisy
 //! photograph rarely more than a few per cent of its pixels in a neighbourhood. The colour
