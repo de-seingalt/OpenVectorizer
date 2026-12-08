@@ -304,6 +304,11 @@ Deviations are recorded under the item with their reason.
    `e47df28` (UI) and §3.2–3.3 (notes).*
 8. **Docs**: `docs/UI.md` (structure, filters/scripts, previews, relevance and detail triage),
    `docs/ALGORITHM.md` (presets removed, pixel art, corners removed, future work), README,
-   CLAUDE.md.
+   CLAUDE.md. *Done: `d25b895` (and the notes of each item's commit).*
 9. **Verification**: `scripts/check.sh` on the committed tree; e2e extended; screenshots
-   `round3-*.png`.
+   `round3-*.png`. *Done: `scripts/check.sh` passes (all gates, both browsers); the default
+   benchmark is bit-identical to the pixel-art baseline `506c787`; e2e covers the three tabs, the
+   filter order, the overview drawing guides, a script changing the preview, the minimum
+   relevance, the pixel-art square + snap drawing a grid on a generated fake pixel art (cell
+   13.5 px, slight blur, JPEG; snapped within 0.3 px from a square 15 % too large and a few px
+   off), the skipped stages and the image type gone.*
