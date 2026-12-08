@@ -1,5 +1,5 @@
 # Rust
-/target/
+/target
 
 # Node / app
 node_modules/
@@ -19,3 +19,4 @@ node_modules/
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
