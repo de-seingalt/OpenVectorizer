@@ -53,6 +53,8 @@ pub struct DetectConfig {
     pub max_tests: u64,
     /// Look for segments, corners, arcs, circles and ellipses (off: only the blobs, if asked).
     pub shapes: bool,
+    /// With the shapes, look for corners (sharp and rounded, Förstner).
+    pub corners: bool,
     /// Look for blobs on the pyramid (§6.5), up to this radius (px).
     pub blobs: bool,
     pub max_blob_radius: f64,
@@ -70,6 +72,7 @@ impl Default for DetectConfig {
             max_partners: 16,
             max_tests: 1_000_000,
             shapes: true,
+            corners: true,
             blobs: true,
             max_blob_radius: 8.0,
             delta_e_min: 0.02,
@@ -405,8 +408,10 @@ pub fn detect(
         stats.fused = fused;
         lap("segments", &mut timings, clock);
         let tables = config.tables.for_sigma0(analysis.sigma0);
-        corners = corners::corners(&mut ctx, &segments, tables);
-        forstner = corners::forstner(&mut ctx, analysis, &corners);
+        if config.corners {
+            corners = corners::corners(&mut ctx, &segments, tables);
+            forstner = corners::forstner(&mut ctx, analysis, &corners);
+        }
         lap("corners", &mut timings, clock);
         arcs::forget_explained(&ctx, &mut found, claim);
         found.extend(arcs::find(&mut ctx, 0.0));

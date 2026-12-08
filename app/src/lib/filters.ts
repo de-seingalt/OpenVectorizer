@@ -37,16 +37,15 @@ export const FILTERS: readonly Filter[] = [
 
 /** Whether the optional filter `id` is on in `o`. */
 export function isOn(o: Options, id: FilterId): boolean {
-  const p = o.preprocessing;
   switch (id) {
     case 'cleanup':
       return (o.denoise ?? AUTO_VALUES.denoise) > 0;
     case 'thresholds':
-      return p.localThresholds;
+      return o.detection.edges.localThresholds;
     case 'strokes':
-      return p.strokes;
+      return o.detection.strokes;
     case 'shapes':
-      return p.shapes.enabled;
+      return o.detection.shapes.enabled;
     default:
       return true;
   }
@@ -54,19 +53,18 @@ export function isOn(o: Options, id: FilterId): boolean {
 
 /** Turns the optional filter `id` on or off in `o` (on: back to the automatic setting). */
 export function setOn(o: Options, id: FilterId, on: boolean) {
-  const p = o.preprocessing;
   switch (id) {
     case 'cleanup':
       o.denoise = on ? null : 0;
       break;
     case 'thresholds':
-      p.localThresholds = on;
+      o.detection.edges.localThresholds = on;
       break;
     case 'strokes':
-      p.strokes = on;
+      o.detection.strokes = on;
       break;
     case 'shapes':
-      p.shapes = { ...p.shapes, enabled: on };
+      o.detection.shapes = { ...o.detection.shapes, enabled: on };
       break;
   }
 }
@@ -87,13 +85,13 @@ export function isManual(o: Options, id: FilterId): boolean {
     case 'cleanup':
       return o.denoise !== null;
     case 'edges':
-      return p.edgeThreshold !== null;
+      return o.detection.edges.threshold !== null;
     case 'thresholds':
-      return p.localThresholds !== d.localThresholds;
+      return o.detection.edges.localThresholds !== DEFAULT_OPTIONS.detection.edges.localThresholds;
     case 'strokes':
-      return p.strokes !== d.strokes;
+      return o.detection.strokes !== DEFAULT_OPTIONS.detection.strokes;
     case 'shapes':
-      return JSON.stringify(p.shapes) !== JSON.stringify(d.shapes);
+      return JSON.stringify(o.detection.shapes) !== JSON.stringify(DEFAULT_OPTIONS.detection.shapes);
     default:
       return false;
   }
@@ -115,16 +113,16 @@ export function resetFilter(o: Options, id: FilterId) {
       o.denoise = null;
       break;
     case 'edges':
-      p.edgeThreshold = null;
+      o.detection.edges.threshold = null;
       break;
     case 'thresholds':
-      p.localThresholds = d.localThresholds;
+      o.detection.edges.localThresholds = DEFAULT_OPTIONS.detection.edges.localThresholds;
       break;
     case 'strokes':
-      p.strokes = d.strokes;
+      o.detection.strokes = DEFAULT_OPTIONS.detection.strokes;
       break;
     case 'shapes':
-      p.shapes = structuredClone(d.shapes);
+      o.detection.shapes = structuredClone(DEFAULT_OPTIONS.detection.shapes);
       break;
   }
 }

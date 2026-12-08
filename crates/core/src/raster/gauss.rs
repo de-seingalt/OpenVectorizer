@@ -285,3 +285,29 @@ pub fn smooth(src: &Plane<f32>, kernel: &Kernel) -> Plane<f32> {
     }
     out
 }
+
+/// `image` blurred by a Gaussian of `sigma` px on its four channels (alpha-weighted colors, so
+/// transparent pixels do not darken their neighbors), rounded back to 8 bits. The input
+/// treatment of the guide-detection scripts (docs/UI.md §3.2).
+///
+/// # Panics
+/// Never: every plane has the image's size.
+pub fn blur_image(image: &crate::RgbaImage, sigma: f64) -> crate::RgbaImage {
+    let (w, h) = (image.width(), image.height());
+    let px = image.data().as_chunks::<4>().0;
+    let kernel = Kernel::new(sigma);
+    let plane = |f: &dyn Fn([u8; 4]) -> f32| {
+        smooth(&Plane::from_vec(w, h, px.iter().map(|&p| f(p)).collect()).expect("size"), &kernel)
+    };
+    let alpha = plane(&|p| f32::from(p[3]));
+    let colors: [Plane<f32>; 3] = std::array::from_fn(|c| plane(&|p| f32::from(p[c]) * f32::from(p[3])));
+    let mut data = Vec::with_capacity(px.len() * 4);
+    for (i, &a) in alpha.data().iter().enumerate() {
+        for c in &colors {
+            let v = if a > 1e-3 { c.data()[i] / a } else { 0.0 };
+            data.push(v.round().clamp(0.0, 255.0) as u8);
+        }
+        data.push(a.round().clamp(0.0, 255.0) as u8);
+    }
+    crate::RgbaImage::new(w, h, data).expect("same size")
+}

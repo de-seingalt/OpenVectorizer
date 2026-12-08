@@ -75,6 +75,7 @@
   const r = $derived(report?.report ?? null);
   const info = $derived(layerResult && layerResult.info.kind === view ? layerResult.info : null);
   const pre = $derived(options.preprocessing);
+  const det = $derived(options.detection);
   const mb = (bytes: number) => decimal(bytes / (1024 * 1024), 1);
   /** A value with a sensible number of decimals. */
   const num = (v: number) => decimal(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
@@ -148,16 +149,16 @@
       case 'edges':
         return t('pre.edges.headline', { points: int(r.edges.points), chains: int(r.edges.chains) });
       case 'thresholds':
-        if (!pre.localThresholds) return t('pre.off');
+        if (!det.edges.localThresholds) return t('pre.off');
         return r.jpeg
           ? t('pre.thresholds.headline', { tiles: int(r.edges.raisedTiles) })
           : t('pre.thresholds.inactive');
       case 'strokes':
-        return pre.strokes
+        return det.strokes
           ? t('pre.strokes.headline', { strokes: int(r.edges.ridges), spots: int(r.edges.blobs) })
           : t('pre.off');
       case 'shapes':
-        return pre.shapes.enabled
+        return det.shapes.enabled
           ? t('pre.shapes.headline', { kept: int(shapesKept), detected: int(shapesDetected) })
           : t('pre.off');
       case 'busy':
@@ -168,9 +169,9 @@
   }
 
   function setKind(k: ShapeKind, on: boolean) {
-    options.preprocessing.shapes = {
-      ...pre.shapes,
-      kinds: { ...pre.shapes.kinds, [k]: on },
+    options.detection.shapes = {
+      ...det.shapes,
+      kinds: { ...det.shapes.kinds, [k]: on },
     };
   }
 
@@ -555,9 +556,9 @@
               {@render factorSlider(
                 'edge-threshold',
                 t('pre.edges.sensitivity'),
-                pre.edgeThreshold,
+                det.edges.threshold,
                 AUTO_VALUES.edgeThreshold,
-                (v) => (options.preprocessing.edgeThreshold = v),
+                (v) => (options.detection.edges.threshold = v),
               )}
               <p class="text-xs text-muted-foreground">{t('pre.edges.hint')}</p>
             {:else if r && f.id === 'thresholds'}
@@ -585,13 +586,13 @@
                   <Label for="min-significance">{t('pre.shapes.minSignificance')}</Label>
                   <span class="flex items-center gap-1.5">
                     <span class="text-xs text-muted-foreground tabular-nums">
-                      {decimal(pre.shapes.minSignificance, 0)}
+                      {decimal(det.shapes.minSignificance, 0)}
                     </span>
                     <AutoReset
-                      manual={pre.shapes.minSignificance !== 0}
+                      manual={det.shapes.minSignificance !== 0}
                       value="0"
                       setting={t('pre.shapes.minSignificance')}
-                      onReset={() => (options.preprocessing.shapes = { ...pre.shapes, minSignificance: 0 })}
+                      onReset={() => (options.detection.shapes = { ...det.shapes, minSignificance: 0 })}
                     />
                   </span>
                 </div>
@@ -602,11 +603,11 @@
                   min={0}
                   max={50}
                   step={1}
-                  disabled={!pre.shapes.enabled}
-                  value={pre.shapes.minSignificance}
+                  disabled={!det.shapes.enabled}
+                  value={det.shapes.minSignificance}
                   onValueChange={(v) => {
-                    if (v !== pre.shapes.minSignificance)
-                      options.preprocessing.shapes = { ...pre.shapes, minSignificance: v };
+                    if (v !== det.shapes.minSignificance)
+                      options.detection.shapes = { ...det.shapes, minSignificance: v };
                   }}
                 />
               </div>
@@ -648,8 +649,8 @@
                       <td class="text-right">
                         <Switch
                           aria-label={t('pre.shapes.useKind', { kind })}
-                          disabled={!pre.shapes.enabled}
-                          checked={pre.shapes.kinds[k]}
+                          disabled={!det.shapes.enabled}
+                          checked={det.shapes.kinds[k]}
                           onCheckedChange={(on) => setKind(k, on)}
                         />
                       </td>

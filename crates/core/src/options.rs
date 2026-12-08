@@ -144,10 +144,10 @@ pub const MAX_MIN_SIGNIFICANCE: f32 = 50.0;
 /// \[taste] Range of the manual factors on the measured noise and on the edge thresholds.
 pub const FACTOR_RANGE: (f32, f32) = (0.25, 4.0);
 
-/// The filters of step 1 (pre-processing, docs/UI.md §3.1): what the raster analysis may skip
-/// or override. `None` is the engine's automatic choice, and every default is automatic: the
-/// inspection report gives the values the engine resolved. The clean-up's strength is
-/// [`Options::denoise`].
+/// Pre-processing (docs/UI.md §3.1): the analyses that set thresholds and the treatments of the
+/// raster before the vectorization reads it. `None` is the engine's automatic choice, and every
+/// default is automatic: the inspection report gives the values the engine resolved. The
+/// clean-up's strength is [`Options::denoise`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -155,31 +155,15 @@ pub struct Preprocessing {
     /// Input classification (§4.1): decoded JPEG (higher noise floor, local thresholds,
     /// compression echoes dropped from the edges). `None`: as detected.
     pub jpeg: Option<bool>,
-    /// Look for a pixel-art grid (off: never taken for pixel art; a grid cannot be forced).
-    pub pixel_art: bool,
     /// Factor on the measured noise model (§4.3), in [`FACTOR_RANGE`]; `None`: as measured (1).
     pub noise_scale: Option<f32>,
-    /// Factor on the edge thresholds (§5.4), in [`FACTOR_RANGE`]; `None`: as calibrated (1).
-    /// Lower finds fainter edges.
-    pub edge_threshold: Option<f32>,
-    /// Raise the edge thresholds locally from the noise of a JPEG's tiles (P7; JPEG only).
-    pub local_thresholds: bool,
-    /// Thin strokes (ridges, §5.7) and spots (blobs, §6.5), which the repair of stage F′ reads.
-    pub strokes: bool,
-    pub shapes: BaseShapes,
+    /// Look for a pixel-art grid (off: never taken for pixel art; a grid cannot be forced).
+    pub pixel_art: bool,
 }
 
 impl Default for Preprocessing {
     fn default() -> Self {
-        Self {
-            jpeg: None,
-            pixel_art: true,
-            noise_scale: None,
-            edge_threshold: None,
-            local_thresholds: true,
-            strokes: true,
-            shapes: BaseShapes::default(),
-        }
+        Self { jpeg: None, noise_scale: None, pixel_art: true }
     }
 }
 
@@ -188,10 +172,76 @@ impl Preprocessing {
     pub fn noise_factor(&self) -> f32 {
         self.noise_scale.unwrap_or(1.0)
     }
+}
 
+/// Which image a script of the guide detection reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum InputImage {
+    /// The image as given (reduced to the pixel cap when above it).
+    #[default]
+    Original,
+    /// The output of the pre-processing: the image after the clean-up.
+    Preprocessed,
+}
+
+/// What a script of the guide detection reads, and the treatment of that image before it.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ScriptInput {
+    pub image: InputImage,
+    /// Gaussian blur σ (px, 0..=[`MAX_INPUT_BLUR`]); 0: none.
+    pub blur: f32,
+}
+
+/// \[taste] Strongest blur offered on the input of a script (px).
+pub const MAX_INPUT_BLUR: f32 = 4.0;
+
+/// The edge detection (§5): its input and thresholds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct EdgeDetection {
+    /// The image the edges are found on (the thin strokes, spots and base shapes, which read
+    /// the edges, follow it). The noise model of the pre-processing sets the thresholds.
+    pub input: ScriptInput,
+    /// Factor on the edge thresholds (§5.4), in [`FACTOR_RANGE`]; `None`: as calibrated (1).
+    /// Lower finds fainter edges.
+    pub threshold: Option<f32>,
+    /// Raise the edge thresholds locally from the noise of a JPEG's tiles (P7; JPEG only).
+    pub local_thresholds: bool,
+}
+
+impl Default for EdgeDetection {
+    fn default() -> Self {
+        Self { input: ScriptInput::default(), threshold: None, local_thresholds: true }
+    }
+}
+
+impl EdgeDetection {
     /// The factor on the edge thresholds, resolved.
     pub fn threshold_factor(&self) -> f32 {
-        self.edge_threshold.unwrap_or(1.0)
+        self.threshold.unwrap_or(1.0)
+    }
+}
+
+/// The guide detection (docs/UI.md §3.2): the scripts that find, on the raster, the guides the
+/// vectorization follows. Each script reads its own input and outputs vector objects.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Detection {
+    pub edges: EdgeDetection,
+    /// Thin strokes (ridges, §5.7) and spots (blobs, §6.5), which the repair of stage F′ reads.
+    pub strokes: bool,
+    pub shapes: BaseShapes,
+}
+
+impl Default for Detection {
+    fn default() -> Self {
+        Self { edges: EdgeDetection::default(), strokes: true, shapes: BaseShapes::default() }
     }
 }
 
@@ -234,8 +284,10 @@ pub struct Options {
     /// Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
     /// 1 = strongest), edges are kept. `None`: chosen by the engine ([`AUTO_DENOISE`]).
     pub denoise: Option<f32>,
-    /// The filters of step 1 (pre-processing): switches and overrides of the raster analysis.
+    /// Pre-processing: switches and overrides of the raster analysis and treatments.
     pub preprocessing: Preprocessing,
+    /// Guide detection: the scripts that find the guides, with their inputs.
+    pub detection: Detection,
     /// Quality/time trade-off.
     pub quality: Quality,
     /// Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
@@ -265,11 +317,20 @@ pub struct Experimental {
     /// Geometric primitives cost more where the image is busy (§12.2, M10, P7). Off: the edge
     /// density takes striped logos and small lettering for texture (benchmark ΔE +0.035).
     pub busy: bool,
+    /// Stage D: the corner detectors (sharp, rounded, Förstner) of the base shapes.
+    pub raster_corners: bool,
 }
 
 impl Default for Experimental {
     fn default() -> Self {
-        Self { ellipses: true, repeats: true, symmetries: true, repair: true, busy: false }
+        Self {
+            ellipses: true,
+            repeats: true,
+            symmetries: true,
+            repair: true,
+            busy: false,
+            raster_corners: true,
+        }
     }
 }
 
@@ -291,6 +352,7 @@ impl Experimental {
             "symmetries" => self.symmetries = flag,
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
+            "raster_corners" => self.raster_corners = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())
@@ -314,6 +376,7 @@ impl Default for Options {
             fill_gaps: true,
             denoise: None,
             preprocessing: Preprocessing::default(),
+            detection: Detection::default(),
             quality: Quality::Balanced,
             max_pixels: 0,
             experimental: Experimental::default(),
@@ -363,18 +426,28 @@ impl Options {
         unit("scale", self.scale)?;
         unit("denoise", self.denoise_strength())?;
         let pre = &self.preprocessing;
-        for (name, v) in [("noiseScale", pre.noise_factor()), ("edgeThreshold", pre.threshold_factor())] {
+        let det = &self.detection;
+        for (name, v) in [
+            ("preprocessing.noiseScale", pre.noise_factor()),
+            ("detection.edges.threshold", det.edges.threshold_factor()),
+        ] {
             if !(FACTOR_RANGE.0..=FACTOR_RANGE.1).contains(&v) {
                 return Err(Error::InvalidOption(format!(
-                    "preprocessing.{name} must be in {}..={}, got {v}",
+                    "{name} must be in {}..={}, got {v}",
                     FACTOR_RANGE.0, FACTOR_RANGE.1
                 )));
             }
         }
-        if !(0.0..=MAX_MIN_SIGNIFICANCE).contains(&pre.shapes.min_significance) {
+        if !(0.0..=MAX_MIN_SIGNIFICANCE).contains(&det.shapes.min_significance) {
             return Err(Error::InvalidOption(format!(
-                "preprocessing.shapes.minSignificance must be in 0..={MAX_MIN_SIGNIFICANCE}, got {}",
-                pre.shapes.min_significance
+                "detection.shapes.minSignificance must be in 0..={MAX_MIN_SIGNIFICANCE}, got {}",
+                det.shapes.min_significance
+            )));
+        }
+        if !(0.0..=MAX_INPUT_BLUR).contains(&det.edges.input.blur) {
+            return Err(Error::InvalidOption(format!(
+                "detection.edges.input.blur must be in 0..={MAX_INPUT_BLUR}, got {}",
+                det.edges.input.blur
             )));
         }
         if self.max_pixels != 0 && self.max_pixels < MIN_PIXEL_CAP {

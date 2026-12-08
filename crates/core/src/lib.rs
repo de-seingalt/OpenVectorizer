@@ -38,8 +38,8 @@ pub mod zones;
 pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{
-    BaseShapes, CornerEdit, CornerMode, Corners, Experimental, Options, Preprocessing, Quality, ShapeKinds,
-    Stacking,
+    BaseShapes, CornerEdit, CornerMode, Corners, Detection, EdgeDetection, Experimental, InputImage, Options,
+    Preprocessing, Quality, ScriptInput, ShapeKinds, Stacking,
 };
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
@@ -135,6 +135,11 @@ struct RasterKey {
     local_thresholds: bool,
     strokes: bool,
     shapes: bool,
+    /// The input of the edge detection: image, blur, and the clean-up's strength when it reads
+    /// the pre-processed image.
+    edge_input: InputImage,
+    edge_blur: u32,
+    edge_denoise: u32,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -154,6 +159,8 @@ struct SessionKey {
 impl SessionKey {
     fn of(o: &Options) -> Self {
         let pre = &o.preprocessing;
+        let det = &o.detection;
+        let input = det.edges.input;
         SessionKey {
             raster: RasterKey {
                 quality: o.quality,
@@ -162,18 +169,25 @@ impl SessionKey {
                 jpeg: pre.jpeg,
                 pixel_art: pre.pixel_art,
                 noise_scale: pre.noise_factor().to_bits(),
-                edge_threshold: pre.threshold_factor().to_bits(),
-                local_thresholds: pre.local_thresholds,
-                strokes: pre.strokes,
-                shapes: pre.shapes.enabled,
+                edge_threshold: det.edges.threshold_factor().to_bits(),
+                local_thresholds: det.edges.local_thresholds,
+                strokes: det.strokes,
+                shapes: det.shapes.enabled,
+                edge_input: input.image,
+                edge_blur: input.blur.to_bits(),
+                edge_denoise: if input.image == InputImage::Preprocessed {
+                    o.denoise_strength().to_bits()
+                } else {
+                    0
+                },
             },
             denoise: o.denoise_strength().to_bits(),
             detail: o.detail.to_bits(),
             min_area_px: o.min_area_px,
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
-            min_significance: pre.shapes.min_significance.to_bits(),
-            kinds: pre.shapes.kinds,
+            min_significance: det.shapes.min_significance.to_bits(),
+            kinds: det.shapes.kinds,
         }
     }
 
@@ -342,7 +356,7 @@ impl Session {
         };
         // The base shapes kept as guides.
         let mut detections = detect::Detections {
-            arena: filter_shapes(&raster.raw.arena, &options.preprocessing.shapes),
+            arena: filter_shapes(&raster.raw.arena, &options.detection.shapes),
             stats: raster.raw.stats,
         };
         let analysis = &raster.analysis;
@@ -378,7 +392,7 @@ impl Session {
             repair::SmallZones::default()
         };
         lap("repair", &mut timings, clock);
-        let shapes = &options.preprocessing.shapes;
+        let shapes = &options.detection.shapes;
         detections.stats.junctions = if shapes.enabled && shapes.kinds.junction {
             detections.arena.add_junctions(&quantized.labels, quantized.width, quantized.height, edges)
         } else {
@@ -535,6 +549,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let reduction = reduced.as_ref().map(|r| r.1);
     let options = options.effective();
     let pre = &options.preprocessing;
+    let det = &options.detection;
     let image = reduced.as_ref().map_or(source, |r| &r.0);
     let mut timings = analysis::Timings::new();
     let mut last = clock();
@@ -544,31 +559,42 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         last = now;
     };
     // Stages A–C on the source image: the noise is measured before any clean-up, and the
-    // edges are those of the image as it is (§4.3).
+    // edges are those of the image as it is (§4.3), unless the edge detection is set to read
+    // the pre-processed image or a blurred one (docs/UI.md §3.2).
     // The laps inside the stages are listed after the stages, under their stage's name.
     let mut inner = analysis::Timings::new();
     let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
     lap("analysis", &mut timings, clock);
+    let input = edge_input(image, &options);
+    // The input's own planes, with the noise model of the pre-processing (its thresholds).
+    let input_analysis = input.as_ref().map(|input| {
+        let mut a = analysis::analyze_classified(input, analysis.info.clone(), false, &mut || 0.0).0;
+        a.noise = analysis.noise.clone();
+        a
+    });
+    let input_image = input.as_ref().unwrap_or(image);
+    let read = input_analysis.as_ref().unwrap_or(&analysis);
     // Thin strokes (Steger) are for the topology repair (§8.2).
     let config = edges::EdgeConfig {
-        ridges: options.experimental.repair && analysis.info.pixel_art.is_none() && pre.strokes,
+        ridges: options.experimental.repair && analysis.info.pixel_art.is_none() && det.strokes,
         erf: options.quality != Quality::Fast,
-        local_thresholds: pre.local_thresholds,
-        threshold_factor: f64::from(pre.threshold_factor()),
+        local_thresholds: det.edges.local_thresholds,
+        threshold_factor: f64::from(det.edges.threshold_factor()),
         ..edges::EdgeConfig::default()
     };
-    let (edges, laps) = edges::detect(image, &analysis, &config, clock);
+    let (edges, laps) = edges::detect(input_image, read, &config, clock);
     let busy = edges::busy::Busy::new(&edges.points, image.width(), image.height());
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
     lap("edges", &mut timings, clock);
     // Stage D: the raster guides.
     let config = detect::DetectConfig {
-        shapes: pre.shapes.enabled,
-        blobs: pre.strokes,
+        shapes: det.shapes.enabled,
+        corners: options.experimental.raster_corners,
+        blobs: det.strokes,
         ..detect::DetectConfig::default()
     };
-    let (raw, _) = detect::detect(image, &analysis, &edges, &config, &mut || 0.0);
+    let (raw, _) = detect::detect(input_image, read, &edges, &config, &mut || 0.0);
     lap("detect", &mut timings, clock);
     // The association reads the colors, not the smoothed planes: free them.
     analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
@@ -577,6 +603,21 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         None => source.clone(),
     };
     RasterStages { image, reduction, analysis, edges, busy, raw, laps: timings, inner }
+}
+
+/// The image the edge detection reads when it is not `image` itself (docs/UI.md §3.2): its
+/// clean-up, blurred when asked. `None`: `image` as it is.
+fn edge_input(image: &RgbaImage, options: &Options) -> Option<RgbaImage> {
+    let input = options.detection.edges.input;
+    let cleaned = match input.image {
+        InputImage::Original => None,
+        InputImage::Preprocessed => denoise::denoise(image, options.denoise_strength()),
+    };
+    if input.blur > 0.0 {
+        Some(raster::gauss::blur_image(cleaned.as_ref().unwrap_or(image), f64::from(input.blur)))
+    } else {
+        cleaned
+    }
 }
 
 /// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the
@@ -876,8 +917,11 @@ mod tests {
             preprocessing: Preprocessing {
                 jpeg: Some(false),
                 noise_scale: Some(1.0),
-                edge_threshold: Some(1.0),
                 ..Preprocessing::default()
+            },
+            detection: Detection {
+                edges: EdgeDetection { threshold: Some(1.0), ..EdgeDetection::default() },
+                ..Detection::default()
             },
             ..Options::default()
         };
@@ -897,8 +941,14 @@ mod tests {
         assert!((noisy.noise.floor - 2.0 * auto.noise.floor).abs() < 1e-9);
         assert!(noisy.noise.channels[0].mean > 1.5 * auto.noise.channels[0].mean);
         assert!(noisy.edges.points <= auto.edges.points);
-        let strict = session(&pre(Preprocessing { edge_threshold: Some(4.0), ..Preprocessing::default() }))
-            .analysis_report();
+        let strict = session(&Options {
+            detection: Detection {
+                edges: EdgeDetection { threshold: Some(4.0), ..EdgeDetection::default() },
+                ..Detection::default()
+            },
+            ..Options::default()
+        })
+        .analysis_report();
         assert!(strict.edges.threshold_scale > 3.9 * auto.edges.threshold_scale);
         assert!(strict.edges.points <= auto.edges.points);
     }
@@ -936,13 +986,13 @@ mod tests {
                 .count()
         };
         assert!(kept(&auto, guide::GuideKind::Segment) > 0, "the square's sides");
-        let pre = |p: Preprocessing| Options { preprocessing: p, ..Options::default() };
-        let strokes = session(&pre(Preprocessing { strokes: false, ..Preprocessing::default() }));
+        let pre = |d: Detection| Options { detection: d, ..Options::default() };
+        let strokes = session(&pre(Detection { strokes: false, ..Detection::default() }));
         let r = strokes.analysis_report();
         assert_eq!((r.edges.ridges, r.edges.blobs), (0, 0));
-        let off = pre(Preprocessing {
+        let off = pre(Detection {
             shapes: BaseShapes { enabled: false, ..BaseShapes::default() },
-            ..Preprocessing::default()
+            ..Detection::default()
         });
         let none = session(&off);
         assert_eq!(none.base_shapes().shapes.len(), 0);
@@ -952,12 +1002,12 @@ mod tests {
             guide::GuideKind::Segment | guide::GuideKind::Corner | guide::GuideKind::Junction
         )));
         // One kind off: its shapes are listed as dropped, and no longer offered as guides.
-        let no_segments = pre(Preprocessing {
+        let no_segments = pre(Detection {
             shapes: BaseShapes {
                 kinds: ShapeKinds { segment: false, ..ShapeKinds::default() },
                 ..BaseShapes::default()
             },
-            ..Preprocessing::default()
+            ..Detection::default()
         });
         let s = session(&no_segments);
         assert_eq!(kept(&s, guide::GuideKind::Segment), 0);
@@ -965,9 +1015,9 @@ mod tests {
         let out = vectorize(&scene(), &no_segments).expect("vectorize");
         assert!(out.guides.iter().all(|g| g.kind != guide::GuideKind::Segment));
         // A high minimum significance keeps fewer shapes.
-        let strict = pre(Preprocessing {
+        let strict = pre(Detection {
             shapes: BaseShapes { min_significance: 40.0, ..BaseShapes::default() },
-            ..Preprocessing::default()
+            ..Detection::default()
         });
         let count = |s: &Session| s.analysis_report().shapes.iter().map(|c| c.kept).sum::<u32>();
         assert!(count(&session(&strict)) < count(&auto));
@@ -976,16 +1026,23 @@ mod tests {
     #[test]
     fn a_renewed_session_traces_like_a_new_one() {
         let image = scene();
-        let pre = |p: Preprocessing| Options { preprocessing: p, ..Options::default() };
+        let pre = |d: Detection| Options { detection: d, ..Options::default() };
         let mut s = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
         for o in [
-            pre(Preprocessing {
+            pre(Detection {
                 shapes: BaseShapes { min_significance: 20.0, ..BaseShapes::default() },
-                ..Preprocessing::default()
+                ..Detection::default()
             }),
             Options { denoise: Some(0.0), ..Options::default() },
             Options { max_colors: 3, ..Options::default() },
-            pre(Preprocessing { strokes: false, ..Preprocessing::default() }),
+            pre(Detection { strokes: false, ..Detection::default() }),
+            pre(Detection {
+                edges: EdgeDetection {
+                    input: ScriptInput { image: InputImage::Preprocessed, blur: 0.8 },
+                    ..EdgeDetection::default()
+                },
+                ..Detection::default()
+            }),
             Options::default(),
         ] {
             s = s.renew(&image, &o, &mut || 0.0).expect("renew");
@@ -993,6 +1050,22 @@ mod tests {
             let fresh = vectorize(&image, &o).expect("vectorize").svg;
             assert_eq!(s.trace(&o, false, &mut || 0.0).expect("trace").0.svg, fresh, "{o:?}");
         }
+    }
+
+    #[test]
+    fn the_edge_detection_reads_its_own_input() {
+        // The pre-processed (cleaned) image has no more candidates; a blurred one, blurrier edges.
+        let with = |input: ScriptInput| {
+            let edges = EdgeDetection { input, ..EdgeDetection::default() };
+            session(&Options { detection: Detection { edges, ..Detection::default() }, ..Options::default() })
+                .analysis_report()
+        };
+        let original = with(ScriptInput::default());
+        let cleaned = with(ScriptInput { image: InputImage::Preprocessed, blur: 0.0 });
+        assert!(cleaned.edges.candidates <= original.edges.candidates);
+        let blurred = with(ScriptInput { image: InputImage::Original, blur: 2.0 });
+        let p90 = |r: &inspect::AnalysisReport| r.blur.expect("edge points").p90;
+        assert!(p90(&blurred) > p90(&original) + 0.5, "{} vs {}", p90(&blurred), p90(&original));
     }
 
     #[test]

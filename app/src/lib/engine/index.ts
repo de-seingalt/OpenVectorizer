@@ -23,6 +23,9 @@ export type { LayerKind } from './generated/LayerKind';
 export type { Options } from './generated/Options';
 export type { Palette } from './generated/Palette';
 export type { Preprocessing } from './generated/Preprocessing';
+export type { Detection } from './generated/Detection';
+export type { ScriptInput } from './generated/ScriptInput';
+export type { InputImage } from './generated/InputImage';
 export type { ImageFeatures } from './generated/ImageFeatures';
 export type { ShapeCount } from './generated/ShapeCount';
 export type { ShapeKinds } from './generated/ShapeKinds';
@@ -50,12 +53,9 @@ export const DEFAULT_OPTIONS: Options = {
   forcedGuides: [],
   fillGaps: true,
   denoise: null,
-  preprocessing: {
-    jpeg: null,
-    pixelArt: true,
-    noiseScale: null,
-    edgeThreshold: null,
-    localThresholds: true,
+  preprocessing: { jpeg: null, noiseScale: null, pixelArt: true },
+  detection: {
+    edges: { input: { image: 'original', blur: 0 }, threshold: null, localThresholds: true },
     strokes: true,
     shapes: {
       enabled: true,
