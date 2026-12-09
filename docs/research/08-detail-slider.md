@@ -6,7 +6,10 @@ fidelity (ΔE mean, p95) against size (nodes, bytes), with every automatic setti
 docs/ALGORITHM.md §20.1 optimized jointly. This note gives the measured front, the anchor table, the
 held-out check, the recommended mapping, the HQ comparison and the risks. Nothing is wired yet.
 
-**Recommendation.** Ten anchors (table in §4) from 88 kB to 5.4 MB per case on average (nodes ×64
+**Revised after review: see §8** (default A6′ with Clean-up 0.7 and a fractional Min area
+4.5; SVG/PNG-24 size ratio; HQ memory cap).
+
+**Recommendation (first version).** Ten anchors (table in §4) from 88 kB to 5.4 MB per case on average (nodes ×64
 between the ends), interpolated linearly in the slider position (geometrically for the minimum
 area). The default position, 60 %, is anchor A6: against today's defaults on the 651 cases, mean ΔE
 **1.693 → 1.566** (−7.5 %), p95 **4.99 → 4.82**, for **+5.7 %** bytes and +16 % nodes (mean
@@ -252,3 +255,184 @@ costly stages of HQ off on images above 4 MP, where they buy 3–4× in time.
    ratios are reliable, absolute times are not.
 7. **Old saved settings.** Today's `detail: 0.6` must map to the 60 % position (A6), which changes
    their output; manual values of the driven settings must stay manual (item 4).
+
+## 8. Revision after review (items 3b, 3c, 3d)
+
+The operator's decisions on the first version: protect thin strokes cheaply (a large recalibration is
+left to the detail triage, docs/UI.md §3.2), make the minimum area fractional, add the size of the
+input as a lossless PNG-24 as a size reference beside nodes and bytes, and set a coherent memory
+limit for HQ.
+
+### 8.1 Size against a PNG-24
+
+`eval` now reports, per case, **SVG bytes / bytes of the input encoded as a lossless PNG** (RGB, or
+RGBA when the input has transparency; the `image` crate's PNG encoder with its default compression
+and adaptive filtering, deterministic), with its mean, median, p95 and the share of cases above 1
+per family, variant and overall, in the console, `report.json` and `index.html`; the comparison
+with a baseline gives the change of the median and of the share above 1, the time and the cases worse
+by more than 10 %. The principle (docs/ALGORITHM.md §20.3): a vectorization simplifies, so its SVG is
+expected to be lighter than the PNG of the same image; a ratio above 1 means the SVG describes the
+image's texture rather than its drawing. The reference is the input as given: a noisy input makes a
+large PNG, so the `noise` variant has a low ratio (median 0.04 today) and the ratio compares images
+of the same variant best.
+
+Median ratio (share of cases above 1) per category, today and at three anchors:
+
+| Category | cases | today | A0 (0 %) | A6′ (60 %) | A9 (100 %) |
+|---|---|---|---|---|---|
+| pictograms | 30 | 0.140 (0 %) | 0.131 (0 %) | 0.135 (0 %) | 0.185 (7 %) |
+| synthetic | 42 | 0.170 (0 %) | 0.137 (0 %) | 0.174 (0 %) | 0.432 (26 %) |
+| logos | 90 | 0.227 (10 %) | 0.146 (2 %) | 0.211 (8 %) | 0.620 (42 %) |
+| icons | 66 | 0.232 (0 %) | 0.187 (0 %) | 0.225 (0 %) | 0.568 (35 %) |
+| flags | 60 | 0.235 (8 %) | 0.121 (5 %) | 0.230 (5 %) | 0.382 (20 %) |
+| illustrations | 108 | 0.267 (4 %) | 0.116 (0 %) | 0.373 (6 %) | 1.301 (61 %) |
+| pixel art | 18 | 0.300 (0 %) | 0.300 (0 %) | 0.300 (0 %) | 0.300 (0 %) |
+| lettering | 36 | 0.387 (28 %) | 0.321 (8 %) | 0.344 (19 %) | 0.624 (33 %) |
+| signatures | 24 | 0.447 (21 %) | 0.375 (17 %) | 0.422 (17 %) | 0.435 (21 %) |
+| emblems | 36 | 1.125 (56 %) | 0.368 (6 %) | 0.999 (47 %) | 4.957 (75 %) |
+| photos | 138 | 2.797 (93 %) | 0.270 (0 %) | 3.352 (97 %) | 18.823 (100 %) |
+| drawings | 3 | 3.426 (100 %) | 1.192 (67 %) | 3.065 (100 %) | 9.005 (100 %) |
+
+- At the default the median stays well below 1 for logos (0.21), icons (0.23), illustrations (0.37)
+  and lettering (0.34); emblems sit at 1.0, as today.
+- **Photos pass 1 between A2 and A3 (about 27 % of the slider)**: median 0.64 at A2, 0.83 at the
+  midpoint, 1.14 at A3; 3.35 at the default (today 2.80) and 18.8 at A9. Engravings are above 1
+  everywhere but A0. The non-photo cases stay well below 1 in median up to A8 (0.32); at A9
+  illustrations reach 1.30 and emblems 4.96. So the upper half of the slider is a photo regime where the SVG is heavier
+  than the PNG; the default is already there for photos, as today's default is. A photo default
+  below 1 would sit at about 25 %, with photo ΔE about 6.3 instead of 4.6: a choice for the
+  detail triage and the image-type-free design to revisit, not changed here.
+
+### 8.2 Thin strokes: the cheap protective change
+
+The strokes regress mostly through the clean-up at 1.0 (one-at-a-time from today: Clean-up 1.0
+alone makes 77 cases worse by >10 % and >0.05, 0.7 makes 27). At the default, Clean-up 1.0 → 0.7
+and Min area 4 → 4.5 (fractional, §8.3, to give back part of the size):
+
+| Default | ΔE mean | p95 | nodes | SVG MB | SVG/PNG median | > 1 | worse >10 % (and >0.05) | other ΔE / p95 / MB | photo ΔE / p95 / MB |
+|---|---|---|---|---|---|---|---|---|---|
+| today | 1.693 | 4.99 | 22.33 M | 475 | 0.377 | 28 % | — | 0.775 / 2.51 / 19 | 5.104 / 14.20 / 456 |
+| A6 (first version) | 1.566 | 4.82 | 25.92 M | 502 | 0.389 | 27 % | 88 (61) | 0.728 / 2.32 / 17 | 4.681 / 14.11 / 485 |
+| A6 + Clean-up 0.5 | 1.550 | 4.86 | 31.04 M | 596 | 0.442 | 29 % | 44 (32) | 0.718 / 2.36 / 20 | 4.646 / 14.13 / 576 |
+| A6 + Clean-up 0.7 | 1.540 | 4.81 | 29.18 M | 563 | 0.405 | 29 % | 53 (35) | 0.710 / 2.33 / 19 | 4.626 / 14.06 / 544 |
+| A6 + Clean-up 0.7, merge 1.0 | 1.555 | 4.84 | 28.28 M | 547 | 0.398 | 28 % | 52 (34) | 0.716 / 2.36 / 19 | 4.672 / 14.06 / 529 |
+| A6 + Clean-up 0.7, Min area 5 | 1.562 | 4.91 | 26.12 M | 504 | 0.393 | 27 % | 53 (37) | 0.715 / 2.34 / 17 | 4.711 / 14.46 / 487 |
+| **A6′ = A6 + Clean-up 0.7, Min area 4.5** | **1.542** | **4.82** | 28.16 M | 543 | 0.393 | 28 % | **51 (35)** | 0.711 / 2.33 / 18 | 4.634 / 14.08 / 525 |
+
+A6′ is the new default: ΔE −8.9 % and p95 −0.17 against today; non-photo images are lighter than
+today (18 MB against 19, nodes −1 %) and better (0.711 against 0.775); photos gain 0.47 ΔE for
++15 % bytes; the cases worse by more than 10 % and 0.05 fall from 61 to **35 of 513** non-photo
+cases (none among the photos), 51 by the plain 10 % rule. The ≤ 15 target is not reached; as
+decided, the rest is left to the detail triage. Held out (14 of the 35 are held-out cases):
+
+| | train (404): ΔE / p95 / nodes / MB / SVG/PNG median | held out (247) | held-out other (181) | held-out photo (66) |
+|---|---|---|---|---|
+| today | 1.465 / 4.25 / 9.18 M / 195 / 0.329 | 2.066 / 6.20 / 13.16 M / 280 / 0.525 | 0.818 / 2.77 / 8 MB / 0.297 | 5.489 / 15.59 / 272 MB / 3.04 |
+| A6′ | 1.325 / 4.06 / 11.68 M / 224 / 0.341 | **1.899 / 6.07** / 16.47 M / 319 / 0.529 | 0.749 / 2.65 / 7 MB / 0.323 | 5.050 / 15.45 / 312 MB / 3.56 |
+
+**Remaining regressed cases at A6′** (worse than today by >10 % and >0.05 ΔE), input for the detail
+triage:
+
+- logos (9): `mercedes-benz-free-logo@jpeg75` 0.29 → 0.41; `kellogg-s-logo@blur` 0.55 → 0.62,
+  `@half` 0.54 → 0.61; `volkswagen-logo-2019@noise` 0.37 → 0.50; `ford-logo-vector@jpeg35` 0.64 →
+  0.72; `nasa-logo@half` 0.78 → 0.88; `ibm-logo@half` 0.95 → 1.22, `@jpeg35` 0.39 → 0.46, `@jpeg75`
+  0.28 → 0.37.
+- icons (7): `lucide-settings@jpeg35` 1.04 → 1.37, `@noise` 1.28 → 1.42; `phosphor-camera-duotone@half`
+  1.58 → 1.78; `lucide-house@blur` 1.23 → 1.37, `@jpeg35` 0.56 → 0.65; `phosphor-rocket-duotone@noise`
+  1.26 → 2.11; `phosphor-tree-fill@jpeg75` 0.43 → 0.49.
+- illustrations (5): `noto-1f4a1@blur` 0.37 → 0.44; `fluent-guitar-high-contrast@jpeg75` 0.14 → 0.43;
+  `fluent-bicycle-flat@blur` 0.40 → 0.59; `fluent-cat_face-flat@half` 0.31 → 0.41;
+  `fluent-owl-high-contrast@jpeg35` 0.40 → 0.46.
+- flags (4): `us@noise` 0.72 → 0.81; `np@jpeg35` 0.20 → 0.28; `ch@jpeg35` 0.34 → 0.40; `kr@half`
+  0.43 → 0.67.
+- lettering (4): `small-text@jpeg35` 0.69 → 1.01; `script-cafe@blur` 0.40 → 0.53;
+  `serif-headline@half` 0.78 → 1.16; `emblem-badge@jpeg35` 0.35 → 0.44.
+- emblems (2): `great-seal-of-the-united-states-obverse@noise` 2.46 → 2.72;
+  `coat-of-arms-of-germany@blur` 1.90 → 2.41.
+- pictograms (2): `apple-logo-black@jpeg75` 0.24 → 0.39; `radiation-warning-symbol@blur` 0.23 → 0.34.
+- synthetic (2): `04-thin-lines@half` 1.09 → 1.62; `07-chart@blur` 0.41 → 0.54.
+
+Nearly all are degraded inputs (JPEG, half size, blur, noise) with thin dark strokes, narrow gaps or
+small text: the merged colors and the stronger clean-up thin them out.
+
+### 8.3 Fractional minimum area and the revised anchors
+
+`minAreaPx` is now a real number (`e042f0e`): the regions
+smaller than its whole part merge as before, and of the regions of exactly its whole part, the
+fractional share closest in color to the neighbor they touch most merge too. Whole values are
+bit-identical (651 cases). The anchor table of §4 is unchanged except A6 → A6′ (Clean-up 0.7, Min
+area 4.5); the midpoints now interpolate the minimum area geometrically without rounding. Every
+column, all 651 cases (time: CPU seconds summed over the cases, measured under varying load: a
+rough guide only):
+
+| Point | ΔE mean | p95 | nodes | SVG MB | SVG/PNG-24 median | > 1 | worse >10 % (and >0.05) | time s |
+|---|---|---|---|---|---|---|---|---|
+| today | 1.693 | 4.99 | 22.33 M | 475 | 0.377 | 28 % | 0 (0) | 331 |
+| A0 | 2.936 | 8.28 | 2.63 M | 58 | 0.191 | 2 % | 436 (409) | 269 |
+| M01 | 2.762 | 7.89 | 2.98 M | 65 | 0.206 | 3 % | 425 (398) | 180 |
+| A1 | 2.583 | 7.40 | 3.38 M | 73 | 0.223 | 3 % | 413 (385) | 286 |
+| M12 | 2.432 | 6.94 | 4.21 M | 90 | 0.237 | 4 % | 405 (373) | 190 |
+| A2 | 2.252 | 6.61 | 5.40 M | 113 | 0.269 | 6 % | 389 (356) | 303 |
+| M23 | 2.054 | 6.03 | 7.20 M | 149 | 0.279 | 12 % | 361 (325) | 209 |
+| A3 | 1.925 | 5.63 | 9.51 M | 194 | 0.289 | 16 % | 326 (286) | 336 |
+| M34 | 1.836 | 5.44 | 11.98 M | 243 | 0.308 | 20 % | 245 (201) | 231 |
+| A4 | 1.749 | 5.34 | 14.85 M | 296 | 0.332 | 22 % | 195 (151) | 372 |
+| M45 | 1.640 | 5.11 | 20.14 M | 391 | 0.360 | 25 % | 149 (96) | 257 |
+| A5 | 1.605 | 4.98 | 22.19 M | 429 | 0.373 | 26 % | 123 (76) | 412 |
+| M56 | 1.582 | 4.93 | 24.19 M | 467 | 0.372 | 26 % | 89 (56) | 272 |
+| **A6′ (default)** | 1.542 | 4.82 | 28.16 M | 543 | 0.393 | 28 % | 51 (35) | 257 |
+| M67 | 1.505 | 4.68 | 34.03 M | 661 | 0.427 | 29 % | 51 (35) | 280 |
+| A7 | 1.489 | 4.63 | 39.30 M | 770 | 0.463 | 31 % | 54 (35) | 513 |
+| M78 | 1.442 | 4.41 | 50.45 M | 995 | 0.471 | 33 % | 55 (35) | 317 |
+| A8 | 1.435 | 4.38 | 57.09 M | 1162 | 0.496 | 35 % | 54 (36) | 586 |
+| M89 | 1.336 | 4.00 | 110.76 M | 2294 | 0.755 | 44 % | 59 (42) | 443 |
+| A9 | 1.300 | 3.87 | 169.01 M | 3541 | 1.160 | 52 % | 69 (55) | 1147 |
+
+- Monotone at every anchor and midpoint in nodes, bytes and median SVG/PNG, and decreasing in ΔE
+  and p95. Between A8 and A9 the size now grows smoothly (1162 → 1696 → 2294 → 2900 → 3541 MB at 0,
+  ¼, ½, ¾ and 1 of the way) instead of jumping at the rounding of the minimum area.
+- "Worse by >10 %" counts against today's default, so it is large at the light end by design (A0
+  simplifies on purpose).
+
+### 8.4 HQ: a memory-coherent pixel cap
+
+Peak memory and quality against the pixel cap, `quality precise` (every stage), on the four large
+photos; native = max resident set of `openvectorizer convert` (`/usr/bin/time`), best of two
+runs at `nice 19`:
+
+| Photo (MP) | 2 Mi px | 4 Mi px | 6 Mi px | 8 Mi px |
+|---|---|---|---|---|
+| butterfly (2.7) | 3.83 / 7.54, 232 MB, 1.5 s | 3.86 / 7.67, 301 MB, 2.0 s | = 4 Mi px | = 4 Mi px |
+| iguana (9.8) | 4.47 / 10.36, 594 MB, 3.8 s | 3.72 / 8.15, 1119 MB, 6.9 s | 3.66 / 7.73, 1414 MB, 9.6 s | 3.79 / 7.47, 1634 MB, 12.5 s |
+| door (11.7) | 4.80 / 12.66, **850 MB**, 8.4 s | 4.25 / 10.19, 1797 MB, 18.5 s | 3.86 / 8.63, 2549 MB, 27.5 s | 3.68 / 7.99, 3132 MB, 35.0 s |
+| pomegranate (6.0) | 3.46 / 7.06, 308 MB, 4.0 s | 3.36 / 6.70, 605 MB, 7.4 s | 3.86 / 7.23, 734 MB, 9.6 s (full size) | = 6 Mi px |
+
+(ΔE mean / p95, peak memory, time.) WASM (node, the same engine, linear memory after the
+vectorization of the door): **752 MiB at 2 Mi px, 1607 MiB at 4 Mi px, 2281 MiB at 6 Mi px**
+(process 958 / 1859 / 2639 MiB): the browser needs about as much as the native build.
+
+**Rule** (operator): the HQ cap is the largest cap whose peak memory stays ≤ 1 GB [budget] for the
+worst image and that is not worse in quality than the next smaller cap. **Result: 2 Mi px** (door
+850 MB native, 752 MiB WASM; 4 Mi px already needs 1.8 GB native and 1.6 GiB in WASM). Quality at
+2 Mi px is not worse than at 1 Mi px (iguana 4.47 against 4.89 at the Fast cap, door 4.80 against
+5.50).
+
+**The rule conflicts with today's web default**: Balanced (4 Mi px) itself exceeds 1 GB on two of the
+four photos (1.1 and 1.8 GB native, 1.6 GiB WASM), so an HQ cap of 2 Mi px would make HQ *on* trace
+large photos at a lower resolution than HQ *off*. **Applied (deviation, to be confirmed):** HQ off
+keeps today's Balanced budget (4 Mi px, as instructed) and drops the costly stages of the Fast mode
+(free ellipses, symmetries, repeats, erf localization) on images above 1 Mi px, which cost no
+measurable quality on the benchmark (§2) and save 1.5–1.8× in time; HQ on keeps every stage at the
+same 4 Mi px cap, the largest that is not below HQ off. No cap above 4 Mi px is offered (the desktop
+app's doubled caps go), since every larger cap breaks the memory budget further. Lowering both to
+2 Mi px is the operator's call: it would meet the 1 GB budget at a cost of ΔE +0.75 on the iguana
+and +0.55 on the door.
+
+**Memory per megapixel is excessive and follows the output, not the pixels**: the peak tracks the
+node count far more than the pixel count (about 1.4–1.8 kB of peak per output node: door 2 Mi px
+850 MB for 639 k nodes, iguana 4 Mi px 1119 MB for 635 k nodes, butterfly 2.7 MP 301 MB for 135 k
+nodes). The consumers measured in P8 (ALGORITHM.md §12.7, a 3.7 MP photo): analysis 166 MB, topology
+357 MB, then the fitting loop up to 1.2 GB, of which about 210 MB is the span memo; the fitting loop
+keeps the points and the memo of every boundary until the end. The heavy slider positions raise the
+memory with the nodes (A9 has 6× the nodes of A6′). To address later: free each boundary's points
+and memo once it is fitted, and cap the memo; not done in this round.

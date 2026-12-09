@@ -1706,6 +1706,20 @@ For the measurement, the three uses of today's single `detail` value are split (
 color count, the color merging threshold and the tracing tolerance can then take different
 positions on the scale of Detail, which extends below 0 and above 1 for them.
 
+### 20.3 Size: lighter than the PNG
+
+A vectorization is a simplification: fewer color nuances, merged and simplified shapes. Its SVG is
+therefore expected to be lighter than the same image stored without loss; the art is to find the
+key details, sort them and reproduce them simplified without distorting them. The size is judged on
+three measures, all reported by `eval` (console, `report.json`, `index.html`, and their change
+against a baseline): the **node count** (ease of editing), the **SVG bytes**, and the **ratio of the
+SVG bytes to the input encoded as a lossless PNG** (RGB, RGBA when the input has transparency;
+the `image` crate's encoder, default compression, adaptive filtering), with its median and the
+share of cases above 1 per family. A ratio above 1 means the SVG describes texture rather than the
+drawing. Measured (research/08 §8.1): at the default, median 0.21 for logos, 0.37 for
+illustrations, 3.35 for photos; photos pass 1 at about 27 % of the slider, engravings everywhere but
+at 0 %.
+
 ---
 
 ## Appendix A — Glossary
