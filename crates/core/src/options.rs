@@ -279,8 +279,9 @@ pub struct Options {
     pub detail: f32,
     /// 0.0 = keep every corner sharp, 1.0 = round everything.
     pub smoothness: f32,
-    /// Discard shapes smaller than this many pixels (0..=128).
-    pub min_area_px: u32,
+    /// Discard shapes smaller than this many pixels (0..=128). A fractional part merges that share
+    /// of the shapes of the whole size, those closest in color to their neighbor.
+    pub min_area_px: f32,
     pub stacking: Stacking,
     /// Maximum number of colors: 0 = automatic, otherwise 2..=64.
     pub max_colors: u32,
@@ -425,7 +426,7 @@ impl Default for Options {
         Self {
             detail: 0.6,
             smoothness: 0.4,
-            min_area_px: 4,
+            min_area_px: 4.0,
             stacking: Stacking::Stacked,
             max_colors: 0,
             palette_edit: None,
@@ -534,8 +535,11 @@ impl Options {
                 self.max_pixels
             )));
         }
-        if self.min_area_px > 128 {
-            return Err(Error::InvalidOption(format!("minAreaPx must be <= 128, got {}", self.min_area_px)));
+        if !(0.0..=128.0).contains(&self.min_area_px) {
+            return Err(Error::InvalidOption(format!(
+                "minAreaPx must be in 0..=128, got {}",
+                self.min_area_px
+            )));
         }
         if self.max_colors == 1 || self.max_colors > 64 {
             return Err(Error::InvalidOption(format!(

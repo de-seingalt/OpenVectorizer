@@ -176,7 +176,8 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
     let k0 = (8.0 + detail_k0 * 40.0).round().max(2.0) as usize;
     let merge_threshold = (12.0 - 8.0 * detail_merge).max(0.5) / 100.0;
     let opaque_count = opaque.iter().filter(|&&o| o).count();
-    let min_pixels = (options.min_area_px as usize).max(opaque_count / 10_000).max(1) as u32;
+    let whole_area = options.min_area_px.floor() as usize;
+    let min_pixels = whole_area.max(opaque_count / 10_000).max(1) as u32;
 
     // Sources: fine clusters, without blends, at most MAX_SOURCES.
     let mut clusters = seed(&points, k0);
@@ -218,8 +219,12 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
             *l = group_of[*l as usize] as u16;
         }
     }
-    if options.min_area_px > 0 {
-        remove_specks(&mut labels, w, h, options.min_area_px as usize);
+    if options.min_area_px > 0.0 {
+        remove_specks(&mut labels, w, h, whole_area);
+        let share = options.min_area_px - options.min_area_px.floor();
+        if share > 0.0 && whole_area >= 1 {
+            remove_some_specks(&mut labels, (w, h), whole_area, share, &group_centers);
+        }
     }
     let palette: Vec<[u8; 3]> = group_centers
         .iter()
@@ -762,6 +767,64 @@ fn remove_specks(labels: &mut [u16], w: usize, h: usize, min_area: usize) {
     }
 }
 
+/// The fractional part of the minimum area (docs/ALGORITHM.md §20): of the 4-connected components
+/// of exactly `size` px, the share `share` closest in color to the neighbor they touch most merge
+/// into it, so that the minimum area acts continuously between two whole numbers.
+fn remove_some_specks(labels: &mut [u16], (w, h): (usize, usize), size: usize, share: f32, centers: &[Lab]) {
+    let mut seen = vec![false; w * h];
+    let mut stack = Vec::new();
+    // (color distance², first pixel, target, pixels) of each component of exactly `size` px.
+    let mut found: Vec<(f32, usize, u16, Vec<usize>)> = Vec::new();
+    let mut component = Vec::new();
+    for start in 0..w * h {
+        if seen[start] || labels[start] == TRANSPARENT {
+            continue;
+        }
+        let label = labels[start];
+        component.clear();
+        stack.push(start);
+        seen[start] = true;
+        let mut contacts: Vec<(u16, u32)> = Vec::new();
+        while let Some(i) = stack.pop() {
+            component.push(i);
+            let (x, y) = (i % w, i / w);
+            let neighbors = [
+                (x > 0).then(|| i - 1),
+                (x + 1 < w).then(|| i + 1),
+                (y > 0).then(|| i - w),
+                (y + 1 < h).then(|| i + w),
+            ];
+            for j in neighbors.into_iter().flatten() {
+                let l = labels[j];
+                if l == label {
+                    if !seen[j] {
+                        seen[j] = true;
+                        stack.push(j);
+                    }
+                } else if l != TRANSPARENT && component.len() <= size {
+                    match contacts.iter_mut().find(|(k, _)| *k == l) {
+                        Some((_, n)) => *n += 1,
+                        None => contacts.push((l, 1)),
+                    }
+                }
+            }
+        }
+        if component.len() == size
+            && let Some(&(target, _)) = contacts.iter().max_by_key(|(_, n)| *n)
+        {
+            let d = centers[label as usize].dist2(centers[target as usize]);
+            found.push((d, start, target, component.clone()));
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let count = (found.len() as f32 * share).round() as usize;
+    for (_, _, target, pixels) in found.into_iter().take(count) {
+        for i in pixels {
+            labels[i] = target;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -786,6 +849,30 @@ mod tests {
         });
         let q = quantize(&img, &Options::default());
         assert_eq!(q.palette.len(), 2, "palette: {:?}", q.palette);
+    }
+
+    #[test]
+    fn fractional_min_area_merges_part_of_the_specks() {
+        // Isolated 1 px specks on gray: blue ones (far from the gray) and lighter gray ones (close).
+        let img = image(64, 64, |x, y| {
+            if x % 4 == 1 && y % 4 == 1 {
+                if (x / 4 + y / 4) % 2 == 0 { [30, 60, 230] } else { [175, 175, 175] }
+            } else {
+                [110, 110, 110]
+            }
+        });
+        let specks = |area: f32| {
+            let q = quantize(&img, &Options { min_area_px: area, ..Options::default() });
+            let background = q.labels[0];
+            q.labels.iter().filter(|&&l| l != background).count()
+        };
+        let (one, half, two) = (specks(1.0), specks(1.5), specks(2.0));
+        assert_eq!(two, 0);
+        assert!(one > half && half > two, "{one} {half} {two}");
+        // The share merged first is the one closest in color: the blue specks stay.
+        let q = quantize(&img, &Options { min_area_px: 1.5, ..Options::default() });
+        let blue = q.palette.iter().position(|c| c[2] > 150 && c[0] < 100).expect("blue kept");
+        assert!(q.labels.iter().any(|&l| l as usize == blue));
     }
 
     #[test]

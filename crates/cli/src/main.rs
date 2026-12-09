@@ -176,8 +176,9 @@ struct OptArgs {
     /// 0..1
     #[arg(long)]
     smoothness: Option<f32>,
+    /// Minimum area in px (0..=128, fractional allowed)
     #[arg(long)]
-    min_area: Option<u32>,
+    min_area: Option<f32>,
     #[arg(long)]
     cutout: bool,
     /// Maximum number of colors (0 = automatic)

@@ -195,7 +195,7 @@ impl SessionKey {
             },
             denoise: o.denoise_strength().to_bits(),
             detail: o.experimental.detail_parts(o.detail).map(f32::to_bits),
-            min_area_px: o.min_area_px,
+            min_area_px: o.min_area_px.to_bits(),
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
             min_significance: det.shapes.min_significance.to_bits(),
