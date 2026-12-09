@@ -327,12 +327,18 @@ is wired.
    generated `COMMONS.md`; files committed like the other Commons files), with the usual
    degradation variants. · `testdata/corpus/commons.tsv`, `testdata/corpus/photos/`,
    `testdata/corpus/COMMONS.md`, `testdata/README.md` · `eval` runs on the new cases · existing
-   cases unchanged; the new cases get baseline entries in their own commit.
+   cases unchanged; the new cases get baseline entries in their own commit. *Done: `461da29`
+   (21 photos, 960 px wide, at most 1.4 MP), baseline `eda81d9` (515 cases bit-identical, 136 new).
+   Deviations: the photos are the only raster sources that run the degradation variants (the
+   engravings stay `clean` only, so no non-photo case changes); four candidates were left out
+   (a visible tool brand, and three near-duplicates of other textures and food).*
 2. **Inventory and documentation.** Every automatic setting and threshold by stage
    (pre-processing, guide detection, vectorization, refinement) with its role, current value and
    how the single slider drives it. · `docs/ALGORITHM.md` (new chapter "The Detail slider"), kept
    up to date by the later items · — · every setting of `Options` with an automatic value is
-   listed.
+   listed. *Done: `0cf51e7` (ALGORITHM.md §20.1). The three uses of `detail` (seeds, color
+   merging, tracing tolerance) are measured apart through experiment switches (`db4efff`,
+   `94c1319`, bit-identical when unset).*
 3. **Measure the fidelity/size curve.** Joint optimization of the settings of item 2 on the
    benchmark (objective of docs/research/07, swept over its trade-off k), giving a Pareto front of
    fidelity (ΔE mean, p95) against size (nodes, SVG bytes); about 10 anchor points from the
@@ -341,6 +347,10 @@ is wired.
    (by source image) and reported separately. Sweeps under `/mnt/data/dev-out/vectorizer/`. ·
    `docs/research/08-detail-slider.md` · — · the report gives the curves, the anchor table, the
    held-out results, the recommended mapping, the HQ comparison and the risks. **Stop for review.**
+   *Done: `docs/research/08-detail-slider.md`. Deviations: the heavy descent chain was stopped at
+   k = 0.06 (every lever at its bound); the anchors were chosen along the front with every setting
+   monotone rather than taken as the raw optima; timings were taken at `nice 19` on a shared
+   machine.*
 4. **Engine.** One `detail` drives every automatic value through the anchor table; each driven
    setting becomes automatic or manual (`Option`, `None` = from the slider); manual values always
    win. · `crates/core/src/options.rs` (and a new module for the anchor table), stages reading the

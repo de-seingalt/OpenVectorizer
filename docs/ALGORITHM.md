@@ -1698,7 +1698,8 @@ Every setting and threshold with an automatic value, by stage. *Role*: what it c
 ### 20.2 How the slider drives them
 
 Measured in [`research/08-detail-slider.md`](research/08-detail-slider.md) (round 4, item 3);
-this section is completed with the anchor table once the operator has reviewed the measurement.
+the proposed anchor table is in its §4; this section is completed once the operator has reviewed
+the measurement.
 
 For the measurement, the three uses of today's single `detail` value are split (switches
 `--experiment detail_k0=…`, `detail_merge=…`, `detail_tolerance=…`, measurement only): the initial
