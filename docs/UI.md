@@ -312,3 +312,63 @@ Deviations are recorded under the item with their reason.
    relevance, the pixel-art square + snap drawing a grid on a generated fake pixel art (cell
    13.5 px, slight blur, JPEG; snapped within 0.3 px from a square 15 % too large and a few px
    off), the skipped stages and the image type gone.*
+
+## 7. Round 4 plan
+
+The work list of round 4 (single Detail slider, HQ mode, tri-state pixel art, Refinement tab), in
+order. Each item: goal · files touched · tests · acceptance check. Deviations are recorded under the
+item with their reason. The operator reviews the measurement report after item 3 before the engine
+is wired.
+
+1. **Photo corpus.** About 20 public-domain or CC0 photographs (license checked on each source
+   page; no identifiable faces as the main subject, no trademark as the subject), varied
+   (landscape, macro, architecture, objects, animals, food, low light, texture), at most 2 MP,
+   through the existing Commons mechanism (`testdata/corpus/commons.tsv`, `scripts/fetch_commons.py`,
+   generated `COMMONS.md`; files committed like the other Commons files), with the usual
+   degradation variants. · `testdata/corpus/commons.tsv`, `testdata/corpus/photos/`,
+   `testdata/corpus/COMMONS.md`, `testdata/README.md` · `eval` runs on the new cases · existing
+   cases unchanged; the new cases get baseline entries in their own commit.
+2. **Inventory and documentation.** Every automatic setting and threshold by stage
+   (pre-processing, guide detection, vectorization, refinement) with its role, current value and
+   how the single slider drives it. · `docs/ALGORITHM.md` (new chapter "The Detail slider"), kept
+   up to date by the later items · — · every setting of `Options` with an automatic value is
+   listed.
+3. **Measure the fidelity/size curve.** Joint optimization of the settings of item 2 on the
+   benchmark (objective of docs/research/07, swept over its trade-off k), giving a Pareto front of
+   fidelity (ΔE mean, p95) against size (nodes, SVG bytes); about 10 anchor points from the
+   lightest to the most detailed, interpolated monotonically in size; the default position (60 %)
+   at least as good as today's defaults; HQ on/off quality and time; part of the corpus held out
+   (by source image) and reported separately. Sweeps under `/mnt/data/dev-out/vectorizer/`. ·
+   `docs/research/08-detail-slider.md` · — · the report gives the curves, the anchor table, the
+   held-out results, the recommended mapping, the HQ comparison and the risks. **Stop for review.**
+4. **Engine.** One `detail` drives every automatic value through the anchor table; each driven
+   setting becomes automatic or manual (`Option`, `None` = from the slider); manual values always
+   win. · `crates/core/src/options.rs` (and a new module for the anchor table), stages reading the
+   values, generated TS types, `DEFAULT_OPTIONS`, CLI · unit tests: the table is monotone, a
+   manual value wins over the slider, old settings load · a new baseline in its own commit listing
+   the changes if the default output changes.
+5. **HQ mode** replaces Fast/Balanced/Precise: off (default on the web) accounts for the slider and
+   the processing time (pixel cap, costly stages reduced); on (default in the desktop app)
+   maximizes quality regardless of time. · `options.rs` (`quality` → `hq`), CLI, app, `$lib/platform`
+   · unit test: old `quality` values load; e2e: the checkbox · default per platform.
+6. **Manual overrides win.** A setting changed by hand in an advanced tab is kept when the slider
+   moves; Simple shows "N manual settings are kept and don't follow the slider" with "Reset all to
+   automatic"; each setting keeps its own reset. · app (settings store, Simple panel), locales ·
+   unit and e2e tests · the banner counts and resets.
+7. **Tabs.** Simple keeps only the Detail slider, the number of colors, the HQ checkbox and the
+   Pixel art checkbox; a new Refinement tab (after Guide detection) holds the Corners settings. ·
+   `App.svelte`, panels, locales · e2e · Simple shows exactly four controls.
+7b. **Pixel art: tri-state auto/on/off.** `preprocessing.pixelArt: "auto" | "on" | "off"` (default
+   auto; old bools load, true → auto, false → off). Auto triggers on small images (longest side
+   ≤ 64 px [taste]) or a detected grid. With no grid (small image or forced on) each pixel is a
+   cell. A cap of 256 cells on the longest side [taste] (adjustable in the Pixel art card) reduces
+   larger images before processing. The Simple checkbox shows the detection (checked "detected
+   automatically" / unchecked) and toggles to force off / on; the choice counts in the banner.
+   With pixel art active the slider drives only color merging and Rounding; HQ is grayed out. In
+   Pre-processing, the Pixel art filter off forces off. CLI `--pixel-art auto|on|off` (convert,
+   eval, perf). · `crates/core/src/pixel`, options, CLI, app · tests: 16×16 and 32×32 trigger auto;
+   a too-large forced image is reduced to the cap; CLI on/off; e2e both ways · as specified.
+8. **Verification.** File size monotone in the slider; manual overrides kept when the slider moves;
+   native = WASM golden; e2e for the slider, banner, HQ, pixel-art checkbox and Refinement tab;
+   benchmark vs baseline; screenshots `round4-*.png`; `scripts/check.sh` passes on the committed
+   tree.
