@@ -4,7 +4,9 @@
 //! **reference**. Degraded **variants** of it (JPEG artifacts, low resolution, blur,
 //! noise) are fed to the engine, and the result is always compared to the clean
 //! reference — like a real user feeding a damaged logo and expecting the clean one.
-//! Plain raster files (no ground truth) only run the `clean` variant against themselves.
+//! Plain raster files (no ground truth) only run the `clean` variant against themselves, except
+//! the photographs (`photos/`): the source photo is their reference, and its degraded variants
+//! are compared to it like the renders of the SVGs.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -290,7 +292,8 @@ pub fn run(args: &EvalArgs) -> Result<()> {
         } else {
             load_raster(&src.path)?
         };
-        let applicable = variants.iter().copied().filter(|v| src.ground_truth || *v == Variant::Clean);
+        let degradable = src.ground_truth || src.category == "photos";
+        let applicable = variants.iter().copied().filter(|v| degradable || *v == Variant::Clean);
         for variant in applicable {
             let key = format!("{}@{}", src.name, variant.name());
             let input = variant.apply(&reference)?;

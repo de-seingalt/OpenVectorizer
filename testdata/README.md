@@ -8,7 +8,8 @@ xdg-open target/eval/index.html     # visual report: input / SVG / error map, wo
 ## Principle
 Each **reference SVG** is rendered to an image: that is the ground truth. **Degraded variants** of this rendering
 are fed to the engine, and the resulting SVG is always compared with the **clean** rendering. This is the real-world
-case of a user who supplies a damaged logo and expects the crisp logo back.
+case of a user who supplies a damaged logo and expects the crisp logo back. Photographs have no vector
+ground truth: the photo itself is the reference, and its degraded variants are compared with it.
 
 | Variant | Simulates |
 |---|---|
@@ -23,7 +24,8 @@ Metrics: mean ΔE and p95 (perceptual color difference, Oklab ×100; < 1 invisib
 
 ## Contents
 The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CASES.md):
-90 sources, i.e. 515 cases once the degradations are applied (about 1 min in release).
+111 sources, i.e. 651 cases once the degradations are applied (about 5 min in release, most of it on
+the photos).
 
 | Folder | Contents |
 |---|---|
@@ -37,7 +39,8 @@ The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CAS
 | `corpus/icons/` | 11 icons (outline, filled, two-tone) |
 | `corpus/flags/` | 10 flags |
 | `corpus/pixelart/` | 3 sprites |
-| `corpus/drawings/`, `corpus/photos/` | real engravings and photos (no vector ground truth) |
+| `corpus/drawings/` | 3 real engravings (no vector ground truth; `clean` only) |
+| `corpus/photos/` | 23 photographs, at most 2 MP (landscape, macro, architecture, objects, animals, food, low light, texture; the photo is its own reference, with every degradation) |
 | `fonts/` | OFL fonts used to render `lettering/` |
 
 Provenance and licenses: [corpus/SOURCES.md](corpus/SOURCES.md). Everything can be rebuilt with `scripts/fetch-corpus.sh`.
