@@ -30,7 +30,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
 | Golden test, native = WASM (§13.6) | `scripts/golden-wasm.sh` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
-| Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`; only the relevant raster guides, off by default: `relevant_guides`) |
+| Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`; only the relevant raster guides, off by default: `relevant_guides`; the parts of Detail apart, numbers: `detail_k0`, `detail_merge`, `detail_tolerance`) |
 | Regenerate the calibration tables | `cargo run --release -p openvectorizer-cli -- calibrate --write` (after any change to a localizer) |
 | Re-download third-party corpus | `scripts/fetch-corpus.sh` |
 | Convert one file | `cargo run --release -p openvectorizer-cli -- convert in.png -o out.svg` |

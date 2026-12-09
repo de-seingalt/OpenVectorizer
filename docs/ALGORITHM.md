@@ -1636,6 +1636,77 @@ The engine is now entirely the one described in this document, for all three pre
 
 ---
 
+## 20. The Detail slider
+
+The Simple tab has one main control, **Detail** (0–100 %), from the lightest SVG (maximum
+simplification) to the most detailed one (heaviest SVG). Each position is a point of a measured
+Pareto front of fidelity (ΔE mean and p95) against size (nodes, bytes): every automatic setting
+below takes, at that position, the value the joint optimization found
+([`research/08-detail-slider.md`](research/08-detail-slider.md)). A setting changed by hand keeps
+its value whatever the slider (docs/UI.md §7, items 4 and 6).
+
+### 20.1 Inventory of the automatic settings
+
+Every setting and threshold with an automatic value, by stage. *Role*: what it changes.
+*Today*: the value before the slider (Detail 0.6). *Slider*: whether the anchor table drives it.
+
+**Pre-processing (stage A, §4)**
+
+| Setting | Role | Today | Slider |
+|---|---|---|---|
+| Input classification `preprocessing.jpeg` | JPEG: noise floor 2 levels instead of 0.5, local thresholds, compression echoes dropped | detected | no: a fact of the image |
+| Noise factor `preprocessing.noiseScale` | multiplies the noise model, hence every threshold in units of noise | ×1 | no: flat response (|ΔE| ≤ 0.009 from ×0.5 to ×2, research/07 §3) |
+| Downscale (pixel cap) | above the cap the whole pipeline runs on a reduced copy | 4 MP (Balanced) | no: set by HQ (item 5) |
+| Pixel art `preprocessing.pixelArt`, grid, `pixelMerge` | own pipeline on the cell grid; merging tolerance of the cell colors | detected; merge from the spread in the cells (0.5–8) | merge only, in pixel-art mode (item 7b) |
+| Rounding `rounding` | pixel art only: rounding of the grid's right angles | 0 | yes, in pixel-art mode (item 7b) |
+| Clean-up `denoise` | bilateral filter before the palette (colors and regions only) | 0.3 | measured (§20.2) |
+
+**Guide detection (stages B–E, §5–§7)**
+
+| Setting | Role | Today | Slider |
+|---|---|---|---|
+| Edge threshold factor `detection.edges.threshold` | multiplies the calibrated hysteresis thresholds | ×1 | no: flat response (research/07 §3) |
+| Local thresholds `localThresholds` | JPEG only: thresholds raised per tile | on | no |
+| Edge input (image, blur) | what the edges read | original, no blur | no: measured neutral (docs/UI.md §3.2) |
+| Base shapes: kinds, minimum significance | which shapes are guides | all, 0 | no: the shapes are snapped only when they fit |
+| Thin strokes and spots `strokes` | guides of the repair F′ | on | no |
+| Minimum relevance (per script) | display only | edges and shapes 0.45, strokes 0.30 | no: changes no output |
+
+**Vectorization (stages E–I, §8–§11)**
+
+| Setting | Role | Today | Slider |
+|---|---|---|---|
+| Initial color count (k-means seeds) | fineness of the source colors | 8 + 40 × Detail = 32 | yes |
+| Color merging threshold | sources closer than this (Oklab) join one color | (12 − 8 × Detail) / 100 = 0.072 | yes |
+| Number of colors `maxColors` | upper bound on the colors | automatic (none) | no: the user's own choice in Simple |
+| Minimum area `minAreaPx` | regions smaller than this (px) merge with a neighbor | 4 | yes |
+| Tracing tolerance | allowed deviation of the fitted curves | 0.35 + 0.9 × (1 − Detail) = 0.71 px | yes |
+| Smoothness `smoothness` | smallest turn of a sharp corner: 25° + 110° × s | 0.4 | measured (§20.2) |
+| Geometry `geometry` | strength of fillets, arcs, circles, ellipses, symmetries | 0.5 | measured |
+| Scale `scale` | size-relative tolerance and small-region merging | 0.3 | measured |
+| Relations: free ellipses, symmetries, repeats | costly searches of stage G and I | on (off in Fast) | no: set by HQ (item 5) |
+| Seams `fillGaps`, stacking | output form | on, stacked | no |
+
+**Refinement**
+
+| Setting | Role | Today | Slider |
+|---|---|---|---|
+| Corner mode `corners.mode`, sharp count | sharp or rounded corners | automatic | no: All sharp costs ΔE +0.45 on logos (research/07 §3) |
+| Corner radius `corners.radius` | radius of rounded corners | 0 (best fit) | no |
+| Repair F′ | strokes reconnected, spots restored, blend bands merged | on | no |
+
+### 20.2 How the slider drives them
+
+Measured in [`research/08-detail-slider.md`](research/08-detail-slider.md) (round 4, item 3);
+this section is completed with the anchor table once the operator has reviewed the measurement.
+
+For the measurement, the three uses of today's single `detail` value are split (switches
+`--experiment detail_k0=…`, `detail_merge=…`, `detail_tolerance=…`, measurement only): the initial
+color count, the color merging threshold and the tracing tolerance can then take different
+positions on the scale of Detail, which extends below 0 and above 1 for them.
+
+---
+
 ## Appendix A — Glossary
 
 - **a contrario, NFA (number of false alarms)**: a structure is declared real if, in a pure-noise image of the same size, one would expect to see fewer than one by chance. NFA = number of structures tested × probability of seeing one as clear-cut by chance.
