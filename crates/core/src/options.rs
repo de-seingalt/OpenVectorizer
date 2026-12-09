@@ -372,9 +372,9 @@ impl Default for Experimental {
     }
 }
 
-/// \[budget] Largest value of the parts of Detail measured apart ([`Experimental::detail_k0`]):
-/// a little beyond 1, to see whether the scale should extend.
-const DETAIL_PART_MAX: f32 = 1.5;
+/// \[budget] Range of the parts of Detail measured apart ([`Experimental::detail_k0`]): beyond
+/// 0..=1 on both sides, to see whether the scale should extend.
+const DETAIL_PART_RANGE: (f32, f32) = (-1.0, 1.5);
 
 impl Experimental {
     /// Detail for the initial number of colors, the merging of colors and the tracing tolerance.
@@ -395,8 +395,9 @@ impl Experimental {
             _ => None,
         } {
             let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
-            if !(0.0..=DETAIL_PART_MAX).contains(&v) {
-                return Err(format!("{name}: expected 0..={DETAIL_PART_MAX}, got {v}"));
+            let (lo, hi) = DETAIL_PART_RANGE;
+            if !(lo..=hi).contains(&v) {
+                return Err(format!("{name}: expected {lo}..={hi}, got {v}"));
             }
             *slot = Some(v);
             return Ok(());

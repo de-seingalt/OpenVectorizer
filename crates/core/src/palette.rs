@@ -173,7 +173,7 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
 
     let points = histogram(rgba, &labs, &opaque, &flat);
     let [detail_k0, detail_merge, _] = options.experimental.detail_parts(options.detail);
-    let k0 = 8 + (detail_k0 * 40.0).round() as usize;
+    let k0 = (8.0 + detail_k0 * 40.0).round().max(2.0) as usize;
     let merge_threshold = (12.0 - 8.0 * detail_merge).max(0.5) / 100.0;
     let opaque_count = opaque.iter().filter(|&&o| o).count();
     let min_pixels = (options.min_area_px as usize).max(opaque_count / 10_000).max(1) as u32;
