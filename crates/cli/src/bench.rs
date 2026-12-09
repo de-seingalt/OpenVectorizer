@@ -170,6 +170,62 @@ pub struct CaseResult {
     /// With `--retrace`: the whole of a second tracing after a change of Geometry (ms).
     #[serde(default)]
     pub retrace_ms: f64,
+    /// Size of the input as a lossless PNG-24 ([`png_bytes`]): the size reference of the SVG.
+    #[serde(default)]
+    pub png_bytes: u32,
+}
+
+impl CaseResult {
+    /// SVG bytes / bytes of the input as a lossless PNG-24 (docs/ALGORITHM.md §20); `None` for
+    /// reports older than the measurement.
+    pub fn size_ratio(&self) -> Option<f64> {
+        (self.png_bytes > 0).then(|| f64::from(self.metrics.bytes) / f64::from(self.png_bytes))
+    }
+}
+
+/// The size of `img` as a lossless PNG: RGB (PNG-24) when every pixel is opaque, RGBA otherwise;
+/// `image`'s PNG encoder with its default compression and adaptive filtering, deterministic.
+pub fn png_bytes(img: &RgbaImage) -> Result<u32> {
+    use image::ImageEncoder as _;
+    use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
+    let opaque = img.data().as_chunks::<4>().0.iter().all(|p| p[3] == 255);
+    let mut out = Vec::new();
+    let enc = PngEncoder::new_with_quality(&mut out, CompressionType::Default, PngFilter::Adaptive);
+    if opaque {
+        let rgb: Vec<u8> = img.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+        enc.write_image(&rgb, img.width(), img.height(), image::ExtendedColorType::Rgb8)?;
+    } else {
+        enc.write_image(img.data(), img.width(), img.height(), image::ExtendedColorType::Rgba8)?;
+    }
+    Ok(u32::try_from(out.len())?)
+}
+
+/// Mean, median and 95th percentile of the size ratios of some cases, with the share above 1.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
+pub struct RatioStats {
+    pub mean: f64,
+    pub median: f64,
+    pub p95: f64,
+    /// Share of the cases whose SVG is larger than the PNG-24.
+    pub above_one: f64,
+}
+
+impl RatioStats {
+    fn of<'a>(results: impl Iterator<Item = &'a CaseResult>) -> Option<Self> {
+        let mut r: Vec<f64> = results.filter_map(CaseResult::size_ratio).collect();
+        if r.is_empty() {
+            return None;
+        }
+        r.sort_by(f64::total_cmp);
+        let n = r.len();
+        let at = |q: f64| r[((n as f64 * q) as usize).min(n - 1)];
+        Some(RatioStats {
+            mean: r.iter().sum::<f64>() / n as f64,
+            median: at(0.5),
+            p95: at(0.95),
+            above_one: r.iter().filter(|&&x| x > 1.0).count() as f64 / n as f64,
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy)]
@@ -181,6 +237,12 @@ pub struct Summary {
     /// Total size of the SVG documents (bytes).
     #[serde(default)]
     pub total_bytes: u64,
+    /// SVG size against the input as a lossless PNG-24, per case.
+    #[serde(default)]
+    pub size_ratio: Option<RatioStats>,
+    /// Total time of the vectorizations (ms).
+    #[serde(default)]
+    pub total_ms: f64,
 }
 
 impl Summary {
@@ -192,12 +254,17 @@ impl Summary {
             s.mean_p95 += r.metrics.delta_e_p95;
             s.total_nodes += u64::from(r.metrics.nodes);
             s.total_bytes += u64::from(r.metrics.bytes);
+            s.total_ms += r.ms;
         }
         if s.cases > 0 {
             s.mean_delta_e /= s.cases as f64;
             s.mean_p95 /= s.cases as f64;
         }
         s
+    }
+
+    fn with_ratio<'a>(results: impl Iterator<Item = &'a CaseResult> + Clone) -> Self {
+        Summary { size_ratio: RatioStats::of(results.clone()), ..Summary::of(results) }
     }
 }
 
@@ -326,7 +393,8 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             categories.entry(src.category.clone()).or_default().push(key.clone());
             let retrace_ms =
                 if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
-            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms });
+            let png_bytes = png_bytes(&input)?;
+            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms, png_bytes });
         }
     }
 
@@ -336,14 +404,16 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             let suffix = format!("@{}", v.name());
             (
                 v.name().to_owned(),
-                Summary::of(cases.iter().filter(|(k, _)| k.ends_with(&suffix)).map(|(_, r)| r)),
+                Summary::with_ratio(cases.iter().filter(|(k, _)| k.ends_with(&suffix)).map(|(_, r)| r)),
             )
         })
         .filter(|(_, s)| s.cases > 0)
         .collect();
-    let by_category =
-        categories.iter().map(|(c, keys)| (c.clone(), Summary::of(keys.iter().map(|k| &cases[k])))).collect();
-    let report = Report { overall: Summary::of(cases.values()), by_variant, by_category, cases };
+    let by_category = categories
+        .iter()
+        .map(|(c, keys)| (c.clone(), Summary::with_ratio(keys.iter().map(|k| &cases[k]))))
+        .collect();
+    let report = Report { overall: Summary::with_ratio(cases.values()), by_variant, by_category, cases };
     print_summary(&report);
     print_stages(&stages);
     print_retrace(&report, |c| c.trace_ms, "Stages G–J per image");
@@ -393,17 +463,33 @@ input{padding:6px;width:320px;margin-bottom:12px}.n{text-align:right;font-varian
     );
     let _ = write!(
         html,
-        "<p>{} cases · mean ΔE <b>{:.3}</b> · p95 {:.3} · {} nodes. Sorted from worst to best. Red/yellow = error.</p>",
-        r.overall.cases, r.overall.mean_delta_e, r.overall.mean_p95, r.overall.total_nodes
+        "<p>{} cases · mean ΔE <b>{:.3}</b> · p95 {:.3} · {} nodes · SVG {:.2} MB · {:.1} s{}. Sorted from worst to best. Red/yellow = error.</p>",
+        r.overall.cases,
+        r.overall.mean_delta_e,
+        r.overall.mean_p95,
+        r.overall.total_nodes,
+        r.overall.total_bytes as f64 / 1e6,
+        r.overall.total_ms / 1000.0,
+        r.overall.size_ratio.map_or(String::new(), |q| format!(
+            " · SVG / PNG-24 median {:.3}, p95 {:.3}, {:.0} % above 1",
+            q.median,
+            q.p95,
+            q.above_one * 100.0
+        ))
     );
     html.push_str(r#"<input placeholder="Filter (e.g. flags, @jpeg35)" oninput="for(const t of document.querySelectorAll('tbody tr'))t.hidden=!t.dataset.k.includes(this.value)">"#);
-    html.push_str("<table><thead><tr><th>Case</th><th>Input</th><th>SVG</th><th>Error</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nodes</th></tr></thead><tbody>");
+    html.push_str("<table><thead><tr><th>Case</th><th>Input</th><th>SVG</th><th>Error</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nodes</th><th class=n>SVG kB</th><th class=n>SVG/PNG-24</th><th class=n>ms</th></tr></thead><tbody>");
     for (key, c) in rows {
         let stem = output_stem(key);
         let _ = write!(
             html,
-            r#"<tr data-k="{key}"><td>{key}</td><td><img src="{stem}.in.png" loading=lazy></td><td><img src="{stem}.out.svg" loading=lazy></td><td><img src="{stem}.diff.png" loading=lazy></td><td class=n>{:.2}</td><td class=n>{:.2}</td><td class=n>{}</td></tr>"#,
-            c.metrics.delta_e_mean, c.metrics.delta_e_p95, c.metrics.nodes
+            r#"<tr data-k="{key}"><td>{key}</td><td><img src="{stem}.in.png" loading=lazy></td><td><img src="{stem}.out.svg" loading=lazy></td><td><img src="{stem}.diff.png" loading=lazy></td><td class=n>{:.2}</td><td class=n>{:.2}</td><td class=n>{}</td><td class=n>{:.1}</td><td class=n>{}</td><td class=n>{:.0}</td></tr>"#,
+            c.metrics.delta_e_mean,
+            c.metrics.delta_e_p95,
+            c.metrics.nodes,
+            f64::from(c.metrics.bytes) / 1e3,
+            c.size_ratio().map_or(String::new(), |q| format!("{q:.3}")),
+            c.ms
         );
     }
     html.push_str("</tbody></table>");
@@ -501,11 +587,30 @@ fn print_retrace(r: &Report, time: impl Fn(&CaseResult) -> f64, what: &str) {
 }
 
 fn print_summary(r: &Report) {
-    println!("\n{:<16} {:>6} {:>9} {:>9} {:>9}", "", "cases", "ΔE mean", "ΔE p95", "nodes");
+    println!(
+        "\n{:<16} {:>6} {:>8} {:>8} {:>10} {:>9} {:>8}   SVG/PNG-24: {:>6} {:>6} {:>6} {:>5}",
+        "", "cases", "ΔE mean", "ΔE p95", "nodes", "SVG MB", "time s", "mean", "median", "p95", ">1"
+    );
     let row = |name: &str, s: &Summary| {
+        let ratio = s.size_ratio.map_or(String::new(), |q| {
+            format!(
+                "   {:>11} {:>6.3} {:>6.3} {:>6.3} {:>4.0}%",
+                "",
+                q.mean,
+                q.median,
+                q.p95,
+                q.above_one * 100.0
+            )
+        });
         println!(
-            "{:<16} {:>6} {:>9.3} {:>9.3} {:>9}",
-            name, s.cases, s.mean_delta_e, s.mean_p95, s.total_nodes
+            "{:<16} {:>6} {:>8.3} {:>8.3} {:>10} {:>9.2} {:>8.1}{ratio}",
+            name,
+            s.cases,
+            s.mean_delta_e,
+            s.mean_p95,
+            s.total_nodes,
+            s.total_bytes as f64 / 1e6,
+            s.total_ms / 1000.0
         );
     };
     for (k, s) in &r.by_category {
@@ -525,12 +630,34 @@ fn compare(report: &Report, base: &Report, max_regression: f64) -> Result<()> {
     // Older baselines have no size: summed from their cases.
     let base_bytes: u64 = base.cases.values().map(|c| u64::from(c.metrics.bytes)).sum();
     let bytes = report.overall.total_bytes as f64 / base_bytes.max(1) as f64 - 1.0;
+    let base_ms: f64 = base.cases.values().map(|c| c.ms).sum();
+    let ms: f64 = report.cases.values().map(|c| c.ms).sum();
+    let ratio = match (report.overall.size_ratio, base.overall.size_ratio) {
+        (Some(r), Some(b)) => format!(
+            "  SVG/PNG-24 median {:+.3} (share > 1 {:+.1} pt)",
+            r.median - b.median,
+            (r.above_one - b.above_one) * 100.0
+        ),
+        _ => String::new(),
+    };
+    // Cases worse than the baseline by more than 10 % (and by more than 0.05 ΔE).
+    let worse = |abs: f64| {
+        report
+            .cases
+            .iter()
+            .filter_map(|(k, c)| base.cases.get(k).map(|b| (c.metrics.delta_e_mean, b.metrics.delta_e_mean)))
+            .filter(|&(c, b)| c > 1.1 * b && c - b > abs)
+            .count()
+    };
     println!(
-        "\nvs baseline: ΔE {:+.3}  p95 {:+.3}  nodes {:+.1}%  SVG size {:+.1}%",
+        "\nvs baseline: ΔE {:+.3}  p95 {:+.3}  nodes {:+.1}%  SVG size {:+.1}%{ratio}  time {:+.1}%  cases worse by >10 %: {} (and >0.05: {})",
         d,
         report.overall.mean_p95 - base.overall.mean_p95,
         nodes * 100.0,
-        bytes * 100.0
+        bytes * 100.0,
+        (ms / base_ms.max(1e-9) - 1.0) * 100.0,
+        worse(0.0),
+        worse(0.05)
     );
     let mut changes: Vec<(f64, &String)> = report
         .cases

@@ -20,7 +20,8 @@ ground truth: the photo itself is the reference, and its degraded variants are c
 | `noise` | noise (photo of a print, sensor) |
 
 Metrics: mean ΔE and p95 (perceptual color difference, Oklab ×100; < 1 invisible, > 5 obvious), node count
-(ease of editing). The report is broken down by category and by variant.
+(ease of editing), SVG bytes, the ratio of the SVG bytes to the input as a lossless PNG-24 (median and
+share above 1), and time. The report is broken down by category and by variant.
 
 ## Contents
 The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CASES.md):
