@@ -348,6 +348,12 @@ pub struct Experimental {
     /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
     /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
     pub relevant_guides: bool,
+    /// The parts of `detail` measured apart (docs/research/08-detail-slider.md): the value of
+    /// Detail used for the initial number of colors of the palette, for the merging of close
+    /// colors, and for the tracing tolerance; `None`: `detail` itself.
+    pub detail_k0: Option<f32>,
+    pub detail_merge: Option<f32>,
+    pub detail_tolerance: Option<f32>,
 }
 
 impl Default for Experimental {
@@ -359,17 +365,42 @@ impl Default for Experimental {
             repair: true,
             busy: false,
             relevant_guides: false,
+            detail_k0: None,
+            detail_merge: None,
+            detail_tolerance: None,
         }
     }
 }
 
+/// \[budget] Largest value of the parts of Detail measured apart ([`Experimental::detail_k0`]):
+/// a little beyond 1, to see whether the scale should extend.
+const DETAIL_PART_MAX: f32 = 1.5;
+
 impl Experimental {
+    /// Detail for the initial number of colors, the merging of colors and the tracing tolerance.
+    pub fn detail_parts(&self, detail: f32) -> [f32; 3] {
+        [self.detail_k0, self.detail_merge, self.detail_tolerance].map(|p| p.unwrap_or(detail))
+    }
+
     /// Set one variant from `name=value` (command-line tools).
     ///
     /// # Errors
     /// Returns a message for an unknown name or value.
     pub fn set(&mut self, spec: &str) -> Result<(), String> {
         let (name, value) = spec.split_once('=').unwrap_or((spec, "true"));
+        if let Some(slot) = match name {
+            "detail_k0" => Some(&mut self.detail_k0),
+            "detail_merge" => Some(&mut self.detail_merge),
+            "detail_tolerance" => Some(&mut self.detail_tolerance),
+            _ => None,
+        } {
+            let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
+            if !(0.0..=DETAIL_PART_MAX).contains(&v) {
+                return Err(format!("{name}: expected 0..={DETAIL_PART_MAX}, got {v}"));
+            }
+            *slot = Some(v);
+            return Ok(());
+        }
         let flag = match value {
             "true" | "1" | "on" => true,
             "false" | "0" | "off" => false,

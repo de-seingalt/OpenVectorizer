@@ -153,7 +153,8 @@ struct RasterKey {
 struct SessionKey {
     raster: RasterKey,
     denoise: u32,
-    detail: u32,
+    /// Detail, by the parts that the palette and the tracing read.
+    detail: [u32; 3],
     min_area_px: u32,
     max_colors: u32,
     palette_edit: Option<PaletteEdit>,
@@ -193,7 +194,7 @@ impl SessionKey {
                     .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
             },
             denoise: o.denoise_strength().to_bits(),
-            detail: o.detail.to_bits(),
+            detail: o.experimental.detail_parts(o.detail).map(f32::to_bits),
             min_area_px: o.min_area_px,
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
@@ -882,7 +883,8 @@ fn sub_lap(stage: &str, name: &'static str) -> &'static str {
 /// Curve fitting settings derived from the user options.
 fn fit_params(o: &Options) -> fit::FitParams {
     // detail 0 → 1.25 px tolerance, 1 → 0.35 px.
-    let tolerance = 0.35 + f64::from(1.0 - o.detail) * 0.9;
+    let detail = o.experimental.detail_parts(o.detail)[2];
+    let tolerance = (0.35 + f64::from(1.0 - detail) * 0.9).max(0.1);
     // Scale 0..1 → up to 2 % of the size of a line, arc or shape.
     let relative = 0.02 * f64::from(o.scale);
     fit::FitParams { tolerance, arc_tol: fit::arc_tolerance(f64::from(o.geometry)), plain: false, relative }
