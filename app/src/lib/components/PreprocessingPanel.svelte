@@ -154,13 +154,17 @@
       case 'downscale':
         return t(reduced ? 'pre.downscale.status.reduced' : 'pre.downscale.status.full');
       case 'pixelArt':
+        // The switch allows the detection; the status says what it decided (auto, on, off).
         if (pre.pixelArt === 'off') return t('pre.off');
-        if (!pixel) return t('pre.pixelArt.status.none');
-        return t(pixel.grid.manual ? 'pre.pixelArt.status.manual' : 'pre.pixelArt.status.found', {
-          columns: pixel.grid.columns,
-          rows: pixel.grid.rows,
-          colors: pixel.colors,
-        });
+        if (!pixel) return t(pre.pixelArt === 'on' ? 'pre.pixelArt.status.forced' : 'pre.pixelArt.status.none');
+        return t(
+          pixel.grid.manual
+            ? 'pre.pixelArt.status.manual'
+            : pre.pixelArt === 'on'
+              ? 'pre.pixelArt.status.forcedGrid'
+              : 'pre.pixelArt.status.found',
+          { columns: pixel.grid.columns, rows: pixel.grid.rows },
+        );
       case 'cleanup':
         return isOn(options, 'cleanup')
           ? t(`pre.cleanup.status.${cleanupLevel(r.cleanup.changed, r.cleanup.meanChange)}`)
@@ -227,7 +231,6 @@
         {/each}
       </ToggleGroup.Root>
     {/if}
-    <p class="text-xs text-muted-foreground">{t(`pre.views.${view}.hint`)}</p>
     {#if info && info.encoding === 'heat'}
       {#if info.counts[0] === 0}
         <p class="text-xs">{t('pre.legend.empty')}</p>
@@ -284,6 +287,7 @@
 {/snippet}
 
 {#snippet viewTech()}
+  <p>{t(`pre.views.${view}.hint`)}</p>
   <p>{t('pre.tech.view', { view: t(`pre.views.${view}.label`), detail: viewDetail(view) })}</p>
   {#if layerResult && info}
     <p class="tabular-nums">
@@ -334,7 +338,8 @@
           <div class="flex items-center gap-2 px-2">
             {#if f.role === 'optional'}
               <Switch
-                aria-label={t('pre.toggle', { name })}
+                aria-label={f.id === 'pixelArt' ? t('pre.pixelArt.detect') : t('pre.toggle', { name })}
+                title={f.id === 'pixelArt' ? t('pre.pixelArt.detect') : undefined}
                 checked={isOn(options, f.id)}
                 disabled={skipped}
                 onCheckedChange={(on) => setOn(options, f.id, on)}
@@ -423,7 +428,6 @@
                         if (x !== (pre.noiseScale ?? AUTO_VALUES.noiseScale)) options.preprocessing.noiseScale = x;
                       }}
                     />
-                    {@render help(t('pre.noise.scaleHint'))}
                   </div>
                 {:else if r && f.id === 'pixelArt'}
                   {#if pixel}
@@ -445,7 +449,6 @@
                           if (v !== rounding) options.rounding = v;
                         }}
                       />
-                      {@render help(t('pre.pixelArt.roundingHint'))}
                     </div>
                     <div class="flex flex-col gap-2">
                       {@render setting('pixel-merge', t('pre.pixelArt.merge'), '', {
@@ -466,11 +469,15 @@
                           if (v !== tenth(pre.pixelMerge ?? pixel.tolerance)) options.preprocessing.pixelMerge = v;
                         }}
                       />
-                      {@render help(t('pre.pixelArt.mergeHint'))}
                     </div>
                   {/if}
                   <!-- Grid tool: draw a rectangle around one cell, then the grid is snapped from it. -->
                   <div class="flex flex-col gap-2" data-grid-tool>
+                    {#if !pixel && pre.pixelArt !== 'on'}
+                      <Button variant="outline" size="sm" onclick={() => (options.preprocessing.pixelArt = 'on')}>
+                        {t('pre.pixelArt.force')}
+                      </Button>
+                    {/if}
                     <Button
                       variant={drawingSquare ? 'default' : 'outline'}
                       size="sm"
@@ -546,6 +553,7 @@
                       ])}
                       <p>{t('pre.features.hint')}</p>
                     {:else if f.id === 'noise'}
+                      <p>{t('pre.noise.scaleHint')}</p>
                       {@render facts([
                         [t('pre.noise.mean'), t('pre.noise.codes', { value: decimal(meanNoise, 2) })],
                         ...r.noise.channels.map((c, i): [string, string] => [
@@ -574,6 +582,8 @@
                       ])}
                     {:else if f.id === 'pixelArt'}
                       {#if pixel}
+                        <p>{t('pre.pixelArt.roundingHint')}</p>
+                        <p>{t('pre.pixelArt.mergeHint')}</p>
                         <div data-pixel-grid>
                           {@render facts([
                             [

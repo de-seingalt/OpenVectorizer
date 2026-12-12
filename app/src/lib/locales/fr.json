@@ -451,11 +451,15 @@
       "maxCellsHint": "Sans grille, chaque pixel est une case ; une image plus grande est d’abord réduite à ce nombre de cases.",
       "help": "Les images dessinées en gros pixels carrés sont tracées pixel par pixel.",
       "status": {
-        "none": "Pas du pixel art",
-        "found": "{columns} × {rows} pixels · {colors} couleurs",
-        "manual": "{columns} × {rows} pixels · {colors} couleurs · grille réglée à la main"
+        "none": "Auto · non détecté",
+        "found": "Auto · détecté : {columns} × {rows} pixels",
+        "manual": "Grille réglée à la main : {columns} × {rows} pixels",
+        "forced": "Forcé",
+        "forcedGrid": "Forcé : {columns} × {rows} pixels"
       },
-      "snapQuality": "Ajustement de la grille : {quality}"
+      "snapQuality": "Ajustement de la grille : {quality}",
+      "detect": "Détecter le pixel art",
+      "force": "Traiter quand même en pixel art"
     },
     "grid": {
       "name": "Grille du pixel art",

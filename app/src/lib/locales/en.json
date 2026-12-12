@@ -445,11 +445,15 @@
       "maxCellsHint": "Without a grid, each pixel is a cell; a larger image is reduced to this many cells first.",
       "help": "Images drawn with big square pixels are traced pixel by pixel.",
       "status": {
-        "none": "Not pixel art",
-        "found": "{columns} × {rows} pixels · {colors} colors",
-        "manual": "{columns} × {rows} pixels · {colors} colors · grid set by hand"
+        "none": "Auto · not detected",
+        "found": "Auto · detected: {columns} × {rows} pixels",
+        "manual": "Grid set by hand: {columns} × {rows} pixels",
+        "forced": "Forced on",
+        "forcedGrid": "Forced on: {columns} × {rows} pixels"
       },
-      "snapQuality": "Fit of the snapped grid: {quality}"
+      "snapQuality": "Fit of the snapped grid: {quality}",
+      "detect": "Detect pixel art",
+      "force": "Treat as pixel art anyway"
     },
     "grid": {
       "name": "Pixel-art grid",

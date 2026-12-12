@@ -486,6 +486,18 @@ check. Deviations are recorded under the item with their reason.
    normal sharp photo does not read "Strong grain" or "Strong clean-up". (c) At most one help
    line per opened section; the others go to Technical details. · `PreprocessingPanel.svelte`,
    `filters.ts`, locales · unit tests of the statuses, e2e · as stated.
+   *Done. (a) The switch is labeled "Detect pixel art" (on: `auto`, off: `off`); statuses "Auto ·
+   not detected", "Auto · detected: C × R pixels", "Forced on", "Grid set by hand", "Off"; the
+   section offers "Treat as pixel art anyway" (forces `on`; "Back to automatic" undoes it).
+   (b) Measured with the WASM `Analysis.report()` on the 23 photos × 6 variants of the
+   benchmark (the `*.in.png` of `eval`): mean noise of the color channels, clean p10/p50/p90
+   2.0/3.2/9.5 (a JPEG has a floor of 2; textured photos read high: texture counts as noise),
+   `noise` variant 9.8/11.2/14.5, `blur` 0.5; clean-up change over the image (share changed ×
+   mean change), clean 2.0/4.8/7.0, `blur` 0.9/2.6/3.7, `noise` 10.9/11.7/12.3, drawings
+   below 0.25. Thresholds: grain low < 3, strong ≥ 9.5; clean-up nothing < 0.25, light < 3,
+   strong ≥ 9 ([calibration]). The door photo now reads "Some grain" and "Medium clean-up".
+   (c) The section's help line is the only one; setting and view hints moved to Technical
+   details.*
 10. **Guide detection and Refinement** simplified on the same principles: accordion sections,
     lean cards, plain-word statuses, technical details folded, strings rewritten (en, fr),
     simpler view switches. · `DetectionPanel.svelte`, `RefinementPanel.svelte`, locales · e2e

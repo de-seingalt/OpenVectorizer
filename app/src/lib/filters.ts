@@ -208,8 +208,13 @@ export const sliderToFactor = (v: number) => Math.round(Math.pow(2, v) * 100) / 
 
 // Statuses of the Pre-processing filters in plain words (docs/UI.md §8).
 
-/** Mean noise of the color channels (8-bit codes) under which grain is low, and from which it is strong [taste]. */
-const GRAIN_LEVELS = [1.5, 4] as const;
+/**
+ * Mean noise of the color channels (8-bit codes) under which grain is low, and from which it is
+ * strong [calibration]: measured on the 23 benchmark photos × 6 variants (docs/UI.md §8, item 9).
+ * A JPEG has a floor of 2 and clean photos read 2.0–3.5 when smooth; textured clean photos read
+ * up to 9.5 (p90 9.47: texture counts as noise); the `noise` variant reads 9.8–14.5 (p10 9.76).
+ */
+const GRAIN_LEVELS = [3, 9.5] as const;
 export type GrainLevel = 'low' | 'some' | 'strong';
 
 /** How grainy the image is, from the mean noise of its color channels (8-bit codes). */
@@ -220,9 +225,12 @@ export function grainLevel(meanNoise: number): GrainLevel {
 
 /**
  * Mean change of the clean-up over the whole image (RGB distance, 8-bit codes) under which it
- * changes nothing visible, is light, is medium; strong above [taste].
+ * changes nothing visible, is light, is medium; strong above [calibration]: measured on the 23
+ * benchmark photos × 6 variants (docs/UI.md §8, item 9). Drawings change by less than 0.25
+ * (antialiased edges only: the example image 0.14); blurred photos 0.9–3.7; clean photos
+ * 1.2–7.9 (median 4.75); the `noise` variant 10.9–12.3.
  */
-const CLEANUP_LEVELS = [0.25, 2, 5] as const;
+const CLEANUP_LEVELS = [0.25, 3, 9] as const;
 export type CleanupLevel = 'none' | 'light' | 'medium' | 'strong';
 
 /** How much the clean-up changed: `changed` share of the pixels, `meanChange` their mean change. */

@@ -66,15 +66,16 @@ describe('pre-processing filters', () => {
 
 describe('plain-word statuses', () => {
   it('grade the grain', () => {
-    expect(grainLevel(0.6)).toBe('low');
-    expect(grainLevel(2.5)).toBe('some');
-    expect(grainLevel(8.2)).toBe('strong');
+    expect(grainLevel(0.5)).toBe('low');
+    expect(grainLevel(2)).toBe('low'); // the floor of a JPEG
+    expect(grainLevel(8.2)).toBe('some'); // a sharp, textured photo (the door)
+    expect(grainLevel(11.2)).toBe('strong'); // the benchmark's noise variant
   });
 
   it('grade the clean-up by its change over the whole image', () => {
-    expect(cleanupLevel(0.01, 2)).toBe('none');
-    expect(cleanupLevel(0.5, 2)).toBe('light');
-    expect(cleanupLevel(0.75, 4.9)).toBe('medium');
-    expect(cleanupLevel(0.99, 7.1)).toBe('strong');
+    expect(cleanupLevel(0.04, 3.5)).toBe('none'); // the example drawing
+    expect(cleanupLevel(0.9, 2.8)).toBe('light'); // a blurred photo
+    expect(cleanupLevel(0.99, 7.1)).toBe('medium'); // the door
+    expect(cleanupLevel(1, 11.7)).toBe('strong'); // the benchmark's noise variant
   });
 });
