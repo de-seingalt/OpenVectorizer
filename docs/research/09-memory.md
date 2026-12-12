@@ -30,7 +30,7 @@ load is lowered, the caps are never raised.
 | 4 | **Targets** (approved): worst large photo ≤ 600 MB at the 4 Mi px cap and ≤ 1 GB at 8 Mi px, native and WASM; 2 MP scenes ≤ 300 MB. A missed target is explained, with the cost of going further. | this note | `perf --memory`, `perf-wasm.mjs --memory` | table before/after |
 | 5 | **Safety net**: before tracing, estimate the memory needed from the earlier stages (boundary points, expected nodes); above 1 GB \[budget], lower the processed resolution deterministically instead of crashing, report it in `Stats` and in a one-line UI message (locales en/fr). | `crates/core/src/lib.rs`, `options.rs`, app locales | estimate against the measured peak; a forced-low budget reduces; benchmark unaffected (list any case) | no benchmark case affected |
 | 6 | **HQ cap** recomputed with the operator's rule: the largest cap whose peak stays ≤ 1 GB for the worst image and is not worse in quality than the next smaller cap. Reported, not wired. | this note | — | cap and its table |
-| 7 | **Verification**: `eval --baseline` bit-identical (through the harness, `--jobs` ≤ 4), `scripts/golden-wasm.sh`, memory and time before/after per photo and cap (time: best of 3 at `nice 19`, ratios only), `scripts/check.sh`; update docs/ALGORITHM.md §12.7, §14.5 and CLAUDE.md. | docs | all gates | all pass |
+| 7 | **Verification**: `eval --baseline` bit-identical (through the harness, `--jobs` ≤ 2), `scripts/golden-wasm.sh`, memory and time before/after per photo and cap (time: best of 3 at `nice 19`, ratios only), `scripts/check.sh`; update docs/ALGORITHM.md §12.7, §14.5 and CLAUDE.md. | docs | all gates | all pass |
 
 ## 2. Measurements (item 2, before any engine change)
 
@@ -142,3 +142,138 @@ boundaries alive until stage I. Going further needs a change of structure: stage
 summary of each run (its pieces and models, not its points), so that the points could be freed as
 each run is planned, or the safety net of item 5 (a lower resolution above the budget, which changes
 the output of such images). To be decided at review.
+
+## 3. Results (items 3–7)
+
+Native heap above the input (MB) / process peak resident set (MiB), WASM linear memory (MiB); all
+runs through the harness, one at a time. "Before" is §2.1.
+
+### 3.1 Peak memory against the pixel cap
+
+| Photo | 2 Mi px before → after | 4 Mi px before → after | 8 Mi px before → after |
+|---|---|---|---|
+| butterfly | 212 → **133** / 156, WASM 214 → 149 | 290 → **178** / 202, WASM 280 → 183 | = 4 Mi px |
+| iguana | 554 → **297** / 354, WASM 537 → 304 | 1088 → **544** / 607, WASM 1025 → 529 | 1579 → **787** / 866, WASM 1512 → 779 |
+| door | 821 → **513** / 578, WASM 752 → 518 | 1861 → **924** / 983, WASM 1646 → 894 | killed at 3 GB → **1030 / 1014, WASM 1060**, processed at 4.31 MP (safety net) |
+| pomegranate | 283 → **199** / 231, WASM 287 → 211 | 598 → **354** / 377, WASM 582 → 368 | 717 → **427** / 469, WASM 709 → 509 |
+
+Without the safety net the door would peak at 1315 MB at 6 Mi px and 1565 MB at 8 Mi px. The 2 MP
+scenes are unchanged (101–119 MB, process 213 MiB, WASM 136–153 MiB): their peak is the raster
+stages, which item 3 did not touch.
+
+**Time** (best of 3 at `nice 19`, after / before): 0.99–1.01 on every photo and cap, the door at
+8 Mi px aside (its first, abandoned attempt at 8 Mi px doubles the time of a direct 4 Mi px run).
+Benchmark `eval --retrace`: +6.2 % against the baseline file, +6.5 % for the old binary in the same
+session (machine noise).
+
+**Bit-identity.** All 651 benchmark SVGs (`eval --retrace`, `--jobs 2`) byte-identical to those of
+the binary before the changes; ΔE, p95, nodes, size +0.000; the golden test (native = WASM)
+unchanged; the four photos at 2/4/8 Mi px give the same SVG hashes before and after (without the
+safety net, which only acts on the door at 6–8 Mi px). No benchmark case is reduced by the safety net.
+
+### 3.2 What was done (door, 4 Mi px, sampled allocation sites at the peak, MB)
+
+| Data structure | before | after | Fix |
+|---|---|---|---|
+| Boundaries of the topology | 596 (two copies) | 245 | 3c: one topology, keyed by what it was built from (repairs, Scale merges, crack log): a tracing with other merges drops the session's before building its own; per-point vectors at exact size |
+| Working copy in `trace_topology` | 166 | 26 | 3a: per-point data in `Rc<Vec<_>>`, shared with the topology; only the corners are copied |
+| Plans of every run | 330 | 179 | 3a: exact-size items, pieces and span points; a run's plan freed once drawn |
+| Span memo | 289 | 72 | 3b: Bézier costs without a model, a byte budget of 64 MB (estimated; the oldest spans of the older generation are evicted first) |
+| Stage I, transient | 210 | 114 | 32-bit pair indices, pairs at exact size, unstable sort (the keys are unique) |
+| Raster stages kept by the session | 234 | 234 | 3c: kept (re-association, overlays, renewal read them) |
+| **Peak** | **1861** | **924** | |
+
+**3a, streaming.** Stage I reads every run's plan, and drawing (H) needs the span points after
+stage I, so a run's points can only be freed once it is drawn; freeing them earlier is the
+change of structure planned in §4.
+**3c, the session.** The Oklab planes, edge points, cleaned image, base labels and raw detections
+are all read again by a re-association (any change of Geometry or Scale), by the inspection
+overlays or by a renewal; dropping them would make those slower, so they stay (ALGORITHM.md §14.6).
+**3d, the app.** The engine replaces its Web Worker when a request carries a new image and the
+worker's WASM memory, reported with every answer, is above 512 MiB \[budget]
+(`app/src/lib/engine/recycle.ts`, unit-tested); the same image keeps its session whatever its size.
+
+### 3.3 Safety net (item 5)
+
+After stage F the session estimates the peak from the pixels processed, the boundary points of the
+topology and the runs mostly on a real edge: 40 + 210 + 3700 bytes each, fitted on the four photos
+at caps 1, 2, 4, 6 and 8 Mi px (least squares, rounded up). The estimate is within −14 % to +14 %
+of the measured peak, and 0 to +14 % from 4 Mi px (a model on pixels and crack edges alone, known
+before the topology, was off by −40 % to +23 %: the door's runs on real edges cost more than the
+iguana's posterization runs). Above 1 GiB the stages run again at the cap that brings the estimate
+to 85 % of the budget (at least 1 Mi px, at most four times). The door at 6 Mi px is processed at
+4.0 MP, at 8 Mi px at 4.3 MP. `Stats.memoryPixels` reports it; the interface adds "image reduced to
+N MP to fit in memory" to the status line.
+
+**Miss.** WASM peaks at 1060 MiB for the door at 8 Mi px (native 1014 MiB resident): the first
+attempt builds the session at 8 Mi px before the estimate can be made, and WASM memory keeps that
+peak. An estimate before the topology (from the crack edges, a lower bound) would avoid it at the
+cost of a looser model.
+
+### 3.4 HQ cap (item 6, reported, not wired)
+
+| Cap | door peak (MB) | door ΔE / p95 | iguana ΔE / p95 | pomegranate ΔE / p95 | butterfly ΔE / p95 |
+|---|---|---|---|---|---|
+| 1 Mi px | 287 | 5.50 / 15.6 | 4.89 / 12.7 | 3.70 / 7.6 | 3.99 / 8.1 |
+| 2 Mi px | 513 | 4.80 / 12.7 | 4.47 / 10.4 | 3.46 / 7.1 | 3.83 / 7.5 |
+| 4 Mi px | 924 | 4.25 / 10.2 | 3.72 / 8.2 | 3.36 / 6.7 | 3.86 / 7.7 (full size) |
+| 6 Mi px | 1315 | — | | | |
+
+The worst image is the door; the largest cap whose peak is ≤ 1 GB is 4 Mi px, and its quality is
+better than at 2 Mi px. **HQ cap: 4 Mi px**, the same as Balanced: with the present engine, the
+Precise cap of 8 Mi px only runs within 1 GB through the safety net. (Precise differs from
+Balanced only by its cap, so the peaks are those of §3.1.)
+
+## 4. Plan of the next step: stage I on compact summaries (not started)
+
+**Goal.** Item 3 left two structures that grow with the output and live through the whole fitting
+loop (door at 4 Mi px, §3.2): the **plans of every run** (179 MB), which keep each span's points,
+variances and attachments until drawing, and **stage I's transient** (114 MB). Stage I
+(regularization, §11) needs every run's plan at once, so the plans cannot be dropped as each run is
+planned; but what stage I reads from the points is small, and what drawing (H) reads from them can
+be computed again from the topology, which the session keeps anyway. This plan makes the plans
+compact. It is the only change of structure in the tracing; it needs the operator's approval
+before any code.
+
+**What reads the span points today.**
+- Stage I, step 1 (`relations::regularize`): for every free line, free arc and guide piece, the
+  inlier points and their variances, summed into weighted moments (`Sums`, `CircleSums`) per owner
+  (a free piece is its own owner; a guide owns all its pieces, across runs).
+- Stage H (`RunPlan::emit`, `corner_moves`): refits each piece through its (possibly moved) ends
+  and draws it, from the span's points and variances; the attachments are read again.
+- Stage H (`junction_moves`): only the run's boundary end points (`Prepared::pts`, kept by the
+  topology) and the plans' primitives, not the span points.
+
+The span points themselves are a pure function of the run's boundary (`Prepared`, in the
+topology), its layout (anchors, hidden points, posterization status), the smoothing of
+`span_points` and, for a closed run without anchors, the rotation chosen in `plan_segmented`.
+
+| # | Goal | Files | Bit-identity | Tests | Acceptance |
+|---|---|---|---|---|---|
+| 1 | **Piece moments at planning.** When a span is planned, compute for each free line or arc piece of at least `MIN_POINTS` points its stage-I moments (inlier test, weights, `Sums` / circle normal matrix) exactly as step 1 of `regularize` does, and store them in the `SpanPlan` (about 100 bytes per piece instead of its points). Step 1 reads the stored moments for free pieces. | `trace/relations.rs`, `trace/mod.rs` | **Identical** for free pieces: the moments of a free owner are summed from zero over the same points in the same order, by the same code (moved into a function both paths call). | unit test: on random scenes and the benchmark's synthetic sources, the moments stored at planning equal (bits) those of the current step 1; `cargo test` | benchmark +0.000 everywhere, `eval --retrace` identical, golden identical |
+| 2 | **Guide pieces.** A guide's moments add the pieces of several runs in run order. Floating-point addition is not associative, so per-piece partial sums added afterwards would change the last bits. Keep, for guide pieces only, the inlier points and variances (`Vec<(P, f64)>`, exact size) in the plan, and accumulate them in run order as now. | `trace/relations.rs` | **Identical** (same additions in the same order). Guide pieces are a few percent of the pieces on photos (to be counted on the door before coding). | same as 1 | same as 1 |
+| 3 | **Span points recomputed at drawing.** The `SpanPlan` keeps the anchors of its span (indices and points, end tangents, the rotation of an anchor-less closed run) instead of `pts`, `var` and `attached`; stage H calls the same `span_points` + smoothing + variance + `attachments` code on the run's `Prepared` (owned by the topology, alive through the tracing) just before `emit`, then drops them. Planning drops them as soon as the span is segmented. | `fit.rs` (`plan_segmented`, `span_points`, a new `SpanAnchors`), `trace/mod.rs` (`SpanPlan`, `emit`, `piece_points`), `planar.rs` (`fit_runs`) | **Identical by construction** (a pure function called twice on the same inputs); the risk is an input missed in the recomputation (the working copy `pts` of `plan_segmented` is smoothed and rotated before `span_points`; the variance closure reads `edge_var` for measured points). Guarded by an equality check in debug builds and by the tests. | debug assertion: the recomputed points, variances and attachments equal the planned ones (bits) on every span of the benchmark (`cargo test` builds and a debug `eval --filter synthetic`); unit test on random scenes; benchmark +0.000, retrace identical, golden identical | same as 1, and plans of the door at 4 Mi px ≤ 90 MB |
+| 4 | **Stage I's transient.** Free the elements and classes of each family (orientations, offsets, radii, centers) before the next one, and build the candidate pairs of one family at a time (already exact-size since item 3). | `trace/relations.rs` | **Identical** (same pairs, same order, same greedy). | `cargo test`; benchmark +0.000 | stage I transient of the door ≤ 70 MB |
+| 5 | **Measure.** `perf --memory` and `perf-wasm.mjs --memory` on the four photos at 2/4/8 Mi px, timings best of 3; update §3 and ALGORITHM.md §14.5. | this note | — | — | table before/after |
+
+**Expected savings** (door, 4 Mi px, heap above the input; from the allocation sites of §3.2):
+plans 179 MB → ~70–90 MB (the pieces, items and anchors stay; points, variances and attachments
+go), stage I 114 MB → ~60–70 MB. **Peak 924 MB → about 800–830 MB.** The iguana at 4 Mi px
+(544 MB) would move to ~480 MB. The cost in time: the span points, variances and attachments are
+computed twice (planning and drawing), about 2–4 % of the tracing (to be measured; `span_points`
+and the smoothing are linear, `attachments` is the larger part).
+
+**Risk to bit-identity and how it is measured.** Items 1, 3 and 4 are designed to be strictly
+bit-identical; item 2 exists to keep guide pieces identical. If a step turns out not to be
+(an input missed), it shows as a difference in the byte comparison of every benchmark SVG against
+the SVGs of the commit before (all 651 cases, including `--retrace`), in the golden test, and in
+the hashes of the four photos at 2/4/8 Mi px. Such a step is fixed, not baselined: this plan has no
+step that is allowed to change outputs, so `testdata/baseline.json` is not touched.
+
+**What this does not reach.** The door at 4 Mi px would still be ~0.8 GB, above the 600 MB target.
+The rest of its peak is the session (topology 245 MB, raster stages 234 MB) and the transient
+working state of the fitting loop. Going lower needs steps that change outputs or time, each to be
+decided separately: per-point data of the topology in `f32` (output-changing, measured by the
+benchmark), the Oklab planes and edge points dropped after the topology and recomputed when a
+re-association needs them (bit-identical, slower retrace), or the safety net's budget lowered
+(output-changing on the largest photos only).

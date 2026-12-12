@@ -29,7 +29,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Benchmark with other settings | `eval testdata --options opts.json` (partial options in JSON, as the app sends them; also `convert`, `perf`; `--report-only`: report.json only, for sweeps) |
 | Primitives, targets G and I (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- detect` |
 | Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
-| Heap by stage and allocation site (docs/research/09-memory.md) | `perf --memory [images…]` (`--max-pixels N`; `--sites N` needs `--features heap-sites` built with `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only` in its own target dir); WASM: `perf --dump DIR images…` then `node scripts/perf-wasm.mjs DIR 1 '{"maxPixels":N}' --memory` |
+| Heap by stage and allocation site (docs/research/09-memory.md) | `perf --memory [images…]` (with the safety net's estimate; `--max-pixels N`; `--sites N` needs `--features heap-sites` built with `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only` in its own target dir); WASM: `perf --dump DIR images…` then `node scripts/perf-wasm.mjs DIR 1 '{"maxPixels":N}' --memory` |
 | Golden test, native = WASM (§13.6) | `scripts/golden-wasm.sh` |
 | Edge detection report (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- edges` (`--compare` measures the method alternatives) |
 | Engine variants under measurement | `eval … --experiment ellipses=false` (also `symmetries`, `repeats` — the three that the Fast mode turns off; stage F′: `repair`; local busyness, off by default: `busy`; only the relevant raster guides, off by default: `relevant_guides`; the parts of Detail apart, numbers: `detail_k0`, `detail_merge`, `detail_tolerance`) |
@@ -51,6 +51,9 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
   Only update `testdata/baseline.json` when an improvement is validated, in a dedicated commit.
 - Never commit personal or copyrighted images to testdata: the repo is public.
 - **Never regress**: `eval --baseline` fails if mean ΔE worsens by more than 0.25.
+- **Memory**: peaks follow the output (docs/ALGORITHM.md §14.5). Above an estimated 1 GiB the engine
+  processes the image at a lower resolution (`Stats.memoryPixels`); after a change that moves memory,
+  rerun `perf --memory` on large photos and recalibrate the estimate in `crates/core/src/lib.rs`.
 - `crates/core` stays pure: no `std::fs`, threads, clocks, or platform crates. Must build for
   `wasm32-unknown-unknown`.
 - Changing `Options`/`Output` in core regenerates `app/src/lib/engine/generated/*.ts` on `cargo test`;
