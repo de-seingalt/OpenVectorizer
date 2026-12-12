@@ -34,18 +34,25 @@ reproduce the engine's output bit for bit.
 
 ## 2. Simple tab
 
-Automatic processing, a few intuitive choices, each a single control with its reset to automatic:
+Automatic processing and four controls (round 4):
 
-- **Quality / speed** (`quality`): also sets the pixel cap of the Downscale filter.
-- **Detail** (`detail`): fewer or more colors and shapes.
+- **Detail** (`detail`): one slider from a light file to a close copy. It drives every automatic
+  value along a measured table of anchors (docs/ALGORITHM.md §20, docs/research/08): the clean-up,
+  the palette's seeds and merging, the minimum area, the tracing tolerance, Scale, Smoothness and
+  Geometry. In pixel art it drives only the merging of close cell colors and Rounding.
 - **Colors** (`maxColors`): automatic, or a maximum number; the palette editor.
-- **Corners** (`corners.mode`, `sharpCount`, `radius`): automatic, all sharp, all rounded; corner editing.
+- **High quality** (`hq`): off (the web default), the costliest stages (free ellipses, symmetries,
+  repeats, erf localization) are skipped on images analyzed above 1 MP; on (the desktop default,
+  from `$lib/platform`), every stage runs. Both analyze at most 4 MP (the memory budget,
+  docs/research/09-memory.md); grayed out for pixel art.
+- **Pixel art** (`preprocessing.pixelArt`: `auto`, `on`, `off`): checked "detected automatically"
+  when a grid was found or the image is small with few colors; unchecking forces it off, checking
+  forces it on.
 
-The clean-up moved to the Pre-processing tab (§3.1); the image type was removed (it changed no
-output, docs/research/07). Geometry, Scale, the guides and the other fine settings wait in the
-collapsed "Advanced" group until the Tracing and Refinement tabs exist (§4). In pixel-art mode, Detail,
-Corners, Geometry, Scale, Smoothness, the minimum area and seam filling do not apply: they are
-disabled with a note that the pixel-art settings are in the Pre-processing tab.
+**Manual overrides win.** A driven setting changed by hand in a step tab (`null` = automatic) is
+kept as the slider moves; the Simple tab then shows "N manual settings are kept and don't follow
+the slider" with **Reset all to automatic**, and each setting keeps its own reset. The pixel-art
+choice counts too. The language menu is in the header.
 
 ## 3. Step tabs
 
@@ -196,10 +203,15 @@ Corners and junctions between color regions are where vectorizers usually deform
 detail; they will get a dedicated, careful design at this vector step (where they exist: the raster
 corner detector of stage D was removed, ALGORITHM.md §6.2).
 
-### 3.4 Step 4 — Refinement (not built)
+### 3.4 Step 4 — Refinement (minimal, round 4)
+
+Built: the Corners settings (mode, `sharpCount`, `radius`, per-corner edits) and, until the Tracing
+tab exists, the tracing settings (Geometry, Scale, guides, Smoothness, minimum area, cut-out shapes,
+seam filling), each showing the value Detail gives it while automatic. The rest below is designed,
+not built.
 
 Settings: the fine corner settings (`sharpCount`, `radius`, per-corner edits, minimum corner angle
-`smoothness`; the corner mode stays in the Simple tab), Scale as the size under which small regions
+`smoothness`), Scale as the size under which small regions
 merge with their neighbor (`scale`, §3.5), minimum area (`minAreaPx`), seam filling (`fillGaps`).
 In pixel-art mode the only refinement is Rounding (Pre-processing).
 
@@ -357,17 +369,29 @@ is wired.
    values, generated TS types, `DEFAULT_OPTIONS`, CLI · unit tests: the table is monotone, a
    manual value wins over the slider, old settings load · a new baseline in its own commit listing
    the changes if the default output changes.
+   *Done: `8a26984`, baseline `f14793b` (623 of 651 cases change; ΔE 1.693 → 1.543, p95 4.99 →
+   4.82, nodes +26 %, bytes +14.5 %). The table is in `options.rs` (`Driven`, `SLIDER`), mirrored
+   in `app/src/lib/engine/slider.ts`. Deviation: four behavior tests of stages tuned at the old
+   defaults pin those settings (`options::legacy()`).*
 5. **HQ mode** replaces Fast/Balanced/Precise: off (default on the web) accounts for the slider and
    the processing time (pixel cap, costly stages reduced); on (default in the desktop app)
    maximizes quality regardless of time. · `options.rs` (`quality` → `hq`), CLI, app, `$lib/platform`
    · unit test: old `quality` values load; e2e: the checkbox · default per platform.
+   *Done: `8a26984`, `c2da060`. As decided after review: one 4 Mi px cap for both (the memory
+   budget, docs/research/09); HQ off skips the costly stages of the former Fast mode above 1 Mi px
+   (they save only 2–5 % of the time at the same cap, research/08 §8.5); no larger desktop cap.*
 6. **Manual overrides win.** A setting changed by hand in an advanced tab is kept when the slider
    moves; Simple shows "N manual settings are kept and don't follow the slider" with "Reset all to
    automatic"; each setting keeps its own reset. · app (settings store, Simple panel), locales ·
    unit and e2e tests · the banner counts and resets.
+   *Done: `c2da060` (`$lib/overrides.ts`; counted: minimum area, clean-up, Scale, Smoothness,
+   Geometry, Rounding, pixel merging and the pixel-art choice).*
 7. **Tabs.** Simple keeps only the Detail slider, the number of colors, the HQ checkbox and the
    Pixel art checkbox; a new Refinement tab (after Guide detection) holds the Corners settings. ·
    `App.svelte`, panels, locales · e2e · Simple shows exactly four controls.
+   *Done: `c2da060`. The Refinement tab also holds the tracing settings of the former Advanced
+   group (Geometry, Scale, guides, Smoothness, minimum area, cut-out, seams) until the Tracing tab
+   exists; the language menu moved to the header; the tab list wraps on two rows.*
 7b. **Pixel art: tri-state auto/on/off.** `preprocessing.pixelArt: "auto" | "on" | "off"` (default
    auto; old bools load, true → auto, false → off). Auto triggers on small images (longest side
    ≤ 64 px [taste]) or a detected grid. With no grid (small image or forced on) each pixel is a
@@ -378,7 +402,14 @@ is wired.
    Pre-processing, the Pixel art filter off forces off. CLI `--pixel-art auto|on|off` (convert,
    eval, perf). · `crates/core/src/pixel`, options, CLI, app · tests: 16×16 and 32×32 trigger auto;
    a too-large forced image is reduced to the cap; CLI on/off; e2e both ways · as specified.
+   *Done: `8a26984`, `c2da060`. Deviation: the small-image trigger also needs at most 64 distinct
+   opaque colors [taste], since 16 small antialiased benchmark icons regressed as pixel art
+   (research/08 §8.5). The cap applies to images without a grid (a detected grid is kept).*
 8. **Verification.** File size monotone in the slider; manual overrides kept when the slider moves;
    native = WASM golden; e2e for the slider, banner, HQ, pixel-art checkbox and Refinement tab;
    benchmark vs baseline; screenshots `round4-*.png`; `scripts/check.sh` passes on the committed
    tree.
+   *Done: size monotone along the slider on the benchmark (research/08 §8.3) and in a unit test;
+   overrides kept (unit and e2e); golden test: 6 SVGs identical native and WASM; e2e covers the
+   slider, banner, HQ, pixel art both ways and the Refinement tab; screenshots in
+   `round4-*.png` (outside the repo); `scripts/check.sh` passes, e2e on Chromium and Firefox.*

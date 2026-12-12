@@ -1045,6 +1045,9 @@ On failure, the boundary is re-traced **once** with λ halved, then emitted as i
 
 ### 12.5 Quality/time
 
+*Round 4: the three modes are replaced by the HQ checkbox (§20.2): one 4 Mi px cap, and the stages
+that Fast turned off are skipped by HQ off on images above 1 Mi px.*
+
 | Mode | Max analysis resolution | Localizer | Ellipses | Regularization |
 |---|---|---|---|---|
 | Fast | 1 MP | partial area or Devernay | Halíř–Flusser | collinearity + axes |
@@ -1703,9 +1706,27 @@ Every setting and threshold with an automatic value, by stage. *Role*: what it c
 
 ### 20.2 How the slider drives them
 
-Measured in [`research/08-detail-slider.md`](research/08-detail-slider.md) (round 4, item 3);
-the proposed anchor table is in its §4; this section is completed once the operator has reviewed
-the measurement.
+Measured in [`research/08-detail-slider.md`](research/08-detail-slider.md) (§4, revised in §8).
+`Driven::at(detail)` (`options.rs`) reads the table `SLIDER` of ten anchors (0, 10 … 80, 100 %):
+for each, the three parts of the former Detail (seeds `k0`, merging, tracing tolerance, in its
+units), the minimum area, the clean-up, Scale and Smoothness; Geometry is 0.25 everywhere. Between
+two anchors every value is linear in the position, the minimum area geometric (fractional, §3.5).
+The default (60 %) is anchor A6′. Each driven setting of `Options` is an `Option` (`None`: from
+the table); `Options::driven()` puts the values set by hand in place, so they win at any position.
+The app mirrors the table in `$lib/engine/slider.ts` (a unit test reads `options.rs`).
+
+**Pixel art** (§4.1) reads only two values from Detail: the automatic merging tolerance of the cell
+colors, multiplied by 2^(2.5 × (0.6 − Detail)) (unchanged at the default), and the automatic
+Rounding, 0.5 × (1 − Detail / 0.6) below the default, 0 above. Pixel art is automatic
+(`preprocessing.pixelArt`: `auto`, `on`, `off`; older `true`/`false` read as `auto`/`off`): a
+detected grid, or, without one, an image whose longest side is at most 64 px with at most 64
+distinct opaque colors, traced one cell per pixel. Forced on without a grid, an image whose longest
+side exceeds `maxCells` (256) gets square cells of that side / 256.
+
+**HQ** (`hq`) replaces the quality modes: both analyze at most 4 Mi px (`PIXEL_CAP`, the memory
+budget of research/09); without HQ, images analyzed above 1 Mi px skip the free ellipses, the
+symmetries, the repeats and the erf localizer (`Options::budgeted`), which cost no measurable
+quality on the benchmark (research/08 §6).
 
 For the measurement, the three uses of today's single `detail` value are split (switches
 `--experiment detail_k0=…`, `detail_merge=…`, `detail_tolerance=…`, measurement only): the initial

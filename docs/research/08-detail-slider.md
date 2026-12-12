@@ -7,7 +7,7 @@ docs/ALGORITHM.md §20.1 optimized jointly. This note gives the measured front, 
 held-out check, the recommended mapping, the HQ comparison and the risks. Nothing is wired yet.
 
 **Revised after review: see §8** (default A6′ with Clean-up 0.7 and a fractional Min area
-4.5; SVG/PNG-24 size ratio; HQ memory cap).
+4.5; SVG/PNG-24 size ratio; HQ memory cap; wired in §8.5).
 
 **Recommendation (first version).** Ten anchors (table in §4) from 88 kB to 5.4 MB per case on average (nodes ×64
 between the ends), interpolated linearly in the slider position (geometrically for the minimum
@@ -436,3 +436,29 @@ nodes). The consumers measured in P8 (ALGORITHM.md §12.7, a 3.7 MP photo): anal
 keeps the points and the memo of every boundary until the end. The heavy slider positions raise the
 memory with the nodes (A9 has 6× the nodes of A6′). To address later: free each boundary's points
 and memo once it is fitted, and cap the memo; not done in this round.
+
+### 8.5 Wired (items 4–7b)
+
+The engine reads the anchor table (docs/ALGORITHM.md §20.2). At the default it reproduces the
+measured A6′ on every case (651 of 651 identical before the HQ budget and the pixel-art trigger
+were added). Final default against the previous baseline (all 651 cases; time is the CPU time
+summed over the cases at `--jobs 2`, a rough guide):
+
+| | ΔE mean | p95 | nodes | SVG MB | SVG/PNG-24 median | > 1 | worse >10 % (and >0.05) | time s |
+|---|---|---|---|---|---|---|---|---|
+| previous default | 1.693 | 4.99 | 22.33 M | 475 | 0.377 | 28 % | — | 230 |
+| slider at 60 % (HQ off) | **1.543** | **4.82** | 28.19 M | 544 | 0.393 | 28 % | 52 (36) | 254 |
+
+Two changes beyond A6′:
+
+- **HQ off on large images.** The three photos analyzed above 1 Mi px (15 cases) skip the free
+  ellipses, symmetries, repeats and the erf localizer: ΔE −0.003 to 0, bytes +0.1 to +0.3 %. At the
+  same 4 Mi px cap, the time saved on the 2 MP `perf` scenes is 2–5 % only (sharp 708 → 694 ms,
+  noisy 1111 → 1054, JPEG 848 → 812, noisy JPEG 1217 → 1169); the 1.5–1.8× of the former Fast mode
+  came from its 1 Mi px cap.
+- **Pixel art on small images.** With the side test alone (≤ 64 px), 16 small antialiased icons
+  of the benchmark (`@half` icons at 64 px, the synthetic small icon) became pixel art: p95 +2 to
+  +17 each, ΔE up to +2.6. Their distinct opaque colors (94 to 2191) separate them from sprites, so
+  the automatic trigger also requires at most 64 colors [taste]. Two synthetic cases stay pixel art
+  (`06-small-icon` clean, 35 colors: ΔE +0.015, p95 −1.39; at half size, 24 px: ΔE +0.26), with
+  larger files (+350 % and +520 % on files of a few hundred bytes).
