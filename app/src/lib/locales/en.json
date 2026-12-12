@@ -23,6 +23,7 @@
     },
     "bytes": "{value} B",
     "kilobytes": "{value} KB",
+    "memoryReduced": "image reduced to {pixels} MP to fit in memory",
     "error": "Error: {message}",
     "invalidImage": "Can't read this image",
     "downscaled": "Image downscaled to {width}×{height}"

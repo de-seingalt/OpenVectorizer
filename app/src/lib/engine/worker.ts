@@ -54,7 +54,7 @@ async function handle(req: WorkerRequest): Promise<WorkerResponse> {
   switch (req.type) {
     case 'vectorize': {
       const output = analysisFor(req).vectorize(req.options) as Output;
-      return { id: req.id, ok: true, type: 'vectorize', output, ms: ms() };
+      return { id: req.id, ok: true, type: 'vectorize', output, ms: ms(), memory: memory.buffer.byteLength };
     }
     case 'report': {
       const report = analysisFor(req).report() as AnalysisReport;

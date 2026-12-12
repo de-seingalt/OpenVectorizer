@@ -31,7 +31,7 @@ export type WorkerRequest =
   | (Common & { type: 'zones'; settings: ZoneSettings });
 
 export type WorkerResponse =
-  | { id: number; ok: true; type: 'vectorize'; output: Output; ms: number }
+  | { id: number; ok: true; type: 'vectorize'; output: Output; ms: number; memory: number }
   | { id: number; ok: true; type: 'report'; report: AnalysisReport; ms: number; memory: number }
   | { id: number; ok: true; type: 'layer'; info: LayerInfo; data: Uint8Array; ms: number; memory: number }
   | { id: number; ok: true; type: 'zones'; info: LayerInfo; data: Uint8Array; ms: number; memory: number }

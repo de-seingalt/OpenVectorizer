@@ -571,6 +571,11 @@
           {svg ? t('app.updating') : t('app.working')}
         {:else if stats}
           → {t('app.shapes', { count: stats.pathCount })} · {size(stats.bytes)} · {Math.round(ms)} ms
+          {#if stats.memoryPixels > 0}
+            · <span data-memory-reduced>
+              {t('app.memoryReduced', { pixels: (stats.memoryPixels / 1e6).toFixed(1) })}
+            </span>
+          {/if}
         {/if}
       </span>
     {:else}

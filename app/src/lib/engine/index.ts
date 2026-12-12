@@ -10,6 +10,7 @@ import type { GuideSet } from './generated/GuideSet';
 import type { ShapeList } from './generated/ShapeList';
 import type { ZoneSettings } from './generated/ZoneSettings';
 import { STALE, type Common, type WorkerRequest, type WorkerResponse } from './protocol';
+import { shouldRecycle } from './recycle';
 
 export type { AnalysisReport } from './generated/AnalysisReport';
 export type { BaseShape } from './generated/BaseShape';
@@ -106,7 +107,10 @@ type Job = { req: WorkerRequest; resolve: (r: Done) => void; reject: (e: Error) 
  * their kind, and superseded promises reject with `SupersededError` (callers should ignore it).
  */
 export class Engine {
-  #worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  #worker = this.#spawn();
+  /** Size of the worker's WASM memory at its last answer, and the image it last analyzed. */
+  #memory = 0;
+  #workerImageId: number | null = null;
   #nextId = 1;
   #nextImageId = 1;
   #imageIds = new WeakMap<ImageData, number>();
@@ -116,23 +120,36 @@ export class Engine {
   /** Image and options of the last vectorization: an inspection with the same ones needs no pixels. */
   #analyzed: { imageId: number; options: string } | null = null;
 
-  constructor() {
-    this.#worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      const res = event.data;
-      const current = this.#current;
-      this.#current = null;
-      this.#busy = false;
-      if (current && current.id === res.id) {
-        // The worker now holds the analysis of this request's image and options.
-        if (res.ok && current.req.type !== 'snap' && (current.req.type === 'vectorize' || current.req.rgba)) {
-          this.#analyzed = { imageId: current.req.imageId, options: JSON.stringify(current.req.options) };
-        }
-        if (this.#queued[current.req.type]) current.reject(new SupersededError());
-        else if (res.ok) current.resolve(res);
-        else current.reject(new Error(res.error));
+  #spawn(): Worker {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => this.#answer(event.data);
+    return worker;
+  }
+
+  /** A new worker in place of the current one, whose WASM memory is then freed. */
+  #recycle() {
+    this.#worker.terminate();
+    this.#worker = this.#spawn();
+    this.#memory = 0;
+    this.#workerImageId = null;
+    this.#analyzed = null;
+  }
+
+  #answer(res: WorkerResponse) {
+    const current = this.#current;
+    this.#current = null;
+    this.#busy = false;
+    if (res.ok && 'memory' in res) this.#memory = res.memory;
+    if (current && current.id === res.id) {
+      // The worker now holds the analysis of this request's image and options.
+      if (res.ok && current.req.type !== 'snap' && (current.req.type === 'vectorize' || current.req.rgba)) {
+        this.#analyzed = { imageId: current.req.imageId, options: JSON.stringify(current.req.options) };
       }
-      this.#pump();
-    };
+      if (this.#queued[current.req.type]) current.reject(new SupersededError());
+      else if (res.ok) current.resolve(res);
+      else current.reject(new Error(res.error));
+    }
+    this.#pump();
   }
 
   #imageId(image: ImageData): number {
@@ -246,6 +263,11 @@ export class Engine {
     if (!kind) return;
     const job = this.#queued[kind]!;
     delete this.#queued[kind];
+    // A new image after a very large one: a new worker, to give the WASM memory back.
+    if (job.req.rgba && job.req.type !== 'snap') {
+      if (shouldRecycle(this.#memory, job.req.imageId === this.#workerImageId)) this.#recycle();
+      this.#workerImageId = job.req.imageId;
+    }
     this.#busy = true;
     this.#current = { ...job, id: job.req.id };
     this.#worker.postMessage(job.req, job.req.rgba ? [job.req.rgba.buffer] : []);
