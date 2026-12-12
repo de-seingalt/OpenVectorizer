@@ -18,7 +18,7 @@ export type AnalysisReport = {
  */
 sourceWidth: number, sourceHeight: number, 
 /**
- * Size analyzed: the source, or its reduction to the pixel cap of the quality mode.
+ * Size analyzed: the source, or its reduction to the pixel cap.
  */
 width: number, height: number, 
 /**
