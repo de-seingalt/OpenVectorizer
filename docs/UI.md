@@ -502,6 +502,25 @@ check. Deviations are recorded under the item with their reason.
     lean cards, plain-word statuses, technical details folded, strings rewritten (en, fr),
     simpler view switches. · `DetectionPanel.svelte`, `RefinementPanel.svelte`, locales · e2e
     · every previous behavior still reachable.
+    *Done. Shared parts: `StepSection.svelte` (a section: switch or "always on" mark, name,
+    status, manual dot, content rendered only while open) and `ViewControls.svelte` (at most
+    three views in the switch, the others with opacity and dimming under "Display"; legends
+    "Less … More", numbers in technical mode). Guide detection: "All guides" (the overview,
+    shown when no section is open; its per-script counts in Technical details), then Edges,
+    JPEG grain filter, Lines and curves, Color zones, Thin strokes and spots, Texture (and the
+    pixel-art grid); statuses such as "41235 edges", "150 shapes found", "Not needed (no
+    JPEG)", "For viewing only"; visible settings: edge threshold ("Find more … Find fewer"),
+    minimum relevance, shape kinds (show/use), zone color tolerance and smallest zone; the
+    script inputs, minimum significance, gray chroma, counts, factors of a selected guide and
+    every map explanation in Technical details; edges show Guides / Points / Status, with Image
+    read and Blur under Display (`Filter.mainViews`). Refinement: three sections, Corners
+    (mode, radius, show corners, the selected-corner editor; the number of sharp corners and
+    the sharp-corner angle in Technical details), Geometry (Geometry, show guides; Scale in
+    Technical details), Shapes (smallest shape, cut-out shapes, fill seams); selecting a corner
+    on the image opens Corners. The "Show technical details" switch is at the bottom of each
+    step tab (one shared, remembered setting). Fixed on the way: opening a script set its
+    minimum relevance by hand (the slider's echo of the automatic value); a tolerance of 0.01
+    now ignores it.*
 11. **Inspect lens.** In the viewer's Original and Result modes (not Compare), an "Inspect"
     toggle (toolbar icon button, tooltip "Inspect (I)", key `I`, ignored while typing; `Esc`
     turns it off) shows around the pointer a circular window onto the other image (Result mode:
@@ -511,7 +530,24 @@ check. Deviations are recorded under the item with their reason.
     ring. It reuses the nested view box of results traced below the pixel cap. ·
     `Viewer.svelte`, `$lib/prefs.svelte.ts`, locales · e2e: toggled by key and button, shown on
     hover, same screen size at two zoom levels, closed by `Esc` · no misalignment.
+    *Done. The lens clips the other layer with `clip-path: circle()` in its own coordinates:
+    the original image over the result (Result mode), or the result's viewport SVG with its
+    nested view box (or the map, in the step tabs) over the original (Original mode), so it is
+    aligned whatever the zoom, pan or pixel cap. The pointer position is applied once per
+    animation frame. Size 180 px, 80–400 px by 20 px with `[` / `]`, saved in local storage
+    (`LENS` in `$lib/prefs.svelte.ts`, [taste]). Touch: press and drag shows it and suspends
+    the pan. The button appears only in Original and Result modes; `I` does nothing in
+    Compare.*
 12. **Verification** (item 8): e2e updated (sections collapse, the technical-details switch
     survives a reload, everything reachable, Inspect); `pnpm check && pnpm lint && pnpm test
     && pnpm test:e2e` pass; screenshots in `ui-round2/`, with the lens in both modes at two
     zoom levels.
+    *Done: `pnpm check`, `pnpm lint`, `pnpm test` (39) and the e2e suite (Chromium and
+    Firefox, 11 tests) pass. pnpm hangs on this workstation (corepack), so the same commands
+    ran through the local binaries, the e2e against a `vite preview` started by the run
+    (through `scripts/safe-run.sh`). e2e: sections open and close on their header (each tab),
+    the technical-details switch is shared by the tabs and survives a reload, every former
+    control is reached (other views under Display, settings in Technical details), the lens
+    (key and button, hover, constant size at two zoom levels, `[`/`]`, leaving the preview,
+    Original mode, `Esc`). Screenshots: `round2-*` (both images, every tab and section) and
+    `inspect-*` (both modes, two zoom levels).*
