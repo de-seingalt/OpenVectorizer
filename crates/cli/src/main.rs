@@ -74,7 +74,7 @@ enum Command {
         /// Write only report.json, no SVG, input or heatmap per case (parameter sweeps).
         #[arg(long)]
         report_only: bool,
-        /// Sources measured at once (threads; default: a quarter of the cores, at most 4). The
+        /// Sources measured at once (threads; default: a quarter of the cores, at most 2). The
         /// report is the same for any number; the times are only comparable at 1.
         #[arg(long, default_value_t = bench::default_jobs())]
         jobs: usize,

@@ -9,7 +9,7 @@ step() { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }
 step "Rust: format";         cargo fmt --all -- --check
 step "Rust: clippy";         cargo clippy --all-targets -- -D warnings
 step "Constants labeled";   node scripts/check-constants.mjs
-# The heavy steps run through the safety harness (memory cap, low priority, at most four at once);
+# The heavy steps run through the safety harness (memory cap, low priority, at most two at once);
 # they are compiled first, outside of it.
 SAFE=scripts/safe-run.sh
 step "Rust: tests";          cargo test --quiet --no-run

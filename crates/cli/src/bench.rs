@@ -294,10 +294,10 @@ pub struct EvalArgs<'a> {
     pub jobs: usize,
 }
 
-/// \[budget] Default of `eval --jobs`: a quarter of the cores, at most four, so that a benchmark
+/// \[budget] Default of `eval --jobs`: a quarter of the cores, at most two, so that a benchmark
 /// leaves the machine usable (docs/research/09-memory.md).
 pub fn default_jobs() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).clamp(1, 4))
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).clamp(1, 2))
 }
 
 /// Options from a JSON file of partial options (camelCase, as the app sends them) merged over

@@ -8,7 +8,7 @@
 #
 # SAFE_RUN_MEMORY   cap of the command's memory (default and maximum 3G; it can only be lowered).
 # SAFE_RUN_SLOTS    commands allowed at once, all users of this script together (default and
-#                   maximum 4). A command waits for a free slot.
+#                   maximum 2). A command waits for a free slot.
 # An out-of-memory kill (exit status 137) is the expected outcome of a command that needs more:
 # lower the load, never raise the cap.
 #
@@ -27,7 +27,7 @@ if [[ -n "${SAFE_RUN_ACTIVE:-}" ]]; then
 fi
 
 MAX_BYTES=$((3 * 1024 * 1024 * 1024))
-MAX_SLOTS=4
+MAX_SLOTS=2
 memory="${SAFE_RUN_MEMORY:-3G}"
 slots="${SAFE_RUN_SLOTS:-$MAX_SLOTS}"
 
