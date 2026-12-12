@@ -39,7 +39,8 @@
     "layer": "Résultat",
     "updating": "Mise à jour…",
     "previousResult": "résultat précédent",
-    "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)"
+    "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)",
+    "inspect": "Inspecter (I)"
   },
   "detail": {
     "label": "Détail",
@@ -97,7 +98,7 @@
   },
   "geometry": {
     "label": "Géométrie",
-    "off": "Tracé brut",
+    "off": "À main levée",
     "strong": "Formes régulières",
     "hint": "Droites, arcs, rayons égaux, cercles et ellipses (même sur des formes qui en touchent d’autres), symétries et formes répétées.",
     "scale": "Échelle",
@@ -138,9 +139,9 @@
     }
   },
   "advanced": {
-    "smoothness": "Angle minimal des coins (auto)",
+    "smoothness": "Angle des coins vifs",
     "smoothnessHint": "Faible : même les coins ouverts restent vifs. Élevé : seuls les coins aigus le restent.",
-    "minArea": "Surface minimale (px)",
+    "minArea": "Plus petite forme (px)",
     "cutout": "Formes découpées",
     "cutoutHint": "Aucun chevauchement entre formes (au lieu d’un empilement).",
     "fillGaps": "Combler les jointures",
@@ -172,12 +173,6 @@
     "filters": "Étapes",
     "toggle": "Utiliser {name}",
     "off": "Désactivé",
-    "resetFilter": "Remettre {name} en automatique",
-    "role": {
-      "required": "Requis",
-      "optional": "Facultatif",
-      "inspection": "Inspection"
-    },
     "view": "Vue",
     "opacity": "Opacité",
     "dim": "Assombrir l’image dessous",
@@ -243,38 +238,32 @@
       }
     },
     "edges": {
-      "name": "Détection des contours",
+      "name": "Contours",
       "description": "Les contours sous-pixel de l’image originale, avec leur force et leur flou.",
       "why": "les formes, le statut des frontières et la réparation reposent tous sur les contours.",
-      "headline": "{points} points · {chains} chaînes",
       "points": "Points / candidats",
       "chains": "Chaînes",
       "strength": "Force (médiane)",
       "blur": "Flou σ (médiane)",
       "thresholds": "Facteur des seuils",
       "flags": "Flancs de trait · serrés · repli",
-      "sensitivity": "Facteur des seuils (manuel)",
       "hint": "Baissez le facteur pour trouver des contours plus faibles, augmentez-le pour ignorer les contours faibles. Le facteur automatique suit le bruit propre à l’image."
     },
     "thresholds": {
-      "name": "Seuils locaux",
+      "name": "Filtre du grain JPEG",
       "description": "Sur un JPEG, relève les seuils des contours dans les tuiles dont le bruit dépasse l’estimation globale, pour que le grain de compression ne crée pas de contours.",
-      "headline": "{tiles} tuiles relevées",
-      "inactive": "Inactif : cette image n’est pas traitée comme un JPEG.",
       "raised": "Tuiles aux seuils relevés"
     },
     "strokes": {
       "name": "Traits fins et taches",
       "description": "Les lignes plus fines que l’échelle de détection (crêtes) et les petites taches rondes. La réparation des régions s’en sert pour reconnecter les traits brisés et restaurer les points.",
-      "headline": "{strokes} traits · {spots} taches",
       "ridges": "Traits fins",
       "points": "points",
       "blobs": "Taches"
     },
     "shapes": {
-      "name": "Formes de base",
+      "name": "Lignes et courbes",
       "description": "Segments, arcs, cercles et ellipses mesurés sur les bords de l’image. Ils guident la position du tracé et sa simplification : le résultat reste fidèle à la source tout en dessinant une géométrie nette.",
-      "headline": "{kept} sur {detected} gardées",
       "minSignificance": "Significativité minimale",
       "kinds": "Formes de base par type",
       "kind": "Type",
@@ -286,19 +275,17 @@
       "useKind": "Utiliser {kind} comme guides"
     },
     "busy": {
-      "name": "Densité",
+      "name": "Texture",
       "description": "Densité de contours de chaque tuile comparée à la médiane de l’image. Mesurée seulement : le tracé ne l’utilise pas encore.",
       "why": "mesurée seulement, rien à désactiver : le tracé ne la lit pas.",
-      "headline": "{tiles} tuiles chargées sur {total}",
       "tiles": "Tuiles chargées ({tile} px)",
       "max": "κ le plus grand"
     },
     "zones": {
-      "name": "Zones de couleur similaire",
+      "name": "Zones de couleur",
       "description": "Zones de même teinte quelles que soient leur luminosité et leur contraste, pour que les ombres et l’éclairage ne coupent pas une zone. Pour l’inspection : la vectorisation ne l’utilise pas.",
       "why": "un filtre d’inspection : il ne modifie pas le résultat.",
-      "headline": "Zones de teinte, luminosité ignorée",
-      "hueTolerance": "Tolérance de teinte",
+      "hueTolerance": "Tolérance de couleur",
       "grayChroma": "Gris sous la chroma",
       "minArea": "Plus petite zone",
       "count": {
@@ -307,10 +294,6 @@
       },
       "hue": "Teinte {hue}°",
       "neutral": "Neutre (gris)",
-      "family": {
-        "one": "{share} · {count} zone",
-        "other": "{share} · {count} zones"
-      },
       "more": "{count} autres teintes"
     },
     "views": {
@@ -340,11 +323,11 @@
         "detail": "pour chaque bloc 8×8 de la source, le saut moyen à travers ses bords divisé par le saut moyen à l’intérieur : environ 1 sans compression, plus sur une grille de blocs JPEG. Transparent : trop peu de pixels variés pour conclure."
       },
       "busy": {
-        "label": "Densité",
+        "label": "Texture",
         "hint": "Densité de contours de chaque tuile comparée à la médiane de l’image (κ). Transparent : peu chargé. Élevée dans les textures (feuillage, grain, hachures)."
       },
       "thresholds": {
-        "label": "Tuiles relevées",
+        "label": "Zones relevées",
         "hint": "Tuiles où les seuils des contours ont été relevés au-dessus du facteur global (×{global}), d'après le bruit local d'un JPEG. Transparent : le facteur global s'applique."
       },
       "edges": {
@@ -368,7 +351,7 @@
         "hint": "Chaque zone peinte de la teinte moyenne de sa famille (gris : neutre), son contour plus sombre."
       },
       "input": {
-        "label": "Entrée du script",
+        "label": "Image lue",
         "hint": "L’image que lit ce script, après ses réglages d’entrée."
       },
       "pixelArt": {
@@ -472,7 +455,8 @@
     "tech": {
       "size": "Taille de l’image (px)",
       "view": "{view} : {detail}"
-    }
+    },
+    "moreViews": "Autres vues"
   },
   "auto": {
     "label": "Auto",
@@ -484,9 +468,9 @@
     "hint": "Choisi par le moteur. Modifiez-le pour le régler à la main."
   },
   "det": {
-    "intro": "Des scripts qui lisent l’image et produisent des repères vectoriels : bords, formes de base, zones de couleur proche, traits fins et points. La vue d’ensemble montre l’image traitée avec les repères pertinents, tels que la vectorisation les reçoit ; sélectionnez un script pour voir son entrée et tous ses repères.",
+    "intro": "Trouve les lignes et les formes que suit le tracé. Sans section ouverte, l’image montre les repères les plus pertinents.",
     "scripts": "Scripts",
-    "overview": "Vue d’ensemble",
+    "overview": "Tous les repères",
     "overviewHint": "Repères pertinents affichés / trouvés, par script.",
     "pixelArt": "Pixel art : l’image est tracée sur sa grille ; les autres scripts ne sont pas utilisés.",
     "markers": "Repères",
@@ -503,12 +487,13 @@
     },
     "script": {
       "edges": "Bords",
-      "shapes": "Formes de base",
+      "shapes": "Lignes et courbes",
       "strokes": "Traits fins et points",
       "grid": "Grille du pixel art"
     },
     "grid": {
-      "headline": "{columns} × {rows} cases"
+      "headline": "{columns} × {rows} cases",
+      "help": "La grille de pixels que suit le tracé."
     },
     "minRelevance": "Pertinence minimale",
     "retained": "{kept} repères affichés sur {all}",
@@ -542,6 +527,45 @@
       "preprocessed": "Pré-traitée",
       "blur": "Flou",
       "edgesHint": "Les formes de base, les traits fins et les points sont trouvés sur ces bords et lisent la même entrée."
+    },
+    "overviewStatus": {
+      "one": "{count} repère pertinent affiché",
+      "other": "{count} repères pertinents affichés"
+    },
+    "viewOnly": "Pour visualiser seulement",
+    "edges": {
+      "status": {
+        "one": "{count} contour",
+        "other": "{count} contours"
+      },
+      "help": "Trouve les frontières entre couleurs : tous les repères en partent.",
+      "threshold": "Seuil des contours",
+      "more": "En trouver plus",
+      "fewer": "En trouver moins"
+    },
+    "thresholds": {
+      "status": {
+        "active": "Actif sur ce JPEG",
+        "idle": "Inutile (pas de JPEG)"
+      },
+      "help": "Sur un JPEG, ignore les contours dus au grain de compression."
+    },
+    "strokes": {
+      "status": "{strokes} traits · {spots} taches",
+      "help": "Les traits fins et les petits points, pour qu’ils ne se perdent pas."
+    },
+    "shapes": {
+      "status": {
+        "one": "{count} forme trouvée",
+        "other": "{count} formes trouvées"
+      },
+      "help": "Droites, arcs, cercles et ellipses qui gardent le dessin régulier."
+    },
+    "zones": {
+      "help": "Zones d’une même couleur quel que soit l’éclairage, pour voir ce qui va ensemble."
+    },
+    "busy": {
+      "help": "Montre les zones texturées (feuillage, grain, hachures)."
     }
   },
   "hq": {
@@ -564,8 +588,30 @@
     "reset": "Tout remettre en automatique"
   },
   "refine": {
-    "tracing": "Tracé",
-    "pixelArt": "Le pixel art est tracé sur sa grille : les coins et les réglages du tracé ne sont pas utilisés. Ses réglages (fusion des couleurs, arrondi, cellules) sont dans l’onglet Pré-traitement."
+    "pixelArt": "Le pixel art est tracé sur sa grille : ces réglages ne servent pas. Ses propres réglages sont dans Prétraitement.",
+    "intro": "Peaufine le dessin : coins, formes régulières, petites formes. Tout est automatique.",
+    "sections": "Finitions",
+    "auto": "Auto",
+    "manual": "Réglé à la main",
+    "corners": {
+      "help": "Coins vifs ou arrondis ; cliquez sur un coin de l’image pour le changer seul."
+    },
+    "cornerRadiusValue": "Réglage du rayon : {value} (−100 plus vif, 0 au plus juste, 100 plus rond)",
+    "geometry": {
+      "help": "Redresse les droites et régularise arcs, cercles et symétries.",
+      "status": {
+        "one": "{count} ligne ou courbe suivie",
+        "other": "{count} lignes et courbes suivies"
+      }
+    },
+    "shapes": {
+      "name": "Formes",
+      "help": "Les plus petites formes gardées, et l’assemblage des formes dans le fichier.",
+      "cutout": "Formes découpées",
+      "stacked": "Formes empilées",
+      "seamsFilled": "joints comblés",
+      "minAreaHint": "Les formes plus petites rejoignent leur voisine. La valeur automatique suit le curseur Détail."
+    }
   },
   "tech": {
     "title": "Détails techniques",

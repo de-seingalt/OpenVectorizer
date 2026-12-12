@@ -37,6 +37,8 @@ export type Filter = {
   role: Role;
   /** Views offered, the most useful first (the one shown when the filter is selected). */
   views: readonly View[];
+  /** How many of `views` the view switch shows; the others are under "Display" (all by default). */
+  mainViews?: number;
   /** The script whose guides it produces (Guide detection). */
   script?: Script;
   /** Not used when the image is pixel art (its own pipeline, docs/ALGORITHM.md §4.1). */
@@ -55,7 +57,8 @@ export const FILTERS: readonly Filter[] = [
     id: 'edges',
     tab: 'detection',
     role: 'required',
-    views: ['guides', 'input', 'edges', 'blur', 'status'],
+    views: ['guides', 'edges', 'status', 'input', 'blur'],
+    mainViews: 3,
     script: 'edges',
     skippedInPixelArt: true,
   },
@@ -65,6 +68,7 @@ export const FILTERS: readonly Filter[] = [
     tab: 'detection',
     role: 'optional',
     views: ['guides', 'input'],
+    mainViews: 1,
     script: 'shapes',
     skippedInPixelArt: true,
   },
@@ -74,6 +78,7 @@ export const FILTERS: readonly Filter[] = [
     tab: 'detection',
     role: 'optional',
     views: ['guides', 'ridges', 'input'],
+    mainViews: 2,
     script: 'strokes',
     skippedInPixelArt: true,
   },

@@ -11,7 +11,8 @@ test.use({ viewport: { width: 1280, height: 1000 } });
 
 async function shot(page: Page, name: string) {
   // (Let the maps and the summary of the step settle.)
-  await expect(page.locator('[data-tab="preprocessing"]')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+  for (const tab of await page.locator('[data-tab]').all())
+    await expect(tab).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${dir}/${prefix}-${name}.png` });
 }
@@ -28,6 +29,19 @@ async function tour(page: Page, name: string) {
   for (const id of ['input', 'noise', 'cleanup']) {
     await openSection(page, id);
     await shot(page, `${name}-${id}`);
+  }
+  // The other step tabs, when they follow the same layout (round 2).
+  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  if ((await page.locator('[data-tab="detection"] [data-accordion-trigger]').count()) > 0) {
+    await shot(page, `${name}-detection`);
+    await openSection(page, 'edges');
+    await shot(page, `${name}-detection-edges`);
+    await page.getByRole('tab', { name: 'Refinement' }).click();
+    await shot(page, `${name}-refinement`);
+    for (const id of ['corners', 'geometry', 'shapes']) {
+      await openSection(page, id);
+      await shot(page, `${name}-refinement-${id}`);
+    }
   }
 }
 

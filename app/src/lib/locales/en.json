@@ -39,7 +39,8 @@
     "layer": "Result",
     "updating": "Updating…",
     "previousResult": "previous result",
-    "vectorStale": "Vector (previous result, updating)"
+    "vectorStale": "Vector (previous result, updating)",
+    "inspect": "Inspect (I)"
   },
   "detail": {
     "label": "Detail",
@@ -94,7 +95,7 @@
   },
   "geometry": {
     "label": "Geometry",
-    "off": "Plain tracing",
+    "off": "Freehand",
     "strong": "Regular shapes",
     "hint": "Lines, arcs, equal radii, circles and ellipses (even on shapes that touch others), symmetries and repeated shapes.",
     "scale": "Scale",
@@ -132,9 +133,9 @@
     }
   },
   "advanced": {
-    "smoothness": "Minimum corner angle (auto)",
+    "smoothness": "Sharp-corner angle",
     "smoothnessHint": "Low: even wide corners stay sharp. High: only acute corners do.",
-    "minArea": "Minimum area (px)",
+    "minArea": "Smallest shape (px)",
     "cutout": "Cut-out shapes",
     "cutoutHint": "No overlap between shapes (instead of stacking them).",
     "fillGaps": "Fill seams",
@@ -166,12 +167,6 @@
     "filters": "Steps",
     "toggle": "Use {name}",
     "off": "Off",
-    "resetFilter": "Reset {name} to automatic",
-    "role": {
-      "required": "Required",
-      "optional": "Optional",
-      "inspection": "Inspection"
-    },
     "view": "View",
     "opacity": "Opacity",
     "dim": "Dim the image underneath",
@@ -237,38 +232,32 @@
       }
     },
     "edges": {
-      "name": "Edge detection",
+      "name": "Edges",
       "description": "Sub-pixel edges of the original image, with their strength and blur.",
       "why": "the shapes, the status of the boundaries and the repair are all built on the edges.",
-      "headline": "{points} points · {chains} chains",
       "points": "Points / candidates",
       "chains": "Chains",
       "strength": "Strength (median)",
       "blur": "Blur σ (median)",
       "thresholds": "Threshold factor",
       "flags": "Stroke flanks · crowded · fallback",
-      "sensitivity": "Threshold factor (manual)",
       "hint": "Lower the factor to find fainter edges, raise it to ignore weak ones. The automatic factor follows the image's own noise."
     },
     "thresholds": {
-      "name": "Local thresholds",
+      "name": "JPEG grain filter",
       "description": "On a JPEG, raises the edge thresholds in the tiles whose noise exceeds the global estimate, so compression grain does not make edges.",
-      "headline": "{tiles} tiles raised",
-      "inactive": "Inactive: this image is not treated as a JPEG.",
       "raised": "Tiles with raised thresholds"
     },
     "strokes": {
       "name": "Thin strokes and spots",
       "description": "Lines thinner than the detection scale (ridges) and small round spots (blobs). The repair of the regions uses them to reconnect broken strokes and restore dots.",
-      "headline": "{strokes} strokes · {spots} spots",
       "ridges": "Thin strokes",
       "points": "points",
       "blobs": "Spots"
     },
     "shapes": {
-      "name": "Base shapes",
+      "name": "Lines and curves",
       "description": "Segments, arcs, circles and ellipses measured on the raster edges. They guide the position of the tracing and its simplification: the result stays faithful to the source while drawing clean geometry.",
-      "headline": "{kept} of {detected} kept",
       "minSignificance": "Minimum significance",
       "kinds": "Base shapes by kind",
       "kind": "Kind",
@@ -280,19 +269,17 @@
       "useKind": "Use {kind} as guides"
     },
     "busy": {
-      "name": "Busyness",
+      "name": "Texture",
       "description": "Edge density of each tile compared with the image's median. Measured only: the tracing does not use it yet.",
       "why": "measured only, nothing to turn off: the tracing does not read it.",
-      "headline": "{tiles} of {total} tiles busy",
       "tiles": "Busy tiles ({tile} px)",
       "max": "Largest κ"
     },
     "zones": {
-      "name": "Similar-color zones",
+      "name": "Color zones",
       "description": "Zones of the same hue whatever their lightness and contrast, so shading and lighting do not split a zone. For inspection: the vectorization does not use it.",
       "why": "an inspection filter: it does not change the result.",
-      "headline": "Hue zones, lightness ignored",
-      "hueTolerance": "Hue tolerance",
+      "hueTolerance": "Color tolerance",
       "grayChroma": "Gray below chroma",
       "minArea": "Smallest zone",
       "count": {
@@ -301,10 +288,6 @@
       },
       "hue": "Hue {hue}°",
       "neutral": "Neutral (grays)",
-      "family": {
-        "one": "{share} · {count} zone",
-        "other": "{share} · {count} zones"
-      },
       "more": "{count} more hues"
     },
     "views": {
@@ -334,11 +317,11 @@
         "detail": "for each 8×8 block of the source, the mean step across its boundaries divided by the mean step inside it: about 1 without compression, higher on a JPEG block grid. Clear: too few varying pixels to tell."
       },
       "busy": {
-        "label": "Busyness",
+        "label": "Texture",
         "hint": "Edge density of each tile compared with the image's median (κ). Clear: not busy. High in textures (foliage, grain, hatching)."
       },
       "thresholds": {
-        "label": "Raised tiles",
+        "label": "Raised areas",
         "hint": "Tiles where the edge thresholds were raised above the global factor (×{global}), from the local noise of a JPEG. Clear: the global factor applies."
       },
       "edges": {
@@ -362,7 +345,7 @@
         "hint": "Each zone painted with the mean hue of its family (gray: neutral), its outline darker."
       },
       "input": {
-        "label": "Script input",
+        "label": "Image read",
         "hint": "The image this script reads, after its input settings."
       },
       "pixelArt": {
@@ -466,7 +449,8 @@
     "tech": {
       "size": "Image size (px)",
       "view": "{view}: {detail}"
-    }
+    },
+    "moreViews": "Other views"
   },
   "auto": {
     "label": "Auto",
@@ -478,9 +462,9 @@
     "hint": "Chosen by the engine. Change it to set it by hand."
   },
   "det": {
-    "intro": "Scripts that read the raster and produce vector guides: edges, base shapes, similar-color zones, thin strokes and spots. The overview shows the processed image with the relevant guides, as the vectorization receives them; select a script to see its input and all of its guides.",
+    "intro": "Finds the lines and shapes the tracing follows. With no section open, the image shows the most relevant guides.",
     "scripts": "Scripts",
-    "overview": "Overview",
+    "overview": "All guides",
     "overviewHint": "Relevant guides shown / found, per script.",
     "pixelArt": "Pixel art: the image is traced on its grid; the other scripts are not used.",
     "markers": "Guides",
@@ -497,12 +481,13 @@
     },
     "script": {
       "edges": "Edges",
-      "shapes": "Base shapes",
+      "shapes": "Lines and curves",
       "strokes": "Thin strokes and spots",
       "grid": "Pixel-art grid"
     },
     "grid": {
-      "headline": "{columns} × {rows} cells"
+      "headline": "{columns} × {rows} cells",
+      "help": "The pixel grid the tracing follows."
     },
     "minRelevance": "Minimum relevance",
     "retained": "{kept} of {all} guides shown",
@@ -536,6 +521,45 @@
       "preprocessed": "Pre-processed",
       "blur": "Blur",
       "edgesHint": "The base shapes, thin strokes and spots are found on these edges and read the same input."
+    },
+    "overviewStatus": {
+      "one": "{count} relevant guide shown",
+      "other": "{count} relevant guides shown"
+    },
+    "viewOnly": "For viewing only",
+    "edges": {
+      "status": {
+        "one": "{count} edge",
+        "other": "{count} edges"
+      },
+      "help": "Finds the boundaries between colors: every guide is built on them.",
+      "threshold": "Edge threshold",
+      "more": "Find more",
+      "fewer": "Find fewer"
+    },
+    "thresholds": {
+      "status": {
+        "active": "Active on this JPEG",
+        "idle": "Not needed (no JPEG)"
+      },
+      "help": "On a JPEG, ignores the edges made by compression grain."
+    },
+    "strokes": {
+      "status": "{strokes} strokes · {spots} spots",
+      "help": "Thin lines and small dots, so that they are not lost."
+    },
+    "shapes": {
+      "status": {
+        "one": "{count} shape found",
+        "other": "{count} shapes found"
+      },
+      "help": "Straight lines, arcs, circles and ellipses that keep the drawing regular."
+    },
+    "zones": {
+      "help": "Areas of one color whatever the lighting, to check what belongs together."
+    },
+    "busy": {
+      "help": "Shows the textured areas (foliage, grain, hatching)."
     }
   },
   "hq": {
@@ -558,8 +582,30 @@
     "reset": "Reset all to automatic"
   },
   "refine": {
-    "tracing": "Tracing",
-    "pixelArt": "Pixel art is traced on its grid: corners and the tracing settings are not used. Its settings (color merging, rounding, cells) are in the Pre-processing tab."
+    "pixelArt": "Pixel art is traced on its grid: these settings are not used. Its own settings are in Pre-processing.",
+    "intro": "Fine-tunes the drawing: corners, regular shapes, small shapes. Everything is automatic.",
+    "sections": "Refinements",
+    "auto": "Auto",
+    "manual": "Set by hand",
+    "corners": {
+      "help": "Sharp or rounded corners; click a corner on the image to change it alone."
+    },
+    "cornerRadiusValue": "Radius setting: {value} (−100 sharper, 0 best fit, 100 rounder)",
+    "geometry": {
+      "help": "Straightens lines and evens out arcs, circles and symmetries.",
+      "status": {
+        "one": "{count} line or curve followed",
+        "other": "{count} lines and curves followed"
+      }
+    },
+    "shapes": {
+      "name": "Shapes",
+      "help": "The smallest shapes kept, and how shapes fit together in the file.",
+      "cutout": "Cut-out shapes",
+      "stacked": "Stacked shapes",
+      "seamsFilled": "seams filled",
+      "minAreaHint": "Smaller shapes merge into their neighbor. The automatic value follows the Detail slider."
+    }
   },
   "tech": {
     "title": "Technical details",

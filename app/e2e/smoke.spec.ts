@@ -61,7 +61,15 @@ test('example image is vectorized and can be compared', async ({ page }) => {
 
   // Corners tool (Refinement tab): all round → no sharp corner; all sharp → every corner is sharp.
   await page.getByRole('tab', { name: 'Refinement' }).click();
-  const cornerCount = page.locator('#corners-label');
+  await expect(page.locator('[data-refinement] [data-selected="true"]')).toHaveCount(0);
+  const openSection = async (id: string) => {
+    const section = page.locator(`[data-filter="${id}"]`);
+    if ((await section.getAttribute('data-selected')) !== 'true')
+      await section.locator('[data-accordion-trigger]').click();
+    await expect(section).toHaveAttribute('data-selected', 'true');
+  };
+  await openSection('corners');
+  const cornerCount = page.locator('[data-filter="corners"] [data-status]');
   await page.getByRole('radio', { name: 'All rounded' }).click();
   await expect(cornerCount).toContainText(/\b0 of [1-9]\d* sharp/);
   await page.getByRole('radio', { name: 'All sharp' }).click();
@@ -111,7 +119,9 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(autoCorners).toBeChecked();
   await page.screenshot({ path: 'test-results/screens/02c-corners.png' });
 
-  // Geometry and guides: the tracing settings of the Refinement tab.
+  // Geometry and guides: the tracing settings of the Refinement tab (opening Geometry closes Corners).
+  await openSection('geometry');
+  await expect(page.locator('[data-filter="corners"]')).toHaveAttribute('data-selected', 'false');
   // Guides: show them, turn one line off (the tracing ignores it), then undo the choice.
   await page.getByRole('switch', { name: /Show guides/ }).click();
   const guidesCount = page.locator('#guides-count');
@@ -150,8 +160,10 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await detailSlider.focus();
   await detailSlider.press('Home');
   await page.getByRole('tab', { name: 'Refinement' }).click();
+  await openSection('geometry');
   await expect(page.getByRole('slider', { name: 'Geometry' })).toHaveAttribute('aria-valuenow', '1');
-  await expect(page.getByRole('slider', { name: 'Minimum area (px)' })).toHaveAttribute('aria-valuenow', '48');
+  await openSection('shapes');
+  await expect(page.getByRole('slider', { name: 'Smallest shape (px)' })).toHaveAttribute('aria-valuenow', '48');
   await page.getByRole('tab', { name: 'Simple' }).click();
   await page.getByRole('button', { name: 'Reset all to automatic' }).click();
   await expect(banner).toHaveCount(0);
@@ -237,15 +249,17 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-layer="cleaned"]')).toBeVisible();
   await expect(page.getByText(/junction/i)).toHaveCount(0);
   await page.locator('[data-guide]').last().dispatchEvent('click');
-  await expect(page.locator('[data-selected-guide]')).toContainText('Persistence');
+  await expect(page.locator('[data-selected-guide]')).toContainText('relevance');
   await shot(page, 'round3-detection-overview');
 
   // Selecting a script shows its input and all of its guides, the dropped ones dashed.
   const overviewCount = Number(await guideLayer.getAttribute('data-guides'));
-  await page.locator('[data-filter="edges"] button[aria-expanded]').click();
+  await page.locator('[data-filter="edges"] [data-accordion-trigger]').click();
   await expect(guideLayer).toHaveAttribute('data-script', 'edges');
   await expect(page.locator('[data-layer="input"]')).toBeVisible();
   await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).not.toBe(overviewCount);
+  // Opening it leaves the minimum relevance on automatic.
+  await expect(page.getByRole('button', { name: 'Reset Minimum relevance to automatic' })).toHaveCount(0);
   // A higher minimum relevance drops more guides (display only).
   const dropped = () => page.locator('[data-guide][data-dropped="true"]').count();
   const droppedBefore = await dropped();
@@ -259,7 +273,6 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('radio', { name: 'Points', exact: true }).click();
   const edgeLayer = page.locator('[data-layer="edges"]');
   await expect(edgeLayer).toBeVisible();
-  await expect(page.locator('#layer-legend')).toContainText('Computed in');
   // The map has drawn pixels (edge points are opaque, the rest is clear).
   const drawn = () =>
     edgeLayer.locator('canvas').evaluate((c: HTMLCanvasElement) => {
@@ -272,6 +285,12 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('radio', { name: 'Status', exact: true }).click();
   await expect(page.locator('[data-layer="status"]')).toBeVisible();
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
+  // The other views are under "Display"; a second click on the header goes back to the overview.
+  await page.locator('[data-filter="edges"] [data-display]').click();
+  await page.getByRole('radio', { name: 'Blur', exact: true }).click();
+  await expect(page.locator('[data-layer="blur"]')).toBeVisible();
+  await page.locator('[data-filter="edges"] [data-accordion-trigger]').click();
+  await expect(page.locator('[data-filter="overview"]')).toHaveAttribute('data-selected', 'true');
 
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
   // Turning an optional filter off vectorizes again without it.
@@ -400,4 +419,25 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await page.getByRole('button', { name: 'Reset all to automatic' }).click();
   await expect(pixelArt).toBeChecked({ timeout: 15_000 });
   expect(errors).toEqual([]);
+});
+
+test('the technical-details switch is shared by the step tabs and survives a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  const technical = page.getByRole('switch', { name: 'Show technical details' });
+  await expect(technical).not.toBeChecked();
+  await technical.click();
+  await page.getByRole('tab', { name: 'Refinement' }).click();
+  await expect(technical).toBeChecked();
+  await page.reload();
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
+  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  await expect(technical).toBeChecked();
+  // Every fold opens with it: the overview's figures are shown.
+  await expect(page.locator('[data-filter="overview"] [data-tech]')).toContainText('Edges', { timeout: 15_000 });
+  await technical.click();
+  await expect(technical).not.toBeChecked();
 });
