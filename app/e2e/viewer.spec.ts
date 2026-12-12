@@ -104,3 +104,77 @@ test('a result traced above the pixel cap stays aligned, and the busy state show
 
   expect(errors).toEqual([]);
 });
+
+/** Saves a screenshot for review when `SCREENSHOTS_DIR` is set (local runs only; CI skips it). */
+async function shot(page: Page, name: string) {
+  const dir = process.env.SCREENSHOTS_DIR;
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+}
+
+test('the Inspect lens shows the other image around the pointer, at a constant size', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
+
+  // Compare mode: no Inspect button, and the key does nothing.
+  const button = page.getByRole('button', { name: 'Inspect (I)' });
+  await expect(button).toHaveCount(0);
+  const lens = page.locator('[data-lens]');
+  const preview = page.getByRole('application', { name: 'Preview' });
+  const center = async () => {
+    const b = (await preview.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 20);
+  };
+
+  // Result mode: the key toggles the lens; it shows the original on hover.
+  await page.getByRole('radio', { name: 'Vector' }).click();
+  await expect(button).toBeVisible();
+  await page.keyboard.press('i');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await center();
+  await expect(lens).toHaveAttribute('data-lens', 'original');
+  await expect(page.locator('[data-lens-image]')).toBeAttached();
+  const size = async () => (await lens.boundingBox())!.width;
+  const before = await size();
+  expect(Math.abs(before - 180)).toBeLessThan(2);
+  await shot(page, 'inspect-result-fit');
+
+  // Same size on screen at another zoom level.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await center();
+  await expect.poll(size).toBeCloseTo(before, 0);
+  await shot(page, 'inspect-result-zoom');
+
+  // `]` enlarges it (remembered), `[` brings it back; the pointer leaving the preview hides it.
+  await page.keyboard.press(']');
+  await expect.poll(size).toBeCloseTo(before + 20, 0);
+  await page.keyboard.press('[');
+  await expect.poll(size).toBeCloseTo(before, 0);
+  await page.mouse.move(1200, 400); // over the side panel
+  await expect(lens).toHaveCount(0);
+
+  // Original mode: the lens shows the result (drawn as vectors).
+  await page.getByRole('radio', { name: 'Original' }).click();
+  await center();
+  await expect(lens).toHaveAttribute('data-lens', 'result');
+  await expect(page.locator('svg[data-result]')).toBeAttached();
+  await shot(page, 'inspect-original-zoom');
+  await page.getByRole('button', { name: 'Fit to view' }).click();
+  await center();
+  await expect.poll(size).toBeCloseTo(before, 0);
+  await shot(page, 'inspect-original-fit');
+
+  // Esc turns it off; the button turns it back on.
+  await page.keyboard.press('Escape');
+  await expect(lens).toHaveCount(0);
+  await expect(page.locator('svg[data-result]')).toHaveCount(0);
+  await button.click();
+  await center();
+  await expect(lens).toBeVisible();
+  await button.click();
+  await expect(lens).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

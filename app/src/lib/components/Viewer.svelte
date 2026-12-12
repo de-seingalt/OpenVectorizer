@@ -2,7 +2,7 @@
   // Zoomable / pannable comparison of the original raster and the SVG result.
   // The stage is laid out at its zoomed size (not CSS-scaled) so the SVG is
   // re-rendered crisply by the browser at every zoom level.
-  import { Loader2, Maximize, Minus, Plus } from '@lucide/svelte';
+  import { Loader2, Maximize, Minus, Plus, ScanSearch } from '@lucide/svelte';
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import type { Overlay } from '$lib/analysis';
@@ -13,6 +13,7 @@
   export type Rect = { x: number; y: number; w: number; h: number };
   import { percent, t } from '$lib/i18n';
   import { svgParts } from '$lib/svg';
+  import { LENS, prefs } from '$lib/prefs.svelte';
 
   type Mode = 'compare' | 'original' | 'vector';
 
@@ -243,6 +244,12 @@
   function onPointerDown(e: PointerEvent, kind: 'pan' | 'split') {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (kind === 'pan' && lensActive && e.pointerType === 'touch') {
+      lensTouch = true;
+      trackLens(e);
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
     if (kind === 'pan' && inspection?.square?.active) {
       const [x, y] = imagePoint(e);
       drawing = { x0: x, y0: y, rect: { x, y, w: 0, h: 0 } };
@@ -254,6 +261,8 @@
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (lensActive && (e.pointerType !== 'touch' || lensTouch)) trackLens(e);
+    if (lensTouch) return;
     if (drawing) {
       const [x, y] = imagePoint(e);
       const d = drawing;
@@ -274,7 +283,11 @@
     drag = { ...drag, x: e.clientX, y: e.clientY };
   }
 
-  function endDrag() {
+  function endDrag(e?: PointerEvent) {
+    if (lensTouch || e?.pointerType === 'touch') {
+      lensTouch = false;
+      trackLens(null);
+    }
     drag = null;
     const d = drawing;
     drawing = null;
@@ -282,11 +295,65 @@
     if (d && d.rect.w >= 1 && d.rect.h >= 1) inspection?.square?.onDraw(d.rect);
   }
   const shownRect = $derived(drawing?.rect ?? inspection?.square?.rect ?? null);
+
+  // --- Inspect lens (docs/UI.md §8, item 11) -------------------------------------------------
+  // In the Original and Result modes, a circular window around the pointer shows the other
+  // image, aligned pixel for pixel, at a constant size on screen.
+  let inspectOn = $state(false);
+  /** The lens is available: one image is shown alone and there is another to look through to. */
+  const lensMode = $derived(mode !== 'compare' && second);
+  const lensActive = $derived(inspectOn && lensMode);
+  /** Pointer position in the viewport (px), or `null` when off the image. */
+  let lensAt = $state<{ x: number; y: number } | null>(null);
+  let lensFrame = 0;
+  let lensNext: { x: number; y: number } | null = null;
+  /** Follows the pointer, once per frame. */
+  function trackLens(e: PointerEvent | null) {
+    if (e && box) {
+      const r = box.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const inside = x >= tx && y >= ty && x <= tx + width * scale && y <= ty + height * scale;
+      lensNext = inside ? { x, y } : null;
+    } else lensNext = null;
+    if (!lensFrame)
+      lensFrame = requestAnimationFrame(() => {
+        lensFrame = 0;
+        lensAt = lensNext;
+      });
+  }
+  const lensRadius = $derived(prefs.lensSize / 2);
+  /** The lens as a clip path, in the coordinates of the stage (the image box) or of the viewport. */
+  const lensClip = (dx: number, dy: number) =>
+    lensAt ? `circle(${lensRadius}px at ${lensAt.x - dx}px ${lensAt.y - dy}px)` : 'circle(0px at 0 0)';
+  /** Touch: the lens shows while pressing and dragging (the pan is suspended). */
+  let lensTouch = false;
+
+  function isTyping(target: EventTarget | null) {
+    const el = target as HTMLElement | null;
+    return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+  }
+  function onLensKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+    if (e.key === 'i' || e.key === 'I') {
+      if (!lensMode) return;
+      inspectOn = !inspectOn;
+    } else if (e.key === 'Escape') {
+      inspectOn = false;
+    } else if (lensActive && (e.key === '[' || e.key === ']')) {
+      prefs.lensSize = prefs.lensSize + (e.key === ']' ? LENS.step : -LENS.step);
+    }
+  }
   const pixelated = $derived(scale >= 2);
 </script>
 
 <!-- Corner radius drag: followed anywhere on the page until the button is released. -->
-<svelte:window onpointermove={moveRadiusDrag} onpointerup={endRadiusDrag} onpointercancel={() => (dragging = null)} />
+<svelte:window
+  onpointermove={moveRadiusDrag}
+  onpointerup={endRadiusDrag}
+  onpointercancel={() => (dragging = null)}
+  onkeydown={onLensKey}
+/>
 
 <div
   bind:this={box}
@@ -300,6 +367,7 @@
   onpointermove={onPointerMove}
   onpointerup={endDrag}
   onpointercancel={endDrag}
+  onpointerleave={() => trackLens(null)}
   role="application"
   aria-label={t('viewer.preview')}
   aria-busy={busy !== null}
@@ -321,10 +389,14 @@
         style:filter={inspection?.dim && (overlay || shapes) ? 'brightness(0.45) grayscale(0.7)' : 'none'}
       />
     {/if}
-    {#if overlay && mode !== 'original'}
+    {#if overlay && (mode !== 'original' || lensActive)}
       <div
         class="pointer-events-none absolute inset-0 overflow-hidden"
-        style:clip-path={mode === 'compare' ? `inset(0 0 0 ${width * scale * split}px)` : 'none'}
+        style:clip-path={mode === 'compare'
+          ? `inset(0 0 0 ${width * scale * split}px)`
+          : mode === 'original'
+            ? lensClip(tx, ty)
+            : 'none'}
         role="img"
         aria-label={overlay.label}
         data-layer={overlay.kind}
@@ -451,7 +523,7 @@
         />
       </svg>
     {/if}
-    {#if svg && !inspecting && mode !== 'original'}
+    {#if svg && !inspecting && (mode !== 'original' || lensActive)}
       <!-- The result is drawn inline, covering the viewport only, with a viewBox on the visible
            part of the image: the browser draws the curves at screen resolution at any zoom (an
            <img> would be rasterized once, and blurred when enlarged). -->
@@ -466,7 +538,11 @@
         role="img"
         aria-label={stale ? t('viewer.vectorStale') : t('viewer.vector')}
         data-stale={stale}
-        style:clip-path={mode === 'compare' ? `inset(0 0 0 ${Math.max(0, tx + width * scale * split)}px)` : 'none'}
+        style:clip-path={mode === 'compare'
+          ? `inset(0 0 0 ${Math.max(0, tx + width * scale * split)}px)`
+          : mode === 'original'
+            ? lensClip(0, 0)
+            : 'none'}
         style:filter={stale ? STALE_FILTER : 'none'}
       >
         <!-- The document's own view box, stretched over the image (0 0 width height). -->
@@ -483,6 +559,18 @@
           {@html parts.inner}
         </svg>
       </svg>
+    {/if}
+    {#if lensActive && mode === 'vector'}
+      <!-- The original through the lens, over the result (or the map). -->
+      <img
+        src={rasterUrl}
+        alt=""
+        draggable="false"
+        class="pointer-events-none absolute inset-0 h-full w-full"
+        style:image-rendering={pixelated ? 'pixelated' : 'auto'}
+        style:clip-path={lensClip(tx, ty)}
+        data-lens-image
+      />
     {/if}
     {#if showGuides && svg && !inspecting}
       <svg
@@ -602,6 +690,18 @@
     {/if}
   </div>
 
+  {#if lensActive && lensAt}
+    <div
+      class="pointer-events-none absolute z-10 rounded-full border border-white/80 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
+      style:left="{lensAt.x - lensRadius}px"
+      style:top="{lensAt.y - lensRadius}px"
+      style:width="{prefs.lensSize}px"
+      style:height="{prefs.lensSize}px"
+      data-lens={mode === 'vector' ? 'original' : 'result'}
+      aria-hidden="true"
+    ></div>
+  {/if}
+
   {#if second && mode === 'compare'}
     <!-- Split handle -->
     <div
@@ -674,6 +774,19 @@
         {inspecting ? t('viewer.layer') : t('viewer.vector')}
       </ToggleGroup.Item>
     </ToggleGroup.Root>
+    {#if lensMode}
+      <Button
+        variant={inspectOn ? 'secondary' : 'ghost'}
+        size="icon-sm"
+        aria-label={t('viewer.inspect')}
+        title={t('viewer.inspect')}
+        aria-pressed={inspectOn}
+        onclick={() => (inspectOn = !inspectOn)}
+        data-inspect
+      >
+        <ScanSearch />
+      </Button>
+    {/if}
     <div class="h-5 w-px bg-border"></div>
     <Button variant="ghost" size="icon-sm" aria-label={t('viewer.zoomOut')} onclick={() => zoomAt(1 / 1.25)}>
       <Minus />
