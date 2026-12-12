@@ -5,6 +5,8 @@
 //! file-complexity counts this gives an objective score agents can optimize
 //! (see `openvectorizer eval`).
 
+#![forbid(unsafe_code)]
+
 use openvectorizer_core::RgbaImage;
 use resvg::tiny_skia;
 pub use resvg::usvg;

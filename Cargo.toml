@@ -29,7 +29,9 @@ serde-wasm-bindgen = "0.6"
 insta = "1"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# The engine, the metrics and the WASM wrapper forbid it in their crate roots; the CLI's counting
+# allocator (crates/cli/src/memory.rs) is the one exception.
+unsafe_code = "deny"
 missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]

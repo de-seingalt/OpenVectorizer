@@ -13,6 +13,7 @@
 mod bench;
 mod detectbench;
 mod edgebench;
+mod memory;
 mod perfbench;
 
 use std::fs;
@@ -23,6 +24,10 @@ use anyhow::{Context, Result};
 use bench::Variant;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use openvectorizer_core::{CornerMode, Options, Quality, Stacking, vectorize};
+
+/// The heap is counted for `perf --memory` (docs/research/09-memory.md).
+#[global_allocator]
+static ALLOCATOR: memory::Counting = memory::Counting;
 
 #[derive(Parser, Debug)]
 #[command(version, about = "Convert raster images to clean SVG.")]
@@ -130,8 +135,8 @@ enum Command {
         runs: u32,
         /// Only time these image files.
         images: Vec<PathBuf>,
-        /// Write the scenes as raw RGBA files in this directory instead (for
-        /// `scripts/perf-wasm.mjs`).
+        /// Write the scenes (or the given images, decoded) as raw RGBA files in this directory
+        /// instead (for `scripts/perf-wasm.mjs`).
         #[arg(long)]
         dump: Option<PathBuf>,
         /// Measure the reduction above the pixel cap on large scenes instead (§13.5).
@@ -144,6 +149,13 @@ enum Command {
         /// Measure the "JPEG artifacts" case and the clean-up strength (§13.2, M11) instead.
         #[arg(long)]
         jpeg_case: bool,
+        /// Measure the heap instead: one run per image, peak and held memory by stage.
+        #[arg(long)]
+        memory: bool,
+        /// With `--memory`: list this many of the largest allocation sites (build with
+        /// `--features heap-sites`, and line tables for the file names).
+        #[arg(long, default_value_t = 0)]
+        sites: usize,
         #[command(flatten)]
         opts: OptArgs,
     },
@@ -317,8 +329,10 @@ fn main() -> Result<()> {
         Command::Detect { scenes, size, no_timings, dump, images } => {
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
-        Command::Perf { runs, images, dump, caps, golden, jpeg_case, opts } => {
-            if let Some(dir) = golden {
+        Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, sites, opts } => {
+            if memory {
+                perfbench::memory(&opts.to_options(), &images, sites)
+            } else if let Some(dir) = golden {
                 perfbench::golden(&dir)
             } else if jpeg_case {
                 perfbench::jpeg_case(&opts.to_options())

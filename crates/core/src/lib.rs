@@ -10,6 +10,8 @@
 //! writes the SVG; [`detect`] measures the primitives on the raster (guides that the tracing
 //! follows when they fit). Every image runs this pipeline (docs/ALGORITHM.md §16, P8).
 
+#![forbid(unsafe_code)]
+
 pub mod analysis;
 pub mod assoc;
 pub mod calib;

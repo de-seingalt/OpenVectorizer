@@ -20,6 +20,12 @@ clap.workspace = true
 image.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Only for `perf --memory --sites` (feature `heap-sites`, built with line tables): the allocation
+# sites of the heap profile (docs/research/09-memory.md).
+backtrace = { version = "0.3", optional = true }
 
 [lints]
 workspace = true
+
+[features]
+heap-sites = ["dep:backtrace"]

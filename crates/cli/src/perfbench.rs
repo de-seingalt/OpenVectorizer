@@ -8,7 +8,7 @@ use anyhow::Result;
 use openvectorizer_core::synth::degrade::{blur, noise};
 use openvectorizer_core::synth::quantize;
 use openvectorizer_core::synth::random::{ALL_KINDS, scene as random_scene};
-use openvectorizer_core::{Options, RgbaImage, vectorize_traced};
+use openvectorizer_core::{Options, RgbaImage, Session, vectorize_traced};
 
 use crate::edgebench::{peak_rss_mb, through_jpeg};
 
@@ -167,10 +167,19 @@ pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {
 
 pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Option<&Path>) -> Result<()> {
     if let Some(dir) = dump {
-        // Raw RGBA of the scenes, for the WASM measurement (scripts/perf-wasm.mjs).
+        // Raw RGBA of the scenes, or of the given images (decoded as the CLI does), for the WASM
+        // measurement (scripts/perf-wasm.mjs).
         std::fs::create_dir_all(dir)?;
-        for (k, (_, image)) in scenes()?.iter().enumerate() {
-            let name = format!("scene{k}-{}x{}.rgba", image.width(), image.height());
+        if images.is_empty() {
+            for (k, (_, image)) in scenes()?.iter().enumerate() {
+                let name = format!("scene{k}-{}x{}.rgba", image.width(), image.height());
+                std::fs::write(dir.join(name), image.data())?;
+            }
+        }
+        for path in images {
+            let image = crate::bench::load_raster(path)?;
+            let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = format!("{stem}-{}x{}.rgba", image.width(), image.height());
             std::fs::write(dir.join(name), image.data())?;
         }
         return Ok(());
@@ -190,6 +199,170 @@ pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Optio
     }
     if let (Some(a), Some(b)) = (before, peak_rss_mb()) {
         println!("  peak resident memory: {b:.0} MB (before: {a:.0} MB)");
+    }
+    Ok(())
+}
+
+/// A heap measurement of one vectorization: per clock reading of the engine, its time (ms), the
+/// live heap bytes and their highest value since the previous reading. The fitting reads the clock
+/// a few times per boundary: the readings are allocated beforehand, so that they are not counted
+/// in what the stages hold.
+struct Readings(Vec<(f64, usize, usize)>);
+
+/// \[technique] Readings allocated beforehand (24 bytes each, touched only when used).
+const READINGS: usize = 8 << 20;
+
+impl Readings {
+    /// The readings that close a lap of `ms` (the engine computes a lap as the difference of two
+    /// readings it got from the clock, so the same difference is found again bit for bit): the
+    /// index of the first and of the last reading.
+    #[allow(clippy::float_cmp)] // the lap is this very difference, bit for bit
+    fn window(&self, ms: f64) -> Option<(usize, usize)> {
+        let r = &self.0;
+        (1..r.len()).find_map(|j| {
+            // The readings are in increasing time: the first is near `t_j - ms`.
+            let near = r.partition_point(|x| x.0 < r[j].0 - ms);
+            (near.saturating_sub(2)..(near + 3).min(j)).find(|&i| r[j].0 - r[i].0 == ms).map(|i| (i, j))
+        })
+    }
+}
+
+const MB: f64 = 1e6;
+
+/// With the sites: a reading, the peak of the heap since the previous profile, and the largest
+/// allocation sites at that peak (estimated bytes).
+type Window = (usize, usize, Vec<(String, usize)>);
+
+/// \[technique] Allocation sites listed under each stage by `perf --memory --sites`.
+#[cfg(feature = "heap-sites")]
+const STAGE_SITES: usize = 6;
+/// \[technique] Shortest time between two profiles of the sites (ms): the boundaries read the
+/// clock too often to profile at each reading.
+#[cfg(feature = "heap-sites")]
+const PROFILE_EVERY: f64 = 50.0;
+
+/// The peak and held heap of each lap of `timings` (MB above `base`), with the sites of the
+/// highest profile taken during it.
+fn stage_table(timings: &[(&'static str, f64)], readings: &Readings, windows: &[Window], base: usize) {
+    println!("  {:<28} {:>8} {:>9} {:>9}", "stage", "ms", "peak MB", "held MB");
+    // The "fit: …" laps are sums over the boundaries, not windows of time.
+    for (stage, lap_ms) in timings.iter().filter(|t| !t.0.starts_with("fit:")) {
+        let Some((i, j)) = readings.window(*lap_ms) else { continue };
+        let top = readings.0[i + 1..=j].iter().map(|r| r.2).max().unwrap_or(0);
+        println!(
+            "  {stage:<28} {lap_ms:>8.0} {:>9.0} {:>9.0}",
+            (top.saturating_sub(base)) as f64 / MB,
+            (readings.0[j].1.saturating_sub(base)) as f64 / MB
+        );
+        if let Some((_, _, profile)) = windows.iter().filter(|w| w.0 > i && w.0 <= j).max_by_key(|w| w.1) {
+            for (site, bytes) in profile {
+                println!("  {:>39.1} MB  {site}", *bytes as f64 / MB);
+            }
+        }
+    }
+}
+
+/// `perf --memory`: one vectorization of each image (the 2 MP scenes without images), with the
+/// heap counted by the CLI's allocator (crates/cli/src/memory.rs): the peak of each stage, what is
+/// held at its end, and with the feature `heap-sites` the largest allocation sites at the end of
+/// stages A to F″ (what the session keeps) and at the peak.
+pub(crate) fn memory(options: &Options, images: &[PathBuf], sites: usize) -> Result<()> {
+    let list: Vec<(String, RgbaImage)> = if images.is_empty() {
+        scenes()?.into_iter().map(|(n, i)| (n.to_owned(), i)).collect()
+    } else {
+        images
+            .iter()
+            .map(|p| {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                Ok((name, crate::bench::load_raster(p)?))
+            })
+            .collect::<Result<_>>()?
+    };
+    let cap = options.pixel_cap();
+    println!(
+        "Heap (MB = 10^6 bytes), pixel cap {}; the input image is held before the engine starts",
+        if cap >= u64::from(u32::MAX) {
+            "none".to_owned()
+        } else {
+            format!("{:.2} Mi px", cap as f64 / f64::from(1 << 20))
+        }
+    );
+    for (name, image) in list {
+        let mp = f64::from(image.width()) * f64::from(image.height()) / 1e6;
+        let mut readings = Readings(Vec::with_capacity(READINGS));
+        // With the sites: at some readings, the reading, the peak since the previous profile and
+        // the largest sites at that peak.
+        #[allow(unused_mut)]
+        let mut windows: Vec<Window> = Vec::new();
+        #[cfg(feature = "heap-sites")]
+        let mut window = (f64::NEG_INFINITY, 0usize);
+        #[cfg(feature = "heap-sites")]
+        if sites > 0 {
+            crate::memory::enable();
+        }
+        let base = crate::memory::current();
+        crate::memory::lap();
+        let start = Instant::now();
+        let mut clock = || {
+            let t = start.elapsed().as_secs_f64() * 1000.0;
+            let (now, peak) = crate::memory::lap();
+            readings.0.push((t, now, peak));
+            #[cfg(feature = "heap-sites")]
+            if sites > 0 {
+                window.1 = window.1.max(peak);
+                if t - window.0 >= PROFILE_EVERY {
+                    windows.push((
+                        readings.0.len() - 1,
+                        window.1,
+                        crate::memory::window_profile(STAGE_SITES),
+                    ));
+                    window = (t, 0);
+                }
+            }
+            t
+        };
+        let session = Session::new(&image, options, &mut clock)?;
+        let (held, session_peak) = crate::memory::lap();
+        #[cfg(feature = "heap-sites")]
+        let at_session = (sites > 0).then(crate::memory::profile);
+        let (out, trace) = session.trace(options, false, &mut clock)?;
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        if readings.0.len() > READINGS {
+            eprintln!(
+                "warning: {} clock readings, more than allocated: the heap counts them",
+                readings.0.len()
+            );
+        }
+        let (_, trace_peak) = crate::memory::lap();
+        let peak = readings.0.iter().map(|r| r.2).max().unwrap_or(0).max(session_peak).max(trace_peak);
+        drop(session);
+        let nodes = openvectorizer_eval::segments(&out.svg)?;
+        println!(
+            "\n{name} ({mp:.2} MP): peak {:.0} MB above the input, session {:.0} MB, {nodes} segments, SVG {:.1} MB, {ms:.0} ms",
+            (peak - base) as f64 / MB,
+            (held - base) as f64 / MB,
+            out.svg.len() as f64 / MB,
+        );
+        stage_table(&trace.timings, &readings, &windows, base);
+        #[cfg(feature = "heap-sites")]
+        if let Some(at_session) = at_session {
+            for (title, profile) in
+                [("held by the session", at_session), ("at the peak", crate::memory::peak_profile())]
+            {
+                let total: usize = profile.iter().map(|p| p.1).sum();
+                println!("  allocation sites {title} (sampled, {:.0} MB in all):", total as f64 / MB);
+                for (site, bytes) in profile.iter().take(sites) {
+                    println!("    {:>7.1} MB  {site}", *bytes as f64 / MB);
+                }
+            }
+        }
+    }
+    #[cfg(not(feature = "heap-sites"))]
+    if sites > 0 {
+        eprintln!("--sites needs a build with `--features heap-sites` (and line tables for the file names)");
+    }
+    if let Some(b) = peak_rss_mb() {
+        println!("\npeak resident memory of the process: {b:.0} MiB");
     }
     Ok(())
 }
