@@ -9,10 +9,15 @@ step() { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }
 step "Rust: format";         cargo fmt --all -- --check
 step "Rust: clippy";         cargo clippy --all-targets -- -D warnings
 step "Constants labeled";   node scripts/check-constants.mjs
-step "Rust: tests";          cargo test --quiet
+# The heavy steps run through the safety harness (memory cap, low priority, at most four at once);
+# they are compiled first, outside of it.
+SAFE=scripts/safe-run.sh
+step "Rust: tests";          cargo test --quiet --no-run
+RUST_TEST_THREADS=4 $SAFE cargo test --quiet
 step "TS types up to date";  git diff --exit-code -- app/src/lib/engine/generated \
   || { echo "Generated TS types changed: commit them."; exit 1; }
-step "Quality benchmark";    cargo run --quiet --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json
+step "Quality benchmark";    cargo build --quiet --release -p openvectorizer-cli
+$SAFE target/release/openvectorizer eval testdata --baseline testdata/baseline.json
 step "WASM build";           scripts/build-wasm.sh
 step "Golden test (native = WASM)"; scripts/golden-wasm.sh
 cd app

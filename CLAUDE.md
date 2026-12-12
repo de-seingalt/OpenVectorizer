@@ -22,9 +22,10 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 ## Commands
 | Goal | Command |
 |---|---|
-| Everything CI checks | `scripts/check.sh` (`--quick` skips e2e) |
+| Everything CI checks | `scripts/check.sh` (`--quick` skips e2e; its heavy steps go through `safe-run.sh`) |
+| **Any heavy command** (eval, perf, convert of a large image, heavy tests, sweeps) | `scripts/safe-run.sh CMD…`: 3 GB cap per process, no swap, nice 19, idle I/O, at most 4 at once (`SAFE_RUN_MEMORY` can only lower the cap) |
 | Engine tests | `cargo test` |
-| Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`, `--retrace` times a second tracing with the session memo) → `target/eval/index.html` |
+| Quality benchmark | `cargo run --release -p openvectorizer-cli -- eval testdata --baseline testdata/baseline.json` (`--filter flags`, `--variants clean,jpeg35`, `--jobs N` sources at once, default min(4, cores/4), times comparable only at `--jobs 1`; `--retrace` times a second tracing with the session memo) → `target/eval/index.html` |
 | Benchmark with other settings | `eval testdata --options opts.json` (partial options in JSON, as the app sends them; also `convert`, `perf`; `--report-only`: report.json only, for sweeps) |
 | Primitives, targets G and I (synthetic ground truth) | `cargo run --release -p openvectorizer-cli -- detect` |
 | Whole-vectorization time by stage, 2 MP scenes | `cargo run --release -p openvectorizer-cli -- perf` (`--quality fast`, `--caps` reduction above the pixel cap, `--jpeg-case`, `--dump DIR` for `node scripts/perf-wasm.mjs DIR`) |
@@ -41,6 +42,9 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Desktop app (needs WebKitGTK libs) | `cd app && pnpm tauri dev` / `pnpm tauri build` |
 
 ## Rules
+- **Machine safety**: this is a daily workstation. Run every heavy command through `scripts/safe-run.sh`
+  (build first with `cargo build`, outside it). An out-of-memory kill is expected: lower the load (fewer
+  jobs, smaller images), never raise the caps. Never `--workspace`, never `cargo clean`.
 - **Quality is measured, not eyeballed.** Any engine change: run `eval`, report the ΔE/p95/nodes delta vs
   baseline in the PR. Inspect `target/eval/*.diff.png` heatmaps (Read them as images) to locate defects.
   Only update `testdata/baseline.json` when an improvement is validated, in a dedicated commit.

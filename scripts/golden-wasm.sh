@@ -9,8 +9,8 @@ mkdir -p "$DIR"
 cargo build --quiet --release -p openvectorizer-cli
 cargo build --quiet -p openvectorizer-wasm --target wasm32-unknown-unknown --release
 wasm-bindgen target/wasm32-unknown-unknown/release/openvectorizer_wasm.wasm --target nodejs --out-dir target/wasm-node
-target/release/openvectorizer perf --golden "$DIR" | sort > "$DIR/native.txt"
-node scripts/perf-wasm.mjs "$DIR" --hash | sort > "$DIR/wasm.txt"
+scripts/safe-run.sh target/release/openvectorizer perf --golden "$DIR" | sort > "$DIR/native.txt"
+scripts/safe-run.sh node scripts/perf-wasm.mjs "$DIR" --hash | sort > "$DIR/wasm.txt"
 if diff -u "$DIR/native.txt" "$DIR/wasm.txt"; then
   echo "Golden test: $(wc -l < "$DIR/native.txt") SVGs identical in native and WASM"
 else

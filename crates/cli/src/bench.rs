@@ -290,6 +290,14 @@ pub struct EvalArgs<'a> {
     pub retrace: bool,
     /// Write only report.json (no SVG, input or heatmap per case): parameter sweeps.
     pub report_only: bool,
+    /// Sources measured at once, on as many threads.
+    pub jobs: usize,
+}
+
+/// \[budget] Default of `eval --jobs`: a quarter of the cores, at most four, so that a benchmark
+/// leaves the machine usable (docs/research/09-memory.md).
+pub fn default_jobs() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 4).clamp(1, 4))
 }
 
 /// Options from a JSON file of partial options (camelCase, as the app sends them) merged over
@@ -349,54 +357,54 @@ pub fn run(args: &EvalArgs) -> Result<()> {
         "{:<40} {:>8} {:>8} {:>7} {:>6} {:>7} {:>6}",
         "case", "ΔE mean", "ΔE p95", "PSNR", "paths", "nodes", "ms"
     );
-    for src in &sources {
-        let reference = if src.ground_truth {
-            let svg = fs::read_to_string(&src.path)?;
-            let (w, h) = svg_size(&svg)
-                .with_context(|| format!("{}: root <svg> needs width and height", src.path.display()))?;
-            render_svg_with(&svg, w, h, &svg_options)
-                .with_context(|| format!("rendering {}", src.path.display()))?
-        } else {
-            load_raster(&src.path)?
-        };
-        let degradable = src.ground_truth || src.category == "photos";
-        let applicable = variants.iter().copied().filter(|v| degradable || *v == Variant::Clean);
-        for variant in applicable {
-            let key = format!("{}@{}", src.name, variant.name());
-            let input = variant.apply(&reference)?;
-            let t = Instant::now();
-            let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
-            let (result, trace) =
-                vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
-            let ms = t.elapsed().as_secs_f64() * 1000.0;
-            let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
-            let st = stages.entry(variant.name()).or_default();
-            for (name, ms) in &trace.timings {
-                *st.0.entry(name).or_default() += ms;
-            }
-            st.1.add(&trace.association);
-            let metrics =
-                evaluate(&reference, &result.svg).with_context(|| format!("evaluating output of {key}"))?;
-            if !args.report_only {
-                write_outputs(args.out, &key, &input, &reference, &result.svg)?;
-            }
-            println!(
-                "{:<40} {:>8.2} {:>8.2} {:>7.2} {:>6} {:>7} {:>6.0}",
-                key,
-                metrics.delta_e_mean,
-                metrics.delta_e_p95,
-                metrics.psnr,
-                metrics.paths,
-                metrics.nodes,
-                ms
-            );
-            categories.entry(src.category.clone()).or_default().push(key.clone());
-            let retrace_ms =
-                if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
-            let png_bytes = png_bytes(&input)?;
-            cases.insert(key, CaseResult { metrics, ms, trace_ms, retrace_ms, png_bytes });
+    // The sources run on `jobs` threads; their cases are printed and gathered in the order of the
+    // sources, so the report does not depend on the number of threads (the times do: with more
+    // than one job, they measure a loaded machine).
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let (send, receive) = std::sync::mpsc::channel::<(usize, Result<Vec<Case>>)>();
+    std::thread::scope(|scope| -> Result<()> {
+        for _ in 0..args.jobs.clamp(1, sources.len()) {
+            let send = send.clone();
+            let (next, sources, variants, svg_options) = (&next, &sources, &variants, &svg_options);
+            scope.spawn(move || {
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(src) = sources.get(k) else { break };
+                    let result = run_source(args, src, variants, svg_options);
+                    let failed = result.is_err();
+                    if send.send((k, result)).is_err() || failed {
+                        // On an error, the other threads stop at their next source.
+                        next.store(sources.len(), std::sync::atomic::Ordering::Relaxed);
+                        break;
+                    }
+                }
+            });
         }
-    }
+        drop(send);
+        let mut pending = BTreeMap::new();
+        let mut printed = 0;
+        for (k, result) in receive {
+            pending.insert(k, result?);
+            while let Some(done) = pending.remove(&printed) {
+                for c in done {
+                    let m = &c.result.metrics;
+                    println!(
+                        "{:<40} {:>8.2} {:>8.2} {:>7.2} {:>6} {:>7} {:>6.0}",
+                        c.key, m.delta_e_mean, m.delta_e_p95, m.psnr, m.paths, m.nodes, c.result.ms
+                    );
+                    let st = stages.entry(c.variant).or_default();
+                    for (name, ms) in &c.timings {
+                        *st.0.entry(name).or_default() += ms;
+                    }
+                    st.1.add(&c.association);
+                    categories.entry(sources[printed].category.clone()).or_default().push(c.key.clone());
+                    cases.insert(c.key, c.result);
+                }
+                printed += 1;
+            }
+        }
+        Ok(())
+    })?;
 
     let by_variant = variants
         .iter()
@@ -429,6 +437,62 @@ pub fn run(args: &EvalArgs) -> Result<()> {
         compare(&report, &base, args.max_regression)?;
     }
     Ok(())
+}
+
+/// One case of the benchmark, as a worker thread of [`run`] measured it.
+struct Case {
+    key: String,
+    variant: &'static str,
+    result: CaseResult,
+    timings: Vec<(&'static str, f64)>,
+    association: AssocReport,
+}
+
+/// The cases of one source: its reference rendered once, then each applicable variant vectorized
+/// and scored (and written unless `report_only`).
+fn run_source(
+    args: &EvalArgs,
+    src: &Source,
+    variants: &[Variant],
+    svg_options: &usvg::Options,
+) -> Result<Vec<Case>> {
+    let reference = if src.ground_truth {
+        let svg = fs::read_to_string(&src.path)?;
+        let (w, h) = svg_size(&svg)
+            .with_context(|| format!("{}: root <svg> needs width and height", src.path.display()))?;
+        render_svg_with(&svg, w, h, svg_options)
+            .with_context(|| format!("rendering {}", src.path.display()))?
+    } else {
+        load_raster(&src.path)?
+    };
+    let degradable = src.ground_truth || src.category == "photos";
+    let mut cases = Vec::new();
+    for variant in variants.iter().copied().filter(|v| degradable || *v == Variant::Clean) {
+        let key = format!("{}@{}", src.name, variant.name());
+        let input = variant.apply(&reference)?;
+        let t = Instant::now();
+        let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
+        let (result, trace) =
+            vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
+        let metrics =
+            evaluate(&reference, &result.svg).with_context(|| format!("evaluating output of {key}"))?;
+        if !args.report_only {
+            write_outputs(args.out, &key, &input, &reference, &result.svg)?;
+        }
+        let retrace_ms =
+            if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
+        let png_bytes = png_bytes(&input)?;
+        cases.push(Case {
+            key,
+            variant: variant.name(),
+            result: CaseResult { metrics, ms, trace_ms, retrace_ms, png_bytes },
+            timings: trace.timings,
+            association: trace.association,
+        });
+    }
+    Ok(cases)
 }
 
 /// report.json, and the visual report unless `report_only`.
