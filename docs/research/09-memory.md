@@ -32,6 +32,113 @@ load is lowered, the caps are never raised.
 | 6 | **HQ cap** recomputed with the operator's rule: the largest cap whose peak stays ≤ 1 GB for the worst image and is not worse in quality than the next smaller cap. Reported, not wired. | this note | — | cap and its table |
 | 7 | **Verification**: `eval --baseline` bit-identical (through the harness, `--jobs` ≤ 4), `scripts/golden-wasm.sh`, memory and time before/after per photo and cap (time: best of 3 at `nice 19`, ratios only), `scripts/check.sh`; update docs/ALGORITHM.md §12.7, §14.5 and CLAUDE.md. | docs | all gates | all pass |
 
-## 2. Measurements
+## 2. Measurements (item 2, before any engine change)
 
-To be filled by item 2.
+**Tools.** The CLI's global allocator counts the live heap bytes and their peak
+(`crates/cli/src/memory.rs`; the engine is untouched). `perf --memory [images…]` vectorizes each
+image once and prints, per stage, the peak heap during the stage and the heap held at its end, read
+at each lap of the engine's clock (the readings are allocated beforehand so they are not counted).
+Built with `--features heap-sites` (and `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`, in its own
+target directory), `--sites N` adds a sampling heap profile: one allocation sampled per MB
+allocated, with its stack; the live samples estimate the bytes of each allocation site, listed for
+each stage at its highest point, for what the session holds, and at the global peak. WASM:
+`node scripts/perf-wasm.mjs DIR 1 OPTIONS --memory` prints the linear memory after one
+vectorization (it never shrinks, so it is the peak); `perf --dump DIR images…` writes the inputs as
+RGBA decoded by the CLI, so that WASM and native read the same pixels. Every run went through
+`scripts/safe-run.sh` (3 GB cap), one at a time. Check: the counted heap plus the input matches
+the process's peak resident set (door at 4 Mi px: 1908 MB counted, 1897 MB resident).
+
+**Corpus.** The four large photos of research/08 §8.4 (Wikimedia Commons, public domain / CC0, not
+in the repository): butterfly (*Chlosyne lacinia*, 2000 × 1356, 2.71 MP), iguana (3840 × 2550,
+9.79 MP), door (Chania, 2759 × 4246, 11.71 MP), pomegranate (3011 × 2004, 6.03 MP); default settings
+(Balanced) with `--max-pixels` 2, 4 and 8 Mi px; and the four 2 MP scenes of `perf`.
+
+### 2.1 Peak memory against the pixel cap
+
+Native: peak heap above the input image (MB) / peak resident set of the process (MiB). WASM: linear
+memory after the vectorization (MiB). Segments of the output in the last column of each cell.
+
+| Photo (MP) | 2 Mi px | 4 Mi px | 8 Mi px |
+|---|---|---|---|
+| butterfly (2.71) | 212 / 233, WASM 214, 80 k | 290 / 303, WASM 280, 110 k | = 4 Mi px (below the cap) |
+| iguana (9.79) | 554 / 599, WASM 537, 240 k | 1088 / 1126, WASM 1025, 507 k | 1579 / 1642, WASM 1512, 647 k |
+| door (11.71) | **821 / 857, WASM 752**, 518 k | **1861 / 1809, WASM 1646**, 971 k | **killed at the 3 GB cap** (3.1 GB in research/08), WASM not run |
+| pomegranate (6.03) | 283 / 311, WASM 287, 128 k | 598 / 607, WASM 582, 200 k | 717 / 736, WASM 709, 222 k |
+
+2 MP scenes (sharp, blurred noisy, JPEG q60, noisy JPEG q50): peak heap 101 / 101 / 101 / 119 MB
+above the input; the process (holding the four scenes) peaks at 213 MiB; WASM linear memory 136 /
+138 / 138 / 153 MiB (process 203–226 MiB). **The 2 MP objective (≤ 300 MB) is already met.**
+
+WASM needs about 10 % less than native (32-bit pointers and `usize`). The peak follows the output:
+1.9–3.0 kB of heap per output segment at 4 Mi px (door 1.9, iguana 2.1, butterfly 2.6,
+pomegranate 3.0).
+
+### 2.2 By stage (door, 4 Mi px; MB above the input)
+
+| Stage | ms | peak during | held at the end |
+|---|---|---|---|
+| analysis (A) | 366 | 155 | 117 |
+| edges (B, C) | 3745 | **525** (ridges: Steger candidates 134 MB) | 211 |
+| detect (D) | 626 | 342 | 213 |
+| denoise, palette (E) | 827 | 265 | 188 |
+| repair (F′), junctions | 1410 | 302 | 237 |
+| topology (F, F″) | 2408 | 565 | **536 = the session** |
+| tracing: up to the end of "trace: corners" | 216 | 1031 | 1031 (+495: the topology built again, its working copy) |
+| tracing: isolated shapes, outlines, region shapes | 610 | 1042 | 1036 |
+| tracing: fit (G, H, I) | 2911 | **1861** | 1418 |
+| tracing: write (J) | 431 | 1258 | 1258 |
+
+The same shape on every photo: the session (stages A–F″) holds 30–40 % of the peak, the tracing
+multiplies it by 1.6–2 before fitting, and the fitting loop adds the last third to 45 %.
+
+### 2.3 By data structure (sampled allocation sites, MB)
+
+| Data structure | door 4 Mi px, session | door, peak | iguana 4 Mi px, peak | Where |
+|---|---|---|---|---|
+| Boundaries of the topology: points, per-point variance, edge position and variance, matched edge point, corners (`fit::Prepared`), component map | 302 | **596** (two copies) | 396 | `planar::lookup_run`, `fit::prepare`, `fit::find_corners` |
+| Plans of every run until stage I: segmentation pieces, items, span points | — | 330 | 215 | `fit::plan_segmented`, `segment.rs:718`, `fit::span_points` |
+| Span memo (R7): one `BTreeMap` entry per (span, nodes, model kind), with a whole `Model` even for Béziers | — | **289** | 180 | `segment.rs:645`, `memo.rs` |
+| Raster stages kept by the session: Oklab planes 50, edge points ~75, junction guides 32, cleaned and reduced images 17 + 17, label maps 17 | 234 | 234 | 128 | `oklab_planes`, `edges::detect`, `add_junctions` |
+| Stage I regularization, transient: all candidate pairs sorted (`pairs_1d` 101 MB), greedy and line elements | — | 210 | 49 | `trace/relations.rs` |
+| Working copy of the boundaries in `trace_topology` (`topology.prepared.clone()`, fillet corners, frame corners) | — | 166 | 115 | `planar.rs:598`, `split_frame_corners` |
+| Rest of the rebuilt topology (relabeled map) | — | 27 | 14 | `lib.rs:576` |
+| **Total sampled** | 536 | **1856** | 1100 | |
+
+**Findings.**
+1. **The boundaries exist three times during the tracing.** Default settings merge small regions
+   by Scale (§3.5), so `Session::trace` builds the whole topology again on a relabeled map
+   (`lib.rs:573`) while the session keeps its own, unused by that tracing; `trace_topology` then
+   clones the runs to add the fillet corners. That is ~460 MB of the door's 1.86 GB.
+2. **The span memo is the largest single structure** (289 MB on the door, 180 MB on the iguana):
+   a `BTreeMap` node per cost, each carrying a full `Model` (sized for an ellipse) even for a
+   Bézier cost. After a tracing, the session keeps it (in the app, as long as the image is open).
+3. **Every run's plan is kept until stage I**, which regularizes across runs (parallel and
+   orthogonal relations, equal radii): streaming cannot drop the plans themselves before stage I,
+   only what planning alone reads (span points, attachments, the per-span state).
+4. **Slack capacity**: the open runs' per-point vectors (`var`, `edge`, `edge_var`, `matched`,
+   `measured`) are built at their exact length, then grown by an `insert(0, …)` and a `push`,
+   which doubles their capacity: up to half of an open run's per-point bytes are unused.
+5. **Stage I's sorted candidate pairs** take 101 MB on the door (24 bytes per pair).
+6. Before the tracing, the peak is the edge stage's ridge detection (525 MB on the door), whose
+   candidates are freed at its end.
+
+### 2.4 What the fixes of item 3 can reach (estimate, door at 4 Mi px)
+
+| Fix (all bit-identical) | Saving |
+|---|---|
+| One topology: the tracing takes the session's (or the session keeps the one of the last merges) instead of building a second one beside it | ~300 MB |
+| No working copy: fillet corners added to an owned topology | ~165 MB |
+| Span memo bounded at 64 MB, compact entries | ~225 MB |
+| Exact capacity of the per-point vectors | ~60 MB |
+| Plans: drop span points, attachments and per-span state once planned | ~60–100 MB |
+| Stage I pairs as (f64, u32, u32) | ~35 MB |
+| Session: drop what reuse does not need (to be checked plane by plane) | ~50 MB |
+| **Door at 4 Mi px** | **1.86 GB → about 0.9–1.0 GB** |
+
+**Risk for the targets.** At this estimate the iguana at 4 Mi px (1.09 GB) would land near 0.55 GB,
+but the **door would stay well above the 600 MB target at 4 Mi px** and above 1 GB at 8 Mi px
+(today > 3 GB): its output alone (971 k segments, 28 MB of SVG) keeps ~0.5 GB of plans and
+boundaries alive until stage I. Going further needs a change of structure: stage I on a compact
+summary of each run (its pieces and models, not its points), so that the points could be freed as
+each run is planned, or the safety net of item 5 (a lower resolution above the budget, which changes
+the output of such images). To be decided at review.
