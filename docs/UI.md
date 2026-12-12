@@ -475,3 +475,31 @@ check. Deviations are recorded under the item with their reason.
 8. **Verification** (after approval): e2e updated (section collapse, technical-details switch,
    every previous behavior still reachable); `pnpm check && pnpm lint && pnpm test &&
    pnpm test:e2e` pass.
+
+**Round 2 of the simplification** (after the operator's review of the pilot), in order:
+
+9. **Pilot fixes.** (a) The pixel-art switch means "detect pixel art" (automatic detection
+   allowed); its status follows the tri-state auto/on/off without ambiguity: "Auto · not
+   detected", "Auto · detected", "Forced on", "Off"; forcing on stays in Simple and in the
+   section. (b) The thresholds of the plain-word statuses (`grainLevel`, `cleanupLevel`) are
+   set from their measured distribution over the benchmark photos and their degradations, so a
+   normal sharp photo does not read "Strong grain" or "Strong clean-up". (c) At most one help
+   line per opened section; the others go to Technical details. · `PreprocessingPanel.svelte`,
+   `filters.ts`, locales · unit tests of the statuses, e2e · as stated.
+10. **Guide detection and Refinement** simplified on the same principles: accordion sections,
+    lean cards, plain-word statuses, technical details folded, strings rewritten (en, fr),
+    simpler view switches. · `DetectionPanel.svelte`, `RefinementPanel.svelte`, locales · e2e
+    · every previous behavior still reachable.
+11. **Inspect lens.** In the viewer's Original and Result modes (not Compare), an "Inspect"
+    toggle (toolbar icon button, tooltip "Inspect (I)", key `I`, ignored while typing; `Esc`
+    turns it off) shows around the pointer a circular window onto the other image (Result mode:
+    the original; Original mode: the result), aligned pixel for pixel with the current zoom and
+    pan, of constant on-screen size (about 180 px; `[` and `]` resize it within bounds,
+    remembered); hidden when the pointer leaves the image; press and drag on touch; a thin
+    ring. It reuses the nested view box of results traced below the pixel cap. ·
+    `Viewer.svelte`, `$lib/prefs.svelte.ts`, locales · e2e: toggled by key and button, shown on
+    hover, same screen size at two zoom levels, closed by `Esc` · no misalignment.
+12. **Verification** (item 8): e2e updated (sections collapse, the technical-details switch
+    survives a reload, everything reachable, Inspect); `pnpm check && pnpm lint && pnpm test
+    && pnpm test:e2e` pass; screenshots in `ui-round2/`, with the lens in both modes at two
+    zoom levels.
