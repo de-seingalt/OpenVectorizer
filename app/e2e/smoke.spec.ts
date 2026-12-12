@@ -53,7 +53,8 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('button', { name: 'Fit to view' }).click();
   await expect.poll(level).toBe(before);
 
-  // Corners tool: all round → no sharp corner; all sharp → every corner is sharp.
+  // Corners tool (Refinement tab): all round → no sharp corner; all sharp → every corner is sharp.
+  await page.getByRole('tab', { name: 'Refinement' }).click();
   const cornerCount = page.locator('#corners-label');
   await page.getByRole('radio', { name: 'All rounded' }).click();
   await expect(cornerCount).toContainText(/\b0 of [1-9]\d* sharp/);
@@ -104,8 +105,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(autoCorners).toBeChecked();
   await page.screenshot({ path: 'test-results/screens/02c-corners.png' });
 
-  // Geometry and guides live in the Advanced group of the Simple tab.
-  await page.getByRole('button', { name: 'Advanced' }).click();
+  // Geometry and guides: the tracing settings of the Refinement tab.
   // Guides: show them, turn one line off (the tracing ignores it), then undo the choice.
   await page.getByRole('switch', { name: /Show guides/ }).click();
   const guidesCount = page.locator('#guides-count');
@@ -126,15 +126,52 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.screenshot({ path: 'test-results/screens/02f-forced-guide.png' });
   await page.getByRole('button', { name: /Undo guide choices/ }).click();
   await geometry.press('End');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-refinement.png' });
 
-  // Quality/time: the Fast mode vectorizes again, with its own hint; back to Balanced.
-  const fast = page.getByRole('radio', { name: 'Fast' });
-  await fast.click();
-  await expect(fast).toBeChecked();
-  await expect(page.getByText(/Analyzes up to 1 MP/)).toBeVisible();
+  // Simple: four controls only (Detail, Colors, HQ, Pixel art); Geometry set by hand is kept as
+  // the slider moves, and counted in the banner until "Reset all to automatic".
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  const simple = page.locator('[data-simple]');
+  await page.getByRole('switch', { name: 'Automatic' }).click();
+  await expect(simple.getByRole('checkbox')).toHaveCount(2);
+  await expect(simple.getByRole('switch')).toHaveCount(1);
+  await expect(simple.getByRole('slider')).toHaveCount(1);
+  await expect(simple.getByRole('slider', { name: 'Detail' })).toBeVisible();
+  const banner = page.locator('[data-overrides]');
+  await expect(banner).toContainText('1 manual setting is kept');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-simple-banner.png' });
+  const detailSlider = simple.getByRole('slider', { name: 'Detail' });
+  await detailSlider.focus();
+  await detailSlider.press('Home');
+  await page.getByRole('tab', { name: 'Refinement' }).click();
+  await expect(page.getByRole('slider', { name: 'Geometry' })).toHaveAttribute('aria-valuenow', '1');
+  await expect(page.getByRole('slider', { name: 'Minimum area (px)' })).toHaveAttribute('aria-valuenow', '48');
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  await page.getByRole('button', { name: 'Reset all to automatic' }).click();
+  await expect(banner).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset Detail to automatic' }).click();
+
+  // HQ: a checkbox that vectorizes again.
+  const hq = page.getByRole('checkbox', { name: 'High quality' });
+  await expect(hq).not.toBeChecked();
+  await hq.click();
+  await expect(hq).toBeChecked();
   await expect(page.locator('footer')).toContainText('shapes');
-  await page.getByRole('radio', { name: 'Balanced' }).click();
-  await expect(page.getByText(/Analyzes up to 4 MP/)).toBeVisible();
+  await hq.click();
+
+  // Pixel art, forced on for an image that is not pixel art: HQ grays out, the choice is counted.
+  const pixelArt = page.getByRole('checkbox', { name: 'Pixel art' });
+  await expect(pixelArt).not.toBeChecked();
+  await expect(page.locator('[data-pixel-state]')).toContainText('Not detected');
+  await pixelArt.click();
+  await expect(pixelArt).toBeChecked();
+  await expect(page.locator('[data-pixel-state]')).toContainText('Forced on');
+  await expect(hq).toBeDisabled({ timeout: 15_000 });
+  await expect(banner).toContainText('1 manual setting');
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-pixel-forced.png' });
+  await page.getByRole('button', { name: 'Reset all to automatic' }).click();
+  await expect(pixelArt).not.toBeChecked();
+  await expect(hq).toBeEnabled({ timeout: 15_000 });
 
   // Changing an option triggers a new vectorization; a manual setting offers its reset to automatic.
   const detail = page.getByRole('slider', { name: 'Detail' });
@@ -151,8 +188,8 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 15_000 });
   const vectorBefore = await vectorPaths();
 
-  // Three tabs, Simple selected by default (docs/UI.md, round 3).
-  await expect(page.getByRole('tab')).toHaveText(['Simple', 'Pre-processing', 'Guide detection']);
+  // Four tabs, Simple selected by default (docs/UI.md, round 4).
+  await expect(page.getByRole('tab')).toHaveText(['Simple', 'Pre-processing', 'Guide detection', 'Refinement']);
 
   // Pre-processing tab: the raster filters in their fixed order, each with its own view.
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
@@ -323,7 +360,23 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await expect(page.locator('[data-filter="grid"]')).toBeVisible();
   await expect(page.locator('[data-filter="edges"]')).toContainText('Not used in pixel-art mode');
   await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-pixel-detection.png' });
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await page.getByRole('tab', { name: 'Refinement' }).click();
   await expect(page.locator('[data-pixel-note]')).toBeVisible();
+
+  // Detected automatically: the Simple checkbox shows it; unchecking forces it off, and back.
+  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await page.getByRole('button', { name: 'Reset the grid to automatic' }).click();
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  const pixelArt = page.getByRole('checkbox', { name: 'Pixel art' });
+  await expect(pixelArt).toBeChecked({ timeout: 15_000 });
+  await expect(page.locator('[data-pixel-state]')).toContainText('Detected automatically');
+  await expect(page.getByRole('checkbox', { name: 'High quality' })).toBeDisabled();
+  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-pixel-detected.png' });
+  await pixelArt.click();
+  await expect(pixelArt).not.toBeChecked();
+  await expect(page.locator('[data-pixel-state]')).toContainText('Forced off');
+  await expect(page.getByRole('checkbox', { name: 'High quality' })).toBeEnabled({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Reset all to automatic' }).click();
+  await expect(pixelArt).toBeChecked({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });

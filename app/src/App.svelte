@@ -9,11 +9,13 @@
     Sun,
     Copy,
     ChevronDown,
+    Languages,
   } from '@lucide/svelte';
   import { ModeWatcher, toggleMode } from 'mode-watcher';
   import { toast } from 'svelte-sonner';
   import { untrack } from 'svelte';
   import PreprocessingPanel from '$lib/components/PreprocessingPanel.svelte';
+  import RefinementPanel from '$lib/components/RefinementPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import Viewer from '$lib/components/Viewer.svelte';
   import { Button } from '$lib/components/ui/button';
@@ -43,14 +45,15 @@
     type ZoneSettings,
   } from '$lib/engine';
   import { Delayed } from '$lib/delayed.svelte';
-  import { decimal, t } from '$lib/i18n';
+  import { decimal, i18n, locales, setLocale, t } from '$lib/i18n';
   import { ACCEPTED_TYPES, baseName, loadImage, type LoadedImage } from '$lib/image';
-  import { analysisCap, pickImage, saveText } from '$lib/platform';
+  import { defaultHq, pickImage, saveText } from '$lib/platform';
 
   const engine = new Engine();
 
   let image = $state<LoadedImage | null>(null);
-  let options = $state<Options>(structuredClone(DEFAULT_OPTIONS));
+  // HQ is on by default in the desktop app (docs/UI.md §2).
+  let options = $state<Options>({ ...structuredClone(DEFAULT_OPTIONS), hq: defaultHq() });
   let svg = $state<string | null>(null);
   let stats = $state<Stats | null>(null);
   let palette = $state<Palette | null>(null);
@@ -70,7 +73,7 @@
 
   // Pre-processing and Guide detection tabs (docs/UI.md §3.1–3.2): inspections of the last
   // vectorization's analysis, made only while one of them is open.
-  type Panel = 'simple' | 'preprocessing' | 'detection';
+  type Panel = 'simple' | 'preprocessing' | 'detection' | 'refinement';
   let panel = $state<Panel>('simple');
   /** Image and options of the last result: the analysis the worker holds. */
   let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
@@ -95,7 +98,7 @@
   let square = $state.raw<{ rect: Rect; fit: GridFit | null } | null>(null);
   let inspecting = $state(0);
   let inspectError = $state<string | null>(null);
-  const inspected = $derived(panel !== 'simple');
+  const inspected = $derived(panel === 'preprocessing' || panel === 'detection');
   const pixelArt = $derived(report?.report.pixelArt ?? null);
   /** The script whose guides are shown (none: the overview, every script). */
   const script = $derived.by(() => {
@@ -205,7 +208,7 @@
       const fit = await engine.snapGrid(img.pixels, $state.snapshot(options), guess);
       if (image !== img || square?.rect !== rect) return;
       square = { rect, fit };
-      options.preprocessing.pixelArt = true;
+      if (options.preprocessing.pixelArt === 'off') options.preprocessing.pixelArt = 'auto';
       options.preprocessing.pixelGrid = { ...fit.spec };
     } catch (e) {
       inspectionFailed(e);
@@ -277,7 +280,7 @@
     const request = untrack(() => ++requested);
     const timer = setTimeout(async () => {
       try {
-        const sent = { ...opts, maxPixels: analysisCap(opts.quality) };
+        const sent = opts;
         const res = await engine.vectorize(img.pixels, sent);
         // A result of the previous image: the request for the new one follows.
         if (img !== image) return;
@@ -349,6 +352,8 @@
     }
   }
 
+  const localeName = $derived(locales.find((l) => l.code === i18n.locale)?.name ?? i18n.locale);
+
   const size = (n: number) =>
     n < 1024 ? t('app.bytes', { value: n }) : t('app.kilobytes', { value: decimal(n / 1024) });
 </script>
@@ -380,6 +385,22 @@
       {t('app.paste')}
     </Button>
     <div class="flex-1"></div>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger>
+        {#snippet child({ props })}
+          <Button {...props} variant="ghost" size="icon" aria-label={t('language.label')} title={localeName}>
+            <Languages />
+          </Button>
+        {/snippet}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end">
+        <DropdownMenu.RadioGroup value={i18n.locale} onValueChange={setLocale}>
+          {#each locales as l (l.code)}
+            <DropdownMenu.RadioItem value={l.code} lang={l.code}>{l.name}</DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
     <Button variant="ghost" size="icon" aria-label={t('app.toggleTheme')} onclick={toggleMode}>
       <Sun class="dark:hidden" /><Moon class="hidden dark:block" />
     </Button>
@@ -483,20 +504,23 @@
     >
       <Tabs.Root
         value={panel}
-        onValueChange={(v) => (panel = v === 'preprocessing' || v === 'detection' ? v : 'simple')}
+        onValueChange={(v) => (panel = v === 'preprocessing' || v === 'detection' || v === 'refinement' ? v : 'simple')}
         class="gap-0"
       >
         <div class="sticky top-0 z-10 border-b bg-background p-2">
-          <Tabs.List class="w-full" aria-label={t('tabs.label')}>
-            <Tabs.Trigger value="simple">{t('tabs.simple')}</Tabs.Trigger>
-            <Tabs.Trigger value="preprocessing">{t('tabs.preprocessing')}</Tabs.Trigger>
-            <Tabs.Trigger value="detection">{t('tabs.detection')}</Tabs.Trigger>
+          <Tabs.List class="w-full flex-wrap group-data-horizontal/tabs:h-auto" aria-label={t('tabs.label')}>
+            <Tabs.Trigger value="simple" class="h-7">{t('tabs.simple')}</Tabs.Trigger>
+            <Tabs.Trigger value="preprocessing" class="h-7">{t('tabs.preprocessing')}</Tabs.Trigger>
+            <Tabs.Trigger value="detection" class="h-7">{t('tabs.detection')}</Tabs.Trigger>
+            <Tabs.Trigger value="refinement" class="h-7">{t('tabs.refinement')}</Tabs.Trigger>
           </Tabs.List>
         </div>
         <Tabs.Content value="simple">
-          <SettingsPanel
+          <SettingsPanel bind:options {palette} {stats} />
+        </Tabs.Content>
+        <Tabs.Content value="refinement">
+          <RefinementPanel
             bind:options
-            {palette}
             {stats}
             {corners}
             bind:showCorners

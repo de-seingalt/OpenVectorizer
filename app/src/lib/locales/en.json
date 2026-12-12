@@ -41,18 +41,12 @@
     "previousResult": "previous result",
     "vectorStale": "Vector (previous result, updating)"
   },
-  "quality": {
-    "label": "Quality / speed",
-    "fast": "Fast",
-    "balanced": "Balanced",
-    "precise": "Precise",
-    "fastHint": "Analyzes up to 1 MP with simplified methods: for trying settings quickly.",
-    "balancedHint": "Analyzes up to 4 MP; larger images are downscaled for analysis.",
-    "preciseHint": "Analyzes up to 8 MP: slower, and uses a lot of memory on large images."
-  },
   "detail": {
     "label": "Detail",
-    "hint": "More detail means more colors and shapes."
+    "hint": "Lower: a lighter file with fewer colors and simpler shapes. Higher: closer to the image, a heavier file.",
+    "pixelHint": "Pixel art: Detail sets how much close colors merge and the rounding of the cells.",
+    "lighter": "Lighter",
+    "closer": "Closer to the image"
   },
   "cleanup": {
     "label": "Clean-up",
@@ -138,15 +132,13 @@
     }
   },
   "advanced": {
-    "label": "Advanced",
     "smoothness": "Minimum corner angle (auto)",
     "smoothnessHint": "Low: even wide corners stay sharp. High: only acute corners do.",
     "minArea": "Minimum area (px)",
     "cutout": "Cut-out shapes",
     "cutoutHint": "No overlap between shapes (instead of stacking them).",
     "fillGaps": "Fill seams",
-    "fillGapsHint": "Removes thin light or dark lines between neighboring shapes (slightly larger file).",
-    "reset": "Reset all settings"
+    "fillGapsHint": "Removes thin light or dark lines between neighboring shapes (slightly larger file)."
   },
   "common": {
     "close": "Close",
@@ -161,7 +153,8 @@
     "label": "Panels",
     "simple": "Simple",
     "preprocessing": "Pre-processing",
-    "detection": "Guide detection"
+    "detection": "Guide detection",
+    "refinement": "Refinement"
   },
   "pre": {
     "noImage": "Open an image to see its pre-processing.",
@@ -388,12 +381,12 @@
     "notUsedInPixelArt": "Not used in pixel-art mode.",
     "downscale": {
       "name": "Downscale",
-      "description": "The image is analyzed at most at the pixel cap of the quality mode (set in the Simple tab); the result is drawn at the original size.",
+      "description": "The image is analyzed at most at the pixel cap (4 MP); the result is drawn at the original size.",
       "why": "the analysis time and memory grow with the pixels.",
       "none": "Full size",
       "analyzed": "Analyzed (px)",
       "cap": "Cap",
-      "hint": "Raise the quality in the Simple tab to analyze more pixels."
+      "hint": "Larger images are reduced for the analysis, to bound time and memory."
     },
     "pixelArt": {
       "name": "Pixel art",
@@ -428,13 +421,14 @@
       "mergeHint": "Cells whose colors differ by less than this become one color. The automatic value follows the color spread inside the cells.",
       "rounding": "Rounding",
       "roundingHint": "0 %: exact squares. 100 %: an isolated pixel becomes a circle. Neighboring colors keep sharing their boundary, without gaps.",
-      "gridLabel": "Pixel-art grid"
+      "gridLabel": "Pixel-art grid",
+      "maxCells": "Most cells (longest side)",
+      "maxCellsHint": "Without a grid, each pixel is a cell; a larger image is reduced to this many cells first."
     },
     "grid": {
       "name": "Pixel-art grid",
       "description": "The grid of the pixel art, found in the Pre-processing tab: its lines are the guides of the tracing."
-    },
-    "pixelArtSimple": "Pixel art: traced on its grid. Detail, corners, geometry and guides are not used in pixel-art mode; its settings (color merging, rounding) are in the Pre-processing tab."
+    }
   },
   "auto": {
     "label": "Auto",
@@ -505,5 +499,28 @@
       "blur": "Blur",
       "edgesHint": "The base shapes, thin strokes and spots are found on these edges and read the same input."
     }
+  },
+  "hq": {
+    "label": "High quality",
+    "hint": "Every method on large images too (slower). Off: above 1 MP, the costliest methods are skipped.",
+    "pixelHint": "Not used for pixel art."
+  },
+  "pixelArt": {
+    "label": "Pixel art",
+    "detected": "Detected automatically: traced on its grid of cells.",
+    "notDetected": "Not detected. Check to trace the image as pixel art.",
+    "forcedOn": "Forced on: each pixel (or grid cell) is traced as a square.",
+    "forcedOff": "Forced off: the image is never traced as pixel art."
+  },
+  "overrides": {
+    "kept": {
+      "one": "{count} manual setting is kept and doesn’t follow the slider.",
+      "other": "{count} manual settings are kept and don’t follow the slider."
+    },
+    "reset": "Reset all to automatic"
+  },
+  "refine": {
+    "tracing": "Tracing",
+    "pixelArt": "Pixel art is traced on its grid: corners and the tracing settings are not used. Its settings (color merging, rounding, cells) are in the Pre-processing tab."
   }
 }

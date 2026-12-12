@@ -17,6 +17,9 @@
     AUTO_VALUES,
     DEFAULT_OPTIONS,
     DEFAULT_ZONE_SETTINGS,
+    MAX_CELLS_RANGE,
+    autoRounding,
+    driven,
     type GridFit,
     type GuideItem,
     type GuideSet,
@@ -137,6 +140,9 @@
 
   /** The image is traced as pixel art (its own pipeline: the other detections are skipped). */
   const pixel = $derived(r?.pixelArt ?? null);
+  /** The values that the Detail slider gives the settings left on automatic. */
+  const autoDenoise = $derived(driven(options.detail).denoise);
+  const rounding = $derived(options.rounding ?? autoRounding(options.detail));
   const filters = $derived(FILTERS.filter((f) => f.tab === tab && (!f.pixelArtOnly || pixel !== null)));
 
   function select(id: FilterId) {
@@ -197,7 +203,7 @@
       case 'downscale':
         return reduced ? `${r.sourceWidth}×${r.sourceHeight} → ${r.width}×${r.height}` : t('pre.downscale.none');
       case 'pixelArt':
-        if (!pre.pixelArt) return t('pre.off');
+        if (pre.pixelArt === 'off') return t('pre.off');
         return pixel
           ? t('pre.pixelArt.headline', {
               cell: decimal(pixel.grid.spec.cellWidth, 1),
@@ -716,10 +722,37 @@
                   )}
                   {@render row(t('pre.pixelArt.colors'), `${pixel.cellColors} → ${pixel.colors}`)}
                 </dl>
-              {:else if pre.pixelArt}
+              {:else if pre.pixelArt !== 'off'}
                 <p class="text-xs">{t('pre.pixelArt.none')}</p>
               {/if}
-              {#if pre.pixelArt}
+              {#if pre.pixelArt !== 'off'}
+                <div class="flex flex-col gap-2" data-max-cells>
+                  <div class="flex items-center justify-between gap-2">
+                    <Label for="max-cells">{t('pre.pixelArt.maxCells')}</Label>
+                    <span class="flex items-center gap-1.5">
+                      <span class="text-xs text-muted-foreground tabular-nums">{pre.maxCells}</span>
+                      <AutoReset
+                        manual={pre.maxCells !== DEFAULT_OPTIONS.preprocessing.maxCells}
+                        value={String(DEFAULT_OPTIONS.preprocessing.maxCells)}
+                        setting={t('pre.pixelArt.maxCells')}
+                        onReset={() => (options.preprocessing.maxCells = DEFAULT_OPTIONS.preprocessing.maxCells)}
+                      />
+                    </span>
+                  </div>
+                  <Slider
+                    id="max-cells"
+                    label={t('pre.pixelArt.maxCells')}
+                    type="single"
+                    min={MAX_CELLS_RANGE[0]}
+                    max={MAX_CELLS_RANGE[1]}
+                    step={16}
+                    value={pre.maxCells}
+                    onValueChange={(v) => {
+                      if (v !== pre.maxCells) options.preprocessing.maxCells = v;
+                    }}
+                  />
+                  <p class="text-xs text-muted-foreground">{t('pre.pixelArt.maxCellsHint')}</p>
+                </div>
                 <!-- Grid tool: draw a rectangle around one cell, then the grid is snapped from it. -->
                 <div class="flex flex-col gap-2 rounded-md border p-2" data-grid-tool>
                   <p class="text-xs font-medium">{t('pre.pixelArt.gridTool')}</p>
@@ -806,12 +839,12 @@
                   <div class="flex items-center justify-between gap-2">
                     <Label for="rounding">{t('pre.pixelArt.rounding')}</Label>
                     <span class="flex items-center gap-1.5">
-                      <span class="text-xs text-muted-foreground tabular-nums">{percent(options.rounding)}</span>
+                      <span class="text-xs text-muted-foreground tabular-nums">{percent(rounding)}</span>
                       <AutoReset
-                        manual={options.rounding !== 0}
-                        value={percent(0)}
+                        manual={options.rounding !== null}
+                        value={percent(autoRounding(options.detail))}
                         setting={t('pre.pixelArt.rounding')}
-                        onReset={() => (options.rounding = 0)}
+                        onReset={() => (options.rounding = null)}
                       />
                     </span>
                   </div>
@@ -822,9 +855,9 @@
                     min={0}
                     max={1}
                     step={0.05}
-                    value={options.rounding}
+                    value={rounding}
                     onValueChange={(v) => {
-                      if (v !== options.rounding) options.rounding = v;
+                      if (v !== rounding) options.rounding = v;
                     }}
                   />
                   <p class="text-xs text-muted-foreground">{t('pre.pixelArt.roundingHint')}</p>
@@ -846,11 +879,11 @@
                   <Label for="denoise">{t('pre.cleanup.strength')}</Label>
                   <span class="flex items-center gap-1.5">
                     <span class="text-xs text-muted-foreground tabular-nums">
-                      {percent(options.denoise ?? AUTO_VALUES.denoise)}
+                      {percent(options.denoise ?? autoDenoise)}
                     </span>
                     <AutoReset
                       manual={options.denoise !== null}
-                      value={percent(AUTO_VALUES.denoise)}
+                      value={percent(autoDenoise)}
                       setting={t('pre.cleanup.strength')}
                       onReset={() => (options.denoise = null)}
                     />
@@ -863,9 +896,9 @@
                   min={0}
                   max={1}
                   step={0.05}
-                  value={options.denoise ?? AUTO_VALUES.denoise}
+                  value={options.denoise ?? autoDenoise}
                   onValueChange={(v) => {
-                    if (v !== (options.denoise ?? AUTO_VALUES.denoise)) options.denoise = v;
+                    if (v !== (options.denoise ?? autoDenoise)) options.denoise = v;
                   }}
                 />
               </div>

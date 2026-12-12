@@ -1,7 +1,7 @@
 // The filters of the Pre-processing tab and the scripts of the Guide detection tab
 // (docs/UI.md §3.1–3.2): in pipeline order, whether the rest of the pipeline needs them, how
 // each is turned off, and which views of the viewer help tune it.
-import { AUTO_VALUES, DEFAULT_OPTIONS, type LayerKind, type Options, type Script } from '$lib/engine';
+import { DEFAULT_OPTIONS, driven, type LayerKind, type Options, type Script } from '$lib/engine';
 
 export type FilterId =
   | 'input'
@@ -89,9 +89,9 @@ export const scriptIndex = (s: Script) => SCRIPTS.indexOf(s);
 export function isOn(o: Options, id: FilterId): boolean {
   switch (id) {
     case 'cleanup':
-      return (o.denoise ?? AUTO_VALUES.denoise) > 0;
+      return (o.denoise ?? driven(o.detail).denoise) > 0;
     case 'pixelArt':
-      return o.preprocessing.pixelArt;
+      return o.preprocessing.pixelArt !== 'off';
     case 'thresholds':
       return o.detection.edges.localThresholds;
     case 'strokes':
@@ -110,7 +110,8 @@ export function setOn(o: Options, id: FilterId, on: boolean) {
       o.denoise = on ? null : 0;
       break;
     case 'pixelArt':
-      o.preprocessing.pixelArt = on;
+      // Off forces it off; on goes back to automatic (a grid found, or a small image).
+      o.preprocessing.pixelArt = on ? 'auto' : 'off';
       if (on) o.preprocessing.pixelGrid = null;
       break;
     case 'thresholds':
@@ -137,7 +138,13 @@ export function isManual(o: Options, id: FilterId): boolean {
     case 'input':
       return p.jpeg !== null;
     case 'pixelArt':
-      return p.pixelArt !== d.pixelArt || p.pixelGrid !== null || p.pixelMerge !== null || o.rounding !== 0;
+      return (
+        p.pixelArt !== d.pixelArt ||
+        p.maxCells !== d.maxCells ||
+        p.pixelGrid !== null ||
+        p.pixelMerge !== null ||
+        o.rounding !== null
+      );
     case 'noise':
       return p.noiseScale !== null;
     case 'cleanup':
@@ -168,9 +175,10 @@ export function resetFilter(o: Options, id: FilterId) {
       break;
     case 'pixelArt':
       p.pixelArt = d.pixelArt;
+      p.maxCells = d.maxCells;
       p.pixelGrid = null;
       p.pixelMerge = null;
-      o.rounding = 0;
+      o.rounding = null;
       break;
     case 'noise':
       p.noiseScale = null;

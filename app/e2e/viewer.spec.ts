@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Drops a generated photo-sized image (above the 1 MP cap of the Fast mode) on the window. */
+/** Drops a generated photo-sized image (above the 1 MP budget of HQ off) on the window. */
 async function dropLargeImage(page: Page, width: number, height: number) {
   await page.evaluate(
     async ([w, h]) => {
@@ -74,10 +74,10 @@ test('a result traced above the pixel cap stays aligned, and the busy state show
   await expect(footer).toContainText('shapes', { timeout: 60_000 });
   await expectAligned(page);
 
-  // Change a setting (Fast: the engine traces a reduced copy), then zoom while it computes.
+  // Change a setting (HQ: every stage on this large image), then zoom while it computes.
   const busy = page.locator('[data-busy]');
   const vector = page.locator('svg[aria-label^="Vector"]');
-  await page.getByRole('radio', { name: 'Fast' }).click();
+  await page.getByRole('checkbox', { name: 'High quality' }).click();
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await page.getByRole('button', { name: 'Zoom in' }).click();
 

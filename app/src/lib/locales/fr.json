@@ -41,18 +41,12 @@
     "previousResult": "résultat précédent",
     "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)"
   },
-  "quality": {
-    "label": "Qualité / vitesse",
-    "fast": "Rapide",
-    "balanced": "Équilibré",
-    "precise": "Précis",
-    "fastHint": "Analyse jusqu’à 1 MP avec des méthodes simplifiées : pour essayer vite des réglages.",
-    "balancedHint": "Analyse jusqu’à 4 MP ; au-delà, l’image est analysée réduite.",
-    "preciseHint": "Analyse jusqu’à 8 MP : plus lent, et beaucoup de mémoire pour les grandes images."
-  },
   "detail": {
     "label": "Détail",
-    "hint": "Plus de détail = plus de couleurs et de formes."
+    "hint": "Plus bas : un fichier plus léger, moins de couleurs, des formes plus simples. Plus haut : plus proche de l’image, un fichier plus lourd.",
+    "pixelHint": "Pixel art : le détail règle la fusion des couleurs proches et l’arrondi des cellules.",
+    "lighter": "Plus léger",
+    "closer": "Plus proche de l’image"
   },
   "cleanup": {
     "label": "Nettoyage",
@@ -144,15 +138,13 @@
     }
   },
   "advanced": {
-    "label": "Avancé",
     "smoothness": "Angle minimal des coins (auto)",
     "smoothnessHint": "Faible : même les coins ouverts restent vifs. Élevé : seuls les coins aigus le restent.",
     "minArea": "Surface minimale (px)",
     "cutout": "Formes découpées",
     "cutoutHint": "Aucun chevauchement entre formes (au lieu d’un empilement).",
     "fillGaps": "Combler les jointures",
-    "fillGapsHint": "Supprime les fins liserés clairs ou foncés entre deux formes voisines (fichier un peu plus lourd).",
-    "reset": "Réinitialiser tous les réglages"
+    "fillGapsHint": "Supprime les fins liserés clairs ou foncés entre deux formes voisines (fichier un peu plus lourd)."
   },
   "common": {
     "close": "Fermer",
@@ -167,7 +159,8 @@
     "label": "Panneaux",
     "simple": "Simple",
     "preprocessing": "Pré-traitement",
-    "detection": "Détection des repères"
+    "detection": "Détection des repères",
+    "refinement": "Finition"
   },
   "pre": {
     "noImage": "Ouvrez une image pour voir son pré-traitement.",
@@ -394,12 +387,12 @@
     "notUsedInPixelArt": "Non utilisé en mode pixel art.",
     "downscale": {
       "name": "Réduction",
-      "description": "L’image est analysée au plus au plafond de pixels du mode de qualité (réglé dans l’onglet Simple) ; le résultat est dessiné à la taille d’origine.",
+      "description": "L’image est analysée au plus au plafond de pixels (4 MP) ; le résultat est dessiné à la taille d’origine.",
       "why": "le temps et la mémoire de l’analyse croissent avec les pixels.",
       "none": "Taille réelle",
       "analyzed": "Analysée (px)",
       "cap": "Plafond",
-      "hint": "Augmentez la qualité dans l’onglet Simple pour analyser plus de pixels."
+      "hint": "Les grandes images sont réduites pour l’analyse, afin de borner le temps et la mémoire."
     },
     "pixelArt": {
       "name": "Pixel art",
@@ -434,13 +427,14 @@
       "mergeHint": "Les cases dont les couleurs diffèrent de moins que cela prennent une seule couleur. La valeur automatique suit la dispersion des couleurs dans les cases.",
       "rounding": "Arrondi",
       "roundingHint": "0 % : carrés exacts. 100 % : un pixel isolé devient un cercle. Les couleurs voisines gardent leur frontière commune, sans trou.",
-      "gridLabel": "Grille du pixel art"
+      "gridLabel": "Grille du pixel art",
+      "maxCells": "Cellules au plus (plus grand côté)",
+      "maxCellsHint": "Sans grille, chaque pixel est une cellule ; une image plus grande est d’abord réduite à ce nombre de cellules."
     },
     "grid": {
       "name": "Grille du pixel art",
       "description": "La grille du pixel art, trouvée dans l’onglet Pré-traitement : ses lignes sont les repères du tracé."
-    },
-    "pixelArtSimple": "Pixel art : tracé sur sa grille. Le détail, les coins, la géométrie et les repères ne sont pas utilisés en mode pixel art ; ses réglages (fusion des couleurs, arrondi) sont dans l’onglet Pré-traitement."
+    }
   },
   "auto": {
     "label": "Auto",
@@ -511,5 +505,28 @@
       "blur": "Flou",
       "edgesHint": "Les formes de base, les traits fins et les points sont trouvés sur ces bords et lisent la même entrée."
     }
+  },
+  "hq": {
+    "label": "Haute qualité",
+    "hint": "Toutes les méthodes, même sur les grandes images (plus lent). Désactivé : au-delà de 1 MP, les méthodes les plus coûteuses sont omises.",
+    "pixelHint": "Sans effet sur le pixel art."
+  },
+  "pixelArt": {
+    "label": "Pixel art",
+    "detected": "Détecté automatiquement : tracé sur sa grille de cellules.",
+    "notDetected": "Non détecté. Cochez pour tracer l’image comme du pixel art.",
+    "forcedOn": "Forcé : chaque pixel (ou cellule de la grille) est tracé comme un carré.",
+    "forcedOff": "Désactivé : l’image n’est jamais tracée comme du pixel art."
+  },
+  "overrides": {
+    "kept": {
+      "one": "{count} réglage manuel est conservé et ne suit pas le curseur.",
+      "other": "{count} réglages manuels sont conservés et ne suivent pas le curseur."
+    },
+    "reset": "Tout remettre en automatique"
+  },
+  "refine": {
+    "tracing": "Tracé",
+    "pixelArt": "Le pixel art est tracé sur sa grille : les coins et les réglages du tracé ne sont pas utilisés. Ses réglages (fusion des couleurs, arrondi, cellules) sont dans l’onglet Pré-traitement."
   }
 }

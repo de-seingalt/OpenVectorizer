@@ -46,26 +46,34 @@ export type { PixelReport } from './generated/PixelReport';
 export type { Script } from './generated/Script';
 export type { PaletteEdit } from './generated/PaletteEdit';
 export type { Output } from './generated/Output';
-export type { Quality } from './generated/Quality';
+export type { PixelArtMode } from './generated/PixelArtMode';
+export * from './slider';
 export type { Stacking } from './generated/Stacking';
 export type { Stats } from './generated/Stats';
 
 /** Must mirror `Options::default()` in crates/core/src/options.rs. */
 export const DEFAULT_OPTIONS: Options = {
   detail: 0.6,
-  smoothness: 0.4,
-  minAreaPx: 4,
+  smoothness: null,
+  minAreaPx: null,
   stacking: 'stacked',
   maxColors: 0,
   paletteEdit: null,
   corners: { mode: 'automatic', sharpCount: null, radius: 0, edits: [] },
-  geometry: 0.5,
-  scale: 0.3,
+  geometry: null,
+  scale: null,
   disabledGuides: [],
   forcedGuides: [],
   fillGaps: true,
   denoise: null,
-  preprocessing: { jpeg: null, noiseScale: null, pixelArt: true, pixelGrid: null, pixelMerge: null },
+  preprocessing: {
+    jpeg: null,
+    noiseScale: null,
+    pixelArt: 'auto',
+    maxCells: 256,
+    pixelGrid: null,
+    pixelMerge: null,
+  },
   detection: {
     edges: { input: { image: 'original', blur: 0 }, threshold: null, localThresholds: true },
     strokes: true,
@@ -75,13 +83,16 @@ export const DEFAULT_OPTIONS: Options = {
       kinds: { segment: true, arc: true, circle: true, ellipse: true, junction: true },
     },
   },
-  rounding: 0,
-  quality: 'balanced',
+  rounding: null,
+  hq: false,
   maxPixels: 0,
 };
 
-/** The values the engine resolves when a setting is on automatic (mirrors `options.rs`). */
-export const AUTO_VALUES = { denoise: 0.3, noiseScale: 1, edgeThreshold: 1 } as const;
+/**
+ * The values the engine resolves when a setting is on automatic (mirrors `options.rs`); those
+ * driven by the Detail slider come from `driven` (slider.ts).
+ */
+export const AUTO_VALUES = { noiseScale: 1, edgeThreshold: 1 } as const;
 
 /** Must mirror `ZoneSettings::default()` in crates/core/src/zones.rs. */
 export const DEFAULT_ZONE_SETTINGS: ZoneSettings = {
