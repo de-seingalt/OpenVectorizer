@@ -19,4 +19,9 @@ corners: number, sharpCorners: number,
 /**
  * Traced as pixel art, on its grid (docs/ALGORITHM.md §4.1).
  */
-pixelArt: boolean, };
+pixelArt: boolean, 
+/**
+ * Pixels processed when the image was reduced below the cap of its settings to stay within
+ * the memory budget (docs/ALGORITHM.md §14.5); 0 when it was not.
+ */
+memoryPixels: number, };

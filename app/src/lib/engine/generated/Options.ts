@@ -21,7 +21,8 @@ detail: number,
  */
 smoothness: number, 
 /**
- * Discard shapes smaller than this many pixels (0..=128).
+ * Discard shapes smaller than this many pixels (0..=128). A fractional part merges that share
+ * of the shapes of the whole size, those closest in color to their neighbor.
  */
 minAreaPx: number, stacking: Stacking, 
 /**

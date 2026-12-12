@@ -562,7 +562,7 @@ impl Session {
         let total: u64 = sources.iter().map(|c| u64::from(c.pixels)).sum();
         let colors =
             sources.iter().filter(|c| f64::from(c.pixels) >= COLOR_SHARE * total as f64).count() as u32;
-        let status = self.topology.boundary_status();
+        let status = self.boundary_status();
         let soft = status.iter().filter(|s| !s.2).count() as f64 / status.len().max(1) as f64;
         let (bw, bh, kappa) = self.busy.tiles();
         let busy = kappa.iter().filter(|&&k| k > 0.0).count() as f64 / f64::from((bw * bh).max(1));
@@ -808,7 +808,7 @@ impl Session {
             LayerKind::Status => {
                 let mut data = vec![0u8; (w * h) as usize];
                 let mut counts = vec![0u32; 2];
-                for (x, y, real) in self.topology.boundary_status() {
+                for (x, y, real) in self.boundary_status() {
                     let class = if real { 1 } else { 2 };
                     counts[usize::from(!real)] += 1;
                     if let Some(i) = cell_index(x, y, w, h) {

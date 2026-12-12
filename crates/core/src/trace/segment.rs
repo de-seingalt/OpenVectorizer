@@ -635,14 +635,14 @@ pub(crate) fn segment(
                 }
             }
             if jn - i_n <= MAX_BEZIER_NODES && count <= MAX_BEZIER_POINTS {
-                let key = (i_n as u32, jn as u32, KIND_BEZIER);
-                let dz = if let Some(e) = memo.entries.get(&key) {
+                let key = (i_n as u32, jn as u32);
+                let dz = if let Some(&dz) = memo.bezier.get(&key) {
                     counters.memo_hits += 1;
-                    e.0
+                    dz
                 } else {
                     counters.exact += 1;
                     let dz = span.bezier(i, j, s.tau).1;
-                    memo.entries.insert(key, (dz, Model::Bezier, false));
+                    memo.bezier.insert(key, dz);
                     dz
                 };
                 let cost = base + lambda * (DOF_BEZIER + PRIOR_BEZIER) + dz / kappa;
@@ -719,6 +719,8 @@ pub(crate) fn segment(
         jn = i_n;
     }
     pieces.reverse();
+    // Kept in the plan of the run until drawing: at its exact size.
+    pieces.shrink_to_fit();
     pieces
 }
 

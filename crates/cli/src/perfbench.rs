@@ -338,9 +338,10 @@ pub(crate) fn memory(options: &Options, images: &[PathBuf], sites: usize) -> Res
         drop(session);
         let nodes = openvectorizer_eval::segments(&out.svg)?;
         println!(
-            "\n{name} ({mp:.2} MP): peak {:.0} MB above the input, session {:.0} MB, {nodes} segments, SVG {:.1} MB, {ms:.0} ms",
+            "\n{name} ({mp:.2} MP): peak {:.0} MB above the input, session {:.0} MB, {nodes} segments, estimate {:.0} MB, SVG {:.1} MB, {ms:.0} ms",
             (peak - base) as f64 / MB,
             (held - base) as f64 / MB,
+            trace.memory_estimate as f64 / MB,
             out.svg.len() as f64 / MB,
         );
         stage_table(&trace.timings, &readings, &windows, base);

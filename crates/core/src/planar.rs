@@ -459,7 +459,7 @@ pub fn to_svg(
 /// Stages F and F″ of a tracing (docs/ALGORITHM.md §14.6): the regions, their boundary cycles and
 /// runs with the points, variances and status of each (association with the edges). None of it
 /// depends on Geometry, Scale, Smoothness or the edits, so a [`crate::Session`] keeps it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Topology {
     comp: Vec<u32>,
     comp_labels: Vec<u16>,
@@ -517,6 +517,10 @@ impl Topology {
             }
         }
         let (w, h) = (grid.w, grid.h);
+        // The session keeps the topology: its vectors at their exact size.
+        runs.prepared.shrink_to_fit();
+        runs.border.shrink_to_fit();
+        runs.isolated.shrink_to_fit();
         Topology {
             comp,
             comp_labels,
@@ -528,6 +532,14 @@ impl Topology {
             isolated: runs.isolated,
             report: runs.report,
         }
+    }
+
+    /// Boundary points of the runs, and runs mostly on a real edge (fitted with the whole-shape
+    /// geometry): what the memory of a tracing grows with (§14.5).
+    pub fn load(&self) -> (u64, u64) {
+        let points = self.prepared.iter().map(|r| r.pts().len() as u64).sum();
+        let edge_runs = self.prepared.iter().filter(|r| !r.soft).count() as u64;
+        (points, edge_runs)
     }
 
     /// Whether the status of every crack edge was recorded.
@@ -951,8 +963,9 @@ fn fit_runs(
     let moves = junction_moves(prepared, &plans, models, frame);
     let junction_at = |p: P| moves.get(&(p.x.to_bits(), p.y.to_bits())).copied();
     let t2 = clock();
-    for (i, plan) in plans.iter().enumerate() {
-        let Some(plan) = plan else { continue };
+    for i in 0..plans.len() {
+        // A run's plan is freed once it is drawn.
+        let Some(plan) = plans[i].take() else { continue };
         let pts = prepared[i].pts();
         let ends =
             if plan.open { (junction_at(pts[0]), junction_at(pts[pts.len() - 1])) } else { (None, None) };
@@ -1137,7 +1150,7 @@ fn segmented_settings<'a>(
     options: &Options,
 ) -> Segmented<'a> {
     use crate::trace::criterion::{SMOOTHING_RHO, lambda};
-    let mut var: Vec<f64> = if run.var.is_empty() { vec![COVERAGE_VAR] } else { run.var.clone() };
+    let mut var: Vec<f64> = if run.var.is_empty() { vec![COVERAGE_VAR] } else { run.var.to_vec() };
     var.sort_by(f64::total_cmp);
     let median = var[var.len() / 2];
     Segmented {
@@ -1306,15 +1319,17 @@ fn finish_isolated_regular(runs: &mut Runs, taus: &[f64], x: crate::Experimental
         prepared.take_status_moved(&mut runs.prepared[idx]);
         if same && prepared.edge_var.len() == n && old_var.len() == n {
             prepared.var = old_var;
+            let edge_var = std::rc::Rc::make_mut(&mut prepared.edge_var);
+            let point_var = std::rc::Rc::make_mut(&mut prepared.var);
             for i in 0..n {
                 if subst[k][i] {
-                    prepared.edge_var[i] = var[i];
+                    edge_var[i] = var[i];
                 } else {
-                    prepared.var[i] = var[i];
+                    point_var[i] = var[i];
                 }
             }
         } else {
-            prepared.var = var;
+            prepared.var = var.into();
         }
         prepared.detect_shape(runs.geometry, runs.relative, &mut runs.guides);
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
@@ -1371,7 +1386,7 @@ fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size
         for &(idx, reversed) in &cycle.runs {
             let run = &runs.prepared[idx];
             let mut p = run.pts().to_vec();
-            let mut v = if run.var.len() == p.len() { run.var.clone() } else { vec![COVERAGE_VAR; p.len()] };
+            let mut v = if run.var.len() == p.len() { run.var.to_vec() } else { vec![COVERAGE_VAR; p.len()] };
             if reversed {
                 p.reverse();
                 v.reverse();
@@ -1405,7 +1420,7 @@ fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size
                     // The variances of the moved points (blended as the points are).
                     let old_var = &runs.prepared[idx].var;
                     let mut var: Vec<f64> = if old_var.len() == m + 1 {
-                        let mut v = old_var.clone();
+                        let mut v = old_var.to_vec();
                         if reversed {
                             v.reverse();
                         }
@@ -1430,7 +1445,7 @@ fn symmetrize_regions(cycles: &[Vec<Cycle>], runs: &mut Runs, taus: &[f64], size
                     );
                     prepared.take_status_moved(&mut runs.prepared[idx]);
                     if prepared.var.len() == var.len() {
-                        prepared.var = var;
+                        prepared.var = var.into();
                     }
                     prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
                     split_frame_corners(&mut prepared, size);
@@ -1660,6 +1675,20 @@ fn point_statistics(
     (var, edge, edge_var)
 }
 
+/// `v`, one value per crack edge of a run; an open run gets the values `ends(&v)` for its two end
+/// junctions, before and after (closed: `v` as it is). Allocated at its exact length.
+fn framed<T: Copy>(v: Vec<T>, closed: bool, ends: impl FnOnce(&[T]) -> (T, T)) -> Vec<T> {
+    if closed {
+        return v;
+    }
+    let (first, last) = ends(&v);
+    let mut out = Vec::with_capacity(v.len() + 2);
+    out.push(first);
+    out.extend_from_slice(&v);
+    out.push(last);
+    out
+}
+
 /// Find or fit the run made of `edges` (as traversed); returns (run index, reversed?).
 fn lookup_run(
     grid: &Grid,
@@ -1706,7 +1735,7 @@ fn lookup_run(
         Some(assoc) => associate(grid, assoc, &vertices, &mids, closed, &mut runs.report),
         None => crate::assoc::RunStatus { matched: vec![crate::assoc::NONE; count], real: vec![true; count] },
     };
-    let (mut var, mut edge, mut edge_var) = point_statistics(grid, edge_point, &vertices, &measured, &status);
+    let (var, edge, edge_var) = point_statistics(grid, edge_point, &vertices, &measured, &status);
     let real = status.real;
     let real_count = real.iter().filter(|&&r| r).count();
     // Whole-shape geometry (circles, symmetries, regularization) needs a boundary that is
@@ -1717,36 +1746,19 @@ fn lookup_run(
     }
     let mut prepared = prepare(&vertices, &mids, ends, closed);
     prepared.soft = soft;
-    let mut matched = status.matched;
-    if !closed {
-        // The end junctions take the values of their crack.
-        var.insert(0, var[0]);
-        var.push(var[count]);
-        matched.insert(0, crate::assoc::NONE);
-        matched.push(crate::assoc::NONE);
-        edge.insert(0, prepared.pts()[0]);
-        edge.push(prepared.pts()[count + 1]);
-        edge_var.insert(0, f64::NAN);
-        edge_var.push(f64::NAN);
-    }
-    let mut measured_flags: Vec<bool> = measured.iter().map(|m| m.1).collect();
-    if !closed {
-        measured_flags.insert(0, true);
-        measured_flags.push(true);
-    }
-    prepared.var = var;
-    prepared.measured = measured_flags;
-    prepared.matched = matched;
-    prepared.edge = edge;
-    prepared.edge_var = edge_var;
+    // An open run's end junctions take the values of their crack. Each vector is built at its
+    // exact length: the topology of a session keeps them.
+    let pts = prepared.pts();
+    let (e0, en) = if closed { (P::default(), P::default()) } else { (pts[0], pts[count + 1]) };
+    prepared.var = framed(var, closed, |v| (v[0], v[v.len() - 1])).into();
+    prepared.measured = framed(measured.iter().map(|m| m.1).collect(), closed, |_| (true, true)).into();
+    prepared.matched = framed(status.matched, closed, |_| (crate::assoc::NONE, crate::assoc::NONE)).into();
+    prepared.edge = framed(edge, closed, |_| (e0, en)).into();
+    prepared.edge_var = framed(edge_var, closed, |_| (f64::NAN, f64::NAN)).into();
     if real_count < count {
         // Posterization status per boundary point (an open run's ends follow their crack).
-        let mut poster: Vec<bool> = real.iter().map(|&r| !r).collect();
-        if !closed {
-            poster.insert(0, poster[0]);
-            poster.push(poster[count]);
-        }
-        prepared.poster = poster;
+        let poster: Vec<bool> = real.iter().map(|&r| !r).collect();
+        prepared.poster = framed(poster, closed, |v| (v[0], v[v.len() - 1])).into();
     }
     runs.prepared.push(prepared);
     runs.border.push(on_border);

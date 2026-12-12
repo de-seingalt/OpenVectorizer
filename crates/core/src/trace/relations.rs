@@ -278,12 +278,12 @@ impl Classes {
     /// Greedy acceptance (§11.2) of the candidate pairs, cheapest first: a merge is kept if its
     /// cost increase plus `2 ln(n_type + 1)` stays under `λ q`. Returns the merges accepted with
     /// an attractor and the others.
-    fn greedy(&mut self, mut pairs: Vec<(f64, usize, usize)>, n_type: usize, q: f64, g: f64) -> (u64, u64) {
-        pairs.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
+    fn greedy(&mut self, mut pairs: Vec<Pair>, n_type: usize, q: f64, g: f64) -> (u64, u64) {
+        pairs.sort_unstable_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
         let choice = 2.0 * ln(n_type as f64 + 1.0);
         let (mut fixed, mut free) = (0, 0);
         for (_, i, j) in pairs {
-            let (a, b) = (self.find(i), self.find(j));
+            let (a, b) = (self.find(i as usize), self.find(j as usize));
             if a == b {
                 continue;
             }
@@ -319,40 +319,46 @@ impl Classes {
     }
 }
 
+/// A candidate merge: its cost and the two elements (stored on 32 bits: an image has far fewer
+/// primitives, and the pairs of a large image take tens of MB).
+type Pair = (f64, u32, u32);
+
 /// Candidate pairs among sorted values: each element with its next partners within `window`
 /// (at most [`MAX_PARTNERS`]), with the cost of merging the two alone. `period` wraps the values.
-fn pairs_1d(
-    value: &[f64],
-    prec: &[f64],
-    window: &dyn Fn(usize) -> f64,
-    period: Option<f64>,
-) -> Vec<(f64, usize, usize)> {
+fn pairs_1d(value: &[f64], prec: &[f64], window: &dyn Fn(usize) -> f64, period: Option<f64>) -> Vec<Pair> {
     let n = value.len();
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&a, &b| value[a].total_cmp(&value[b]).then(a.cmp(&b)));
-    let mut out = Vec::new();
-    for (k, &i) in order.iter().enumerate() {
-        for step in 1..=MAX_PARTNERS.min(n.saturating_sub(1)) {
-            let (j, wrap) = match period {
-                Some(t) => {
-                    let pos = k + step;
-                    (order[pos % n], if pos >= n { t } else { 0.0 })
+    // Two passes, counting then storing: the pairs of a large image take tens of MB, kept at
+    // their exact size.
+    let visit = |emit: &mut dyn FnMut(f64, usize, usize)| {
+        for (k, &i) in order.iter().enumerate() {
+            for step in 1..=MAX_PARTNERS.min(n.saturating_sub(1)) {
+                let (j, wrap) = match period {
+                    Some(t) => {
+                        let pos = k + step;
+                        (order[pos % n], if pos >= n { t } else { 0.0 })
+                    }
+                    None if k + step < n => (order[k + step], 0.0),
+                    None => break,
+                };
+                if j == i {
+                    break;
                 }
-                None if k + step < n => (order[k + step], 0.0),
-                None => break,
-            };
-            if j == i {
-                break;
+                let d = value[j] + wrap - value[i];
+                if d > window(i).max(window(j)) {
+                    break;
+                }
+                let p = prec[i] * prec[j] / (prec[i] + prec[j]).max(1e-300);
+                emit(p * d * d, i.min(j), i.max(j));
             }
-            let d = value[j] + wrap - value[i];
-            if d > window(i).max(window(j)) {
-                break;
-            }
-            let p = prec[i] * prec[j] / (prec[i] + prec[j]).max(1e-300);
-            out.push((p * d * d, i.min(j), i.max(j)));
         }
-    }
-    out.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
+    };
+    let mut count = 0;
+    visit(&mut |_, _, _| count += 1);
+    let mut out = Vec::with_capacity(count);
+    visit(&mut |cost, i, j| out.push((cost, i as u32, j as u32)));
+    out.sort_unstable_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
     out.dedup_by(|x, y| x.1 == y.1 && x.2 == y.2);
     out
 }
@@ -538,11 +544,17 @@ fn orientations(lines: &[LineElem], g: f64, stats: &mut RelationStats) -> Vec<Op
     // Candidates: neighbors in orientation, and the axes (0 = horizontal and vertical, π/4).
     let mut pairs = pairs_1d(&value, &prec, &|_| ANGLE_WINDOW, Some(QUARTER));
     let axes = [classes.attractor(0.0), classes.attractor(QUARTER / 2.0)];
+    let to_axis = |v: f64, at: f64| (v - at + QUARTER / 2.0).rem_euclid(QUARTER) - QUARTER / 2.0;
+    // Reserved at their exact number: the pairs of a large image take tens of MB.
+    let near = value
+        .iter()
+        .map(|&v| [0.0, QUARTER / 2.0].iter().filter(|&&at| to_axis(v, at).abs() <= ANGLE_WINDOW).count());
+    pairs.reserve_exact(near.sum());
     for (i, &v) in value.iter().enumerate() {
         for (&a, at) in axes.iter().zip([0.0, QUARTER / 2.0]) {
-            let d = (v - at + QUARTER / 2.0).rem_euclid(QUARTER) - QUARTER / 2.0;
+            let d = to_axis(v, at);
             if d.abs() <= ANGLE_WINDOW {
-                pairs.push((prec[i] * d * d, i, a));
+                pairs.push((prec[i] * d * d, i as u32, a as u32));
             }
         }
     }
@@ -679,7 +691,7 @@ fn circles_solved(circles: &[CircleElem], g: f64, stats: &mut RelationStats) -> 
                 }
             }
         }
-        pairs.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
+        pairs.sort_unstable_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
         let mut parent: Vec<usize> = (0..n).collect();
         let mut members: Vec<Vec<usize>> = (0..n).map(|i| vec![i]).collect();
         let find = |parent: &mut Vec<usize>, mut i: usize| {

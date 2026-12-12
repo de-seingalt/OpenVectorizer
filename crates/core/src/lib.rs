@@ -83,6 +83,9 @@ pub struct Stats {
     pub sharp_corners: u32,
     /// Traced as pixel art, on its grid (docs/ALGORITHM.md §4.1).
     pub pixel_art: bool,
+    /// Pixels processed when the image was reduced below the cap of its settings to stay within
+    /// the memory budget (docs/ALGORITHM.md §14.5); 0 when it was not.
+    pub memory_pixels: u32,
 }
 
 /// Vectorize an RGBA image.
@@ -104,6 +107,8 @@ pub struct Trace {
     pub edge_points: u32,
     /// What stage D found (phase P4).
     pub detections: detect::DetectStats,
+    /// Estimated peak memory of the vectorization (bytes, §14.5).
+    pub memory_estimate: u64,
 }
 
 /// \[budget] Most raster guides (stage D) sent to the editor, by decreasing significance.
@@ -267,8 +272,9 @@ pub struct Session {
     timings: analysis::Timings,
     /// Laps inside the stages of step 1 (listed after the stages).
     inner: analysis::Timings,
-    /// Regions, runs and their association with the edges (stages F, F″).
-    topology: planar::Topology,
+    /// Regions, runs and their association with the edges (stages F, F″), as the last tracing
+    /// used them: only one topology is kept (docs/research/09-memory.md §3).
+    topology: std::cell::RefCell<CachedTopology>,
     /// How busy each part of the image is (§12.2, M10).
     busy: edges::busy::Busy,
     /// Costs of the spans of the last tracing (R7), for the next one.
@@ -280,6 +286,86 @@ pub struct Session {
     pixel_cells: Option<pixel::Cells>,
     pixel: Option<pixel::PixelArt>,
     source_size: (u32, u32),
+    /// Estimated peak memory of a vectorization (bytes, §14.5).
+    memory_estimate: u64,
+    /// The pixels processed when the image was reduced below the cap of its settings to stay
+    /// within the memory budget (§14.5); 0 otherwise.
+    memory_pixels: u32,
+}
+
+/// What [`Session::build_at`] made.
+enum Built {
+    Done(Box<Session>),
+    /// The tracing would need about `estimate` bytes, on an image of `pixels` pixels.
+    OverBudget {
+        estimate: u64,
+        pixels: u64,
+    },
+}
+
+/// \[budget] Memory allowed to the stages of a session and its tracing (bytes, §14.5): above,
+/// the image is processed at a lower resolution.
+pub const TRACE_BUDGET: u64 = 1 << 30;
+
+/// \[budget] Most successive reductions for the memory budget.
+const MAX_LOWERINGS: usize = 4;
+
+/// \[budget] No reduction for memory below this many pixels (the cap of the Fast mode).
+const MIN_MEMORY_CAP: u64 = 1 << 20;
+
+/// \[taste] Margin of a reduction for memory: the new cap aims this far under the budget.
+const LOWERING_MARGIN: f64 = 0.85;
+
+/// \[calibration] Peak bytes of a vectorization (heap above the input image) per pixel processed,
+/// per boundary point of the topology and per run on a real edge (fully fitted), fitted on the
+/// four large photos at caps of 1 to 8 Mi px (docs/research/09-memory.md §3), rounded up: the
+/// estimate is within −14 % to +14 % of the measured peak, and 0 to +14 % from 4 Mi px.
+const BYTES_PER_PIXEL: f64 = 40.0;
+const BYTES_PER_POINT: f64 = 210.0;
+const BYTES_PER_EDGE_RUN: f64 = 3700.0;
+
+/// Estimated peak memory of a vectorization (bytes) from the pixels processed and the topology
+/// of the session.
+fn trace_estimate(pixels: u64, topology: &planar::Topology) -> u64 {
+    let (points, edge_runs) = topology.load();
+    (BYTES_PER_PIXEL * pixels as f64
+        + BYTES_PER_POINT * points as f64
+        + BYTES_PER_EDGE_RUN * edge_runs as f64) as u64
+}
+
+/// The pixel cap that should bring an estimate of `estimate` bytes on `pixels` pixels under the
+/// budget, assuming the estimate shrinks with the pixels (at least [`MIN_MEMORY_CAP`]).
+fn lowered_cap(pixels: u64, estimate: u64) -> u64 {
+    let (budget, min_cap) = memory_limits();
+    let ratio = budget as f64 / estimate as f64 * LOWERING_MARGIN;
+    ((pixels as f64 * ratio) as u64).max(min_cap)
+}
+
+/// [`TRACE_BUDGET`] and [`MIN_MEMORY_CAP`]; the tests lower them to work on small images.
+fn memory_limits() -> (u64, u64) {
+    #[cfg(test)]
+    if let Some(limits) = tests::MEMORY_LIMITS.with(std::cell::Cell::get) {
+        return limits;
+    }
+    (TRACE_BUDGET, MIN_MEMORY_CAP)
+}
+
+/// What a topology was built from, besides the session's own stages: the overlays of stage F′
+/// applied, the small regions merged by Scale (§3.5) and whether the status of each crack edge is
+/// logged.
+#[derive(Debug, Clone, PartialEq)]
+struct TopologyKey {
+    applied: Vec<bool>,
+    merges: Vec<(u32, u16)>,
+    cracks: bool,
+}
+
+/// The topology of a session and its key. A tracing that needs another one drops it first, then
+/// builds its own and keeps it: the next tracing with the same settings reuses it.
+#[derive(Debug)]
+struct CachedTopology {
+    key: TopologyKey,
+    topology: planar::Topology,
 }
 
 /// \[definition] Stage laps of a session, in pipeline order.
@@ -317,13 +403,58 @@ impl Session {
         Self::build(image, options, Some(self), clock)
     }
 
-    #[allow(clippy::too_many_lines)] // the stages in order, each a few lines
+    /// [`Session::build_at`] within the memory budget of the tracing (§14.5): when the estimate
+    /// of stage F is above [`TRACE_BUDGET`], the stages run again on the image reduced to a
+    /// lower pixel cap, chosen from the estimate (deterministic). The session keeps the key of
+    /// `options`, and records the pixels it processed.
     fn build(
         source: &RgbaImage,
         options: &Options,
         previous: Option<Session>,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Session, Error> {
+        let options = options.validated()?;
+        // A session already reduced for memory is not reused: the decision is made again.
+        let mut previous = previous.filter(|p| p.memory_pixels == 0);
+        let mut at = options.clone();
+        for _ in 0..MAX_LOWERINGS {
+            match Self::build_at(source, &at, previous.take(), true, clock)? {
+                Built::Done(session) => return Ok(Self::keyed(*session, &options, &at)),
+                Built::OverBudget { estimate, pixels } => {
+                    let cap = lowered_cap(pixels, estimate);
+                    if cap >= pixels {
+                        break;
+                    }
+                    at.max_pixels = u32::try_from(cap).unwrap_or(u32::MAX);
+                }
+            }
+        }
+        match Self::build_at(source, &at, None, false, clock)? {
+            Built::Done(session) => Ok(Self::keyed(*session, &options, &at)),
+            Built::OverBudget { .. } => unreachable!("built without a budget"),
+        }
+    }
+
+    /// A session built with the settings `at` (a lower pixel cap than `options`, or the same),
+    /// keyed by `options`.
+    fn keyed(mut session: Session, options: &Options, at: &Options) -> Session {
+        if at.max_pixels != options.max_pixels {
+            session.key = SessionKey::of(options);
+            session.memory_pixels = session.image.width() * session.image.height();
+        }
+        session
+    }
+
+    /// Stages A to F″. With `budget`, stops before stage F when the tracing is estimated above
+    /// [`TRACE_BUDGET`].
+    #[allow(clippy::too_many_lines)] // the stages in order, each a few lines
+    fn build_at(
+        source: &RgbaImage,
+        options: &Options,
+        previous: Option<Session>,
+        budget: bool,
+        clock: &mut dyn FnMut() -> f64,
+    ) -> Result<Built, Error> {
         let options = options.validated()?;
         let key = SessionKey::of(&options);
         let previous = previous.filter(|p| p.key.raster == key.raster);
@@ -443,6 +574,11 @@ impl Session {
             planar::Topology::new(&quantized, Some(cleaned.as_ref().unwrap_or(image)), Some(&assoc), false)
         };
         lap("topology", &mut timings, clock);
+        let pixels = u64::from(image.width()) * u64::from(image.height());
+        let estimate = trace_estimate(pixels, &topology);
+        if budget && raster.pixel.is_none() && estimate > memory_limits().0 {
+            return Ok(Built::OverBudget { estimate, pixels });
+        }
         timings.sort_by_key(|t| STAGES.iter().position(|s| *s == t.0));
         let inner = raster.inner;
         timings.extend(inner.iter().copied());
@@ -451,7 +587,7 @@ impl Session {
             let pre = &options.preprocessing;
             pixel::merge(cells, pre.pixel_merge, options.max_colors, options.palette_edit.as_ref())
         });
-        Ok(Session {
+        Ok(Built::Done(Box::new(Session {
             key,
             image: raster.image,
             reduction: raster.reduction,
@@ -463,18 +599,23 @@ impl Session {
             quantized,
             repair,
             base_labels,
-            applied,
+            applied: applied.clone(),
             small,
             timings,
             inner,
-            topology,
+            topology: std::cell::RefCell::new(CachedTopology {
+                key: TopologyKey { applied: applied.clone(), merges: Vec::new(), cracks: false },
+                topology,
+            }),
             busy: raster.busy,
             memo: std::cell::RefCell::default(),
             followed: std::cell::RefCell::default(),
             pixel_cells: raster.pixel,
             pixel,
             source_size: raster.source_size,
-        })
+            memory_estimate: estimate,
+            memory_pixels: 0,
+        })))
     }
 
     /// Pixel art (§4.1): stage J writes the cells as polygons on the grid at the size of the
@@ -499,15 +640,39 @@ impl Session {
             corners: 0,
             sharp_corners: 0,
             pixel_art: true,
+            memory_pixels: 0,
         };
         let output =
             Output { svg, stats, palette: Some(p.palette.clone()), corners: Vec::new(), guides: Vec::new() };
         (output, trace)
     }
 
+    /// Every boundary point of the topology of stages F and F″ (before any merge by Scale), and
+    /// whether it lies on a real edge (inspection). Builds that topology again if the last
+    /// tracing kept another one.
+    pub(crate) fn boundary_status(&self) -> Vec<(f64, f64, bool)> {
+        let key = TopologyKey { applied: self.applied.clone(), merges: Vec::new(), cracks: false };
+        let mut cached = self.topology.borrow_mut();
+        if cached.key != key {
+            cached.topology = planar::Topology::default();
+            let assoc = assoc::Association::new(&self.image, &self.analysis, &self.edges);
+            let cleaned = self.cleaned.as_ref().unwrap_or(&self.image);
+            cached.topology = planar::Topology::new(&self.quantized, Some(cleaned), Some(&assoc), false);
+            cached.key = key;
+        }
+        cached.topology.boundary_status()
+    }
+
     /// Pixel art: the grid, the colors and the merging (`None`: not pixel art).
     pub fn pixel_art(&self) -> Option<&pixel::PixelArt> {
         self.pixel.as_ref()
+    }
+
+    /// Keep the span memo within `bytes` (tests of the bound; the default is
+    /// [`trace::memo::MEMO_BUDGET`]).
+    #[cfg(test)]
+    fn set_memo_budget(&self, bytes: usize) {
+        *self.memo.borrow_mut() = trace::memo::Memo::with_budget(bytes);
     }
 
     /// Pixel art: the cells as they were measured (before the merging).
@@ -548,6 +713,7 @@ impl Session {
         };
         let mut trace = Trace { timings: self.timings.clone(), ..Trace::default() };
         trace.edge_points = self.edges.points.len() as u32;
+        trace.memory_estimate = self.memory_estimate;
         let start = clock();
         let image = &self.image;
         let edits = guide::Guides::new(&options.disabled_guides, &options.forced_guides);
@@ -569,13 +735,18 @@ impl Session {
             q
         });
         let quantized = relabeled.as_ref().unwrap_or(&self.quantized);
-        // The crack log is only kept when asked for: build the topology again then.
-        let fresh = ((cracks && !self.topology.logs_cracks()) || relabeled.is_some()).then(|| {
+        // The crack log is only kept when asked for: build the topology again then. The kept
+        // topology is dropped before the new one is built.
+        let key = TopologyKey { applied: applied.clone(), merges: merges.clone(), cracks };
+        let mut cached = self.topology.borrow_mut();
+        if cached.key != key {
+            cached.topology = planar::Topology::default();
             let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
             let cleaned = self.cleaned.as_ref().unwrap_or(image);
-            planar::Topology::new(quantized, Some(cleaned), Some(&assoc), cracks)
-        });
-        let topology = fresh.as_ref().unwrap_or(&self.topology);
+            cached.topology = planar::Topology::new(quantized, Some(cleaned), Some(&assoc), cracks);
+            cached.key = key;
+        }
+        let topology = &cached.topology;
         let mut laps = Vec::new();
         let (svg, corners, mut association) = planar::trace_topology(
             topology,
@@ -619,6 +790,7 @@ impl Session {
             corners: corners.total,
             sharp_corners: corners.sharp,
             pixel_art: false,
+            memory_pixels: self.memory_pixels,
         };
         let mut output = Output {
             svg,
@@ -959,6 +1131,62 @@ mod tests {
             assert_eq!(again.svg, vectorize(&image, &o).expect("vectorize").svg);
         }
         assert!(!session.reusable(&Options { detail: 0.9, ..Options::default() }));
+    }
+
+    #[test]
+    fn neither_the_memo_bound_nor_the_kept_topology_changes_a_tracing() {
+        // A scene with small regions (merged by Scale) and several shapes; each tracing of one
+        // session, its memo bounded to almost nothing or to a few spans, gives the bits of a
+        // new vectorization, whatever topology the tracing before it kept.
+        let image = synth::random::scene(21, 400, 300, 12, &synth::random::ALL_KINDS).image();
+        let sequence = [
+            Options::default(),
+            Options { scale: 0.0, ..Options::default() },
+            Options { geometry: 0.9, scale: 0.7, ..Options::default() },
+            Options::default(),
+            Options { smoothness: 0.1, ..Options::default() },
+        ];
+        let fresh: Vec<String> =
+            sequence.iter().map(|o| vectorize(&image, o).expect("vectorize").svg).collect();
+        for budget in [0, 64 << 10] {
+            let session = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+            session.set_memo_budget(budget);
+            for (o, svg) in sequence.iter().zip(&fresh) {
+                assert!(session.reusable(o));
+                assert_eq!(&session.trace(o, false, &mut || 0.0).expect("trace").0.svg, svg);
+                assert!(session.memo.borrow().bytes() <= budget);
+            }
+        }
+    }
+
+    std::thread_local! {
+        /// Memory budget and smallest cap of a reduction for memory, in place of the engine's.
+        pub(super) static MEMORY_LIMITS: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+    }
+
+    #[test]
+    fn above_the_memory_budget_the_image_is_processed_smaller() {
+        let image = synth::random::scene(5, 400, 300, 12, &synth::random::ALL_KINDS).image();
+        let options = Options::default();
+        let full = vectorize(&image, &options).expect("vectorize");
+        assert_eq!(full.stats.memory_pixels, 0);
+        let session = Session::new(&image, &options, &mut || 0.0).expect("session");
+        let estimate = session.memory_estimate;
+        // A budget of half the estimate: the image is reduced, the same way each time, and the
+        // result is that of the cap chosen.
+        MEMORY_LIMITS.with(|l| l.set(Some((estimate / 2, 1 << 16))));
+        let reduced = vectorize(&image, &options).expect("vectorize");
+        let again = vectorize(&image, &options).expect("vectorize");
+        let pixels = reduced.stats.memory_pixels;
+        assert!(pixels > 0 && pixels < 400 * 300, "{pixels} pixels");
+        assert_eq!(reduced.svg, again.svg);
+        assert_eq!((reduced.stats.width, reduced.stats.height), (400, 300));
+        let session = Session::new(&image, &options, &mut || 0.0).expect("session");
+        // Smaller, though not always within the budget: no reduction goes under the smallest cap.
+        assert!(session.memory_estimate < estimate, "{} ≥ {estimate}", session.memory_estimate);
+        // A session reduced for memory is kept for options that do not change its stages.
+        assert!(session.reusable(&Options { geometry: 0.9, ..options.clone() }));
+        MEMORY_LIMITS.with(|l| l.set(None));
     }
 
     #[test]

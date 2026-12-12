@@ -206,10 +206,15 @@ impl Corner {
     }
 }
 
+/// Per-point data of a run, shared between the topology of a session and the working copy of a
+/// tracing (which only changes the corners); written through [`std::rc::Rc::make_mut`], which
+/// copies it first when it is shared.
+pub type Shared<T> = std::rc::Rc<Vec<T>>;
+
 /// A run ready to fit: its boundary polyline and its corner candidates.
 #[derive(Debug, Clone)]
 pub struct Prepared {
-    pts: Vec<P>,
+    pts: Shared<P>,
     pub closed: bool,
     pub corners: Vec<Corner>,
     /// Corners on the image frame: always sharp, not shown to the user.
@@ -224,16 +229,16 @@ pub struct Prepared {
     pub soft: bool,
     /// Per point, whether it lies on a posterization edge; empty when none does. Those
     /// sub-pieces are traced freely, without lines, arcs or fillets.
-    pub poster: Vec<bool>,
+    pub poster: Shared<bool>,
     /// Per point (empty when unknown): variance of the position (px², §3.1), whether the
     /// coverage was measured, the edge point matched to it (`u32::MAX` if none), that edge
     /// point's position on the crack axis and its variance (NaN when none, §9.4). Read by the
     /// segmented tracer.
-    pub var: Vec<f64>,
-    pub measured: Vec<bool>,
-    pub matched: Vec<u32>,
-    pub edge: Vec<P>,
-    pub edge_var: Vec<f64>,
+    pub var: Shared<f64>,
+    pub measured: Shared<bool>,
+    pub matched: Shared<u32>,
+    pub edge: Shared<P>,
+    pub edge_var: Shared<f64>,
 }
 
 impl Prepared {
@@ -287,7 +292,7 @@ impl Prepared {
         // junction, whose moved position may be nearer to the last segment).
         let mut at = if self.closed { nearest(self.pts[0], &mut (0..m)).0 } else { 0 };
         let mut worst = 0.0f64;
-        for &p in &self.pts {
+        for &p in self.pts.iter() {
             // A window of segments around the last match (wrapping on a loop).
             let (lo, hi) = (at as i64 - 8, at as i64 + 48);
             let closed = self.closed;
@@ -310,7 +315,7 @@ impl Prepared {
     /// Half the diagonal of the bounding box: a size for the relative tolerances.
     pub fn size(&self) -> f64 {
         let (mut lo, mut hi) = (P::new(f64::MAX, f64::MAX), P::new(f64::MIN, f64::MIN));
-        for p in &self.pts {
+        for p in self.pts.iter() {
             lo = P::new(lo.x.min(p.x), lo.y.min(p.y));
             hi = P::new(hi.x.max(p.x), hi.y.max(p.y));
         }
@@ -319,9 +324,10 @@ impl Prepared {
 
     /// Move the end junctions of an open run (a junction placed onto a shape).
     pub fn set_ends(&mut self, start: P, end: P) {
-        let n = self.pts.len();
-        self.pts[0] = start;
-        self.pts[n - 1] = end;
+        let pts = std::rc::Rc::make_mut(&mut self.pts);
+        let n = pts.len();
+        pts[0] = start;
+        pts[n - 1] = end;
     }
 
     /// Take the edge status of `old`, the same boundary before it was regularized.
@@ -344,10 +350,10 @@ impl Prepared {
         let n = self.pts.len();
         let keep_edges = old.edge.len() == n && old.edge_var.len() == n && old.pts.len() == n;
         let (edge, edge_var) = if keep_edges {
-            let edge = (0..n).map(|i| old.edge[i] + (self.pts[i] - old.pts[i])).collect();
-            (edge, std::mem::take(&mut old.edge_var))
+            let edge: Vec<P> = (0..n).map(|i| old.edge[i] + (self.pts[i] - old.pts[i])).collect();
+            (Shared::new(edge), std::mem::take(&mut old.edge_var))
         } else {
-            (Vec::new(), Vec::new())
+            (Shared::default(), Shared::default())
         };
         self.take_status(old);
         if keep_edges && self.var.len() == n {
@@ -375,7 +381,7 @@ impl Prepared {
         if self.shape.is_some() || self.soft || n < 8 {
             return;
         }
-        let mut work = self.pts.clone();
+        let mut work = self.pts.to_vec();
         smooth(&mut work, self.closed);
         // A loop starts in the middle of its longest straight part (no rounding is cut).
         let start = if self.closed {
@@ -499,7 +505,8 @@ pub fn prepare(vertices: &[(i64, i64)], mids: &[P], ends: (P, P), closed: bool) 
         mids.to_vec()
     } else {
         let k = vertices.len() - 1;
-        let mut pts = vec![ends.0];
+        let mut pts = Vec::with_capacity(k + 2);
+        pts.push(ends.0);
         pts.extend_from_slice(&mids[..k]);
         pts.push(ends.1);
         pts
@@ -537,19 +544,19 @@ pub fn prepare(vertices: &[(i64, i64)], mids: &[P], ends: (P, P), closed: bool) 
     let keep = merge_close_vertices(&keep, n, closed);
     let corners = find_corners(&pts, &keep, closed);
     Prepared {
-        pts,
+        pts: Shared::new(pts),
         closed,
         corners,
         frame: Vec::new(),
         shape: None,
         round: None,
         soft: false,
-        poster: Vec::new(),
-        var: Vec::new(),
-        measured: Vec::new(),
-        matched: Vec::new(),
-        edge: Vec::new(),
-        edge_var: Vec::new(),
+        poster: Shared::default(),
+        var: Shared::default(),
+        measured: Shared::default(),
+        matched: Shared::default(),
+        edge: Shared::default(),
+        edge_var: Shared::default(),
     }
 }
 
@@ -641,6 +648,8 @@ fn find_corners(pts: &[P], keep: &[usize], closed: bool) -> Vec<Corner> {
         let gap = (-3..3).map(|k| dist_to_segment(apex, at(ci + k), at(ci + k + 1))).fold(f64::MAX, f64::min);
         out.push(Corner { index: c, apex, din, dout, gap, turn, prev, next, zone: None });
     }
+    // Kept in the topology of the session: at its exact size.
+    out.shrink_to_fit();
     out
 }
 
@@ -777,8 +786,10 @@ fn span_points(pts: &[P], hidden: &[bool], a: &Anchor, b: &Anchor) -> Option<(Ve
         let k = inner.iter().rev().take_while(|&&(p, _)| (b.p - p).dot(t) <= 0.0).count();
         inner = &inner[..inner.len() - k];
     }
-    let mut points = vec![a.p];
-    let mut index = vec![usize::MAX];
+    let mut points = Vec::with_capacity(inner.len() + 2);
+    let mut index = Vec::with_capacity(inner.len() + 2);
+    points.push(a.p);
+    index.push(usize::MAX);
     points.extend(inner.iter().map(|q| q.0));
     index.extend(inner.iter().map(|q| q.1));
     points.push(b.p);
@@ -797,7 +808,7 @@ pub fn fit_plain(run: &Prepared, styles: &[CornerStyle], params: FitParams, guid
     let tolerance = params.tolerance;
     let n = run.pts.len();
     let Layout { anchors, hidden, .. } = layout(run, styles);
-    let mut pts = run.pts.clone();
+    let mut pts = run.pts.to_vec();
     if anchors.is_empty() {
         // Smooth closed loop: one span starting at point 0 with a central tangent.
         smooth(&mut pts, true);
@@ -880,8 +891,8 @@ pub(crate) fn plan_segmented(
     let Layout { anchors, hidden, poster } = layout(run, styles);
     // The matched edge point where the coverage is not measured (transparency, a third color,
     // §9.4).
-    let mut pts = run.pts.clone();
-    let mut point_var = run.var.clone();
+    let mut pts = run.pts.to_vec();
+    let mut point_var = run.var.to_vec();
     if run.edge.len() == n && run.var.len() == n {
         for i in 0..n {
             if !run.measured[i] && run.edge_var[i].is_finite() {
@@ -928,9 +939,10 @@ pub(crate) fn plan_segmented(
             sharp: vec![false],
         });
     }
-    let mut items = Vec::new();
-    let mut sharp = Vec::new();
     let count = if run.closed { anchors.len() } else { anchors.len() - 1 };
+    // Kept until stage I and drawing: at their exact size.
+    let mut items = Vec::with_capacity(count);
+    let mut sharp = Vec::with_capacity(count);
     let is_sharp =
         |x: &Anchor| x.arc.is_none() && x.t_in.is_some() && run.corners.iter().any(|c| c.index == x.index);
     for k in 0..count {

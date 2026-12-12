@@ -424,5 +424,8 @@ fn convert(input: &Path, output: Option<PathBuf>, options: &Options) -> Result<(
         out.stats.bytes,
         t.elapsed().as_secs_f64() * 1000.0
     );
+    if out.stats.memory_pixels > 0 {
+        eprintln!("processed at {} pixels to stay within the memory budget", out.stats.memory_pixels);
+    }
     Ok(())
 }
