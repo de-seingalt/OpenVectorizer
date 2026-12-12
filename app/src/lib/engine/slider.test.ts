@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BUDGET_PIXELS, DEFAULT_MAX_CELLS, PIXEL_CAP, ROUNDING_AT_ZERO, SLIDER, autoRounding, driven } from './slider';
+// The engine's own source: the table here must mirror it.
+import rust from '../../../../crates/core/src/options.rs?raw';
 
-const rust = readFileSync(new URL('../../../../crates/core/src/options.rs', import.meta.url), 'utf8');
 const constant = (name: string) => rust.match(new RegExp(`const ${name}: \\w+ = ([^;]+);`))?.[1];
 
 describe('the Detail slider', () => {
