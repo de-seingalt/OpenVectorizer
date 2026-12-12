@@ -36,7 +36,7 @@
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
     "fit": "Ajuster à la vue",
-    "layer": "Calque",
+    "layer": "Résultat",
     "updating": "Mise à jour…",
     "previousResult": "résultat précédent",
     "vectorStale": "Vecteur (résultat précédent, mise à jour en cours)"
@@ -163,16 +163,14 @@
     "refinement": "Finition"
   },
   "pre": {
-    "noImage": "Ouvrez une image pour voir son pré-traitement.",
-    "intro": "Le traitement de l’image, dans l’ordre : ce qu’est le fichier, son bruit, la réduction au plafond de qualité, le pixel art, le nettoyage. Son résultat est l’image sur laquelle les couleurs sont mesurées. Tout est automatique ; sélectionnez un filtre pour voir ce qu’il a mesuré, le régler, ou le désactiver quand il est facultatif.",
-    "computing": "Calcul…",
+    "noImage": "Ouvrez une image pour voir comment elle est préparée.",
+    "intro": "Prépare l’image pour le tracé. Tout est automatique : ouvrez une étape pour voir son effet ou la régler.",
+    "computing": "Mise à jour…",
     "waiting": "Analyse de l’image…",
     "summary": "Résumé",
-    "size": "Taille (px)",
-    "reduced": "Analysée à taille réduite : le plafond du mode de qualité est de {cap} Mpx.",
     "memory": "Mémoire du moteur",
-    "filters": "Filtres",
-    "toggle": "Utiliser le filtre {name}",
+    "filters": "Étapes",
+    "toggle": "Utiliser {name}",
     "off": "Désactivé",
     "resetFilter": "Remettre {name} en automatique",
     "role": {
@@ -185,7 +183,9 @@
     "dim": "Assombrir l’image dessous",
     "cost": "Calculé en {ms} ms · {width}×{height} cellules · mémoire du moteur {memory} Mo",
     "legend": {
-      "empty": "Rien à montrer sur cette image."
+      "empty": "Rien à montrer sur cette image.",
+      "less": "Moins",
+      "more": "Plus"
     },
     "features": {
       "colors": "Couleurs principales",
@@ -194,39 +194,53 @@
       "hint": "Information seulement : de quoi l’image est faite. Beaucoup de couleurs, de frontières douces ou de trait donnent un résultat plus lourd."
     },
     "input": {
-      "name": "Classification de l’entrée",
-      "description": "La nature du fichier : JPEG décodé, pixel art, petite image, transparence. Mesurée sur l’original, avant toute réduction.",
-      "why": "tous les filtres suivants lisent la classe de l’entrée (plancher de bruit, seuils, échelle de détection).",
-      "jpeg": "JPEG",
-      "small": "Petite image",
-      "transparent": "Transparence",
-      "plain": "Opaque, pas de JPEG détecté",
+      "name": "Image source",
+      "description": "La nature du fichier : JPEG décodé, petite image, transparence. Mesurée sur l’original, avant toute réduction. Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil ; cela relève le plancher de bruit et retire les échos de compression des contours.",
+      "why": "chaque étape suivante s’adapte au type d’image.",
       "jpegScore": "Rapport des blocs JPEG / seuil",
       "jpegSignificance": "Significativité / seuil (σ)",
       "sigma0": "Échelle de détection σ₀",
       "jpegSetting": "Traiter comme un JPEG",
-      "hint": "Un JPEG est détecté quand le rapport des blocs et sa significativité atteignent tous deux leur seuil. Cela relève le plancher de bruit et retire les échos de compression des contours."
+      "help": "La compression JPEG laisse de petits blocs et du grain ; une fois repérés, ils sont ignorés.",
+      "status": {
+        "jpeg": "Compression JPEG",
+        "noJpeg": "Pas de compression JPEG",
+        "small": "petite image",
+        "transparent": "transparente"
+      }
     },
     "noise": {
-      "name": "Modèle de bruit",
+      "name": "Grain",
       "description": "Le bruit de chaque canal à chaque niveau de luminosité, et par tuile de 64 px. Les seuils des contours sont exprimés en unités de ce bruit.",
-      "why": "tous les seuils de la détection des contours et des formes sont exprimés en unités de bruit.",
-      "headline": "≈ {value} niveaux",
+      "why": "les étapes suivantes ignorent les écarts plus faibles que le grain.",
       "channel": "Canal {channel}",
       "codes": "{value} niveaux",
       "alpha": "Canal alpha",
       "floor": "Plancher",
       "factor": "Facteur local (tuiles de {tile} px)",
-      "scale": "Facteur de bruit",
-      "hint": "Augmentez le facteur si le grain ou une texture produit des contours ; baissez-le pour garder des contours faibles sur une image propre."
+      "scale": "Tolérance au grain",
+      "help": "Le grain est mesuré pour qu’il ne devienne pas des formes.",
+      "status": {
+        "low": "Peu de grain",
+        "some": "Un peu de grain",
+        "strong": "Beaucoup de grain"
+      },
+      "scaleHint": "Augmentez-la si le grain devient des formes ; baissez-la pour garder les détails discrets.",
+      "mean": "Bruit moyen"
     },
     "cleanup": {
       "name": "Nettoyage",
       "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit avant la mesure des couleurs. Les contours sont détectés sur l’original.",
-      "headline": "{strength} · {changed} des pixels modifiés",
       "strength": "Force",
       "changed": "Pixels modifiés",
-      "change": "Changement moyen"
+      "change": "Changement moyen",
+      "help": "Lisse le grain et les blocs JPEG avant le choix des couleurs.",
+      "status": {
+        "none": "Presque rien à nettoyer",
+        "light": "Nettoyage léger",
+        "medium": "Nettoyage moyen",
+        "strong": "Nettoyage fort"
+      }
     },
     "edges": {
       "name": "Détection des contours",
@@ -302,23 +316,28 @@
     "views": {
       "original": {
         "label": "Original",
-        "hint": "L’image telle quelle."
+        "hint": "L’image telle quelle.",
+        "detail": "rien n’est dessiné sur l’image."
       },
       "cleaned": {
-        "label": "Avant / après",
-        "hint": "Déplacez la séparation : l’original à gauche, l’image nettoyée à droite. Les couleurs et la palette sont mesurées sur l’image nettoyée."
+        "label": "Image nettoyée",
+        "hint": "Déplacez la séparation pour comparer avec l’original.",
+        "detail": "l’original à gauche, l’image nettoyée à droite. Les couleurs et la palette sont mesurées sur l’image nettoyée."
       },
       "removed": {
-        "label": "Retiré",
-        "hint": "Original moins image nettoyée, amplifié ×{gain} autour du gris moyen. Motifs de blocs ou grain : des artefacts ont été lissés. Détails ou textures reconnaissables : le nettoyage est trop fort."
+        "label": "Ce qui a été retiré",
+        "hint": "Du grain ou des blocs : très bien. De vrais détails : baissez la force.",
+        "detail": "original moins image nettoyée, amplifié ×{gain} autour du gris moyen."
       },
       "noise": {
-        "label": "Carte du bruit",
-        "hint": "Estimation locale du bruit : le bruit de chaque canal au niveau du pixel, multiplié par le facteur local de sa tuile, plancher compris. Là où le bruit est fort, les contours faibles sont ignorés."
+        "label": "Carte du grain",
+        "hint": "Plus clair là où l’image a plus de grain ; les contours discrets y sont ignorés.",
+        "detail": "estimation locale du bruit : le bruit de chaque canal au niveau du pixel, multiplié par le facteur local de sa tuile, plancher compris."
       },
       "blocks": {
         "label": "Blocs JPEG",
-        "hint": "Pour chaque bloc 8×8 de la source : saut moyen à travers ses bords divisé par le saut moyen à l'intérieur. Environ 1 sans compression, plus sur une grille de blocs JPEG. Transparent : trop peu de pixels variés pour conclure."
+        "hint": "Plus clair là où les blocs JPEG se voient.",
+        "detail": "pour chaque bloc 8×8 de la source, le saut moyen à travers ses bords divisé par le saut moyen à l’intérieur : environ 1 sans compression, plus sur une grille de blocs JPEG. Transparent : trop peu de pixels variés pour conclure."
       },
       "busy": {
         "label": "Densité",
@@ -353,8 +372,9 @@
         "hint": "L’image que lit ce script, après ses réglages d’entrée."
       },
       "pixelArt": {
-        "label": "Pixel art normalisé",
-        "hint": "Une couleur par case, couleurs presque identiques fusionnées, à la taille d’origine."
+        "label": "Pixels",
+        "hint": "Une couleur par pixel de la grille, comparée à l’original.",
+        "detail": "une couleur par case, couleurs presque identiques fusionnées, à la taille d’origine."
       },
       "guides": {
         "label": "Repères",
@@ -380,25 +400,25 @@
       }
     },
     "timings": {
-      "title": "Temps de calcul",
       "stepOne": "Total de l’étape 1",
       "session": "Analyse jusqu’aux régions"
     },
-    "notUsedInPixelArt": "Non utilisé en mode pixel art.",
+    "notUsedInPixelArt": "Non utilisé pour le pixel art.",
     "downscale": {
-      "name": "Réduction",
+      "name": "Taille de l’image",
       "description": "L’image est analysée au plus au plafond de pixels (4 MP) ; le résultat est dessiné à la taille d’origine.",
-      "why": "le temps et la mémoire de l’analyse croissent avec les pixels.",
-      "none": "Taille réelle",
+      "why": "le temps et la mémoire nécessaires croissent avec la taille.",
       "analyzed": "Analysée (px)",
       "cap": "Plafond",
-      "hint": "Les grandes images sont réduites pour l’analyse, afin de borner le temps et la mémoire."
+      "help": "Les très grandes images sont analysées en plus petit pour rester rapides ; le résultat garde la taille d’origine.",
+      "status": {
+        "full": "Taille réelle",
+        "reduced": "Réduite pour aller plus vite"
+      }
     },
     "pixelArt": {
       "name": "Pixel art",
-      "description": "Images dessinées sur une grille de cases carrées, même agrandies d’un facteur non entier, floutées ou enregistrées en JPEG. Chaque case devient un pixel, les couleurs presque identiques fusionnent et les formes sont construites sur la grille.",
-      "headline": "cases de {cell} px · {colors} couleurs · ajustement {quality}",
-      "none": "Aucune grille de pixel art trouvée",
+      "description": "Images dessinées sur une grille de cases carrées, même agrandies d’un facteur non entier, floutées ou enregistrées en JPEG. Chaque case devient un pixel, les couleurs presque identiques fusionnent et les formes sont construites sur la grille. Si la grille est fausse, tracez un carré autour d’un pixel : la grille s’ajuste dessus.",
       "cell": "Case",
       "offset": "Décalage",
       "cells": "Cases",
@@ -409,11 +429,10 @@
       "manual": "réglée à la main",
       "detected": "détectée",
       "colors": "Couleurs (cases → résultat)",
-      "gridTool": "Grille depuis une sélection",
       "draw": "Tracer un carré autour d’un pixel",
       "drawing": "Faites glisser sur l’image…",
       "snapping": "Ajustement de la grille…",
-      "snapped": "Grille ajustée sur la sélection : cases de {cell} px, ajustement {quality}.",
+      "snapped": "Grille ajustée sur votre carré : cases de {cell} px.",
       "keepSquare": "Garder le carré tel que tracé",
       "adjust": "Ajuster la grille (px) :",
       "spec": {
@@ -423,17 +442,32 @@
         "offsetY": "Décalage y"
       },
       "resetGrid": "Remettre la grille en automatique",
-      "merge": "Fusion des couleurs (ΔE)",
-      "mergeHint": "Les cases dont les couleurs diffèrent de moins que cela prennent une seule couleur. La valeur automatique suit la dispersion des couleurs dans les cases.",
+      "merge": "Fusionner les couleurs proches",
+      "mergeHint": "Plus à droite, plus de couleurs proches n’en font qu’une.",
       "rounding": "Arrondi",
-      "roundingHint": "0 % : carrés exacts. 100 % : un pixel isolé devient un cercle. Les couleurs voisines gardent leur frontière commune, sans trou.",
+      "roundingHint": "0 % : pixels carrés. 100 % : un pixel isolé devient un point.",
       "gridLabel": "Grille du pixel art",
-      "maxCells": "Cellules au plus (plus grand côté)",
-      "maxCellsHint": "Sans grille, chaque pixel est une cellule ; une image plus grande est d’abord réduite à ce nombre de cellules."
+      "maxCells": "Taille maximale (pixels par côté)",
+      "maxCellsHint": "Sans grille, chaque pixel est une case ; une image plus grande est d’abord réduite à ce nombre de cases.",
+      "help": "Les images dessinées en gros pixels carrés sont tracées pixel par pixel.",
+      "status": {
+        "none": "Pas du pixel art",
+        "found": "{columns} × {rows} pixels · {colors} couleurs",
+        "manual": "{columns} × {rows} pixels · {colors} couleurs · grille réglée à la main"
+      },
+      "snapQuality": "Ajustement de la grille : {quality}"
     },
     "grid": {
       "name": "Grille du pixel art",
       "description": "La grille du pixel art, trouvée dans l’onglet Pré-traitement : ses lignes sont les repères du tracé."
+    },
+    "reset": "Revenir à l’automatique",
+    "alwaysOn": "Toujours active : {why}",
+    "alwaysOnShort": "Toujours active",
+    "display": "Affichage",
+    "tech": {
+      "size": "Taille de l’image (px)",
+      "view": "{view} : {detail}"
     }
   },
   "auto": {
@@ -528,5 +562,9 @@
   "refine": {
     "tracing": "Tracé",
     "pixelArt": "Le pixel art est tracé sur sa grille : les coins et les réglages du tracé ne sont pas utilisés. Ses réglages (fusion des couleurs, arrondi, cellules) sont dans l’onglet Pré-traitement."
+  },
+  "tech": {
+    "title": "Détails techniques",
+    "show": "Afficher les détails techniques"
   }
 }

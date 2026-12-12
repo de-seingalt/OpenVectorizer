@@ -10,6 +10,7 @@
     value = '',
     setting,
     onReset,
+    quiet = false,
   }: {
     /** The setting was changed by hand. */
     manual: boolean;
@@ -18,6 +19,8 @@
     /** Name of the setting, for the reset control's accessible name. */
     setting: string;
     onReset: () => void;
+    /** A light mark: "Auto" alone, the value in its tooltip (docs/UI.md §8). */
+    quiet?: boolean;
   } = $props();
 </script>
 
@@ -34,6 +37,14 @@
     <RotateCcw />
     {t('auto.reset')}
   </Button>
+{:else if quiet}
+  <span
+    class="text-[0.7rem] leading-none text-muted-foreground"
+    title={value ? t('auto.withValue', { value }) : t('auto.hint')}
+    data-auto
+  >
+    {t('auto.label')}
+  </span>
 {:else}
   <span
     class="rounded-sm bg-muted px-1.5 py-0.5 text-[0.7rem] leading-none text-muted-foreground"

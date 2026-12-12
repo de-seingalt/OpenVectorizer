@@ -203,13 +203,28 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect
     .poll(() => preFilters.evaluateAll((els) => els.map((e) => e.getAttribute('data-filter'))))
     .toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
-  await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
+  // Every section closed at first; a click on a header opens it, a second click closes it again.
+  await expect(page.locator('[data-tab="preprocessing"] [data-selected="true"]')).toHaveCount(0);
+  const inputHeader = page.locator('[data-filter="input"] [data-accordion-trigger]');
+  await inputHeader.click();
   await expect(page.locator('[data-filter="input"]')).toHaveAttribute('data-selected', 'true');
+  await expect(page.locator('[data-layer="blocks"]')).toBeVisible({ timeout: 15_000 });
+  await inputHeader.click();
+  await expect(page.locator('[data-filter="input"]')).toHaveAttribute('data-selected', 'false');
+  await inputHeader.click();
+  // Technical figures are folded away; the global switch shows them, and is remembered.
+  await expect(page.getByText(/Engine memory/)).toBeHidden();
+  await expect(page.getByText('Main colors')).toBeHidden();
+  const technical = page.getByRole('switch', { name: 'Show technical details' });
+  await technical.click();
+  await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
   // The image type is gone: no filter, no choice; what the image is made of is information only.
   await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
   await expect(page.getByText('Image type')).toHaveCount(0);
   await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
   await shot(page, 'round3-preprocessing');
+  await technical.click();
+  await expect(page.getByText(/Engine memory/)).toBeHidden();
 
   // Guide detection: its overview draws the relevant guides of every script over the processed
   // image; no junction is shown.
@@ -260,13 +275,13 @@ test('example image is vectorized and can be compared', async ({ page }) => {
 
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
   // Turning an optional filter off vectorizes again without it.
-  await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();
+  await page.getByRole('switch', { name: 'Use Clean-up' }).click();
   await expect(page.locator('[data-filter="cleanup"]')).toContainText('Off');
   await page.getByRole('tab', { name: 'Simple' }).click();
   await expect(page.getByRole('img', { name: 'Vector' })).toBeVisible();
   await expect.poll(vectorPaths, { timeout: 15_000 }).not.toBe(vectorBefore);
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  await page.getByRole('switch', { name: 'Use the filter Clean-up' }).click();
+  await page.getByRole('switch', { name: 'Use Clean-up' }).click();
   await page.getByRole('tab', { name: 'Simple' }).click();
   await expect.poll(vectorPaths, { timeout: 15_000 }).toBe(vectorBefore);
 
@@ -331,8 +346,8 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await dropPixelArt(page);
   await expect(page.locator('footer')).toContainText('shapes', { timeout: 30_000 });
   await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  await page.locator('[data-filter="pixelArt"] button[aria-expanded]').click();
-  await expect(page.locator('[data-filter="pixelArt"]')).toContainText('Fit quality', { timeout: 15_000 });
+  await page.locator('[data-filter="pixelArt"] [data-accordion-trigger]').click();
+  await expect(page.locator('[data-filter="pixelArt"]')).toContainText(/\d+ × \d+ pixels/, { timeout: 15_000 });
   // Before / after: the normalized pixel art over the original.
   await expect(page.locator('[data-layer="pixelArt"]')).toBeVisible();
   await expect(page.locator('svg[data-grid]')).toBeVisible();
@@ -357,14 +372,14 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await shot(page, 'round3-pixel-grid');
 
   // Rounding: the single refinement of pixel art.
-  await page.locator('[data-filter="pixelArt"] [role="slider"]').last().focus();
+  await page.getByRole('slider', { name: 'Rounding' }).focus();
   await page.keyboard.press('End');
   await expect(page.locator('[data-filter="pixelArt"]')).toContainText('100');
   // The skipped stages say so.
   await page.getByRole('tab', { name: 'Guide detection' }).click();
   await expect(page.locator('[data-filter="edges"]')).toHaveAttribute('data-skipped', 'true');
   await expect(page.locator('[data-filter="grid"]')).toBeVisible();
-  await expect(page.locator('[data-filter="edges"]')).toContainText('Not used in pixel-art mode');
+  await expect(page.locator('[data-filter="edges"]')).toContainText('Not used for pixel art');
   await shot(page, 'round3-pixel-detection');
   await page.getByRole('tab', { name: 'Refinement' }).click();
   await expect(page.locator('[data-pixel-note]')).toBeVisible();

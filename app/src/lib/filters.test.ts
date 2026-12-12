@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS } from '$lib/engine';
-import { FILTERS, SCRIPTS, factorToSlider, isManual, isOn, resetFilter, setOn, sliderToFactor } from './filters';
+import {
+  FILTERS,
+  SCRIPTS,
+  cleanupLevel,
+  factorToSlider,
+  grainLevel,
+  isManual,
+  isOn,
+  resetFilter,
+  setOn,
+  sliderToFactor,
+} from './filters';
 
 describe('pre-processing filters', () => {
   it('are all on and automatic by default', () => {
@@ -50,5 +61,20 @@ describe('pre-processing filters', () => {
     expect(factorToSlider(1)).toBe(0);
     expect(sliderToFactor(factorToSlider(2))).toBe(2);
     expect(sliderToFactor(-2)).toBe(0.25);
+  });
+});
+
+describe('plain-word statuses', () => {
+  it('grade the grain', () => {
+    expect(grainLevel(0.6)).toBe('low');
+    expect(grainLevel(2.5)).toBe('some');
+    expect(grainLevel(8.2)).toBe('strong');
+  });
+
+  it('grade the clean-up by its change over the whole image', () => {
+    expect(cleanupLevel(0.01, 2)).toBe('none');
+    expect(cleanupLevel(0.5, 2)).toBe('light');
+    expect(cleanupLevel(0.75, 4.9)).toBe('medium');
+    expect(cleanupLevel(0.99, 7.1)).toBe('strong');
   });
 });

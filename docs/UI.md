@@ -459,6 +459,19 @@ check. Deviations are recorded under the item with their reason.
 7. **Stop point: pilot on the Pre-processing tab** (items 2–6 there only, plus the global switch);
    before/after screenshots (example image and one photo of `testdata/corpus/photos`), committed,
    reviewed by the operator before Guide detection and Refinement follow.
+   *Pilot built. Pre-processing (`PreprocessingPanel.svelte`, now that tab only; Guide detection
+   moved to `DetectionPanel.svelte`, unchanged for now): sections on the Accordion, all closed
+   at first (the preview shows the original); required filters show a check mark ("Always on",
+   with its reason in a tooltip) instead of a "Required" badge; statuses in plain words
+   (`grainLevel`, `cleanupLevel` in `filters.ts`, [taste] thresholds); the automatic mark is
+   `AutoReset quiet` ("Auto", its value in the tooltip); each section's figures, method
+   explanation, view explanation and cost, and the rare settings (pixel-art largest size, typed
+   grid) are in its Technical details; the step's size, memory and timings in one at the bottom,
+   above the "Show technical details" switch (`$lib/prefs.svelte.ts`, saved in local storage).
+   Preview: the view switch has at most two plain choices ("Cleaned image" / "What was
+   removed"); opacity and dimming are under "Display"; map legends read "Less … More" (their
+   numbers and unit with the technical details); the viewer's third mode is named "Result".
+   Screenshots: `screens.spec.ts` (runs only with `SCREENSHOTS_DIR`), `before-*` / `after-*`.*
 8. **Verification** (after approval): e2e updated (section collapse, technical-details switch,
    every previous behavior still reachable); `pnpm check && pnpm lint && pnpm test &&
    pnpm test:e2e` pass.

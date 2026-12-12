@@ -14,6 +14,7 @@
   import { ModeWatcher, toggleMode } from 'mode-watcher';
   import { toast } from 'svelte-sonner';
   import { untrack } from 'svelte';
+  import DetectionPanel from '$lib/components/DetectionPanel.svelte';
   import PreprocessingPanel from '$lib/components/PreprocessingPanel.svelte';
   import RefinementPanel from '$lib/components/RefinementPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
@@ -77,8 +78,9 @@
   let panel = $state<Panel>('simple');
   /** Image and options of the last result: the analysis the worker holds. */
   let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
-  let preFilter = $state<FilterId | null>('input');
-  let preView = $state<View>(FILTERS.find((f) => f.id === 'input')!.views[0]!);
+  // Pre-processing opens with every section closed: the list of its filters over the original.
+  let preFilter = $state<FilterId | null>(null);
+  let preView = $state<View>('original');
   // Guide detection opens on its overview (no script selected).
   let detFilter = $state<FilterId | null>(null);
   let detView = $state<View>('guides');
@@ -539,7 +541,6 @@
               <!-- (closed) -->
             {:else if tab === 'preprocessing'}
               <PreprocessingPanel
-                {tab}
                 bind:options
                 {report}
                 bind:selected={preFilter}
@@ -547,11 +548,6 @@
                 bind:opacity={layerOpacity}
                 bind:dim={dimImage}
                 {layerResult}
-                {guideSet}
-                bind:minRelevance
-                bind:hiddenKinds
-                bind:selectedGuide
-                bind:zoneSettings
                 bind:drawingSquare
                 {square}
                 onKeepSquare={keepSquare}
@@ -559,8 +555,7 @@
                 error={inspectError}
               />
             {:else}
-              <PreprocessingPanel
-                {tab}
+              <DetectionPanel
                 bind:options
                 {report}
                 bind:selected={detFilter}

@@ -36,7 +36,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Fit to view",
-    "layer": "Layer",
+    "layer": "Result",
     "updating": "Updating…",
     "previousResult": "previous result",
     "vectorStale": "Vector (previous result, updating)"
@@ -157,16 +157,14 @@
     "refinement": "Refinement"
   },
   "pre": {
-    "noImage": "Open an image to see its pre-processing.",
-    "intro": "The raster processing, in order: what the file is, its noise, the reduction to the quality cap, pixel art, the clean-up. Its output is the image the colors are measured on. Everything is automatic; select a filter to see what it measured, tune it, or turn it off when it is optional.",
-    "computing": "Computing…",
+    "noImage": "Open an image to see how it is prepared.",
+    "intro": "Prepares the image for tracing. Everything is automatic: open a step to see its effect or adjust it.",
+    "computing": "Updating…",
     "waiting": "Analyzing the image…",
     "summary": "Summary",
-    "size": "Size (px)",
-    "reduced": "Analyzed at a reduced size: the quality mode's cap is {cap} MP.",
     "memory": "Engine memory",
-    "filters": "Filters",
-    "toggle": "Use the filter {name}",
+    "filters": "Steps",
+    "toggle": "Use {name}",
     "off": "Off",
     "resetFilter": "Reset {name} to automatic",
     "role": {
@@ -179,7 +177,9 @@
     "dim": "Dim the image underneath",
     "cost": "Computed in {ms} ms · {width}×{height} cells · engine memory {memory} MB",
     "legend": {
-      "empty": "Nothing to show on this image."
+      "empty": "Nothing to show on this image.",
+      "less": "Less",
+      "more": "More"
     },
     "features": {
       "colors": "Main colors",
@@ -188,39 +188,53 @@
       "hint": "Information only: what the image is made of. Many colors, soft boundaries or much line work make a heavier result."
     },
     "input": {
-      "name": "Input classification",
-      "description": "What kind of file this is: a decoded JPEG, pixel art, a small image, transparency. Measured on the original, before any reduction.",
-      "why": "every later filter reads the input class (noise floor, thresholds, detection scale).",
-      "jpeg": "JPEG",
-      "small": "Small image",
-      "transparent": "Transparency",
-      "plain": "Opaque, no JPEG detected",
+      "name": "Source image",
+      "description": "What kind of file this is: a decoded JPEG, a small image, transparency. Measured on the original, before any reduction. A JPEG is detected when both the block ratio and its significance reach their thresholds; it raises the noise floor and removes compression echoes from the edges.",
+      "why": "every later step adapts to the kind of image.",
       "jpegScore": "JPEG block ratio / threshold",
       "jpegSignificance": "Significance / threshold (σ)",
       "sigma0": "Detection scale σ₀",
       "jpegSetting": "Treat as JPEG",
-      "hint": "A JPEG is detected when both the block ratio and its significance reach their thresholds. It raises the noise floor and removes compression echoes from the edges."
+      "help": "JPEG compression leaves small blocks and grain; once found, they are ignored.",
+      "status": {
+        "jpeg": "JPEG compression",
+        "noJpeg": "No JPEG compression",
+        "small": "small image",
+        "transparent": "transparent"
+      }
     },
     "noise": {
-      "name": "Noise model",
+      "name": "Grain",
       "description": "How noisy each channel is at each brightness level, and per 64 px tile. Edge thresholds are expressed in units of this noise.",
-      "why": "every threshold of the edge and shape detection is expressed in units of noise.",
-      "headline": "≈ {value} levels",
+      "why": "later steps ignore differences smaller than the grain.",
       "channel": "Channel {channel}",
       "codes": "{value} levels",
       "alpha": "Alpha channel",
       "floor": "Floor",
       "factor": "Local factor ({tile} px tiles)",
-      "scale": "Noise factor",
-      "hint": "Raise the factor if grain or texture produces edges; lower it to keep faint edges on a clean image."
+      "scale": "Grain tolerance",
+      "help": "The grain is measured so that it does not turn into shapes.",
+      "status": {
+        "low": "Little grain",
+        "some": "Some grain",
+        "strong": "Strong grain"
+      },
+      "scaleHint": "Raise it if grain becomes shapes; lower it to keep faint details.",
+      "mean": "Mean noise"
     },
     "cleanup": {
       "name": "Clean-up",
       "description": "An edge-preserving filter that smooths JPEG artifacts and noise before the colors are measured. Edges are detected on the original.",
-      "headline": "{strength} · {changed} of the pixels changed",
       "strength": "Strength",
       "changed": "Pixels changed",
-      "change": "Mean change"
+      "change": "Mean change",
+      "help": "Smooths grain and JPEG blocks before the colors are picked.",
+      "status": {
+        "none": "Almost nothing to clean",
+        "light": "Light clean-up",
+        "medium": "Medium clean-up",
+        "strong": "Strong clean-up"
+      }
     },
     "edges": {
       "name": "Edge detection",
@@ -296,23 +310,28 @@
     "views": {
       "original": {
         "label": "Original",
-        "hint": "The image as given."
+        "hint": "The image as given.",
+        "detail": "nothing is drawn over the image."
       },
       "cleaned": {
-        "label": "Before / after",
-        "hint": "Drag the split: the original on the left, the image after the clean-up on the right. Colors and the palette are measured on the cleaned image."
+        "label": "Cleaned image",
+        "hint": "Drag the split to compare with the original.",
+        "detail": "the original on the left, the image after the clean-up on the right. Colors and the palette are measured on the cleaned image."
       },
       "removed": {
-        "label": "Removed",
-        "hint": "Original minus cleaned image, amplified ×{gain} around mid gray. Block patterns or grain: artifacts were smoothed out. Recognizable detail or texture: the clean-up is too strong."
+        "label": "What was removed",
+        "hint": "Grain or blocks: good. Real details: lower the strength.",
+        "detail": "original minus cleaned image, amplified ×{gain} around mid gray."
       },
       "noise": {
-        "label": "Noise map",
-        "hint": "Local noise estimate: each channel's noise at the pixel's level, times the local factor of its tile, floor included. Where noise is high, faint edges are ignored."
+        "label": "Grain map",
+        "hint": "Brighter where the image is grainier; faint edges there are ignored.",
+        "detail": "local noise estimate: each channel’s noise at the pixel’s level, times the local factor of its tile, floor included."
       },
       "blocks": {
         "label": "JPEG blocks",
-        "hint": "For each 8×8 block of the source: mean step across its boundaries divided by the mean step inside it. About 1 without compression, higher on a JPEG block grid. Clear: too few varying pixels to tell."
+        "hint": "Brighter where JPEG blocks show.",
+        "detail": "for each 8×8 block of the source, the mean step across its boundaries divided by the mean step inside it: about 1 without compression, higher on a JPEG block grid. Clear: too few varying pixels to tell."
       },
       "busy": {
         "label": "Busyness",
@@ -347,8 +366,9 @@
         "hint": "The image this script reads, after its input settings."
       },
       "pixelArt": {
-        "label": "Normalized pixel art",
-        "hint": "One color per cell, near-identical colors merged, at the original size."
+        "label": "Pixels",
+        "hint": "One color per pixel of the grid, compared with the original.",
+        "detail": "one color per cell, near-identical colors merged, at the original size."
       },
       "guides": {
         "label": "Guides",
@@ -374,25 +394,25 @@
       }
     },
     "timings": {
-      "title": "Timings",
       "stepOne": "Step 1 total",
       "session": "Analysis up to the regions"
     },
-    "notUsedInPixelArt": "Not used in pixel-art mode.",
+    "notUsedInPixelArt": "Not used for pixel art.",
     "downscale": {
-      "name": "Downscale",
+      "name": "Image size",
       "description": "The image is analyzed at most at the pixel cap (4 MP); the result is drawn at the original size.",
-      "why": "the analysis time and memory grow with the pixels.",
-      "none": "Full size",
+      "why": "the time and memory needed grow with the size.",
       "analyzed": "Analyzed (px)",
       "cap": "Cap",
-      "hint": "Larger images are reduced for the analysis, to bound time and memory."
+      "help": "Very large images are analyzed smaller to stay fast; the result keeps the full size.",
+      "status": {
+        "full": "Full size",
+        "reduced": "Reduced for speed"
+      }
     },
     "pixelArt": {
       "name": "Pixel art",
-      "description": "Images drawn on a grid of square cells, even when enlarged by a non-integer factor, blurred or saved as JPEG. Each cell becomes one pixel, near-identical colors merge, and the shapes are built on the grid.",
-      "headline": "{cell} px cells · {colors} colors · fit {quality}",
-      "none": "No pixel-art grid found",
+      "description": "Images drawn on a grid of square cells, even when enlarged by a non-integer factor, blurred or saved as JPEG. Each cell becomes one pixel, near-identical colors merge, and the shapes are built on the grid. If the grid is wrong, draw a square around one pixel: the grid is snapped from it.",
       "cell": "Cell",
       "offset": "Offset",
       "cells": "Cells",
@@ -403,11 +423,10 @@
       "manual": "set by hand",
       "detected": "detected",
       "colors": "Colors (cells → output)",
-      "gridTool": "Grid from a selection",
       "draw": "Draw a square around one pixel",
       "drawing": "Drag on the image…",
       "snapping": "Snapping the grid…",
-      "snapped": "Grid snapped from the selection: {cell} px cells, fit {quality}.",
+      "snapped": "Grid snapped to your square: {cell} px cells.",
       "keepSquare": "Keep the square as drawn",
       "adjust": "Adjust the grid (px):",
       "spec": {
@@ -417,17 +436,32 @@
         "offsetY": "Offset y"
       },
       "resetGrid": "Reset the grid to automatic",
-      "merge": "Color merging (ΔE)",
-      "mergeHint": "Cells whose colors differ by less than this become one color. The automatic value follows the color spread inside the cells.",
+      "merge": "Merge similar colors",
+      "mergeHint": "Further right, more close colors become one.",
       "rounding": "Rounding",
-      "roundingHint": "0 %: exact squares. 100 %: an isolated pixel becomes a circle. Neighboring colors keep sharing their boundary, without gaps.",
+      "roundingHint": "0 %: square pixels. 100 %: a lone pixel becomes a dot.",
       "gridLabel": "Pixel-art grid",
-      "maxCells": "Most cells (longest side)",
-      "maxCellsHint": "Without a grid, each pixel is a cell; a larger image is reduced to this many cells first."
+      "maxCells": "Largest size (pixels per side)",
+      "maxCellsHint": "Without a grid, each pixel is a cell; a larger image is reduced to this many cells first.",
+      "help": "Images drawn with big square pixels are traced pixel by pixel.",
+      "status": {
+        "none": "Not pixel art",
+        "found": "{columns} × {rows} pixels · {colors} colors",
+        "manual": "{columns} × {rows} pixels · {colors} colors · grid set by hand"
+      },
+      "snapQuality": "Fit of the snapped grid: {quality}"
     },
     "grid": {
       "name": "Pixel-art grid",
       "description": "The grid of the pixel art, found in the Pre-processing tab: its lines are the guides of the tracing."
+    },
+    "reset": "Back to automatic",
+    "alwaysOn": "Always on: {why}",
+    "alwaysOnShort": "Always on",
+    "display": "Display",
+    "tech": {
+      "size": "Image size (px)",
+      "view": "{view}: {detail}"
     }
   },
   "auto": {
@@ -522,5 +556,9 @@
   "refine": {
     "tracing": "Tracing",
     "pixelArt": "Pixel art is traced on its grid: corners and the tracing settings are not used. Its settings (color merging, rounding, cells) are in the Pre-processing tab."
+  },
+  "tech": {
+    "title": "Technical details",
+    "show": "Show technical details"
   }
 }

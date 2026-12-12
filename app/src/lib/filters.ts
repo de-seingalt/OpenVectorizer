@@ -205,3 +205,30 @@ export function resetFilter(o: Options, id: FilterId) {
 /** A factor as a slider position: log₂, so that ×½ and ×2 are as far from ×1. */
 export const factorToSlider = (f: number) => Math.log2(f);
 export const sliderToFactor = (v: number) => Math.round(Math.pow(2, v) * 100) / 100;
+
+// Statuses of the Pre-processing filters in plain words (docs/UI.md §8).
+
+/** Mean noise of the color channels (8-bit codes) under which grain is low, and from which it is strong [taste]. */
+const GRAIN_LEVELS = [1.5, 4] as const;
+export type GrainLevel = 'low' | 'some' | 'strong';
+
+/** How grainy the image is, from the mean noise of its color channels (8-bit codes). */
+export function grainLevel(meanNoise: number): GrainLevel {
+  if (meanNoise < GRAIN_LEVELS[0]) return 'low';
+  return meanNoise < GRAIN_LEVELS[1] ? 'some' : 'strong';
+}
+
+/**
+ * Mean change of the clean-up over the whole image (RGB distance, 8-bit codes) under which it
+ * changes nothing visible, is light, is medium; strong above [taste].
+ */
+const CLEANUP_LEVELS = [0.25, 2, 5] as const;
+export type CleanupLevel = 'none' | 'light' | 'medium' | 'strong';
+
+/** How much the clean-up changed: `changed` share of the pixels, `meanChange` their mean change. */
+export function cleanupLevel(changed: number, meanChange: number): CleanupLevel {
+  const change = changed * meanChange;
+  if (change < CLEANUP_LEVELS[0]) return 'none';
+  if (change < CLEANUP_LEVELS[1]) return 'light';
+  return change < CLEANUP_LEVELS[2] ? 'medium' : 'strong';
+}
