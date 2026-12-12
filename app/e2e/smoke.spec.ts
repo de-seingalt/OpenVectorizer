@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Saves a screenshot for review when `SCREENSHOTS_DIR` is set (local runs only; CI skips it). */
+async function shot(page: Page, name: string) {
+  const dir = process.env.SCREENSHOTS_DIR;
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+}
+
 test('example image is vectorized and can be compared', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -126,7 +132,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.screenshot({ path: 'test-results/screens/02f-forced-guide.png' });
   await page.getByRole('button', { name: /Undo guide choices/ }).click();
   await geometry.press('End');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-refinement.png' });
+  await shot(page, 'round4-refinement');
 
   // Simple: four controls only (Detail, Colors, HQ, Pixel art); Geometry set by hand is kept as
   // the slider moves, and counted in the banner until "Reset all to automatic".
@@ -139,7 +145,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(simple.getByRole('slider', { name: 'Detail' })).toBeVisible();
   const banner = page.locator('[data-overrides]');
   await expect(banner).toContainText('1 manual setting is kept');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-simple-banner.png' });
+  await shot(page, 'round4-simple-banner');
   const detailSlider = simple.getByRole('slider', { name: 'Detail' });
   await detailSlider.focus();
   await detailSlider.press('Home');
@@ -168,7 +174,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-pixel-state]')).toContainText('Forced on');
   await expect(hq).toBeDisabled({ timeout: 15_000 });
   await expect(banner).toContainText('1 manual setting');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-pixel-forced.png' });
+  await shot(page, 'round4-pixel-forced');
   await page.getByRole('button', { name: 'Reset all to automatic' }).click();
   await expect(pixelArt).not.toBeChecked();
   await expect(hq).toBeEnabled({ timeout: 15_000 });
@@ -203,7 +209,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
   await expect(page.getByText('Image type')).toHaveCount(0);
   await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-preprocessing.png' });
+  await shot(page, 'round3-preprocessing');
 
   // Guide detection: its overview draws the relevant guides of every script over the processed
   // image; no junction is shown.
@@ -217,7 +223,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.getByText(/junction/i)).toHaveCount(0);
   await page.locator('[data-guide]').last().dispatchEvent('click');
   await expect(page.locator('[data-selected-guide]')).toContainText('Persistence');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-detection-overview.png' });
+  await shot(page, 'round3-detection-overview');
 
   // Selecting a script shows its input and all of its guides, the dropped ones dashed.
   const overviewCount = Number(await guideLayer.getAttribute('data-guides'));
@@ -231,7 +237,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.locator('[data-relevance="edges"] [role="slider"]').focus();
   await page.keyboard.press('End');
   await expect.poll(dropped).toBeGreaterThan(droppedBefore);
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-detection-edges.png' });
+  await shot(page, 'round3-detection-edges');
   await page.getByRole('button', { name: 'Reset Minimum relevance to automatic' }).click();
 
   // Edge detection: its map of edge points.
@@ -348,7 +354,7 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   const lines = (await page.locator('svg[data-grid]').getAttribute('data-grid'))!.split('x').map(Number);
   expect(lines[0]).toBeGreaterThanOrEqual(16);
   expect(lines[1]).toBeGreaterThanOrEqual(12);
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-pixel-grid.png' });
+  await shot(page, 'round3-pixel-grid');
 
   // Rounding: the single refinement of pixel art.
   await page.locator('[data-filter="pixelArt"] [role="slider"]').last().focus();
@@ -359,7 +365,7 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await expect(page.locator('[data-filter="edges"]')).toHaveAttribute('data-skipped', 'true');
   await expect(page.locator('[data-filter="grid"]')).toBeVisible();
   await expect(page.locator('[data-filter="edges"]')).toContainText('Not used in pixel-art mode');
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round3-pixel-detection.png' });
+  await shot(page, 'round3-pixel-detection');
   await page.getByRole('tab', { name: 'Refinement' }).click();
   await expect(page.locator('[data-pixel-note]')).toBeVisible();
 
@@ -371,7 +377,7 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await expect(pixelArt).toBeChecked({ timeout: 15_000 });
   await expect(page.locator('[data-pixel-state]')).toContainText('Detected automatically');
   await expect(page.getByRole('checkbox', { name: 'High quality' })).toBeDisabled();
-  await page.screenshot({ path: '/mnt/data/dev-out/vectorizer/screens/round4-pixel-detected.png' });
+  await shot(page, 'round4-pixel-detected');
   await pixelArt.click();
   await expect(pixelArt).not.toBeChecked();
   await expect(page.locator('[data-pixel-state]')).toContainText('Forced off');

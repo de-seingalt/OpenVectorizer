@@ -39,7 +39,7 @@ docs/          STACK.md (decisions), ROADMAP.md (milestones), UI.md (interface: 
 | Score SVGs from any tool against a raster (comparisons, docs/COMPARISON.md) | `cargo run --release -p openvectorizer-cli -- score ref.png a.svg b.svg` |
 | Build WASM for the UI | `scripts/build-wasm.sh` |
 | UI dev server | `cd app && pnpm dev` (http://localhost:5173) |
-| UI checks | `cd app && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` |
+| UI checks | `cd app && pnpm check && pnpm lint && pnpm test && pnpm test:e2e` (`SCREENSHOTS_DIR=DIR` saves the e2e screenshots for review) |
 | Desktop app (needs WebKitGTK libs) | `cd app && pnpm tauri dev` / `pnpm tauri build` |
 
 ## Rules
