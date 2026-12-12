@@ -19,7 +19,7 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
 use openvectorizer_core::{AssocReport, Options, RgbaImage, Session, vectorize, vectorize_traced};
-use openvectorizer_eval::{Metrics, evaluate, heatmap, render_svg_with, usvg};
+use openvectorizer_eval::{Metrics, evaluate_with_map, heatmap, render_svg_with, usvg};
 use serde::{Deserialize, Serialize};
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -243,6 +243,25 @@ pub struct Summary {
     /// Total time of the vectorizations (ms).
     #[serde(default)]
     pub total_ms: f64,
+    /// Mean of the gradient seams per case (crack px per megapixel, docs/ALGORITHM.md §20.4).
+    #[serde(default)]
+    pub mean_seam_per_mp: f64,
+    /// Cases with at least one salient zone, and over them the means of the salient-zone ΔE
+    /// (mean and p95 per case) and of the share of salient zones lost.
+    #[serde(default)]
+    pub salient_cases: usize,
+    #[serde(default)]
+    pub mean_salient_delta_e: f64,
+    #[serde(default)]
+    pub mean_salient_p95: f64,
+    #[serde(default)]
+    pub mean_salient_lost: f64,
+    /// Cases with a colorful source, and over them the mean ratio of the output's colorfulness to
+    /// the source's (below 1: the output is duller).
+    #[serde(default)]
+    pub colorful_cases: usize,
+    #[serde(default)]
+    pub mean_colorfulness_ratio: f64,
 }
 
 impl Summary {
@@ -255,10 +274,31 @@ impl Summary {
             s.total_nodes += u64::from(r.metrics.nodes);
             s.total_bytes += u64::from(r.metrics.bytes);
             s.total_ms += r.ms;
+            s.mean_seam_per_mp += r.metrics.seam_per_mp;
+            if let Some(lost) = r.metrics.salient_lost_share() {
+                s.salient_cases += 1;
+                s.mean_salient_delta_e += r.metrics.salient_delta_e_mean;
+                s.mean_salient_p95 += r.metrics.salient_delta_e_p95;
+                s.mean_salient_lost += lost;
+            }
+            if let Some(ratio) = r.metrics.colorfulness_ratio() {
+                s.colorful_cases += 1;
+                s.mean_colorfulness_ratio += ratio;
+            }
         }
         if s.cases > 0 {
             s.mean_delta_e /= s.cases as f64;
             s.mean_p95 /= s.cases as f64;
+            s.mean_seam_per_mp /= s.cases as f64;
+        }
+        if s.salient_cases > 0 {
+            let n = s.salient_cases as f64;
+            s.mean_salient_delta_e /= n;
+            s.mean_salient_p95 /= n;
+            s.mean_salient_lost /= n;
+        }
+        if s.colorful_cases > 0 {
+            s.mean_colorfulness_ratio /= s.colorful_cases as f64;
         }
         s
     }
@@ -354,8 +394,8 @@ pub fn run(args: &EvalArgs) -> Result<()> {
     let mut categories: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut stages: BTreeMap<&'static str, (BTreeMap<&'static str, f64>, AssocReport)> = BTreeMap::new();
     println!(
-        "{:<40} {:>8} {:>8} {:>7} {:>6} {:>7} {:>6}",
-        "case", "ΔE mean", "ΔE p95", "PSNR", "paths", "nodes", "ms"
+        "{:<40} {:>8} {:>8} {:>7} {:>6} {:>7} {:>6} {:>8} {:>8} {:>7} {:>6}",
+        "case", "ΔE mean", "ΔE p95", "PSNR", "paths", "nodes", "ms", "seam/MP", "sal. ΔE", "lost", "color"
     );
     // The sources run on `jobs` threads; their cases are printed and gathered in the order of the
     // sources, so the report does not depend on the number of threads (the times do: with more
@@ -387,11 +427,7 @@ pub fn run(args: &EvalArgs) -> Result<()> {
             pending.insert(k, result?);
             while let Some(done) = pending.remove(&printed) {
                 for c in done {
-                    let m = &c.result.metrics;
-                    println!(
-                        "{:<40} {:>8.2} {:>8.2} {:>7.2} {:>6} {:>7} {:>6.0}",
-                        c.key, m.delta_e_mean, m.delta_e_p95, m.psnr, m.paths, m.nodes, c.result.ms
-                    );
+                    print_case(&c);
                     let st = stages.entry(c.variant).or_default();
                     for (name, ms) in &c.timings {
                         *st.0.entry(name).or_default() += ms;
@@ -439,6 +475,24 @@ pub fn run(args: &EvalArgs) -> Result<()> {
     Ok(())
 }
 
+fn print_case(c: &Case) {
+    let m = &c.result.metrics;
+    println!(
+        "{:<40} {:>8.2} {:>8.2} {:>7.2} {:>6} {:>7} {:>6.0} {:>8.0} {:>8.2} {:>7} {:>6}",
+        c.key,
+        m.delta_e_mean,
+        m.delta_e_p95,
+        m.psnr,
+        m.paths,
+        m.nodes,
+        c.result.ms,
+        m.seam_per_mp,
+        m.salient_delta_e_mean,
+        format!("{}/{}", m.salient_lost, m.salient_zones),
+        m.colorfulness_ratio().map_or(String::new(), |q| format!("{q:.2}"))
+    );
+}
+
 /// One case of the benchmark, as a worker thread of [`run`] measured it.
 struct Case {
     key: String,
@@ -476,10 +530,10 @@ fn run_source(
             vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
-        let metrics =
-            evaluate(&reference, &result.svg).with_context(|| format!("evaluating output of {key}"))?;
+        let (metrics, map) = evaluate_with_map(&reference, &result.svg)
+            .with_context(|| format!("evaluating output of {key}"))?;
         if !args.report_only {
-            write_outputs(args.out, &key, &input, &reference, &result.svg)?;
+            write_outputs(args.out, &key, &input, &reference, &result.svg, &map)?;
         }
         let retrace_ms =
             if args.retrace { retrace(&input, args.options).with_context(|| key.clone())? } else { 0.0 };
@@ -539,20 +593,36 @@ input{padding:6px;width:320px;margin-bottom:12px}.n{text-align:right;font-varian
             q.median,
             q.p95,
             q.above_one * 100.0
-        ))
+        )),
+    );
+    let _ = write!(
+        html,
+        "<p>Triage (docs/ALGORITHM.md §20.4): gradient seams {:.0} px/MP on average; salient zones in {} cases, their ΔE {:.2} (p95 {:.2}), {:.1} % of them lost; colorfulness kept {:.3} (output / source, {} colorful cases). Triage map: red = seam, green = salient zone kept, magenta = lost.</p>",
+        r.overall.mean_seam_per_mp,
+        r.overall.salient_cases,
+        r.overall.mean_salient_delta_e,
+        r.overall.mean_salient_p95,
+        r.overall.mean_salient_lost * 100.0,
+        r.overall.mean_colorfulness_ratio,
+        r.overall.colorful_cases
     );
     html.push_str(r#"<input placeholder="Filter (e.g. flags, @jpeg35)" oninput="for(const t of document.querySelectorAll('tbody tr'))t.hidden=!t.dataset.k.includes(this.value)">"#);
-    html.push_str("<table><thead><tr><th>Case</th><th>Input</th><th>SVG</th><th>Error</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nodes</th><th class=n>SVG kB</th><th class=n>SVG/PNG-24</th><th class=n>ms</th></tr></thead><tbody>");
+    html.push_str("<table><thead><tr><th>Case</th><th>Input</th><th>SVG</th><th>Error</th><th>Triage</th><th class=n>ΔE</th><th class=n>p95</th><th class=n>nodes</th><th class=n>SVG kB</th><th class=n>SVG/PNG-24</th><th class=n>seam/MP</th><th class=n>salient ΔE</th><th class=n>lost</th><th class=n>color</th><th class=n>ms</th></tr></thead><tbody>");
     for (key, c) in rows {
         let stem = output_stem(key);
         let _ = write!(
             html,
-            r#"<tr data-k="{key}"><td>{key}</td><td><img src="{stem}.in.png" loading=lazy></td><td><img src="{stem}.out.svg" loading=lazy></td><td><img src="{stem}.diff.png" loading=lazy></td><td class=n>{:.2}</td><td class=n>{:.2}</td><td class=n>{}</td><td class=n>{:.1}</td><td class=n>{}</td><td class=n>{:.0}</td></tr>"#,
+            r#"<tr data-k="{key}"><td>{key}</td><td><img src="{stem}.in.png" loading=lazy></td><td><img src="{stem}.out.svg" loading=lazy></td><td><img src="{stem}.diff.png" loading=lazy></td><td><img src="{stem}.triage.png" loading=lazy></td><td class=n>{:.2}</td><td class=n>{:.2}</td><td class=n>{}</td><td class=n>{:.1}</td><td class=n>{}</td><td class=n>{:.0}</td><td class=n>{:.2}</td><td class=n>{}/{}</td><td class=n>{}</td><td class=n>{:.0}</td></tr>"#,
             c.metrics.delta_e_mean,
             c.metrics.delta_e_p95,
             c.metrics.nodes,
             f64::from(c.metrics.bytes) / 1e3,
             c.size_ratio().map_or(String::new(), |q| format!("{q:.3}")),
+            c.metrics.seam_per_mp,
+            c.metrics.salient_delta_e_mean,
+            c.metrics.salient_lost,
+            c.metrics.salient_zones,
+            c.metrics.colorfulness_ratio().map_or(String::new(), |q| format!("{q:.2}")),
             c.ms
         );
     }
@@ -560,7 +630,14 @@ input{padding:6px;width:320px;margin-bottom:12px}.n{text-align:right;font-varian
     html
 }
 
-fn write_outputs(out: &Path, key: &str, input: &RgbaImage, reference: &RgbaImage, svg: &str) -> Result<()> {
+fn write_outputs(
+    out: &Path,
+    key: &str,
+    input: &RgbaImage,
+    reference: &RgbaImage,
+    svg: &str,
+    triage: &RgbaImage,
+) -> Result<()> {
     let stem = out.join(output_stem(key));
     if let Some(dir) = stem.parent() {
         fs::create_dir_all(dir)?;
@@ -568,6 +645,7 @@ fn write_outputs(out: &Path, key: &str, input: &RgbaImage, reference: &RgbaImage
     let with = |suffix: &str| PathBuf::from(format!("{}.{suffix}", stem.display()));
     fs::write(with("out.svg"), svg)?;
     save_png(&with("in.png"), input)?;
+    save_png(&with("triage.png"), triage)?;
     save_png(&with("diff.png"), &heatmap(reference, svg)?)
 }
 
@@ -652,8 +730,22 @@ fn print_retrace(r: &Report, time: impl Fn(&CaseResult) -> f64, what: &str) {
 
 fn print_summary(r: &Report) {
     println!(
-        "\n{:<16} {:>6} {:>8} {:>8} {:>10} {:>9} {:>8}   SVG/PNG-24: {:>6} {:>6} {:>6} {:>5}",
-        "", "cases", "ΔE mean", "ΔE p95", "nodes", "SVG MB", "time s", "mean", "median", "p95", ">1"
+        "\n{:<16} {:>6} {:>8} {:>8} {:>10} {:>9} {:>8} {:>8} {:>8} {:>6} {:>6}   SVG/PNG-24: {:>6} {:>6} {:>6} {:>5}",
+        "",
+        "cases",
+        "ΔE mean",
+        "ΔE p95",
+        "nodes",
+        "SVG MB",
+        "time s",
+        "seam/MP",
+        "sal. ΔE",
+        "lost",
+        "color",
+        "mean",
+        "median",
+        "p95",
+        ">1"
     );
     let row = |name: &str, s: &Summary| {
         let ratio = s.size_ratio.map_or(String::new(), |q| {
@@ -667,14 +759,18 @@ fn print_summary(r: &Report) {
             )
         });
         println!(
-            "{:<16} {:>6} {:>8.3} {:>8.3} {:>10} {:>9.2} {:>8.1}{ratio}",
+            "{:<16} {:>6} {:>8.3} {:>8.3} {:>10} {:>9.2} {:>8.1} {:>8.0} {:>8.2} {:>5.1}% {:>6}{ratio}",
             name,
             s.cases,
             s.mean_delta_e,
             s.mean_p95,
             s.total_nodes,
             s.total_bytes as f64 / 1e6,
-            s.total_ms / 1000.0
+            s.total_ms / 1000.0,
+            s.mean_seam_per_mp,
+            s.mean_salient_delta_e,
+            s.mean_salient_lost * 100.0,
+            if s.colorful_cases > 0 { format!("{:.3}", s.mean_colorfulness_ratio) } else { "—".to_owned() }
         );
     };
     for (k, s) in &r.by_category {
@@ -713,6 +809,18 @@ fn compare(report: &Report, base: &Report, max_regression: f64) -> Result<()> {
             .filter(|&(c, b)| c > 1.1 * b && c - b > abs)
             .count()
     };
+    // Older baselines have no triage metrics (all zero): no change shown.
+    if base.overall.mean_seam_per_mp > 0.0 || base.overall.salient_cases > 0 {
+        println!(
+            "\nvs baseline, triage: seams {:+.0} px/MP ({:+.1}%)  salient ΔE {:+.3}  p95 {:+.3}  salient zones lost {:+.2} pt  colorfulness kept {:+.3}",
+            report.overall.mean_seam_per_mp - base.overall.mean_seam_per_mp,
+            (report.overall.mean_seam_per_mp / base.overall.mean_seam_per_mp.max(1e-9) - 1.0) * 100.0,
+            report.overall.mean_salient_delta_e - base.overall.mean_salient_delta_e,
+            report.overall.mean_salient_p95 - base.overall.mean_salient_p95,
+            (report.overall.mean_salient_lost - base.overall.mean_salient_lost) * 100.0,
+            report.overall.mean_colorfulness_ratio - base.overall.mean_colorfulness_ratio
+        );
+    }
     println!(
         "\nvs baseline: ΔE {:+.3}  p95 {:+.3}  nodes {:+.1}%  SVG size {:+.1}%{ratio}  time {:+.1}%  cases worse by >10 %: {} (and >0.05: {})",
         d,

@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod perception;
+
 use openvectorizer_core::RgbaImage;
 use resvg::tiny_skia;
 pub use resvg::usvg;
@@ -36,6 +38,40 @@ pub struct Metrics {
     /// Number of path commands (M, L, C, Q, A, Z…): proxy for editability.
     pub nodes: u32,
     pub bytes: u32,
+    /// Gradient seams: output boundaries where the source has no real edge, in crack pixels per
+    /// megapixel ([`perception::seams`]).
+    #[serde(default)]
+    pub seam_per_mp: f64,
+    /// Salient zones of the source ([`perception::salient_zones`]) and how many of them the
+    /// output lost.
+    #[serde(default)]
+    pub salient_zones: u32,
+    #[serde(default)]
+    pub salient_lost: u32,
+    /// Per-pixel ΔE over the salient zones: mean and 95th percentile (0 without zones).
+    #[serde(default)]
+    pub salient_delta_e_mean: f64,
+    #[serde(default)]
+    pub salient_delta_e_p95: f64,
+    /// Colorfulness of the source and of the output (Hasler and Süsstrunk 2003, on sRGB 0..255:
+    /// [`perception::colorfulness`]); their ratio says how much the output dulls the image.
+    #[serde(default)]
+    pub colorfulness: f64,
+    #[serde(default)]
+    pub colorfulness_out: f64,
+}
+
+impl Metrics {
+    /// Colorfulness of the output over the source's; `None` for a source with almost no color
+    /// (under [`perception::COLORFUL`]).
+    pub fn colorfulness_ratio(&self) -> Option<f64> {
+        (self.colorfulness >= perception::COLORFUL).then(|| self.colorfulness_out / self.colorfulness)
+    }
+
+    /// Share of the salient zones lost; `None` without salient zones.
+    pub fn salient_lost_share(&self) -> Option<f64> {
+        (self.salient_zones > 0).then(|| f64::from(self.salient_lost) / f64::from(self.salient_zones))
+    }
 }
 
 /// Rasterize an SVG to RGBA at exactly `width` x `height`.
@@ -80,22 +116,43 @@ pub fn render_svg_with(
 /// # Errors
 /// Fails if the SVG cannot be rendered.
 pub fn evaluate(source: &RgbaImage, svg: &str) -> Result<Metrics, Error> {
+    Ok(evaluate_with_map(source, svg)?.0)
+}
+
+/// [`evaluate`], with the map of the triage metrics ([`perception::triage_map`]): the source in
+/// gray, seams red, salient zones green when kept, magenta when lost.
+///
+/// # Errors
+/// Fails if the SVG cannot be rendered.
+pub fn evaluate_with_map(source: &RgbaImage, svg: &str) -> Result<(Metrics, RgbaImage), Error> {
     let rendered = render_svg(svg, source.width(), source.height())?;
     let (mut des, sq_err) = per_pixel(source, &rendered);
+    let (src_lab, out_lab) = (perception::LabImage::of(source), perception::LabImage::of(&rendered));
+    let (triage, zones, seams) = perception::triage(&src_lab, &out_lab, &des);
+    let map =
+        RgbaImage::new(source.width(), source.height(), perception::triage_map(&src_lab, &zones, &seams))?;
     let n = des.len() as f64;
     let mse = sq_err / (n * 3.0);
     let psnr = if mse <= f64::EPSILON { 99.0 } else { 10.0 * (1.0 / mse).log10() };
     let delta_e_mean = des.iter().sum::<f64>() / n;
     des.sort_by(f64::total_cmp);
     let delta_e_p95 = des[((n * 0.95) as usize).min(des.len() - 1)];
-    Ok(Metrics {
+    let metrics = Metrics {
         delta_e_mean,
         delta_e_p95,
         psnr,
         paths: svg.matches("<path").count() as u32,
         nodes: count_path_commands(svg),
         bytes: svg.len() as u32,
-    })
+        seam_per_mp: triage.seam_per_mp,
+        salient_zones: triage.zones,
+        salient_lost: triage.lost,
+        salient_delta_e_mean: triage.delta_e_mean,
+        salient_delta_e_p95: triage.delta_e_p95,
+        colorfulness: perception::colorfulness(source),
+        colorfulness_out: perception::colorfulness(&rendered),
+    };
+    Ok((metrics, map))
 }
 
 /// Drawing segments (lines, quadratic and cubic curves, closings) of an SVG once parsed by usvg:
@@ -160,7 +217,7 @@ fn per_pixel(a: &RgbaImage, b: &RgbaImage) -> (Vec<f64>, f64) {
 }
 
 /// sRGB (0..1) of an RGBA pixel composited over white.
-fn over_white(p: &[u8]) -> [f64; 3] {
+pub(crate) fn over_white(p: &[u8]) -> [f64; 3] {
     let a = f64::from(p[3]) / 255.0;
     [0, 1, 2].map(|i| (f64::from(p[i]) / 255.0) * a + (1.0 - a))
 }
@@ -172,7 +229,7 @@ fn srgb_to_linear(c: f64) -> f64 {
 /// Oklab (Björn Ottosson, 2020), with a CIELAB-style linear toe below (6/29)³: the plain cube
 /// root has an infinite slope at zero and counts invisible near-black differences
 /// (`#010101` vs `#000000`) as ~7 ΔE.
-fn oklab(rgb: [f64; 3]) -> [f64; 3] {
+pub(crate) fn oklab(rgb: [f64; 3]) -> [f64; 3] {
     const DELTA: f64 = 6.0 / 29.0;
     let toe = |t: f64| if t > DELTA.powi(3) { t.cbrt() } else { t / (3.0 * DELTA * DELTA) + 4.0 / 29.0 };
     let [r, g, b] = rgb.map(srgb_to_linear);

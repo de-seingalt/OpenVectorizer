@@ -385,7 +385,7 @@ fn main() -> Result<()> {
 fn score(reference: &Path, svgs: &[PathBuf]) -> Result<()> {
     let source = bench::load_raster(reference)?;
     println!(
-        "{} ({} x {})\n{:<40} {:>8} {:>8} {:>8} {:>7} {:>8} {:>9} {:>10}",
+        "{} ({} x {})\n{:<40} {:>8} {:>8} {:>8} {:>7} {:>8} {:>9} {:>10} {:>8} {:>8} {:>7} {:>6}",
         reference.display(),
         source.width(),
         source.height(),
@@ -396,7 +396,11 @@ fn score(reference: &Path, svgs: &[PathBuf]) -> Result<()> {
         "paths",
         "nodes",
         "segments",
-        "bytes"
+        "bytes",
+        "seam/MP",
+        "sal. ΔE",
+        "lost",
+        "color"
     );
     for path in svgs {
         let svg = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
@@ -404,7 +408,7 @@ fn score(reference: &Path, svgs: &[PathBuf]) -> Result<()> {
             .with_context(|| format!("rendering {}", path.display()))?;
         let segments = openvectorizer_eval::segments(&svg)?;
         println!(
-            "{:<40} {:>8.3} {:>8.2} {:>8.2} {:>7} {:>8} {:>9} {:>10}",
+            "{:<40} {:>8.3} {:>8.2} {:>8.2} {:>7} {:>8} {:>9} {:>10} {:>8.0} {:>8.2} {:>7} {:>6}",
             path.display(),
             m.delta_e_mean,
             m.delta_e_p95,
@@ -412,7 +416,11 @@ fn score(reference: &Path, svgs: &[PathBuf]) -> Result<()> {
             m.paths,
             m.nodes,
             segments,
-            m.bytes
+            m.bytes,
+            m.seam_per_mp,
+            m.salient_delta_e_mean,
+            format!("{}/{}", m.salient_lost, m.salient_zones),
+            m.colorfulness_ratio().map_or(String::new(), |q| format!("{q:.2}"))
         );
     }
     Ok(())
