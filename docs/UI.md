@@ -413,3 +413,52 @@ is wired.
    overrides kept (unit and e2e); golden test: 6 SVGs identical native and WASM; e2e covers the
    slider, banner, HQ, pixel art both ways and the Refinement tab; screenshots in
    `round4-*.png` (outside the repo); `scripts/check.sh` passes, e2e on Chromium and Firefox.*
+
+## 8. UI simplification plan
+
+The step tabs grew technical: figures, timings, method explanations and jargon in the default view,
+and a section that would not close. This round makes the interface clear, readable and minimal:
+the tool is complex, using it must not be. Each item: goal · files touched · tests · acceptance
+check. Deviations are recorded under the item with their reason.
+
+**Principles** (they apply to every tab, and to every new control):
+
+- **User words, not jargon.** Say what a control does to the result ("Clean-up", "Grain
+  tolerance"), never how the engine does it ("bilateral", "Oklab", "NFA", "tensor", "levels", "σ").
+- **At most one line of help per setting**, written as its effect on the result.
+- **Progressive disclosure.** The essentials are visible; details are one click away. A section
+  shows its name, its switch and its status; opening it shows its 1–3 settings and its view.
+- **No technical figures by default.** Timings, memory, pixel counts, cell sizes, thresholds and
+  method explanations live in a "Technical details" fold, closed by default. One global switch,
+  "Show technical details" (off by default, remembered), opens them all, for curious users and
+  development. Nothing is deleted, only moved.
+- **Every control shows its effect in the preview**: opening a section shows its most useful view.
+
+1. **Principles** in this document (above). · `docs/UI.md` · — · the principles are written down.
+2. **Collapsible sections.** Clicking the header of an open section collapses it; one section open
+   at a time; the full list stays visible. Built on the shadcn-svelte Accordion (keyboard usable:
+   Enter/Space toggle, arrows move between headers). · `PreprocessingPanel.svelte`,
+   `components/ui/accordion` (generated) · e2e: a second click collapses the section · the list
+   of sections is always visible and an open section closes on its header.
+3. **Lean filter cards**: name, switch (optional filters), a status in plain words ("Light
+   clean-up", "No JPEG compression"), at most 1–3 settings with plain labels; the automatic mark
+   and its reset stay but are visually light. · `PreprocessingPanel.svelte`, `AutoReset.svelte`,
+   `filters.ts` (status words) · unit tests of the status words, e2e · each card shows at most
+   three settings by default.
+4. **Technical details folded away**: timings, memory, pixel counts, cell sizes and method
+   explanations go into a "Technical details" fold per card (and one for the step), closed by
+   default; a global "Show technical details" switch opens them, remembered across sessions. ·
+   panels, `$lib/prefs.svelte.ts`, locales · e2e: the figures are hidden by default and shown by
+   the switch, which survives a reload · no figure in the default view.
+5. **Rewrite every UI string** (`en.json` reference, `fr.json` complete): short, concrete,
+   result-oriented, no jargon in the default view. · locales · locale tests · no "Oklab", "NFA",
+   "tensor", "levels" in the default view.
+6. **Simpler preview controls**: fewer buttons, clear labels (the view switch names what is shown;
+   opacity and dimming under "Display"), every function still reachable. · panels, `Viewer.svelte`
+   · e2e · every former control is still reachable.
+7. **Stop point: pilot on the Pre-processing tab** (items 2–6 there only, plus the global switch);
+   before/after screenshots (example image and one photo of `testdata/corpus/photos`), committed,
+   reviewed by the operator before Guide detection and Refinement follow.
+8. **Verification** (after approval): e2e updated (section collapse, technical-details switch,
+   every previous behavior still reachable); `pnpm check && pnpm lint && pnpm test &&
+   pnpm test:e2e` pass.
