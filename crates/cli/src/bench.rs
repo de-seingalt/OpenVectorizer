@@ -619,8 +619,8 @@ fn print_stages(stages: &BTreeMap<&'static str, (BTreeMap<&'static str, f64>, As
 fn retrace(input: &RgbaImage, options: &Options) -> Result<f64> {
     let session = Session::new(input, options, &mut || 0.0)?;
     session.trace(options, false, &mut || 0.0)?;
-    let g = options.geometry;
-    let other = Options { geometry: if g > 0.5 { g - 0.25 } else { g + 0.25 }, ..options.clone() };
+    let g = options.geometry();
+    let other = Options { geometry: Some(if g > 0.5 { g - 0.25 } else { g + 0.25 }), ..options.clone() };
     let t = Instant::now();
     let (again, _) = session.trace(&other, false, &mut || 0.0)?;
     let ms = t.elapsed().as_secs_f64() * 1000.0;

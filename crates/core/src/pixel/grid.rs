@@ -71,6 +71,13 @@ impl Axis {
         self.lines.len() - 1
     }
 
+    /// A regular axis of cells of `cell` px from 0 over `n` px, with no drift (no grid measured).
+    pub fn even(cell: f64, n: usize) -> Axis {
+        let cells = ((n as f64 / cell) - 1e-9).ceil().max(1.0) as usize;
+        let lines = (0..=cells).map(|i| (i as f64 * cell).min(n as f64)).collect();
+        Axis { cell, offset: 0.0, first: 0, lines, comb: 1.0, on_grid: 1.0, drift: 0.0, occupancy: 1.0 }
+    }
+
     /// Position of the boundary `i` (0 = the first) on the regular grid.
     pub fn regular(&self, i: usize) -> f64 {
         self.offset + (self.first + i as i64) as f64 * self.cell

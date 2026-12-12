@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::color::{Lab, srgb_to_oklab};
-use crate::options::GridSpec;
+use crate::options::{AUTO_PIXEL_COLORS, AUTO_PIXEL_SIDE, GridSpec, PixelArtMode};
 use crate::palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 use crate::{Options, RgbaImage};
 use grid::Axis;
@@ -285,17 +285,44 @@ pub fn snap(image: &RgbaImage, guess: GridSpec) -> GridFit {
     Grid { x, y, manual: true }.fit()
 }
 
-/// Steps 1 and 2 for `options`: the grid set by hand, else the detected one (when looking for
-/// pixel art); `None`: not pixel art.
+/// Steps 1 and 2 for `options`: the grid set by hand, else the detected one; without a grid,
+/// one cell per pixel when pixel art is forced or the image is small with few colors
+/// (automatic); `None`: not pixel art.
 pub fn cells(image: &RgbaImage, options: &Options) -> Option<Cells> {
     let pre = &options.preprocessing;
-    if !pre.pixel_art {
+    if pre.pixel_art == PixelArtMode::Off {
         return None;
     }
-    match pre.pixel_grid {
-        Some(spec) => Some(manual(image, spec)),
-        None => detect(image),
+    if let Some(spec) = pre.pixel_grid {
+        return Some(manual(image, spec));
     }
+    if let Some(cells) = detect(image) {
+        return Some(cells);
+    }
+    let small = image.width().max(image.height()) <= AUTO_PIXEL_SIDE && few_colors(image, AUTO_PIXEL_COLORS);
+    (pre.pixel_art == PixelArtMode::On || small).then(|| every_pixel(image, pre.max_cells))
+}
+
+/// Whether `image` has at most `n` distinct opaque colors.
+fn few_colors(image: &RgbaImage, n: usize) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    for p in image.data().as_chunks::<4>().0.iter().filter(|p| p[3] >= OPAQUE) {
+        seen.insert(*p);
+        if seen.len() > n {
+            return false;
+        }
+    }
+    true
+}
+
+/// Pixel art without a grid: one cell per pixel, or, when the longest side has more than
+/// `max_cells` pixels, square cells of that side / `max_cells` (the image reduced).
+pub fn every_pixel(image: &RgbaImage, max_cells: u32) -> Cells {
+    let side = f64::from(image.width().max(image.height()));
+    let cell = (side / f64::from(max_cells.max(1))).max(1.0);
+    let x = grid::Axis::even(cell, image.width() as usize);
+    let y = grid::Axis::even(cell, image.height() as usize);
+    sample(image, Grid { x, y, manual: false })
 }
 
 /// Pixel art after step 3: each cell's index in the palette (`u16::MAX`: transparent).
@@ -368,11 +395,20 @@ impl PixelArt {
 /// # Panics
 /// Never: every color found is listed.
 #[allow(clippy::too_many_lines)] // the steps of one clustering, in order
-pub fn merge(cells: &Cells, tolerance: Option<f32>, max_colors: u32, edit: Option<&PaletteEdit>) -> PixelArt {
+pub fn merge(
+    cells: &Cells,
+    tolerance: Option<f32>,
+    factor: f64,
+    max_colors: u32,
+    edit: Option<&PaletteEdit>,
+) -> PixelArt {
     let px = cells.image.data().as_chunks::<4>().0;
     let automatic = tolerance.is_none();
     let tolerance = tolerance.map_or_else(
-        || (MERGE_FACTOR * cells.spread_de).clamp(AUTO_MERGE_RANGE.0, AUTO_MERGE_RANGE.1),
+        || {
+            let auto = (MERGE_FACTOR * cells.spread_de).clamp(AUTO_MERGE_RANGE.0, AUTO_MERGE_RANGE.1);
+            (auto * factor).min(f64::from(crate::options::MAX_PIXEL_MERGE))
+        },
         f64::from,
     );
     // Distinct opaque colors, most frequent first.

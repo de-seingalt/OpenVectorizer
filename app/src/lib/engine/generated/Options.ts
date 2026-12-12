@@ -4,7 +4,6 @@ import type { Detection } from "./Detection";
 import type { GuideKey } from "./GuideKey";
 import type { PaletteEdit } from "./PaletteEdit";
 import type { Preprocessing } from "./Preprocessing";
-import type { Quality } from "./Quality";
 import type { Stacking } from "./Stacking";
 
 /**
@@ -13,18 +12,20 @@ import type { Stacking } from "./Stacking";
  */
 export type Options = { 
 /**
- * 0.0 = coarse, 1.0 = maximum detail.
+ * 0.0 = coarse, 1.0 = maximum detail: drives the settings left on automatic (`None`) by
+ * the table of [`Driven::at`]; a value set by hand always wins.
  */
 detail: number, 
 /**
- * 0.0 = keep every corner sharp, 1.0 = round everything.
+ * 0.0 = keep every corner sharp, 1.0 = round everything. `None`: from Detail.
  */
-smoothness: number, 
+smoothness: number | null, 
 /**
  * Discard shapes smaller than this many pixels (0..=128). A fractional part merges that share
- * of the shapes of the whole size, those closest in color to their neighbor.
+ * of the shapes of the whole size, those closest in color to their neighbor. `None`: from
+ * Detail.
  */
-minAreaPx: number, stacking: Stacking, 
+minAreaPx: number | null, stacking: Stacking, 
 /**
  * Maximum number of colors: 0 = automatic, otherwise 2..=64.
  */
@@ -37,14 +38,14 @@ paletteEdit: PaletteEdit | null, corners: Corners,
 /**
  * How strongly geometric patterns are enforced: 0 = plain tracing; higher values accept
  * larger deviations for tangent arcs between straight parts (fillets, equal radii),
- * circles, ellipses and symmetries of isolated shapes.
+ * circles, ellipses and symmetries of isolated shapes. `None`: from Detail.
  */
-geometry: number, 
+geometry: number | null, 
 /**
  * Extra geometric tolerance in proportion to size (0 = none, 1 = 2 % of the size): large
- * shapes drawn a little imprecisely are still recognized.
+ * shapes drawn a little imprecisely are still recognized. `None`: from Detail.
  */
-scale: number, 
+scale: number | null, 
 /**
  * Guides the user turned off (found again by kind and position).
  */
@@ -60,7 +61,7 @@ forcedGuides: Array<GuideKey>,
 fillGaps: boolean, 
 /**
  * Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
- * 1 = strongest), edges are kept. `None`: chosen by the engine ([`AUTO_DENOISE`]).
+ * 1 = strongest), edges are kept. `None`: from Detail.
  */
 denoise: number | null, 
 /**
@@ -74,15 +75,16 @@ detection: Detection,
 /**
  * Pixel art only: rounding of the right angles of the grid's shapes (0 = square, 1 = an
  * isolated cell becomes a circle).
+ * `None`: from Detail (0 from the default up, [`ROUNDING_AT_ZERO`] at 0).
  */
-rounding: number, 
+rounding: number | null, 
 /**
- * Quality/time trade-off.
+ * High quality: every stage on every image. Off: above [`BUDGET_PIXELS`] analyzed pixels, the
+ * costly stages of the former Fast mode are dropped (time).
  */
-quality: Quality, 
+hq: boolean, 
 /**
- * Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
- * ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
- * resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
+ * Largest number of pixels analyzed; 0 = [`PIXEL_CAP`]. Above, the whole vectorization runs
+ * on the image reduced by area resampling, and the SVG is scaled back to the image's size.
  */
 maxPixels: number, };

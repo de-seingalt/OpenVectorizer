@@ -23,7 +23,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use bench::Variant;
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use openvectorizer_core::{CornerMode, Options, Quality, Stacking, vectorize};
+use openvectorizer_core::{CornerMode, Options, PixelArtMode, Stacking, vectorize};
 
 /// The heap is counted for `perf --memory` (docs/research/09-memory.md).
 #[global_allocator]
@@ -222,16 +222,28 @@ struct OptArgs {
     /// Clean-up of compression artifacts 0..1 (0 = off)
     #[arg(long)]
     denoise: Option<f32>,
-    /// Quality/time trade-off (pixel cap 1, 4 or 8 MP, methods)
+    /// High quality: the whole Detail slider on large images too (off: above 1 MP analyzed,
+    /// Detail stops at 0.8)
+    #[arg(long)]
+    hq: bool,
+    /// Pixel art: automatic (a grid found, or a small image), forced, or never
     #[arg(long, value_enum)]
-    quality: Option<QualityArg>,
-    /// Largest number of pixels analyzed (0 = the cap of the quality mode)
+    pixel_art: Option<PixelArtArg>,
+    /// Largest number of pixels analyzed (0 = the engine's cap, 4 Mi px)
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `repair`, `busy` (docs/ALGORITHM.md §16, §18.2).
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`; numbers: `detail_k0`, `detail_merge`,
+    /// `detail_tolerance` (docs/ALGORITHM.md §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug)]
+enum PixelArtArg {
+    Auto,
+    On,
+    Off,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -239,13 +251,6 @@ enum CornerArg {
     Auto,
     Sharp,
     Round,
-}
-
-#[derive(ValueEnum, Clone, Copy, Debug)]
-enum QualityArg {
-    Fast,
-    Balanced,
-    Precise,
 }
 
 impl OptArgs {
@@ -264,10 +269,10 @@ impl OptArgs {
             o.detail = v;
         }
         if let Some(v) = self.smoothness {
-            o.smoothness = v;
+            o.smoothness = Some(v);
         }
         if let Some(v) = self.min_area {
-            o.min_area_px = v;
+            o.min_area_px = Some(v);
         }
         if let Some(v) = self.colors {
             o.max_colors = v;
@@ -287,20 +292,23 @@ impl OptArgs {
             o.stacking = Stacking::Cutout;
         }
         if let Some(g) = self.geometry {
-            o.geometry = g;
+            o.geometry = Some(g);
         }
         o.fill_gaps = !self.no_gap_fill;
         if let Some(v) = self.scale {
-            o.scale = v;
+            o.scale = Some(v);
         }
         if let Some(v) = self.denoise {
             o.denoise = Some(v);
         }
-        if let Some(q) = self.quality {
-            o.quality = match q {
-                QualityArg::Fast => Quality::Fast,
-                QualityArg::Balanced => Quality::Balanced,
-                QualityArg::Precise => Quality::Precise,
+        if self.hq {
+            o.hq = true;
+        }
+        if let Some(m) = self.pixel_art {
+            o.preprocessing.pixel_art = match m {
+                PixelArtArg::Auto => PixelArtMode::Auto,
+                PixelArtArg::On => PixelArtMode::On,
+                PixelArtArg::Off => PixelArtMode::Off,
             };
         }
         if let Some(v) = self.max_pixels {

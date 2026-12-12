@@ -817,10 +817,10 @@ mod tests {
     #[test]
     fn a_stroke_lost_by_the_posterization_is_drawn_whole_and_its_guide_turns_it_off() {
         let image = faint_stroke();
-        let mut off = Options::default();
+        let mut off = crate::options::legacy();
         off.experimental.repair = false;
         let without = along_thin(&vectorize(&image, &off).expect("vectorize").svg);
-        let out = vectorize(&image, &Options::default()).expect("vectorize");
+        let out = vectorize(&image, &crate::options::legacy()).expect("vectorize");
         let with = along_thin(&out.svg);
         eprintln!("thin stroke: without F′ {without:?}, with {with:?}");
         assert!(with.0 == 1 && with.1 > 110.0, "with F′: {with:?} (without: {without:?})");
@@ -833,14 +833,17 @@ mod tests {
             .expect("a followed stroke guide");
         let edit = Options {
             disabled_guides: vec![GuideKey { kind: GuideKind::Stroke, x: g.x, y: g.y }],
-            ..Options::default()
+            ..crate::options::legacy()
         };
         let disabled = vectorize(&image, &edit).expect("vectorize");
         assert!(disabled.guides.iter().any(|g| g.kind == GuideKind::Stroke && g.status == GuideStatus::Off));
         assert!(along_thin(&disabled.svg).1 < 0.5 * with.1);
-        let session = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        let session = Session::new(&image, &crate::options::legacy(), &mut || 0.0).expect("session");
         assert!(session.reusable(&edit));
         assert_eq!(session.trace(&edit, false, &mut || 0.0).expect("trace").0.svg, disabled.svg);
-        assert_eq!(session.trace(&Options::default(), false, &mut || 0.0).expect("trace").0.svg, out.svg);
+        assert_eq!(
+            session.trace(&crate::options::legacy(), false, &mut || 0.0).expect("trace").0.svg,
+            out.svg
+        );
     }
 }

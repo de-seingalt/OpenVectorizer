@@ -3,6 +3,7 @@
 //! must give back the sprite.
 
 use super::*;
+use crate::Preprocessing;
 use crate::num::math::{atan2, sin_cos};
 use crate::synth::pixel::{Upscale, render, sprite};
 
@@ -73,7 +74,7 @@ fn check(name: &str, up: Upscale, seed: u64, jpeg_quality: Option<u8>) {
             assert!((l - truth).abs() < 0.75, "{name}: axis {axis} line {i} at {l:.2}, truth {truth:.2}");
         }
     }
-    let art = merge(&found, None, 0, None);
+    let art = merge(&found, None, 1.0, 0, None);
     let a = agreement(&art, &cells);
     assert!(
         a > 0.999_999,
@@ -114,7 +115,7 @@ fn snapping_a_sloppy_square_recovers_the_grid() {
     assert!(phase(fit.spec.offset_x) < 0.05 && phase(fit.spec.offset_y) < 0.05, "{fit:?}");
     assert!(fit.quality > 0.85, "{fit:?}");
     // The snapped grid set by hand gives back the sprite.
-    let art = merge(&manual(&image, fit.spec), None, 0, None);
+    let art = merge(&manual(&image, fit.spec), None, 1.0, 0, None);
     assert!(agreement(&art, &cells) > 0.999_999);
 }
 
@@ -141,12 +142,12 @@ fn near_identical_colors_merge_and_max_colors_is_honored() {
     let (image, cells, palette) = fake(up(8.0, 0.0, 0.0, 0.0), 9);
     let found = detect(&image).expect("grid");
     // Exact pixel art: one color per sprite color.
-    let art = merge(&found, None, 0, None);
+    let art = merge(&found, None, 1.0, 0, None);
     assert_eq!(
         art.colors.len(),
         palette.iter().filter(|c| cells.iter().any(|&k| palette[k as usize] == **c)).count()
     );
-    let art = merge(&found, None, 3, None);
+    let art = merge(&found, None, 1.0, 3, None);
     assert_eq!(art.colors.len(), 3);
     assert_eq!(art.palette.groups.len(), 3);
 }
@@ -374,4 +375,57 @@ fn no_gaps_between_adjacent_shapes() {
             &bad[..bad.len().min(5)]
         );
     }
+}
+
+/// A smooth image of `w` × `h` (no grid to find).
+fn smooth(w: u32, h: u32) -> RgbaImage {
+    let data = (0..w * h).flat_map(|i| [(i % w * 255 / w) as u8, (i / w * 255 / h) as u8, 90, 255]).collect();
+    RgbaImage::new(w, h, data).expect("image")
+}
+
+fn with_mode(mode: PixelArtMode) -> Options {
+    Options {
+        preprocessing: Preprocessing { pixel_art: mode, ..Preprocessing::default() },
+        ..Options::default()
+    }
+}
+
+#[test]
+fn small_images_are_pixel_art_on_automatic() {
+    for side in [16, 32] {
+        let c = cells(&sprite_of(side), &Options::default()).expect("pixel art on automatic");
+        assert_eq!((c.grid.x.cells(), c.grid.y.cells()), (side as usize, side as usize));
+        let out = crate::vectorize(&sprite_of(side), &Options::default()).expect("vectorize");
+        assert!(out.stats.pixel_art);
+    }
+    // Small with many colors (an antialiased icon), or larger than the automatic side, no grid:
+    // not pixel art, unless forced; off wins.
+    assert!(cells(&smooth(32, 32), &Options::default()).is_none());
+    assert!(cells(&smooth(32, 32), &with_mode(PixelArtMode::On)).is_some());
+    assert!(cells(&smooth(160, 120), &Options::default()).is_none());
+    assert!(cells(&sprite_of(16), &with_mode(PixelArtMode::Off)).is_none());
+}
+
+/// A small sprite of `side` × `side` with a few colors, no grid larger than one pixel.
+fn sprite_of(side: u32) -> RgbaImage {
+    let colors = [[20, 20, 30, 255], [230, 60, 40, 255], [250, 210, 60, 255], [60, 140, 220, 255]];
+    let data = (0..side * side)
+        .flat_map(|i| {
+            let (x, y) = (i % side, i / side);
+            colors[((x * 7 + y * 3 + x * y) % 4) as usize]
+        })
+        .collect();
+    RgbaImage::new(side, side, data).expect("image")
+}
+
+#[test]
+fn a_large_image_forced_to_pixel_art_is_reduced_to_the_cap() {
+    let c = cells(&smooth(1000, 500), &with_mode(PixelArtMode::On)).expect("forced");
+    assert_eq!((c.grid.x.cells(), c.grid.y.cells()), (256, 128));
+    let mut o = with_mode(PixelArtMode::On);
+    o.preprocessing.max_cells = 100;
+    let c = cells(&smooth(1000, 500), &o).expect("forced");
+    assert_eq!((c.grid.x.cells(), c.grid.y.cells()), (100, 50));
+    let out = crate::vectorize(&smooth(1000, 500), &o).expect("vectorize");
+    assert!(out.stats.pixel_art && (out.stats.width, out.stats.height) == (1000, 500));
 }

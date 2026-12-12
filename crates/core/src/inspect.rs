@@ -26,7 +26,7 @@ pub struct AnalysisReport {
     /// Size of the image given to the engine.
     pub source_width: u32,
     pub source_height: u32,
-    /// Size analyzed: the source, or its reduction to the pixel cap of the quality mode.
+    /// Size analyzed: the source, or its reduction to the pixel cap.
     pub width: u32,
     pub height: u32,
     /// Largest number of pixels analyzed.

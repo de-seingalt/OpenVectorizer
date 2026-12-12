@@ -115,7 +115,7 @@ pub(crate) fn jpeg_case(options: &Options) -> Result<()> {
     );
     for scale in [0.0f32, 0.3] {
         for denoise in [0.0f32, 0.15, 0.3, 0.5, 0.7, 1.0] {
-            let o = Options { scale, denoise: Some(denoise), ..options.clone() };
+            let o = Options { scale: Some(scale), denoise: Some(denoise), ..options.clone() };
             let a = openvectorizer_core::vectorize(&png, &o)?;
             let b = openvectorizer_core::vectorize(&jpeg, &o)?;
             let (ma, mb) =

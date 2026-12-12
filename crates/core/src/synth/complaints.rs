@@ -677,7 +677,7 @@ mod tests {
 
     /// The vectorization of `image` at the Scale setting `scale`.
     fn traced(image: &RgbaImage, scale: f32) -> String {
-        vectorize(image, &Options { scale, ..Options::default() }).expect("vectorize").svg
+        vectorize(image, &Options { scale: Some(scale), ..Options::default() }).expect("vectorize").svg
     }
 
     #[test]
@@ -731,7 +731,7 @@ mod tests {
         assert!(tau > 0.5, "τ = {tau}");
         for (depth, kept) in [(0.5 * tau, false), (2.0 * tau, true)] {
             let image = notched_symmetric(depth).image();
-            let options = Options { scale, ..Options::default() };
+            let options = Options { scale: Some(scale), ..Options::default() };
             let out = vectorize(&image, &options).expect("vectorize");
             let followed = out
                 .guides
@@ -759,7 +759,9 @@ mod tests {
         let truth = std::f64::consts::PI * DOT_R * DOT_R;
         for (k, image) in images(&dot_near_disc()).iter().enumerate() {
             for scale in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
-                let svg = vectorize(image, &Options { scale, ..Options::default() }).expect("vectorize").svg;
+                let svg = vectorize(image, &Options { scale: Some(scale), ..Options::default() })
+                    .expect("vectorize")
+                    .svg;
                 let (n, area) = paths_within(&svg, DOT, DOT_R + 1.0);
                 eprintln!("dot, image {k}, Scale {scale}: {n} path(s), area {area:.1} (exact {truth:.1})");
                 assert!(
@@ -777,7 +779,7 @@ mod tests {
         let sharp = rule_and_blend().image();
         let blurred = quantize(&degrade::blur(&rule_and_blend().render(), 1.0));
         let gray_paths = |image: &RgbaImage, repair: bool| {
-            let mut options = Options::default();
+            let mut options = crate::options::legacy();
             options.experimental.repair = repair;
             let svg = vectorize(image, &options).expect("vectorize").svg;
             let doc = parse(&svg).expect("svg");
@@ -817,7 +819,7 @@ mod tests {
         // "Local adaptation" (§13.2), with the local complexity of §12.2 (M10, off by default):
         // the followed guides per unit area on the foliage side are at most half those on the
         // logo side, whose result stays that of the logo alone (within 10 %).
-        let mut options = Options::default();
+        let mut options = crate::options::legacy();
         options.experimental.busy = true;
         let both = crate::vectorize(&texture_and_logo(), &options).expect("vectorize");
         let alone = crate::vectorize(&logo_right(), &options).expect("vectorize");
@@ -826,7 +828,7 @@ mod tests {
         assert!(2 * left <= right, "foliage {left}, logo {right}");
         assert!(right.abs_diff(right_alone) * 10 <= right_alone, "logo {right}, alone {right_alone}");
         // Without it, the foliage is drawn with lines, arcs and ellipses.
-        let plain = crate::vectorize(&texture_and_logo(), &Options::default()).expect("vectorize");
+        let plain = crate::vectorize(&texture_and_logo(), &crate::options::legacy()).expect("vectorize");
         let (left_plain, _) = followed_by_half(&plain);
         assert!(left_plain > 10 * left.max(1), "{left_plain} against {left}");
     }
@@ -839,7 +841,9 @@ mod tests {
         let nodes: Vec<f64> = [0.0f32, 0.25, 0.5, 0.75, 1.0]
             .iter()
             .map(|&scale| {
-                let svg = vectorize(&image, &Options { scale, ..Options::default() }).expect("vectorize").svg;
+                let svg = vectorize(&image, &Options { scale: Some(scale), ..Options::default() })
+                    .expect("vectorize")
+                    .svg;
                 // Path commands, as the benchmark counts them.
                 svg.chars().filter(|c| matches!(c, 'M' | 'L' | 'C' | 'Z')).count() as f64
             })

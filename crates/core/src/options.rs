@@ -1,32 +1,89 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use crate::Error;
 use crate::guide::GuideKey;
+use crate::num::math::{exp, ln, pow};
 use crate::palette::PaletteEdit;
 
-/// Trade-off between quality and time (docs/ALGORITHM.md §12.5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum Quality {
-    /// Analysis up to 1 MP; Devernay and partial-area localization; no free ellipses in the
-    /// tracing; relations between primitives but no repeats nor symmetries.
-    Fast,
-    /// Analysis up to 4 MP; every method.
-    #[default]
-    Balanced,
-    /// Analysis up to 8 MP; every method.
-    Precise,
+/// \[budget] Largest number of pixels analyzed (docs/ALGORITHM.md §12.5): above, the image is
+/// reduced. The largest cap whose peak memory is not far beyond 1 GB on an 11.7 MP photo (1.8 GB
+/// native at 4 Mi px, 3.1 GB at 8 Mi px; docs/research/08-detail-slider.md §8.4).
+pub const PIXEL_CAP: u64 = 4 << 20;
+
+/// \[budget] HQ off: on images analyzed above this many pixels, the costly stages of the former
+/// Fast mode are dropped (free ellipses, symmetries, repeats, erf localization; §12.5): no
+/// measurable quality on the benchmark (docs/research/08-detail-slider.md §6).
+pub const BUDGET_PIXELS: u64 = 1 << 20;
+
+/// The settings that the Detail slider drives at one position (docs/ALGORITHM.md §20,
+/// docs/research/08-detail-slider.md §4 and §8). `k0`, `merge` and `tolerance` are the former
+/// single Detail measured apart, in its units: the initial number of colors of the palette, the
+/// merging of close colors and the tracing tolerance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Driven {
+    pub k0: f32,
+    pub merge: f32,
+    pub tolerance: f32,
+    pub min_area_px: f32,
+    pub denoise: f32,
+    pub scale: f32,
+    pub smoothness: f32,
+    pub geometry: f32,
 }
 
-impl Quality {
-    /// Largest number of pixels analyzed in the web version: above, the image is reduced.
-    pub const fn web_cap(self) -> u64 {
-        match self {
-            Quality::Fast => 1 << 20,
-            Quality::Balanced => 4 << 20,
-            Quality::Precise => 8 << 20,
+const fn anchor(
+    at: f32,
+    [merge, min_area_px, k0, tolerance]: [f32; 4],
+    [denoise, scale, smoothness]: [f32; 3],
+) -> (f32, Driven) {
+    (at, Driven { k0, merge, tolerance, min_area_px, denoise, scale, smoothness, geometry: 0.25 })
+}
+
+/// \[calibration] The anchors of the Detail slider: position, then (merge, minimum area, k0,
+/// tolerance) and (clean-up, scale, smoothness); geometry 0.25 everywhere. Measured on the
+/// benchmark as the fidelity/size front (docs/research/08-detail-slider.md §4, §8.3); A6′ at 60 %
+/// is the default.
+const SLIDER: [(f32, Driven); 10] = [
+    anchor(0.0, [-1.0, 48.0, 0.0, 0.2], [1.0, 0.75, 0.25]),
+    anchor(0.1, [-0.5, 32.0, 0.0, 0.2], [1.0, 0.75, 0.25]),
+    anchor(0.2, [0.0, 24.0, 0.0, 0.2], [1.0, 0.75, 0.25]),
+    anchor(0.3, [0.4, 16.0, 0.2, 0.2], [1.0, 0.75, 0.25]),
+    anchor(0.4, [0.8, 12.0, 0.2, 0.4], [1.0, 0.75, 0.25]),
+    anchor(0.5, [1.25, 6.0, 0.2, 0.4], [1.0, 0.5, 0.25]),
+    anchor(0.6, [1.25, 4.5, 0.2, 0.4], [0.7, 0.3, 0.25]),
+    anchor(0.7, [1.25, 3.0, 0.4, 0.6], [0.7, 0.3, 0.25]),
+    anchor(0.8, [1.25, 2.0, 0.4, 1.0], [0.7, 0.15, 0.1]),
+    anchor(1.0, [1.25, 1.0, 1.0, 1.25], [0.5, 0.15, 0.1]),
+];
+
+impl Driven {
+    /// The settings at `detail` (0..=1): linear between the anchors, geometric for the minimum
+    /// area (each step removes about the same share of the small shapes).
+    pub fn at(detail: f32) -> Driven {
+        let d = detail.clamp(0.0, 1.0);
+        let i = SLIDER.iter().rposition(|(p, _)| *p <= d).unwrap_or(0).min(SLIDER.len() - 2);
+        let ((pa, a), (pb, b)) = (SLIDER[i], SLIDER[i + 1]);
+        let t = (d - pa) / (pb - pa);
+        if t <= 0.0 {
+            return a;
+        }
+        if t >= 1.0 {
+            return b;
+        }
+        let lerp = |x: f32, y: f32| x + (y - x) * t;
+        Driven {
+            k0: lerp(a.k0, b.k0),
+            merge: lerp(a.merge, b.merge),
+            tolerance: lerp(a.tolerance, b.tolerance),
+            min_area_px: {
+                let (la, lb) = (ln(f64::from(a.min_area_px)), ln(f64::from(b.min_area_px)));
+                exp(la + (lb - la) * f64::from(t)) as f32
+            },
+            denoise: lerp(a.denoise, b.denoise),
+            scale: lerp(a.scale, b.scale),
+            smoothness: lerp(a.smoothness, b.smoothness),
+            geometry: lerp(a.geometry, b.geometry),
         }
     }
 }
@@ -160,6 +217,65 @@ pub const GRID_CELL_RANGE: (f32, f32) = (2.0, 256.0);
 /// \[taste] Largest tolerance of the merging of near-identical pixel-art colors (Oklab ΔE × 100).
 pub const MAX_PIXEL_MERGE: f32 = 30.0;
 
+/// \[taste] Pixel art on automatic: an image whose longest side is at most this (px) is pixel
+/// art even without a grid, one cell per pixel (icons, sprites, favicons).
+pub const AUTO_PIXEL_SIDE: u32 = 64;
+/// \[taste] Pixel art on automatic, without a grid: a small image is pixel art only with at most
+/// this many distinct opaque colors (a small antialiased icon has hundreds: measured on the
+/// benchmark, docs/research/08-detail-slider.md §8.5).
+pub const AUTO_PIXEL_COLORS: usize = 64;
+/// \[taste] Pixel art without a grid: most cells on the longest side (a larger image is reduced
+/// first: its cells grow).
+pub const DEFAULT_MAX_CELLS: u32 = 256;
+/// \[budget] Range of [`Preprocessing::max_cells`].
+pub const MAX_CELLS_RANGE: (u32, u32) = (16, 1024);
+/// \[taste] Pixel art: Detail scales the automatic merging tolerance of the cell colors by
+/// 2^(this × (default Detail − Detail)): ×2.8 at 0, ×0.5 at 1, unchanged at the default.
+pub const PIXEL_MERGE_SLOPE: f32 = 2.5;
+/// \[taste] Pixel art: automatic Rounding at Detail 0, falling linearly to 0 at the default.
+pub const ROUNDING_AT_ZERO: f32 = 0.5;
+/// \[definition] The default position of the Detail slider.
+pub const DEFAULT_DETAIL: f32 = 0.6;
+
+/// Pixel art (docs/ALGORITHM.md §4.1): found automatically, forced or never.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PixelArtMode {
+    /// When a grid is found, or the image is small ([`AUTO_PIXEL_SIDE`]) with few colors
+    /// ([`AUTO_PIXEL_COLORS`]).
+    #[default]
+    Auto,
+    /// Always: the grid found, else one cell per pixel (up to [`Preprocessing::max_cells`]).
+    On,
+    /// Never, even with a grid set by hand.
+    Off,
+}
+
+impl<'de> Deserialize<'de> for PixelArtMode {
+    /// Also reads the switch of older settings: `true` (look for a grid) is automatic.
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        enum Named {
+            Auto,
+            On,
+            Off,
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Repr {
+            Switch(bool),
+            Named(Named),
+        }
+        Ok(match Repr::deserialize(d)? {
+            Repr::Switch(true) | Repr::Named(Named::Auto) => PixelArtMode::Auto,
+            Repr::Named(Named::On) => PixelArtMode::On,
+            Repr::Switch(false) | Repr::Named(Named::Off) => PixelArtMode::Off,
+        })
+    }
+}
+
 /// Pre-processing (docs/UI.md §3.1): the analyses that set thresholds and the treatments of the
 /// raster before the vectorization reads it. `None` is the engine's automatic choice, and every
 /// default is automatic: the inspection report gives the values the engine resolved. The
@@ -173,8 +289,10 @@ pub struct Preprocessing {
     pub jpeg: Option<bool>,
     /// Factor on the measured noise model (§4.3), in [`FACTOR_RANGE`]; `None`: as measured (1).
     pub noise_scale: Option<f32>,
-    /// Pixel art (§4.1): look for a grid (off: never pixel art, even with a grid set by hand).
-    pub pixel_art: bool,
+    /// Pixel art (§4.1): automatic, forced or never (off: not even with a grid set by hand).
+    pub pixel_art: PixelArtMode,
+    /// Pixel art without a grid: most cells on the longest side ([`MAX_CELLS_RANGE`]).
+    pub max_cells: u32,
     /// A grid set by hand: the image is pixel art with this grid. `None`: as detected.
     pub pixel_grid: Option<GridSpec>,
     /// Tolerance (Oklab ΔE × 100, 0..=[`MAX_PIXEL_MERGE`]) under which the colors of pixel-art
@@ -184,11 +302,46 @@ pub struct Preprocessing {
 
 impl Default for Preprocessing {
     fn default() -> Self {
-        Self { jpeg: None, noise_scale: None, pixel_art: true, pixel_grid: None, pixel_merge: None }
+        Self {
+            jpeg: None,
+            noise_scale: None,
+            pixel_art: PixelArtMode::Auto,
+            max_cells: DEFAULT_MAX_CELLS,
+            pixel_grid: None,
+            pixel_merge: None,
+        }
     }
 }
 
 impl Preprocessing {
+    /// # Errors
+    /// Returns [`Error::InvalidOption`] for out-of-range values.
+    fn validate(&self) -> Result<(), Error> {
+        if !self.pixel_merge.is_none_or(|m| (0.0..=MAX_PIXEL_MERGE).contains(&m)) {
+            return Err(Error::InvalidOption(format!(
+                "preprocessing.pixelMerge must be in 0..={MAX_PIXEL_MERGE}"
+            )));
+        }
+        if let Some(g) = self.pixel_grid {
+            let cell = GRID_CELL_RANGE.0..=GRID_CELL_RANGE.1;
+            let ok = cell.contains(&g.cell_width)
+                && cell.contains(&g.cell_height)
+                && g.offset_x.is_finite()
+                && g.offset_y.is_finite();
+            if !ok {
+                return Err(Error::InvalidOption(format!("invalid pixel grid {g:?}")));
+            }
+        }
+        let (lo, hi) = MAX_CELLS_RANGE;
+        let cells = self.max_cells;
+        if !(lo..=hi).contains(&cells) {
+            return Err(Error::InvalidOption(format!(
+                "preprocessing.maxCells must be in {lo}..={hi}, got {cells}"
+            )));
+        }
+        Ok(())
+    }
+
     /// The factor on the noise model, resolved.
     pub fn noise_factor(&self) -> f32 {
         self.noise_scale.unwrap_or(1.0)
@@ -266,22 +419,21 @@ impl Default for Detection {
     }
 }
 
-/// \[taste] Strength of the clean-up chosen by the engine (`denoise` on automatic, §13.2 M11).
-pub const AUTO_DENOISE: f32 = 0.3;
-
 /// User-facing vectorization options. Keep this small: every field is a UI control.
 /// Values outside their documented range are rejected by [`Options::validated`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Options {
-    /// 0.0 = coarse, 1.0 = maximum detail.
+    /// 0.0 = coarse, 1.0 = maximum detail: drives the settings left on automatic (`None`) by
+    /// the table of [`Driven::at`]; a value set by hand always wins.
     pub detail: f32,
-    /// 0.0 = keep every corner sharp, 1.0 = round everything.
-    pub smoothness: f32,
+    /// 0.0 = keep every corner sharp, 1.0 = round everything. `None`: from Detail.
+    pub smoothness: Option<f32>,
     /// Discard shapes smaller than this many pixels (0..=128). A fractional part merges that share
-    /// of the shapes of the whole size, those closest in color to their neighbor.
-    pub min_area_px: f32,
+    /// of the shapes of the whole size, those closest in color to their neighbor. `None`: from
+    /// Detail.
+    pub min_area_px: Option<f32>,
     pub stacking: Stacking,
     /// Maximum number of colors: 0 = automatic, otherwise 2..=64.
     pub max_colors: u32,
@@ -291,11 +443,11 @@ pub struct Options {
     pub corners: Corners,
     /// How strongly geometric patterns are enforced: 0 = plain tracing; higher values accept
     /// larger deviations for tangent arcs between straight parts (fillets, equal radii),
-    /// circles, ellipses and symmetries of isolated shapes.
-    pub geometry: f32,
+    /// circles, ellipses and symmetries of isolated shapes. `None`: from Detail.
+    pub geometry: Option<f32>,
     /// Extra geometric tolerance in proportion to size (0 = none, 1 = 2 % of the size): large
-    /// shapes drawn a little imprecisely are still recognized.
-    pub scale: f32,
+    /// shapes drawn a little imprecisely are still recognized. `None`: from Detail.
+    pub scale: Option<f32>,
     /// Guides the user turned off (found again by kind and position).
     #[serde(with = "crate::guide::keys")]
     #[ts(as = "Vec<GuideKey>")]
@@ -308,7 +460,7 @@ pub struct Options {
     /// background show through) with a stroke under the later shape.
     pub fill_gaps: bool,
     /// Clean-up of compression artifacts and noise before the colors are analyzed (0 = off,
-    /// 1 = strongest), edges are kept. `None`: chosen by the engine ([`AUTO_DENOISE`]).
+    /// 1 = strongest), edges are kept. `None`: from Detail.
     pub denoise: Option<f32>,
     /// Pre-processing: switches and overrides of the raster analysis and treatments.
     pub preprocessing: Preprocessing,
@@ -316,12 +468,13 @@ pub struct Options {
     pub detection: Detection,
     /// Pixel art only: rounding of the right angles of the grid's shapes (0 = square, 1 = an
     /// isolated cell becomes a circle).
-    pub rounding: f32,
-    /// Quality/time trade-off.
-    pub quality: Quality,
-    /// Largest number of pixels analyzed; 0 = the cap of the quality mode for the web
-    /// ([`Quality::web_cap`]). Above, the whole vectorization runs on the image reduced by area
-    /// resampling, and the SVG is scaled back to the image's size. The desktop app may raise it.
+    /// `None`: from Detail (0 from the default up, [`ROUNDING_AT_ZERO`] at 0).
+    pub rounding: Option<f32>,
+    /// High quality: every stage on every image. Off: above [`BUDGET_PIXELS`] analyzed pixels, the
+    /// costly stages of the former Fast mode are dropped (time).
+    pub hq: bool,
+    /// Largest number of pixels analyzed; 0 = [`PIXEL_CAP`]. Above, the whole vectorization runs
+    /// on the image reduced by area resampling, and the SVG is scaled back to the image's size.
     pub max_pixels: u32,
     /// Engine variants under measurement (docs/ALGORITHM.md §16): not a user setting, not sent
     /// to the UI; set by the command-line tools.
@@ -332,12 +485,14 @@ pub struct Options {
 
 /// Engine variants that are measured against each other before one is adopted. The variants
 /// adopted since P5a are the engine itself (docs/ALGORITHM.md §16, P8); what remains is turned off
-/// by the Fast quality mode (§12.5), by the tests, or still under measurement.
+/// by HQ off on large images (§12.5), by the tests, or still under measurement.
 #[allow(clippy::struct_excessive_bools)] // independent switches, each measured on its own
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Experimental {
     /// Free elliptic arcs in the segmentation (§10.1, P5b).
     pub ellipses: bool,
+    /// The erf fit among the localizers of the edges (§5).
+    pub erf: bool,
     /// Stage I on whole outlines: repeated shapes drawn once (`<use>`), symmetries (§11, P6a).
     pub repeats: bool,
     pub symmetries: bool,
@@ -349,9 +504,9 @@ pub struct Experimental {
     /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
     /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
     pub relevant_guides: bool,
-    /// The parts of `detail` measured apart (docs/research/08-detail-slider.md): the value of
-    /// Detail used for the initial number of colors of the palette, for the merging of close
-    /// colors, and for the tracing tolerance; `None`: `detail` itself.
+    /// The parts of Detail measured apart (docs/research/08-detail-slider.md), in the units of the
+    /// former single Detail: the initial number of colors of the palette, the merging of close
+    /// colors and the tracing tolerance; `None`: from the slider's table ([`Driven`]).
     pub detail_k0: Option<f32>,
     pub detail_merge: Option<f32>,
     pub detail_tolerance: Option<f32>,
@@ -361,6 +516,7 @@ impl Default for Experimental {
     fn default() -> Self {
         Self {
             ellipses: true,
+            erf: true,
             repeats: true,
             symmetries: true,
             repair: true,
@@ -378,11 +534,6 @@ impl Default for Experimental {
 const DETAIL_PART_RANGE: (f32, f32) = (-1.0, 1.5);
 
 impl Experimental {
-    /// Detail for the initial number of colors, the merging of colors and the tracing tolerance.
-    pub fn detail_parts(&self, detail: f32) -> [f32; 3] {
-        [self.detail_k0, self.detail_merge, self.detail_tolerance].map(|p| p.unwrap_or(detail))
-    }
-
     /// Set one variant from `name=value` (command-line tools).
     ///
     /// # Errors
@@ -410,6 +561,7 @@ impl Experimental {
         };
         match name {
             "ellipses" => self.ellipses = flag,
+            "erf" => self.erf = flag,
             "repeats" => self.repeats = flag,
             "symmetries" => self.symmetries = flag,
             "repair" => self.repair = flag,
@@ -424,23 +576,23 @@ impl Experimental {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            detail: 0.6,
-            smoothness: 0.4,
-            min_area_px: 4.0,
+            detail: DEFAULT_DETAIL,
+            smoothness: None,
+            min_area_px: None,
             stacking: Stacking::Stacked,
             max_colors: 0,
             palette_edit: None,
             corners: Corners::default(),
-            geometry: 0.5,
-            scale: 0.3,
+            geometry: None,
+            scale: None,
             disabled_guides: Vec::new(),
             forced_guides: Vec::new(),
             fill_gaps: true,
             denoise: None,
             preprocessing: Preprocessing::default(),
             detection: Detection::default(),
-            rounding: 0.0,
-            quality: Quality::Balanced,
+            rounding: None,
+            hq: false,
             max_pixels: 0,
             experimental: Experimental::default(),
         }
@@ -453,22 +605,82 @@ pub const MIN_PIXEL_CAP: u32 = 1 << 16;
 impl Options {
     /// The cap on the pixels analyzed (§12.5).
     pub fn pixel_cap(&self) -> u64 {
-        if self.max_pixels == 0 { self.quality.web_cap() } else { u64::from(self.max_pixels) }
+        if self.max_pixels == 0 { PIXEL_CAP } else { u64::from(self.max_pixels) }
+    }
+
+    /// The settings driven by Detail, with the values set by hand in their place.
+    pub fn driven(&self) -> Driven {
+        let mut d = Driven::at(self.detail);
+        let x = &self.experimental;
+        for (slot, set) in [
+            (&mut d.k0, x.detail_k0),
+            (&mut d.merge, x.detail_merge),
+            (&mut d.tolerance, x.detail_tolerance),
+            (&mut d.min_area_px, self.min_area_px),
+            (&mut d.denoise, self.denoise),
+            (&mut d.scale, self.scale),
+            (&mut d.smoothness, self.smoothness),
+            (&mut d.geometry, self.geometry),
+        ] {
+            if let Some(v) = set {
+                *slot = v;
+            }
+        }
+        d
+    }
+
+    /// Detail for the initial number of colors, the merging of colors and the tracing tolerance.
+    pub fn detail_parts(&self) -> [f32; 3] {
+        let d = self.driven();
+        [d.k0, d.merge, d.tolerance]
+    }
+
+    /// Pixel art: Rounding, resolved.
+    pub fn rounding(&self) -> f32 {
+        self.rounding.unwrap_or_else(|| ROUNDING_AT_ZERO * (1.0 - self.detail / DEFAULT_DETAIL).max(0.0))
+    }
+
+    /// Pixel art: the factor of Detail on the automatic merging tolerance of the cell colors.
+    pub fn pixel_merge_factor(&self) -> f64 {
+        pow(2.0, f64::from(PIXEL_MERGE_SLOPE * (DEFAULT_DETAIL - self.detail)))
     }
 
     /// Strength of the clean-up, resolved.
     pub fn denoise_strength(&self) -> f32 {
-        self.denoise.unwrap_or(AUTO_DENOISE)
+        self.driven().denoise
     }
 
-    /// The options as the engine applies them: the quality mode turns some methods off.
+    /// Smoothness, resolved.
+    pub fn smoothness(&self) -> f32 {
+        self.driven().smoothness
+    }
+
+    /// Minimum area, resolved.
+    pub fn min_area(&self) -> f32 {
+        self.driven().min_area_px
+    }
+
+    /// Geometry, resolved.
+    pub fn geometry(&self) -> f32 {
+        self.driven().geometry
+    }
+
+    /// Scale, resolved.
+    pub fn scale(&self) -> f32 {
+        self.driven().scale
+    }
+
+    /// The options for an image of `pixels` pixels analyzed: without HQ, the costly stages are
+    /// dropped on large images.
     #[must_use]
-    pub fn effective(&self) -> Options {
+    pub fn budgeted(&self, pixels: u64) -> Options {
         let mut o = self.clone();
-        if o.quality == Quality::Fast {
-            o.experimental.ellipses = false;
-            o.experimental.repeats = false;
-            o.experimental.symmetries = false;
+        if !o.hq && pixels > BUDGET_PIXELS {
+            let x = &mut o.experimental;
+            x.ellipses = false;
+            x.repeats = false;
+            x.symmetries = false;
+            x.erf = false;
         }
         o
     }
@@ -484,11 +696,19 @@ impl Options {
             }
         };
         unit("detail", self.detail)?;
-        unit("smoothness", self.smoothness)?;
-        unit("geometry", self.geometry)?;
-        unit("scale", self.scale)?;
-        unit("denoise", self.denoise_strength())?;
-        unit("rounding", self.rounding)?;
+        for (name, v) in [
+            ("smoothness", self.smoothness),
+            ("geometry", self.geometry),
+            ("scale", self.scale),
+            ("denoise", self.denoise),
+        ] {
+            if let Some(v) = v {
+                unit(name, v)?;
+            }
+        }
+        if let Some(r) = self.rounding {
+            unit("rounding", r)?;
+        }
         let pre = &self.preprocessing;
         let det = &self.detection;
         for (name, v) in [
@@ -514,32 +734,17 @@ impl Options {
                 det.edges.input.blur
             )));
         }
-        if !pre.pixel_merge.is_none_or(|m| (0.0..=MAX_PIXEL_MERGE).contains(&m)) {
-            return Err(Error::InvalidOption(format!(
-                "preprocessing.pixelMerge must be in 0..={MAX_PIXEL_MERGE}"
-            )));
-        }
-        if let Some(g) = pre.pixel_grid {
-            let cell = GRID_CELL_RANGE.0..=GRID_CELL_RANGE.1;
-            let ok = cell.contains(&g.cell_width)
-                && cell.contains(&g.cell_height)
-                && g.offset_x.is_finite()
-                && g.offset_y.is_finite();
-            if !ok {
-                return Err(Error::InvalidOption(format!("invalid pixel grid {g:?}")));
-            }
-        }
+        pre.validate()?;
         if self.max_pixels != 0 && self.max_pixels < MIN_PIXEL_CAP {
             return Err(Error::InvalidOption(format!(
                 "maxPixels must be 0 or at least {MIN_PIXEL_CAP}, got {}",
                 self.max_pixels
             )));
         }
-        if !(0.0..=128.0).contains(&self.min_area_px) {
-            return Err(Error::InvalidOption(format!(
-                "minAreaPx must be in 0..=128, got {}",
-                self.min_area_px
-            )));
+        if let Some(a) = self.min_area_px
+            && !(0.0..=128.0).contains(&a)
+        {
+            return Err(Error::InvalidOption(format!("minAreaPx must be in 0..=128, got {a}")));
         }
         if self.max_colors == 1 || self.max_colors > 64 {
             return Err(Error::InvalidOption(format!(
@@ -566,5 +771,69 @@ impl Options {
             edit.validate()?;
         }
         Ok(self.clone())
+    }
+}
+
+/// The settings of the single Detail before the slider's table (detail 0.6): for the tests of
+/// stage behaviors that were tuned at them.
+#[cfg(test)]
+pub(crate) fn legacy() -> Options {
+    let mut o = Options {
+        smoothness: Some(0.4),
+        min_area_px: Some(4.0),
+        geometry: Some(0.5),
+        scale: Some(0.3),
+        denoise: Some(0.3),
+        ..Options::default()
+    };
+    o.experimental.detail_k0 = Some(0.6);
+    o.experimental.detail_merge = Some(0.6);
+    o.experimental.detail_tolerance = Some(0.6);
+    o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_is_anchor_a6() {
+        let d = Options::default().driven();
+        assert_eq!(d, SLIDER[6].1);
+        assert!((d.min_area_px - 4.5).abs() < 1e-6 && (d.denoise - 0.7).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_table_is_monotone_and_exact_at_the_anchors() {
+        for (p, a) in SLIDER {
+            assert_eq!(Driven::at(p), a);
+        }
+        let mut last = Driven::at(0.0);
+        for i in 1..=100 {
+            let d = Driven::at(i as f32 / 100.0);
+            assert!(d.min_area_px <= last.min_area_px && d.merge >= last.merge && d.k0 >= last.k0);
+            assert!(d.tolerance >= last.tolerance && d.denoise <= last.denoise && d.scale <= last.scale);
+            last = d;
+        }
+    }
+
+    #[test]
+    fn a_value_set_by_hand_wins_over_the_slider() {
+        let o = Options { detail: 0.1, min_area_px: Some(7.0), smoothness: Some(0.9), ..Options::default() };
+        let d = o.driven();
+        assert!((d.min_area_px - 7.0).abs() < 1e-6 && (d.smoothness - 0.9).abs() < 1e-6);
+        assert_eq!(d.merge, Driven::at(0.1).merge);
+        let o = Options { detail: 1.0, ..o };
+        assert!((o.min_area() - 7.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn without_hq_the_costly_stages_are_dropped_on_large_images() {
+        let o = Options::default();
+        assert_eq!(o.budgeted(BUDGET_PIXELS), o);
+        let x = o.budgeted(BUDGET_PIXELS + 1).experimental;
+        assert!(!x.ellipses && !x.repeats && !x.symmetries && !x.erf);
+        let hq = Options { hq: true, ..o };
+        assert_eq!(hq.budgeted(PIXEL_CAP), hq);
     }
 }

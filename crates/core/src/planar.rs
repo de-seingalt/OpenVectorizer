@@ -285,7 +285,7 @@ fn decide_corners(runs: &[Prepared], options: &Options) -> (Vec<Vec<CornerStyle>
     let mut all: Vec<(usize, usize)> =
         runs.iter().enumerate().flat_map(|(r, run)| (0..run.corners.len()).map(move |c| (r, c))).collect();
     let corner = |&(r, c): &(usize, usize)| runs[r].corners[c];
-    let min_turn = (25.0 + f64::from(options.smoothness) * 110.0).to_radians();
+    let min_turn = (25.0 + f64::from(options.smoothness()) * 110.0).to_radians();
     match (options.corners.sharp_count, options.corners.mode) {
         (Some(n), _) => {
             // The n corners closest to their apex (then the sharpest turns) are sharp.
@@ -608,7 +608,7 @@ pub fn trace_topology(
     let mut runs = Runs {
         index: BTreeMap::new(),
         prepared: topology.prepared.clone(),
-        geometry: f64::from(options.geometry),
+        geometry: f64::from(options.geometry()),
         relative: params.relative,
         guides: Guides::new(&options.disabled_guides, &options.forced_guides),
         isolated: topology.isolated.clone(),
@@ -622,7 +622,7 @@ pub fn trace_topology(
     }
 
     lap("trace: corners", laps, clock);
-    let (taus, budgets) = perception_scales(cycles, &runs.prepared, f64::from(options.scale));
+    let (taus, budgets) = perception_scales(cycles, &runs.prepared, f64::from(options.scale()));
     // Isolated shapes where the image is busy get no whole-shape geometry (§12.2, M10).
     if let Some(b) = busy.filter(|b| b.any()) {
         let (busy_shapes, calm): (Vec<Isolated>, Vec<Isolated>) =
@@ -956,7 +956,7 @@ fn fit_runs(
     // Stage I (§11): relations between the primitives of the whole image.
     let mut models = models.to_vec();
     report.relations =
-        crate::trace::relations::regularize(&mut plans, &mut models, f64::from(options.geometry));
+        crate::trace::relations::regularize(&mut plans, &mut models, f64::from(options.geometry()));
     let models = models.as_slice();
     // Stage H (§10.5): the junctions move to where the primitives of their runs meet, then every
     // run is drawn.
@@ -1155,12 +1155,12 @@ fn segmented_settings<'a>(
     let median = var[var.len() / 2];
     Segmented {
         settings: crate::trace::segment::Settings {
-            lambda: lambda(f64::from(options.geometry), 2.0 * run.size(), median.sqrt()),
+            lambda: lambda(f64::from(options.geometry()), 2.0 * run.size(), median.sqrt()),
             busy: 0.0,
             tau,
             rho: SMOOTHING_RHO.to_vec(),
             bans: Vec::new(),
-            beta: BRIDGE_SHARE * f64::from(options.scale),
+            beta: BRIDGE_SHARE * f64::from(options.scale()),
             ellipses: options.experimental.ellipses,
         },
         models,
@@ -2114,7 +2114,7 @@ mod tests {
             if hypot(dx, dy) <= 20.0 { 1 } else { u16::from(x >= 40) * 2 }
         });
         // Hard pixel staircases (no anti-aliasing): the strongest geometry setting.
-        let options = Options { geometry: 1.0, ..Options::default() };
+        let options = Options { geometry: Some(1.0), ..Options::default() };
         let (svg, info) = to_svg(&q, None, &options, &params());
         let circle = info.guides.iter().find(|g| g.kind == GuideKind::Circle).expect("circle guide");
         assert_eq!(circle.status, crate::guide::GuideStatus::Followed, "{:?}", info.guides);
@@ -2145,7 +2145,7 @@ mod tests {
             let plus = (dx.abs() < 4 && dy.abs() < 20) || (dy.abs() < 4 && dx.abs() < 20);
             if plus || (x, y) == (58, 34) { 1 } else { u16::from(y >= 30) * 2 }
         });
-        let options = Options { geometry: 1.0, ..Options::default() };
+        let options = Options { geometry: Some(1.0), ..Options::default() };
         let (_, info) = to_svg(&q, None, &options, &params());
         let sym = info.guides.iter().find(|g| g.kind == GuideKind::Symmetry).expect("symmetry guide");
         assert_eq!(sym.status, crate::guide::GuideStatus::Followed, "{:?}", info.guides);

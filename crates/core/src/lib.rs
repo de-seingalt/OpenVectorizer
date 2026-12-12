@@ -42,8 +42,8 @@ pub mod zones;
 pub use error::Error;
 pub use image::RgbaImage;
 pub use options::{
-    BaseShapes, CornerEdit, CornerMode, Corners, Detection, EdgeDetection, Experimental, GridSpec,
-    InputImage, Options, Preprocessing, Quality, ScriptInput, ShapeKinds, Stacking,
+    BaseShapes, CornerEdit, CornerMode, Corners, Detection, Driven, EdgeDetection, Experimental, GridSpec,
+    InputImage, Options, PixelArtMode, Preprocessing, ScriptInput, ShapeKinds, Stacking,
 };
 pub use palette::{ColorGroup, Palette, PaletteEdit, SourceColor};
 pub use planar::{AssocReport, CornerInfo};
@@ -136,11 +136,12 @@ pub fn vectorize_traced(
 #[allow(clippy::struct_excessive_bools)] // one switch per filter of step 1
 #[derive(Debug, Clone, PartialEq)]
 struct RasterKey {
-    quality: Quality,
     pixel_cap: u64,
     repair: bool,
+    erf: bool,
     jpeg: Option<bool>,
-    pixel_art: bool,
+    pixel_art: options::PixelArtMode,
+    max_cells: u32,
     noise_scale: u32,
     edge_threshold: u32,
     local_thresholds: bool,
@@ -168,8 +169,9 @@ struct SessionKey {
     /// The filter of the base shapes kept as guides (kinds, minimum significance).
     min_significance: u32,
     kinds: options::ShapeKinds,
-    /// Pixel art: the merging tolerance of the cell colors.
+    /// Pixel art: the merging tolerance of the cell colors, and Detail that scales it.
     pixel_merge: Option<u32>,
+    slider: u32,
 }
 
 impl SessionKey {
@@ -179,11 +181,12 @@ impl SessionKey {
         let input = det.edges.input;
         SessionKey {
             raster: RasterKey {
-                quality: o.quality,
                 pixel_cap: o.pixel_cap(),
                 repair: o.experimental.repair,
+                erf: o.experimental.erf,
                 jpeg: pre.jpeg,
                 pixel_art: pre.pixel_art,
+                max_cells: pre.max_cells,
                 noise_scale: pre.noise_factor().to_bits(),
                 edge_threshold: det.edges.threshold_factor().to_bits(),
                 local_thresholds: det.edges.local_thresholds,
@@ -201,13 +204,14 @@ impl SessionKey {
                     .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
             },
             denoise: o.denoise_strength().to_bits(),
-            detail: o.experimental.detail_parts(o.detail).map(f32::to_bits),
-            min_area_px: o.min_area_px.to_bits(),
+            detail: o.detail_parts().map(f32::to_bits),
+            min_area_px: o.min_area().to_bits(),
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
             min_significance: det.shapes.min_significance.to_bits(),
             kinds: det.shapes.kinds,
             pixel_merge: pre.pixel_merge.map(f32::to_bits),
+            slider: o.detail.to_bits(),
         }
     }
 
@@ -220,6 +224,7 @@ impl SessionKey {
             && self.max_colors == other.max_colors
             && self.palette_edit == other.palette_edit
             && self.pixel_merge == other.pixel_merge
+            && self.slider == other.slider
     }
 }
 
@@ -310,7 +315,7 @@ pub const TRACE_BUDGET: u64 = 1 << 30;
 /// \[budget] Most successive reductions for the memory budget.
 const MAX_LOWERINGS: usize = 4;
 
-/// \[budget] No reduction for memory below this many pixels (the cap of the Fast mode).
+/// \[budget] No reduction for memory below this many pixels (1 Mi px).
 const MIN_MEMORY_CAP: u64 = 1 << 20;
 
 /// \[taste] Margin of a reduction for memory: the new cap aims this far under the budget.
@@ -414,6 +419,7 @@ impl Session {
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Session, Error> {
         let options = options.validated()?;
+        let options = options.budgeted(analyzed_pixels((source.width(), source.height()), &options));
         // A session already reduced for memory is not reused: the decision is made again.
         let mut previous = previous.filter(|p| p.memory_pixels == 0);
         let mut at = options.clone();
@@ -459,8 +465,8 @@ impl Session {
         let key = SessionKey::of(&options);
         let previous = previous.filter(|p| p.key.raster == key.raster);
         let effective = |reduction: Option<Reduction>| match reduction {
-            Some(r) => r.edits_to_reduced(&options.effective()),
-            None => options.effective(),
+            Some(r) => r.edits_to_reduced(&options),
+            None => options.clone(),
         };
         // Stages A to D, kept from the previous session when their settings are the same.
         let (raster, colors) = match previous {
@@ -585,7 +591,13 @@ impl Session {
         // Pixel art: the colors of the cells merged (step 3 of §4.1).
         let pixel = raster.pixel.as_ref().map(|cells| {
             let pre = &options.preprocessing;
-            pixel::merge(cells, pre.pixel_merge, options.max_colors, options.palette_edit.as_ref())
+            pixel::merge(
+                cells,
+                pre.pixel_merge,
+                options.pixel_merge_factor(),
+                options.max_colors,
+                options.palette_edit.as_ref(),
+            )
         });
         Ok(Built::Done(Box::new(Session {
             key,
@@ -630,7 +642,7 @@ impl Session {
         let mut trace = Trace { timings: self.timings.clone(), ..Trace::default() };
         let start = clock();
         let (w, h) = self.source_size;
-        let svg = pixel::shapes::svg(p, w, h, options.rounding, options.stacking);
+        let svg = pixel::shapes::svg(p, w, h, options.rounding(), options.stacking);
         trace.timings.push(("tracing", clock() - start));
         let stats = Stats {
             width: w,
@@ -688,7 +700,12 @@ impl Session {
     /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
     /// Smoothness, corner and guide edits, stacking and the seam filler differ).
     pub fn reusable(&self, options: &Options) -> bool {
-        SessionKey::of(options) == self.key
+        SessionKey::of(&self.budgeted(options)) == self.key
+    }
+
+    /// `options` within the budget of HQ off for this session's image ([`Options::budgeted`]).
+    fn budgeted(&self, options: &Options) -> Options {
+        options.budgeted(analyzed_pixels(self.source_size, options))
     }
 
     /// Stages G to J: trace the boundaries and write the SVG. `options` must be
@@ -703,7 +720,7 @@ impl Session {
         cracks: bool,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<(Output, Trace), Error> {
-        let options = options.validated()?.effective();
+        let options = self.budgeted(&options.validated()?);
         if let Some(p) = &self.pixel {
             return Ok(self.trace_pixel_art(p, &options, clock));
         }
@@ -722,7 +739,7 @@ impl Session {
         let applied: Vec<bool> = self.repair.overlays.iter().map(|o| !o.disabled(&edits)).collect();
         // Small regions under the perception scale merge with their neighbor (§3.5 point 3): on a
         // copy of the map, then the topology is built again.
-        let merges = self.small.merges(f64::from(options.scale));
+        let merges = self.small.merges(f64::from(options.scale()));
         let relabeled = (applied != self.applied || !merges.is_empty()).then(|| {
             let mut q = self.quantized.clone();
             if applied != self.applied {
@@ -817,11 +834,10 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         Some(c) => (&c.image, pixel_mode(options)),
         None => (source, options.clone()),
     };
-    // Above the pixel cap of the quality mode, everything runs on the reduced image (§12.5).
+    // Above the pixel cap, everything runs on the reduced image (§12.5).
     let reduced = raster::resample::reduced_size(source.width(), source.height(), options.pixel_cap())
         .map(|(w, h)| (raster::resample::reduce(source, w, h), Reduction::new(source, w, h)));
     let reduction = reduced.as_ref().map(|r| r.1);
-    let options = options.effective();
     let pre = &options.preprocessing;
     let det = &options.detection;
     let image = reduced.as_ref().map_or(source, |r| &r.0);
@@ -855,7 +871,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     // Thin strokes (Steger) are for the topology repair (§8.2).
     let config = edges::EdgeConfig {
         ridges: options.experimental.repair && det.strokes,
-        erf: options.quality != Quality::Fast,
+        erf: options.experimental.erf,
         local_thresholds: det.edges.local_thresholds,
         threshold_factor: f64::from(det.edges.threshold_factor()),
         ..edges::EdgeConfig::default()
@@ -1054,14 +1070,19 @@ fn sub_lap(stage: &str, name: &'static str) -> &'static str {
     }
 }
 
+/// The pixels analyzed for a source of `size`: up to the pixel cap.
+fn analyzed_pixels((w, h): (u32, u32), o: &Options) -> u64 {
+    (u64::from(w) * u64::from(h)).min(o.pixel_cap())
+}
+
 /// Curve fitting settings derived from the user options.
 fn fit_params(o: &Options) -> fit::FitParams {
-    // detail 0 → 1.25 px tolerance, 1 → 0.35 px.
-    let detail = o.experimental.detail_parts(o.detail)[2];
+    // The tolerance part of Detail: 0 → 1.25 px tolerance, 1 → 0.35 px.
+    let detail = o.detail_parts()[2];
     let tolerance = (0.35 + f64::from(1.0 - detail) * 0.9).max(0.1);
     // Scale 0..1 → up to 2 % of the size of a line, arc or shape.
-    let relative = 0.02 * f64::from(o.scale);
-    fit::FitParams { tolerance, arc_tol: fit::arc_tolerance(f64::from(o.geometry)), plain: false, relative }
+    let relative = 0.02 * f64::from(o.scale());
+    fit::FitParams { tolerance, arc_tol: fit::arc_tolerance(f64::from(o.geometry())), plain: false, relative }
 }
 
 #[cfg(test)]
@@ -1123,8 +1144,8 @@ mod tests {
         let first = Options::default();
         let session = Session::new(&image, &first, &mut || 0.0).expect("session");
         for o in [
-            Options { geometry: 0.9, scale: 0.7, ..Options::default() },
-            Options { smoothness: 0.1, ..Options::default() },
+            Options { geometry: Some(0.9), scale: Some(0.7), ..Options::default() },
+            Options { smoothness: Some(0.1), ..Options::default() },
         ] {
             assert!(session.reusable(&o));
             let again = session.trace(&o, false, &mut || 0.0).expect("trace").0;
@@ -1141,10 +1162,10 @@ mod tests {
         let image = synth::random::scene(21, 400, 300, 12, &synth::random::ALL_KINDS).image();
         let sequence = [
             Options::default(),
-            Options { scale: 0.0, ..Options::default() },
-            Options { geometry: 0.9, scale: 0.7, ..Options::default() },
+            Options { scale: Some(0.0), ..Options::default() },
+            Options { geometry: Some(0.9), scale: Some(0.7), ..Options::default() },
             Options::default(),
-            Options { smoothness: 0.1, ..Options::default() },
+            Options { smoothness: Some(0.1), ..Options::default() },
         ];
         let fresh: Vec<String> =
             sequence.iter().map(|o| vectorize(&image, o).expect("vectorize").svg).collect();
@@ -1185,7 +1206,7 @@ mod tests {
         // Smaller, though not always within the budget: no reduction goes under the smallest cap.
         assert!(session.memory_estimate < estimate, "{} ≥ {estimate}", session.memory_estimate);
         // A session reduced for memory is kept for options that do not change its stages.
-        assert!(session.reusable(&Options { geometry: 0.9, ..options.clone() }));
+        assert!(session.reusable(&Options { geometry: Some(0.9), ..options.clone() }));
         MEMORY_LIMITS.with(|l| l.set(None));
     }
 
@@ -1251,6 +1272,16 @@ mod tests {
         RgbaImage::new(w, h, data).expect("valid buffer")
     }
 
+    #[test]
+    fn the_size_grows_with_detail() {
+        let image = scene();
+        let bytes = |detail: f32| {
+            vectorize(&image, &Options { detail, ..Options::default() }).expect("vectorize").stats.bytes
+        };
+        let sizes: Vec<u32> = [0.0, 0.3, 0.6, 1.0].into_iter().map(bytes).collect();
+        assert!(sizes.windows(2).all(|w| w[0] <= w[1]), "{sizes:?}");
+    }
+
     fn session(o: &Options) -> Session {
         Session::new(&scene(), o, &mut || 0.0).expect("session")
     }
@@ -1261,7 +1292,11 @@ mod tests {
         let image = scene();
         let auto = vectorize(&image, &Options::default()).expect("vectorize").svg;
         let explicit = Options {
-            denoise: Some(options::AUTO_DENOISE),
+            denoise: Some(Options::default().denoise_strength()),
+            smoothness: Some(Options::default().smoothness()),
+            min_area_px: Some(Options::default().min_area()),
+            geometry: Some(Options::default().geometry()),
+            scale: Some(Options::default().scale()),
             preprocessing: Preprocessing {
                 jpeg: Some(false),
                 noise_scale: Some(1.0),
@@ -1314,7 +1349,7 @@ mod tests {
         let cell = |s: &Session| s.pixel_art().map(|p| p.fit.spec.cell_width);
         assert_eq!(cell(&on), Some(8.0));
         let o = Options {
-            preprocessing: Preprocessing { pixel_art: false, ..Preprocessing::default() },
+            preprocessing: Preprocessing { pixel_art: PixelArtMode::Off, ..Preprocessing::default() },
             ..Options::default()
         };
         let off = Session::new(&image, &o, &mut || 0.0).expect("session");
@@ -1422,7 +1457,10 @@ mod tests {
         // Settings saved before the image type was removed: the unknown field is ignored.
         let old = r#"{"preset": "photo", "detail": 0.7, "preprocessing": {"pixelArt": false}}"#;
         let o: Options = serde_json::from_str(old).expect("old settings load");
-        assert!((o.detail - 0.7).abs() < 1e-6 && !o.preprocessing.pixel_art);
+        assert!((o.detail - 0.7).abs() < 1e-6 && o.preprocessing.pixel_art == options::PixelArtMode::Off);
+        let new = r#"{"preprocessing": {"pixelArt": true}}"#;
+        let o: Options = serde_json::from_str(new).expect("old settings load");
+        assert_eq!(o.preprocessing.pixel_art, options::PixelArtMode::Auto);
         // Saved before the raster corners were removed: the switch of their kind is ignored, and
         // the edits of their guides are dropped (the others kept).
         let old = r#"{"detection": {"shapes": {"kinds": {"corner": false, "arc": false}}},

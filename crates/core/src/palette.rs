@@ -172,11 +172,12 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
     let labs = oklab_pixels(rgba, &opaque);
 
     let points = histogram(rgba, &labs, &opaque, &flat);
-    let [detail_k0, detail_merge, _] = options.experimental.detail_parts(options.detail);
+    let [detail_k0, detail_merge, _] = options.detail_parts();
     let k0 = (8.0 + detail_k0 * 40.0).round().max(2.0) as usize;
     let merge_threshold = (12.0 - 8.0 * detail_merge).max(0.5) / 100.0;
     let opaque_count = opaque.iter().filter(|&&o| o).count();
-    let whole_area = options.min_area_px.floor() as usize;
+    let min_area = options.min_area();
+    let whole_area = min_area.floor() as usize;
     let min_pixels = whole_area.max(opaque_count / 10_000).max(1) as u32;
 
     // Sources: fine clusters, without blends, at most MAX_SOURCES.
@@ -219,9 +220,9 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
             *l = group_of[*l as usize] as u16;
         }
     }
-    if options.min_area_px > 0.0 {
+    if min_area > 0.0 {
         remove_specks(&mut labels, w, h, whole_area);
-        let share = options.min_area_px - options.min_area_px.floor();
+        let share = min_area - min_area.floor();
         if share > 0.0 && whole_area >= 1 {
             remove_some_specks(&mut labels, (w, h), whole_area, share, &group_centers);
         }
@@ -862,7 +863,7 @@ mod tests {
             }
         });
         let specks = |area: f32| {
-            let q = quantize(&img, &Options { min_area_px: area, ..Options::default() });
+            let q = quantize(&img, &Options { min_area_px: Some(area), ..Options::default() });
             let background = q.labels[0];
             q.labels.iter().filter(|&&l| l != background).count()
         };
@@ -870,7 +871,7 @@ mod tests {
         assert_eq!(two, 0);
         assert!(one > half && half > two, "{one} {half} {two}");
         // The share merged first is the one closest in color: the blue specks stay.
-        let q = quantize(&img, &Options { min_area_px: 1.5, ..Options::default() });
+        let q = quantize(&img, &Options { min_area_px: Some(1.5), ..Options::default() });
         let blue = q.palette.iter().position(|c| c[2] > 150 && c[0] < 100).expect("blue kept");
         assert!(q.labels.iter().any(|&l| l as usize == blue));
     }
@@ -887,7 +888,7 @@ mod tests {
             let v = (base + n).clamp(0, 255) as u8;
             [v, v / 2, 30]
         });
-        let q = quantize(&img, &Options::default());
+        let q = quantize(&img, &crate::options::legacy());
         assert_eq!(q.palette.len(), 2, "palette: {:?}", q.palette);
         let distinct: std::collections::BTreeSet<_> = q.labels[..32].iter().collect();
         assert_eq!(distinct.len(), 1);
