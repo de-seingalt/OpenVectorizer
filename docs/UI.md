@@ -658,7 +658,7 @@ vector outlines), **I** internal only.
 | 33 | Boundary status (`assoc.rs`, `Status` layer): real edge or posterization edge | label map + edge points | tracing geometry | G: Edges "Status" view | **T**: leaves Guide detection; until the Tracing tab exists, a view of Refinement › Geometry (which hosts the tracing settings meanwhile) |
 | 34 | Junctions (`Arena::add_junctions`) | label map | tracing anchors | — (removed from G in round 3) | **T** (already decided, §3.3) |
 | 35 | F′ repair: strokes, spots, blend bands; small zones (`repair.rs`) | label map + #17, #18 | label map | — | **T** / Refinement (§3.4) |
-| 36 | Followed status of the guides | last tracing | display | G: shape counts "followed" | **T** |
+| 36 | Followed status of the guides | last tracing | display | — in G (counted in `ShapeCount.followed`, not displayed); the Refinement guide tool | **T** |
 | 37 | Symmetries, repeats, relations (`regular/`, `trace/relations.rs`) | vector outlines | tracing | — | **T** |
 
 **What item 2 adds to Guide detection**, if accepted: the sections "Salient zones" (#27) and
