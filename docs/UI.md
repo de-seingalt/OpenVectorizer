@@ -554,47 +554,76 @@ check. Deviations are recorded under the item with their reason.
 
 ## 9. Raster guides plan
 
-Goal (operator): every analysis the engine runs on the raster, and its result, appears in the Guide
-detection tab, including those computed today but not shown. Guide detection gathers the scripts
-that read the raster to find guides for the vectorization; each shows its result on the preview.
-Pre-processing keeps its own analyses (input/JPEG classification, noise model, downscale, pixel art,
-clean-up). Analyses that come from the posterized label map (palette), such as the junctions and the
-F′ repair, belong to the future Tracing step. The tab stays clear and non-technical (§8): plain-word
-status, one help line per opened section, figures in Technical details. Each item: goal · files ·
-tests · acceptance check. Deviations are recorded under the item with their reason.
+Goal (operator): every analysis the engine runs, and every measurement it makes, appears in the
+interface, at least in the Technical details of the relevant section; only intermediate data that
+are not measurements stay hidden. The interface is reorganized into **more tabs with fewer sections
+each and one preview view per section** (no view switch inside a section: opening a section shows
+its view), and raster work is clearly told apart from vector work. Analyses that come from the
+posterized label map belong to the vector tabs. The principles of §8 still apply: plain words, one
+help line per section, figures in Technical details, accordion sections that close on their header.
 
-1. **Inventory of the engine's raster analyses**, from an audit of the code (below): what each
-   produces, where it is used, where it is shown today, and a proposed decision. · `docs/UI.md` ·
-   — · every analysis on the source or pre-processed image is listed. **Stop for review.**
-2. **Every missing analysis in Guide detection**, as validated in item 1: one section each
-   (`StepSection`), plain-word status, its view on the image, a switch if optional, automatic
-   settings overridable with reset, figures in Technical details. Engine side: what is needed
-   exposed through `inspect.rs` / `Session` and `crates/wasm` (layers or guide sets), TS types
-   regenerated. · `crates/core/src/inspect.rs`, `crates/wasm`, worker, `filters.ts`,
-   `DetectionPanel.svelte`, locales (en, fr) · unit tests of the new layers (bounded,
-   deterministic), `filters` tests, e2e per section · default output bit-identical.
-3. **Two scripts moved from eval into the engine**, eval calling the core implementation so its
-   metrics stay bit-identical: **Salient zones** (multi-scale center–surround pop-out of B1,
-   zones grouped by hue family, a priority, texture elements set aside) and **Smooth areas**
-   (smooth gradients without real edges, with extent and slope: flat-area candidates). Display
-   only: the palette and the tracing do not read them. · new `crates/core/src/salience.rs` and
-   `crates/core/src/smooth.rs` (or one `triage.rs`), `crates/eval/src/perception.rs` (calls
-   them), `inspect.rs`, wasm, app, `docs/ALGORITHM.md` §7.5 · unit tests on the synthetic scenes
-   08–10 (spots are salient, ramps are smooth), determinism, eval columns identical on every
-   case · benchmark bit-identical, perception columns included.
-4. **Overview**: the tab's default view shows every retained guide, each analysis toggleable in
-   the overview, salient zones and smooth areas included (the start of the importance map). ·
-   `DetectionPanel.svelte`, `Viewer.svelte`, locales · e2e: toggling an analysis in the overview
-   hides its layer · as stated.
-5. **Quality review of the existing detections** on the reef, balloon and underwater-gradient
-   photos, the synthetic scenes 08–10 and a few logos and illustrations: what each finds,
-   misses, its noise, overlaps and contradictions between detections; screenshots and
-   improvement proposals, not coded. · `docs/research/12-raster-guides-review.md` · — · the
-   report covers every section of the tab.
-6. **Verification**: benchmark bit-identical on every case and every column (`eval --baseline`
-   through `safe-run.sh`), `scripts/golden-wasm.sh`, e2e for each new section (opens, view shown,
-   switch), screenshots in `/mnt/data/dev-out/vectorizer/screens/raster-guides/`
-   (`SCREENSHOTS_DIR`), `scripts/check.sh` passes.
+The first plan (an inventory, then everything in one Guide detection tab) was revised after the
+operator's review of the inventory (§9.1); its items 2–6 are replaced by the items below. Each
+item: goal · files · tests · acceptance check. Deviations are recorded under the item with their
+reason.
+
+1. **Three modes at the top of the panel: Simple | Retouch | Expert.**
+   - **Simple**: unchanged (Detail, colors, HQ, pixel art).
+   - **Retouch**: only what exists and is interactive today, surfaced without new tools: the
+     palette bubbles (merge and edit colors by drag and drop, as in Simple, where they stay) and
+     the single-corner edit (select a corner on the result: sharp or rounded, radius, back to
+     automatic), until now in Refinement › Corners. Only in Retouch is the preview interactive for
+     them (corner selection on the image); in Simple and Expert the preview is display-only. One
+     line says more retouching tools will come. No new retouch tool (zone recolor, local merge,
+     keep a detail, flatten a gradient): postponed until Expert and the algorithm are settled.
+   - **Expert**, two groups of tabs. **Raster**: Preparation (source image, grain, size, pixel art,
+     clean-up), Edges (detected edges, edge sharpness, JPEG grain filter, texture), Shapes (lines
+     and curves, thin strokes and spots, the pixel-art grid when active), Zones (similar-color zones;
+     salient zones and smooth areas from item 3), Overview (every guide handed to the vectorization,
+     each analysis toggleable: the start of the importance map). **Vector**: Palette (the palette,
+     main colors), Tracing (boundary status: real edge or posterization seam; geometry and
+     smoothness; followed guides; junctions), Regions (small regions, stroke and spot repair,
+     smallest shape, cut-outs and seams), Finishing (corners sharp or rounded, symmetries and
+     repeats). The vector tabs are display-first: they show the existing analyses and host the
+     existing tracing settings (moved from Refinement), no new setting. Every section has exactly
+     one view. The measurements not shown so far are added to Technical details: the source's
+     colorfulness (moved from eval into the engine, eval calling it), σ₀, the share of flat tiles
+     the edge detection skips, the share of busy tiles, thin strokes per MP, stroke widths and
+     spot radii, the edge thresholds. Names are in the locales and provisional ("Zones" for the
+     raster tab, so that it is not confused with the vector "Palette"; "Regions" for the vector
+     clean-up, so that it is not confused with the raster clean-up).
+   - Navigation fits the 320 px panel: a segmented mode switch, then in Expert a compact row of
+     tabs per group with its label ("Raster", "Vector"); keyboard usable.
+   · `app/src/App.svelte`, `PreprocessingPanel.svelte`, `DetectionPanel.svelte`, new
+   `RetouchPanel.svelte` and `VectorPanel.svelte` (replacing `RefinementPanel.svelte`),
+   `ViewControls.svelte` (no view switch), `Viewer.svelte` (display-only markers outside Retouch),
+   `filters.ts` (one view per section, tabs), locales (en, fr), `crates/core/src/inspect.rs` (the
+   new figures in the report), `crates/eval/src/perception.rs` (colorfulness from the core) ·
+   unit tests of the filter list (one view each, every section in one tab), e2e updated (modes,
+   Expert tabs, one view per section, Retouch corner editing, Technical details) · the vectorization
+   output is unchanged (report fields only).
+2. **Stop point**: screenshots of the three modes and of every Expert tab (the example image, one
+   photo of `testdata/corpus/photos` and the reef) in
+   `/mnt/data/dev-out/vectorizer/screens/three-modes/` (`SCREENSHOTS_DIR`), committed work, a
+   summary for the operator's review.
+3. (After approval) **Two Expert scripts moved from eval into the engine**, eval calling the core
+   implementation so its metrics stay bit-identical: **Salient zones** (multi-scale center–surround
+   pop-out in Oklab, grouped by hue family, a priority, textures set aside) and **Smooth areas**
+   (smooth gradients without real edges, with extent and slope). Display only, in Expert › Zones,
+   and toggleable in the Overview. · new core module(s), `perception.rs`, `inspect.rs`, wasm, app,
+   `docs/ALGORITHM.md` §7.5 · unit tests on the synthetic scenes 08–10 (spots salient, ramps
+   smooth), determinism · eval columns identical on every case.
+4. **Quality review of the existing detections** → `docs/research/12-raster-guides-review.md`:
+   finds, misses, noise, overlaps on the reef, balloon and underwater-gradient photos, the
+   synthetic scenes 08–10, some logos and illustrations; including the relevance "persistence"
+   factor (a formula, not a measurement: propose a real multi-scale measure), ρ unused since the
+   raster corners were removed (kept for the corners and junctions design), the pyramids not built
+   during the vectorization, busyness unused by default, edge sharpness as an importance cue (sharp
+   subject against a blurred background). Proposals only, not coded.
+5. **Verification**: benchmark bit-identical on every case (`eval --baseline` through
+   `safe-run.sh`, jobs ≤ 2), golden native = WASM, e2e covering the three modes, Expert navigation,
+   one view per section, Retouch corner editing, Technical details; screenshots;
+   `scripts/check.sh` passes.
 
 ### 9.1 Inventory of the raster analyses (item 1)
 
@@ -606,7 +635,7 @@ vector outlines), **I** internal only.
 
 **Pre-processing (stage A and the clean-up)**
 
-| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed |
+| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed (first plan) |
 |---|---|---|---|---|---|
 | 1 | Input classification (`raster/classify.rs`) | source → JPEG score and significance, small, transparent | noise floor, σ₀, local thresholds, localization tables, JPEG echo filtering | P: Input classification (badges, TD figures) | **P** |
 | 2 | JPEG block map (`inspect.rs` `Blocks`, view only) | source → block-step ratio per 8×8 block | nothing (it shows what #1 measures) | P: Input classification view | **P** |
@@ -618,7 +647,7 @@ vector outlines), **I** internal only.
 
 **Guide detection (stages B to D, and the inspections on the raster)**
 
-| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed |
+| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed (first plan) |
 |---|---|---|---|---|---|
 | 8 | Color gradient tensor and non-maximum suppression (`edges/tensor.rs`) | edge input → λ+ (strength) per candidate, direction | edge points | G: Edges, "Points" view (strength) | **G** as today |
 | 9 | Junction indicator ρ = λ−/λ+ per edge point (`edges/mod.rs`) | tensor → one value per point | **nothing** (stored, read by no stage since the raster corners were removed, §6.2) | — | **I** for now; kept for the corners-and-junctions design of Tracing (§3.3) |
@@ -642,7 +671,7 @@ vector outlines), **I** internal only.
 
 **Missing today, from eval (item 3)**
 
-| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed |
+| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed (first plan) |
 |---|---|---|---|---|---|
 | 27 | Salient zones (`crates/eval/src/perception.rs` `salient_pixels`, `salient_zones`) | source → zones that pop out of their surround (5 scales), texture elements set aside | eval metrics only | eval triage map | **G**: new section "Salient zones", grouped by hue family, with a priority |
 | 28 | Smooth areas (the smooth-window test of `seams`: spread of the 3×3-smoothed source within 3 px under 1 JND) | source → smooth pixels | eval metric (seams) only | — | **G**: new section "Smooth areas", extent and slope |
@@ -650,7 +679,7 @@ vector outlines), **I** internal only.
 
 **From the label map or the vector outlines: Tracing**
 
-| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed |
+| # | Analysis (code) | Reads → produces | Used by | Shown today | Proposed (first plan) |
 |---|---|---|---|---|---|
 | 30 | Palette flat-pixel mask (`palette.rs` `flat_mask`) | cleaned image → flat or edge pixel | k-means weights, labeling of edge pixels | — | **T**: a part of the palette (raster, but only the palette reads it; it overlaps #28, item 5) |
 | 31 | Palette, label map (`palette.rs`) | cleaned image → sources, groups, labels | everything after | Simple tab palette editor | **T** |
@@ -661,14 +690,38 @@ vector outlines), **I** internal only.
 | 36 | Followed status of the guides | last tracing | display | — in G (counted in `ShapeCount.followed`, not displayed); the Refinement guide tool | **T** |
 | 37 | Symmetries, repeats, relations (`regular/`, `trace/relations.rs`) | vector outlines | tracing | — | **T** |
 
-**What item 2 adds to Guide detection**, if accepted: the sections "Salient zones" (#27) and
-"Smooth areas" (#28) (item 3), "Edge softness" (#14, promoted from a hidden view); figures moved
-into its Technical details (#7 σ₀, #10 skipped share, #21 busy share, #25 strokes per MP) and
-stroke width and contrast in a clicked stroke's details (#17). Leaving it: the Status view (#33,
-to Refinement until Tracing exists). Leaving Pre-processing: main colors and soft boundaries (#32,
-Tracing) and the strokes figure (#25). Nothing else computed on the raster is hidden: the rest is
-method detail (#6, #9, #10, #13, #15, #16, #20) or not computed by the vectorization (#24).
+### 9.2 Decisions: where each analysis appears
 
-Questions for the operator: (a) "Edge softness" as its own section, or kept as a view of Edges;
-(b) where the Status view (#33) waits for the Tracing tab: Refinement › Geometry, or kept in Edges
-until then; (c) whether the source colorfulness (#29) is shown at all.
+Operator's decisions on §9.1: everything measured appears; one view per section; raster and vector
+apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
+
+| Tab | Section (its one view) | What it shows (Technical details) |
+|---|---|---|
+| Preparation | Source image (JPEG blocks) [1, 2] | JPEG score and significance, small, transparent |
+| | Grain (grain map) [3] | noise per channel, alpha, floor, local factor |
+| | Size (original) [4] | source and analyzed sizes, cap |
+| | Pixel art (pixels) [5] | grid, drift, quality, colors |
+| | Clean-up (cleaned image, split) [6] | pixels changed, mean and largest change |
+| Edges | Edges (edge guides over the image read) [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags, input settings |
+| | Edge sharpness (blur map) [14] | blur median and p90 |
+| | JPEG grain filter (raised areas) [12] | raised tiles |
+| | Texture (busyness map) [21] | busy tiles and their share, largest κ |
+| Shapes | Lines and curves (their guides) [19] | kept / found per kind, minimum significance |
+| | Thin strokes and spots (their guides) [17, 18] | strokes, points, strokes per MP [25], stroke widths, spots and their radii |
+| | Pixel-art grid (grid lines; pixel art only) [5] | cell, fit quality |
+| Zones | Similar-color zones (zones) [22] | settings, families; the source's colorfulness [29] |
+| | (item 3) Salient zones [27], Smooth areas [28] | |
+| Overview | All guides (every script, each toggleable) [23] | retained / all per script |
+| Palette | Palette (result) [31] | colors, main colors [32], sources |
+| Tracing | Boundaries (boundary status map) [33] | share of soft boundaries [32] |
+| | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness, Scale; junctions found and followed [34] |
+| Regions | Smallest shape (result) | minimum area |
+| | Repair (result with the repair guides) [35] | strokes and spots repaired |
+| | Cut-outs and seams (result) | |
+| Finishing | Corners (result with the corners, display only) | sharp / all, mode, radius |
+| | Symmetries and repeats (result with them) [37] | symmetries and repeats found and followed |
+
+Not shown (intermediate data, not measurements): the clean-up's flat-tile shortcut [6] itself, the
+Oklab planes [7], ρ [9], κ_c [13], per-point localizer and variance [15] (their counts are shown),
+per-point contrast [16] (shown through relevance), the orientations of the a contrario tests [20],
+the pyramids [24] (not computed), the palette's flat-pixel mask [30].
