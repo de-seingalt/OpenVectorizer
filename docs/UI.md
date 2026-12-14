@@ -745,3 +745,58 @@ Not shown (intermediate data, not measurements): the clean-up's flat-tile shortc
 Oklab planes [7], ρ [9], κ_c [13], per-point localizer and variance [15] (their counts are shown),
 per-point contrast [16] (shown through relevance), the orientations of the a contrario tests [20],
 the pyramids [24] (not computed), the palette's flat-pixel mask [30].
+
+### 9.3 Preparation chain plan
+
+Goal (operator): Preparation shows the image the rest of the pipeline receives, its size can be
+reduced on purpose, and every later raster tab is based on that prepared image. Each item: goal ·
+files · tests · acceptance check. Deviations are recorded under the item with their reason.
+
+1. **Image size: voluntary reduction.** Expert › Raster › Preparation › Image size offers
+   Automatic (default: the current pixel cap) · Full size · 3/4 · 1/2 · 1/3 · 1/4 (ratio of the
+   side; area 56 %, 25 %, 11 %, 6 %). A new option `Options.sizeRatio` (`None`: automatic; else the
+   side ratio, 0 < r ≤ 1) sets the cap from the image's own size, so that a choice keeps its
+   meaning from one image to the next (an absolute `maxPixels` would not); an explicit
+   `maxPixels` and the memory safety net (§14.5) still lower it, and the cap never goes below
+   `MIN_PIXEL_CAP` (256 × 256: the choices that would are disabled). Pixel art ignores it (its
+   cells are already one pixel each). The SVG keeps the original size. Each choice shows one
+   plain-word hint ("about 3× faster, fine details may go") derived from a measurement of time,
+   ΔE and nodes per ratio, through `safe-run.sh`, on a logo, an illustration, a photo and the reef;
+   the figures are in Technical details and below. · `crates/core/src/{options.rs,lib.rs,inspect.rs}`,
+   generated TS, `$lib/engine` (`DEFAULT_OPTIONS`, slider budget), `PreprocessingPanel.svelte`,
+   `filters.ts`, locales · core tests (cap from the ratio, Full size lifts the default cap, the
+   SVG keeps the source size, pixel art unchanged, session key), unit tests of the choices,
+   e2e · the default output is bit-identical (benchmark).
+2. **Preparation shows the result of the chain.** With no section open, the Preparation preview is
+   the prepared image (after size reduction, the pixel-art grid when active, and the clean-up), not
+   the original; the Image size section shows the image as analyzed (reduced, before the clean-up).
+   The other sections keep their own view. · `App.svelte`, `filters.ts`, `inspect.rs` (a layer of
+   the analyzed image), locales · e2e: the base image of the tab is the prepared one · output
+   unchanged.
+3. **Later raster tabs read the Preparation output.** The edge detection (and the base shapes,
+   thin strokes and spots that come from its edges) reads the cleaned image. Engine change with a
+   precision risk (the clean-up may move sub-pixel edges or lose faint ones; the noise model of the
+   thresholds and position variances was measured on the uncleaned image). Behind
+   `--experiment edges_on_cleaned=true` first (the cleaned image computed once and shared with the
+   palette); measured on the full benchmark (`eval testdata --baseline testdata/baseline.json
+   --jobs 1`, through `safe-run.sh`) and the `edges` / `detect` reports on synthetic ground truth
+   (a `--cleaned` switch reads the scenes through the same clean-up): ΔE mean and p95, nodes,
+   bytes, SVG/PNG ratio, triage metrics and time, by family. **Adopted as default only** if mean ΔE
+   is not worse by more than 0.25 and localization does not meaningfully worsen; then the baseline
+   (and the goldens if they change) are updated in a dedicated commit with the deltas. Otherwise it
+   stays off, the interface says which image each script reads, and the numbers go to the operator.
+   The later tabs' preview, with no section open, is the prepared image. · `crates/core/src/{options.rs,lib.rs}`,
+   `crates/cli/src/{edgebench.rs,detectbench.rs,main.rs}`, `docs/ALGORITHM.md`, app, locales ·
+   core test (the edges read the cleaned image under the flag) · as stated.
+4. **JPEG noise tolerance first in Edges.** The "JPEG grain filter" section becomes the first
+   section of the Edges tab, renamed "JPEG noise tolerance" (FR « Tolérance au bruit JPEG »), help:
+   "On a JPEG, makes edges harder to detect in areas of compression noise." (FR « Sur un JPEG, rend
+   plus difficile la détection de contours dans les zones de bruit de compression. »). Its
+   relevance once edges read the cleaned image (double filtering?) is measured with and without it
+   on the JPEG variants; keep, retune or remove is proposed to the operator, nothing removed
+   without approval. · `filters.ts`, `DetectionPanel.svelte`, locales · unit test of the order,
+   e2e · output unchanged.
+5. **Verification.** `scripts/check.sh` passes; golden native = WASM; e2e updated (size choices,
+   Preparation base image, JPEG section first in Edges); screenshots in
+   `/mnt/data/dev-out/vectorizer/screens/preparation/` (`SCREENSHOTS_DIR`); benchmark
+   bit-identical for items 1, 2 and 4 (only item 3, if adopted, changes the output).
