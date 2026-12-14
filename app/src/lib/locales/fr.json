@@ -78,8 +78,8 @@
     "allSharp": "Tous vifs",
     "allRounded": "Tous arrondis",
     "sharpCount": "Coins vifs",
-    "fewer": "Moins",
-    "more": "Plus",
+    "fewer": "Moins d'angles vifs",
+    "more": "Plus d'angles vifs",
     "radius": "Rayon des arrondis",
     "sharper": "Plus vif",
     "bestFit": "Fidèle",
@@ -172,8 +172,38 @@
     "cost": "Calculé en {ms} ms · {width}×{height} cellules · mémoire du moteur {memory} Mo",
     "legend": {
       "empty": "Rien à montrer sur cette image.",
-      "less": "Moins",
-      "more": "Plus"
+      "scale": {
+        "noise": {
+          "caption": "Grain",
+          "low": "Propre",
+          "high": "Granuleux"
+        },
+        "blocks": {
+          "caption": "Bords de blocs JPEG",
+          "low": "Aucun",
+          "high": "Marqués"
+        },
+        "busy": {
+          "caption": "Texture",
+          "low": "Uni",
+          "high": "Chargé"
+        },
+        "thresholds": {
+          "caption": "Seuil des contours relevé",
+          "low": "Non relevé",
+          "high": "Le plus relevé"
+        },
+        "edges": {
+          "caption": "Force des contours",
+          "low": "Contour faible",
+          "high": "Contour fort"
+        },
+        "blur": {
+          "caption": "Netteté des contours",
+          "low": "Contour net",
+          "high": "Contour flou"
+        }
+      }
     },
     "features": {
       "colors": "Couleurs principales",
@@ -468,10 +498,6 @@
       "view": "{view} : {detail}"
     },
     "moreViews": "Autres vues",
-    "sharpness": {
-      "name": "Netteté des contours",
-      "description": "Le flou de chaque point de contour, mesuré en travers du contour (σ, px). Le tracé s’en sert pour placer chaque contour et savoir à quelle distance une frontière peut s’en écarter."
-    },
     "salient": {
       "name": "Zones saillantes",
       "description": "Petites zones qui ressortent de leur entourage : un détail que l'œil voit en premier. Les éléments d'une texture (beaucoup de zones semblables rapprochées) sont mis de côté. Pour inspection : la vectorisation ne s'en sert pas.",
@@ -495,10 +521,11 @@
       "slope": "Pente, ΔE par px (médiane · max)",
       "span": "Étendue des couleurs, ΔE (médiane · max)",
       "hint": "Une zone lisse : les couleurs varient de moins d'une différence à peine visible sur 3 px. Un dégradé en couvre au moins trois.",
-      "gentle": "Douce",
-      "steep": "Forte",
       "flatLegend": "Aplat",
-      "none": "Aucun dégradé lisse."
+      "none": "Aucun dégradé lisse.",
+      "caption": "Pente du dégradé",
+      "gentle": "Dégradé doux",
+      "steep": "Dégradé raide"
     }
   },
   "auto": {
@@ -612,14 +639,16 @@
     },
     "showScript": "Afficher {name}",
     "sharpness": {
-      "help": "Montre où les contours sont nets et où ils sont doux ou flous.",
-      "status": {
-        "sharp": "Contours nets",
-        "slightlySoft": "Contours un peu doux",
-        "soft": "Contours doux",
-        "none": "Aucun contour"
-      },
-      "range": "Étendue"
+      "caption": "Netteté des contours",
+      "sharp": "Contour net",
+      "blurred": "Contour flou",
+      "notKept": "Non retenu",
+      "notMeasured": "Non mesuré",
+      "median": "Flou σ (médiane)",
+      "range": "Étendue",
+      "measured": "Points de contour mesurés",
+      "scale": "Échelle de couleur",
+      "hint": "Chaque contour est coloré par le flou σ médian de ses points, mesuré en travers du contour : un contour dessiné mesure moins de 1 px, un contour agrandi ou hors mise au point 1 à 2 px ou plus. Les points sans mesure sont exclus de ces chiffres."
     },
     "salient": {
       "help": "Petites zones qui ressortent de leur entourage.",

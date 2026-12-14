@@ -113,7 +113,7 @@ at most a third of an L plane.
 ### 2.5 Edge sharpness reads 0 almost everywhere, so its status says nothing
 
 The median blur σ_b is **0.00 px on every image reviewed**, photos included. The p90 is also
-0.00 on the reef, the cavern and the door. As a result, the Edge sharpness status reads "Sharp
+0.00 on the reef, the cavern and the door. As a result, the Edge sharpness status read "Sharp
 edges" on every image, including the soft underwater photo.
 
 The cause is in `edges/local.rs`: `out = raw.map_or(0.0, …)`.
@@ -132,6 +132,11 @@ does make the measurement useless as an importance cue.
 - Store NaN for unmeasured points, as `raw_out` already does.
 - Compute the statistics and the map over measured points only, and report the share measured.
 - Give each chain its median σ_b.
+
+*Done for the display* (after this review, on the operator's request): the statistics count only
+the measured points and report their share, each edge chain carries the median σ_b of its measured
+points, and the Edges section colors the kept edges by it. The localizer still receives 0 for the
+unmeasured points, as before (engine output unchanged).
 - Then sharpness can become a relevance factor: the chain's σ_b against the image's distribution.
   A sharp subject against a blurred background (depth of field) would then rank above the
   background.

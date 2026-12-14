@@ -615,6 +615,11 @@ reason.
      grid for pixel art) and, one at a time under the guides, the maps of the Edges, Shapes and
      Zones tabs (done with item 3). Preparation's maps stay in their tab: the Overview's image is
      their result.
+   - Operator's request after the stop point: edge sharpness is drawn in the Edges section itself
+     (each kept edge colored by the median σ_b of its measured points, viridis from bright = sharp
+     to blue = blurred, with a dark casing; edges not kept gray, unmeasured ones white), and the
+     separate Edge sharpness section is gone. Every scale legend names its ends in plain words
+     under a caption; the numbers only with Technical details.
 2. **Stop point**: screenshots of the three modes and of every Expert tab (the example image, one
    photo of `testdata/corpus/photos` and the reef) in
    `/mnt/data/dev-out/vectorizer/screens/three-modes/` (`SCREENSHOTS_DIR`), committed work, a
@@ -717,8 +722,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Size (original) [4] | source and analyzed sizes, cap |
 | | Pixel art (pixels) [5] | grid, drift, quality, colors |
 | | Clean-up (cleaned image, split) [6] | pixels changed, mean and largest change |
-| Edges | Edges (edge guides over the image read) [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags, input settings |
-| | Edge sharpness (blur map) [14] | blur median and p90 |
+| Edges | Edges (edge guides over the image read, the kept ones colored by their sharpness σ_b [14], the others gray; legend "Sharp edge" … "Blurred edge") [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags, input settings; blur median and p90, range, share of points measured, color scale in px |
 | | JPEG grain filter (raised areas) [12] | raised tiles |
 | | Texture (busyness map) [21] | busy tiles and their share, largest κ |
 | Shapes | Lines and curves (their guides) [19] | kept / found per kind, minimum significance |
@@ -727,7 +731,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | Zones | Similar-color zones (zones) [22] | settings, families; the source's colorfulness [29] |
 | | Salient zones (salient map: zones by hue family, texture elements light) [27] | zones, texture elements set aside, share, contrast median · max |
 | | Smooth areas (smooth map: gradients by slope, flat areas light) [28] | gradients and flat areas, their shares, slope and span median · max |
-| Overview | All guides (every script, each toggleable) [23]; under them, one map at a time: similar-color zones, salient zones, smooth areas, texture, edge sharpness, JPEG grain filter (the last three not for pixel art) | retained / all per script |
+| Overview | All guides (every script, each toggleable) [23]; under them, one map at a time: similar-color zones, salient zones, smooth areas, texture, JPEG grain filter (the last two not for pixel art); edge sharpness is drawn on the edges of the Edges section instead | retained / all per script |
 | Palette | Palette (result) [31] | colors, main colors [32], sources |
 | Tracing | Boundaries (boundary status map) [33] | share of soft boundaries [32] |
 | | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness, Scale; junctions found and followed [34] |

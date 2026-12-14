@@ -21,6 +21,11 @@ length: number, significance: number, relevance: number, factors: Factors,
  */
 used: boolean, 
 /**
+ * Edge chains: the median blur `σ_b` (px) of the points where it was measured; `None` for
+ * the other guides and for a chain with no measured point.
+ */
+blur: number | null, 
+/**
  * SVG path drawing it.
  */
 d: string, };

@@ -37,6 +37,9 @@
   const FLAT = 'rgb(200 200 190)';
   const GENTLE = 'rgb(120 220 230)';
   const STEEP = 'rgb(60 40 200)';
+  /** The heat maps whose scale has a caption and named ends in the locales. */
+  const SCALES = ['noise', 'blocks', 'busy', 'thresholds', 'edges', 'blur'] as const;
+  const scaleOf = (k: LayerInfo['kind']) => SCALES.find((x) => x === k) ?? null;
 </script>
 
 <div class="flex flex-col gap-2" id="layer-legend" aria-live="polite">
@@ -44,10 +47,18 @@
     {#if info.counts[0] === 0}
       <p class="text-xs">{t('pre.legend.empty')}</p>
     {:else}
+      {@const scale = scaleOf(info.kind)}
       <div class="flex flex-col gap-1" data-legend="heat">
+        {#if scale}<p class="text-xs font-medium">{t(`pre.legend.scale.${scale}.caption`)}</p>{/if}
         <div class="h-2 rounded-sm" style:background={HEAT_GRADIENT} aria-hidden="true"></div>
-        <div class="flex justify-between text-xs text-muted-foreground tabular-nums">
-          {#if prefs.technical}
+        {#if scale}
+          <div class="flex justify-between text-xs text-muted-foreground">
+            <span>{t(`pre.legend.scale.${scale}.low`)}</span>
+            <span>{t(`pre.legend.scale.${scale}.high`)}</span>
+          </div>
+        {/if}
+        {#if prefs.technical}
+          <div class="flex justify-between text-xs text-muted-foreground tabular-nums" data-legend-values>
             <span>{num(heatValue(info, 1))}</span>
             {#if info.log}<span>{num(heatValue(info, 128))}</span>{/if}
             <span>
@@ -55,11 +66,8 @@
                 heatValue(info, 255),
               )}
             </span>
-          {:else}
-            <span>{t('pre.legend.less')}</span>
-            <span>{t('pre.legend.more')}</span>
-          {/if}
-        </div>
+          </div>
+        {/if}
       </div>
     {/if}
   {:else if info && info.encoding === 'classes'}
@@ -127,6 +135,7 @@
       <p class="text-xs" data-legend="smooth">{t('pre.smooth.none')}</p>
     {:else}
       <div class="flex flex-col gap-1" data-legend="smooth">
+        <p class="text-xs font-medium">{t('pre.smooth.caption')}</p>
         <div
           class="h-2 rounded-sm"
           style:background="linear-gradient(to right, {GENTLE}, {STEEP})"

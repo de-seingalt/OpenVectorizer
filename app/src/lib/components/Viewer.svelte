@@ -5,7 +5,7 @@
   import { Loader2, Maximize, Minus, Plus, ScanSearch } from '@lucide/svelte';
   import { Button } from '$lib/components/ui/button';
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
-  import type { Overlay } from '$lib/analysis';
+  import { NOT_KEPT_COLOR, sharpnessColor, UNMEASURED_COLOR, type Overlay } from '$lib/analysis';
   import type { CornerInfo, Guide, GridFit, GuideItem, GuideSet, Script } from '$lib/engine';
   import { GUIDE_COLORS, ITEM_COLORS } from '$lib/guides';
 
@@ -106,6 +106,8 @@
   const sameGuide = (a: GuideItem, b: GuideItem | null | undefined) =>
     b != null && a.kind === b.kind && a.x === b.x && a.y === b.y && a.length === b.length;
   const shapes = $derived(guideView);
+  /** The Edges section colors its edges by their sharpness (σ_b). */
+  const sharpness = $derived(guideView?.script === 'edges');
   /** Lines of the pixel-art grid, inside the image. */
   const gridLines = $derived.by(() => {
     const g = inspection?.grid;
@@ -458,10 +460,29 @@
             }}
           >
             <path d={g.d} fill="none" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke" />
+            {#if sharpness && !dropped}
+              <!-- A dark casing, so that the light and dark ends of the scale read on any image. -->
+              <path
+                d={g.d}
+                fill="none"
+                stroke="#000"
+                stroke-opacity="0.55"
+                stroke-width={sel ? 6 : 3.75}
+                stroke-linecap="round"
+                vector-effect="non-scaling-stroke"
+              />
+            {/if}
             <path
               d={g.d}
               fill="none"
-              stroke={dropped ? '#6b7280' : ITEM_COLORS[g.kind]}
+              data-sharpness={sharpness && !dropped ? (g.blur == null ? 'none' : 'measured') : undefined}
+              stroke={dropped
+                ? NOT_KEPT_COLOR
+                : sharpness
+                  ? g.blur == null
+                    ? UNMEASURED_COLOR
+                    : sharpnessColor(g.blur)
+                  : ITEM_COLORS[g.kind]}
               stroke-opacity={dropped ? 0.8 : 1}
               stroke-width={sel ? 4 : dropped ? 1.25 : 1.75}
               stroke-dasharray={dropped ? '3 3' : 'none'}

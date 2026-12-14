@@ -43,9 +43,14 @@ small: boolean, transparent: boolean,
  */
 sigma0: number, noise: NoiseReport, 
 /**
- * Blur `σ_b` of the edges (px), over the edge points; `None` without edge points.
+ * Blur `σ_b` of the edges (px), over the edge points where it was measured; `None` without
+ * such points.
  */
-blur: Spread | null, edges: EdgeReport, busy: BusyReport, cleanup: CleanupReport, 
+blur: Spread | null, 
+/**
+ * Share of the edge points whose blur was measured.
+ */
+blurMeasured: number, edges: EdgeReport, busy: BusyReport, cleanup: CleanupReport, 
 /**
  * What the image is made of: main colors, soft boundaries, thin strokes (information only).
  */

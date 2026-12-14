@@ -10,7 +10,6 @@ export type FilterId =
   | 'pixelArt'
   | 'cleanup'
   | 'edges'
-  | 'sharpness'
   | 'thresholds'
   | 'busy'
   | 'shapes'
@@ -61,7 +60,6 @@ export const FILTERS: readonly Filter[] = [
   { id: 'pixelArt', tab: 'preparation', role: 'optional', view: 'pixelArt' },
   { id: 'cleanup', tab: 'preparation', role: 'optional', view: 'cleaned', skippedInPixelArt: true },
   { id: 'edges', tab: 'edges', role: 'required', view: 'guides', script: 'edges', skippedInPixelArt: true },
-  { id: 'sharpness', tab: 'edges', role: 'inspection', view: 'blur', skippedInPixelArt: true },
   { id: 'thresholds', tab: 'edges', role: 'optional', view: 'thresholds', skippedInPixelArt: true },
   { id: 'busy', tab: 'edges', role: 'inspection', view: 'busy', skippedInPixelArt: true },
   { id: 'shapes', tab: 'shapes', role: 'optional', view: 'guides', script: 'shapes', skippedInPixelArt: true },
@@ -82,7 +80,6 @@ export const OVERVIEW_MAPS = [
   'salient',
   'smooth',
   'busy',
-  'sharpness',
   'thresholds',
 ] as const satisfies readonly FilterId[];
 export type OverviewMap = (typeof OVERVIEW_MAPS)[number];
@@ -245,18 +242,4 @@ export function cleanupLevel(changed: number, meanChange: number): CleanupLevel 
   if (change < CLEANUP_LEVELS[0]) return 'none';
   if (change < CLEANUP_LEVELS[1]) return 'light';
   return change < CLEANUP_LEVELS[2] ? 'medium' : 'strong';
-}
-
-/**
- * Median blur of the edges (σ, px) under which the edges read as sharp, and from which they read
- * as soft [taste]: a drawn edge, antialiased, measures under 1 px (docs/ALGORITHM.md §5.5); an
- * image enlarged ×2 or slightly out of focus measures about 1–2 px.
- */
-const SHARPNESS_LEVELS = [1, 2] as const;
-export type SharpnessLevel = 'sharp' | 'slightlySoft' | 'soft';
-
-/** How sharp the edges are, from the median of their blur (px). */
-export function sharpnessLevel(medianBlur: number): SharpnessLevel {
-  if (medianBlur < SHARPNESS_LEVELS[0]) return 'sharp';
-  return medianBlur < SHARPNESS_LEVELS[1] ? 'slightlySoft' : 'soft';
 }

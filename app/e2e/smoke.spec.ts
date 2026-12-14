@@ -318,7 +318,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   const maps = page.locator('[data-overview-map]');
   await expect
     .poll(() => maps.evaluateAll((els) => els.map((e) => e.getAttribute('data-overview-map'))))
-    .toEqual(['zones', 'salient', 'smooth', 'busy', 'sharpness', 'thresholds']);
+    .toEqual(['zones', 'salient', 'smooth', 'busy', 'thresholds']);
   await page.locator('[data-overview-map="zones"] button').click();
   await expect(page.locator('[data-layer="zones"]')).toBeVisible({ timeout: 15_000 });
   await expect(guideLayer).toHaveAttribute('data-script', 'overview');
@@ -355,23 +355,19 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect.poll(dropped).toBeGreaterThan(droppedBefore);
   await shot(page, 'modes-edges');
   await page.getByRole('button', { name: 'Reset Minimum relevance to automatic' }).click();
-  // Edge sharpness: its map of edge points by blur, with a plain-word status.
-  await openSection(page, 'sharpness');
-  await expect(page.locator('[data-filter="sharpness"] [data-status]')).toHaveText('Sharp edges');
-  const blurLayer = page.locator('[data-layer="blur"]');
-  await expect(blurLayer).toBeVisible();
-  // The map has drawn pixels (edge points are opaque, the rest is clear).
-  const drawn = () =>
-    blurLayer.locator('canvas').evaluate((c: HTMLCanvasElement) => {
-      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-      let n = 0;
-      for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
-      return n;
-    });
-  await expect.poll(drawn).toBeGreaterThan(0);
+  // Edge sharpness, in the Edges section: the kept edges colored by their measured blur, the
+  // others gray, with a legend in plain words; no separate section.
+  await expect(page.locator('[data-filter="sharpness"]')).toHaveCount(0);
+  const legend = page.locator('[data-filter="edges"] [data-legend="sharpness"]');
+  await expect(legend).toContainText('Edge sharpness');
+  await expect(legend).toContainText('Sharp edge');
+  await expect(legend).toContainText('Blurred edge');
+  await expect(legend).toContainText('Not kept');
+  await expect.poll(() => page.locator('[data-sharpness="measured"]').count()).toBeGreaterThan(0);
+  await expect(page.locator('[data-guide][data-dropped="true"] [data-sharpness]')).toHaveCount(0);
   // A second click on the header closes it: the original alone.
-  await page.locator('[data-filter="sharpness"] [data-accordion-trigger]').click();
-  await expect(blurLayer).toHaveCount(0);
+  await page.locator('[data-filter="edges"] [data-accordion-trigger]').click();
+  await expect(page.locator('svg[data-guides]')).toHaveCount(0);
 
   // Tracing › Boundaries: the boundary status (from the posterization) is a vector analysis.
   await expert(page, 'Tracing');

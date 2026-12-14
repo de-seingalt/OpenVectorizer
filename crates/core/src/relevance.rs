@@ -112,6 +112,9 @@ pub struct GuideItem {
     /// Used by the tracing (base shapes kept by their filter, strokes and spots; always for
     /// edges and grid lines).
     pub used: bool,
+    /// Edge chains: the median blur `σ_b` (px) of the points where it was measured; `None` for
+    /// the other guides and for a chain with no measured point.
+    pub blur: Option<f32>,
     /// SVG path drawing it.
     pub d: String,
 }
@@ -315,6 +318,7 @@ fn raster_raw(g: &RasterGuide, edges: &Edges, used: bool) -> Raw {
             relevance: 0.0,
             factors: Factors::default(),
             used,
+            blur: None,
             d: crate::detect::arena::path(g),
         },
         contrast: if g.kind == Kind::Blob { None } else { support_contrast(edges, &g.support) },
@@ -324,6 +328,16 @@ fn raster_raw(g: &RasterGuide, edges: &Edges, used: bool) -> Raw {
 
 /// The guides of the edge chains, the base shapes (`raw`, with whether the filter kept each),
 /// the thin strokes and the spots, scored.
+/// Median blur `σ_b` (px) over the points `s..s + n` whose blur was measured (`blur_raw` not NaN).
+fn chain_blur(p: &crate::edges::EdgePoints, s: usize, n: usize) -> Option<f32> {
+    let mut v: Vec<f32> = (s..s + n).filter(|&i| !p.blur_raw[i].is_nan()).map(|i| p.sigma_b[i]).collect();
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_unstable_by(f32::total_cmp);
+    Some(v[v.len() / 2])
+}
+
 pub fn guide_set(edges: &Edges, shapes: &[(&RasterGuide, bool)], width: u32, height: u32) -> GuideSet {
     let diagonal = norm(f64::from(width), f64::from(height));
     let p = &edges.points;
@@ -346,6 +360,7 @@ pub fn guide_set(edges: &Edges, shapes: &[(&RasterGuide, bool)], width: u32, hei
                     relevance: 0.0,
                     factors: Factors::default(),
                     used: true,
+                    blur: chain_blur(p, s, n),
                     d: polyline(n, c.closed, at),
                 },
                 contrast: support_contrast(edges, &[(c.start, c.start + c.len)]),
@@ -379,6 +394,7 @@ pub fn guide_set(edges: &Edges, shapes: &[(&RasterGuide, bool)], width: u32, hei
                     relevance: 0.0,
                     factors: Factors::default(),
                     used: true,
+                    blur: None,
                     d: polyline(n, closed, at),
                 },
                 contrast: Some(contrast),
@@ -426,6 +442,7 @@ pub fn grid_set(
         relevance: 1.0,
         factors: Factors { scale: 1.0, contrast: 1.0, significance: 1.0, persistence: 1.0, isolation: 1.0 },
         used: true,
+        blur: None,
         d: if vertical { format!("M{v:.2} 0V{height}") } else { format!("M0 {v:.2}H{width}") },
     };
     let mut guides = Vec::new();
@@ -487,6 +504,9 @@ mod tests {
             assert!(w[0].relevance >= w[1].relevance);
         }
         assert!(a.guides.iter().all(|g| g.kind != ItemKind::GridLine));
+        // The edge chains carry their sharpness; the other guides none.
+        assert!(edges.iter().any(|g| g.blur.is_some_and(|b| (0.0..3.0).contains(&b))));
+        assert!(a.guides.iter().filter(|g| g.script != Script::Edges).all(|g| g.blur.is_none()));
     }
 
     #[test]

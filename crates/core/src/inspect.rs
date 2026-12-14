@@ -47,8 +47,11 @@ pub struct AnalysisReport {
     /// Detection scale σ₀ (px).
     pub sigma0: f64,
     pub noise: NoiseReport,
-    /// Blur `σ_b` of the edges (px), over the edge points; `None` without edge points.
+    /// Blur `σ_b` of the edges (px), over the edge points where it was measured; `None` without
+    /// such points.
     pub blur: Option<Spread>,
+    /// Share of the edge points whose blur was measured.
+    pub blur_measured: f64,
     pub edges: EdgeReport,
     pub busy: BusyReport,
     pub cleanup: CleanupReport,
@@ -456,8 +459,15 @@ impl Session {
         let (source_width, source_height) = self.reduction.map_or((w, h), |r| (r.width, r.height));
         let noise_report = self.noise_report();
         let pts = &self.edges.points;
-        let mut blur: Vec<f64> =
-            pts.sigma_b.iter().map(|&s| f64::from(s)).filter(|s| s.is_finite()).collect();
+        // (Measured points only: the others carry 0, which reads as sharp.)
+        let mut blur: Vec<f64> = pts
+            .sigma_b
+            .iter()
+            .zip(&pts.blur_raw)
+            .filter(|(s, raw)| !raw.is_nan() && s.is_finite())
+            .map(|(&s, _)| f64::from(s))
+            .collect();
+        let blur_measured = blur.len() as f64 / pts.len().max(1) as f64;
         let mut strength: Vec<f64> = pts.strength.iter().map(|&s| f64::from(s)).collect();
         let flagged = |f: u8| pts.flags.iter().filter(|&&g| g & f != 0).count() as u32;
         let s = &self.edges.stats;
@@ -533,6 +543,7 @@ impl Session {
             sigma0: a.sigma0,
             noise: noise_report,
             blur: spread(&mut blur),
+            blur_measured,
             edges,
             busy,
             cleanup,
@@ -1274,7 +1285,7 @@ mod tests {
         assert!(r.small && !r.transparent && !r.jpeg);
         assert_eq!(r.noise.channels.len(), 3);
         assert!(r.noise.channels.iter().all(|c| c.mean >= r.noise.floor && c.levels.len() == c.sigmas.len()));
-        assert!(r.edges.points > 0 && r.blur.is_some());
+        assert!(r.edges.points > 0 && r.blur.is_some() && r.blur_measured > 0.0);
         assert!(r.cleanup.strength > 0.0 && r.cleanup.changed > 0.0);
         assert!(r.timings.iter().any(|t| t.stage == "edges"));
     }

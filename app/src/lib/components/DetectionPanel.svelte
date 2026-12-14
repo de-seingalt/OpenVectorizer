@@ -31,7 +31,6 @@
   import {
     FILTERS,
     SCRIPTS,
-    sharpnessLevel,
     SHAPE_KINDS,
     factorToSlider,
     isManual,
@@ -46,6 +45,7 @@
     type ShapeKind,
     type View,
   } from '$lib/filters';
+  import { NOT_KEPT_COLOR, SHARPNESS_GRADIENT, SHARPNESS_RANGE, UNMEASURED_COLOR } from '$lib/analysis';
   import { GUIDE_COLORS } from '$lib/guides';
   import { decimal, percent, t } from '$lib/i18n';
   import { prefs } from '$lib/prefs.svelte';
@@ -168,8 +168,6 @@
         return pixel ? t('det.grid.headline', { columns: pixel.grid.columns, rows: pixel.grid.rows }) : '';
       case 'edges':
         return t('det.edges.status', { count: r.edges.chains });
-      case 'sharpness':
-        return r.blur ? t(`det.sharpness.status.${sharpnessLevel(r.blur.median)}`) : t('det.sharpness.status.none');
       case 'thresholds':
         if (!det.edges.localThresholds) return t('pre.off');
         return t(r.jpeg ? 'det.thresholds.status.active' : 'det.thresholds.status.idle');
@@ -311,6 +309,29 @@
         }}
       />
       <span class="w-12 text-right text-xs text-muted-foreground tabular-nums">{decimal(blur, 2)} px</span>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet sharpnessLegend()}
+  <!-- The edges are colored by their sharpness (σ_b); those not kept stay gray. -->
+  <div class="flex flex-col gap-1 text-xs" data-legend="sharpness">
+    <p class="font-medium">{t('det.sharpness.caption')}</p>
+    <div class="h-2 rounded-sm" style:background={SHARPNESS_GRADIENT} aria-hidden="true"></div>
+    <div class="flex justify-between text-muted-foreground">
+      <span>{t('det.sharpness.sharp')}</span>
+      <span>{t('det.sharpness.blurred')}</span>
+    </div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1">
+      <span class="flex items-center gap-1.5">
+        <span class="h-0 w-4 border-t-2 border-dashed" style:border-color={NOT_KEPT_COLOR} aria-hidden="true"></span>
+        {t('det.sharpness.notKept')}
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-1 w-4 rounded-sm border border-black/60" style:background={UNMEASURED_COLOR} aria-hidden="true"
+        ></span>
+        {t('det.sharpness.notMeasured')}
+      </span>
     </div>
   </div>
 {/snippet}
@@ -568,6 +589,7 @@
             {/each}
           {/if}
 
+          {#if f.id === 'edges' && !skipped}{@render sharpnessLegend()}{/if}
           <ViewControls view={f.view} {info} {error} bind:opacity bind:dim />
           {#if f.script && f.id !== 'grid'}{@render guideDetails()}{/if}
           {#if isManual(options, f.id)}
@@ -609,15 +631,22 @@
                   (image, blur) => (options.detection.edges.input = { image, blur }),
                 )}
                 <p>{t('det.input.edgesHint')}</p>
+                <p class="font-medium text-foreground">{t('det.sharpness.caption')}</p>
+                {@render facts([
+                  [
+                    t('det.sharpness.median'),
+                    r.blur ? `${decimal(r.blur.median, 2)} px (p90 ${decimal(r.blur.p90, 2)})` : '–',
+                  ],
+                  [t('det.sharpness.range'), r.blur ? `${decimal(r.blur.min, 2)}–${decimal(r.blur.max, 2)} px` : '–'],
+                  [t('det.sharpness.measured'), percent(r.blurMeasured)],
+                  [
+                    t('det.sharpness.scale'),
+                    `${decimal(SHARPNESS_RANGE[0], 1)} px → ≥ ${decimal(SHARPNESS_RANGE[1], 1)} px`,
+                  ],
+                ])}
+                <p>{t('det.sharpness.hint')}</p>
                 {#if guideSet && guideSet.omitted[0]! > 0}
                   <p>{t('det.omitted', { count: int(guideSet.omitted[0]!) })}</p>
-                {/if}
-              {:else if f.id === 'sharpness'}
-                {#if r.blur}
-                  {@render facts([
-                    [t('pre.edges.blur'), `${decimal(r.blur.median, 2)} px (p90 ${decimal(r.blur.p90, 2)})`],
-                    [t('det.sharpness.range'), `${decimal(r.blur.min, 2)}–${decimal(r.blur.max, 2)} px`],
-                  ])}
                 {/if}
               {:else if f.id === 'thresholds'}
                 {@render facts([

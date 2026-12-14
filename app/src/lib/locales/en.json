@@ -75,8 +75,8 @@
     "allSharp": "All sharp",
     "allRounded": "All rounded",
     "sharpCount": "Sharp corners",
-    "fewer": "Fewer",
-    "more": "More",
+    "fewer": "Fewer sharp corners",
+    "more": "More sharp corners",
     "radius": "Corner radius",
     "sharper": "Sharper",
     "bestFit": "Best fit",
@@ -166,8 +166,38 @@
     "cost": "Computed in {ms} ms · {width}×{height} cells · engine memory {memory} MB",
     "legend": {
       "empty": "Nothing to show on this image.",
-      "less": "Less",
-      "more": "More"
+      "scale": {
+        "noise": {
+          "caption": "Grain",
+          "low": "Clean",
+          "high": "Grainy"
+        },
+        "blocks": {
+          "caption": "JPEG block edges",
+          "low": "None",
+          "high": "Strong"
+        },
+        "busy": {
+          "caption": "Texture",
+          "low": "Plain",
+          "high": "Busy"
+        },
+        "thresholds": {
+          "caption": "Edge threshold raised",
+          "low": "Not raised",
+          "high": "Raised most"
+        },
+        "edges": {
+          "caption": "Edge strength",
+          "low": "Faint edge",
+          "high": "Strong edge"
+        },
+        "blur": {
+          "caption": "Edge sharpness",
+          "low": "Sharp edge",
+          "high": "Blurred edge"
+        }
+      }
     },
     "features": {
       "colors": "Main colors",
@@ -462,10 +492,6 @@
       "view": "{view}: {detail}"
     },
     "moreViews": "Other views",
-    "sharpness": {
-      "name": "Edge sharpness",
-      "description": "The blur of each edge point, measured across the edge (σ, px). The tracing uses it to place each edge and to know how far a boundary may be from it."
-    },
     "salient": {
       "name": "Salient zones",
       "description": "Small zones that stand out from their surroundings: a detail the eye goes to first. Elements of a texture (many similar zones close together) are set aside. For inspection: the vectorization does not use it.",
@@ -489,10 +515,11 @@
       "slope": "Slope, ΔE per px (median · max)",
       "span": "Color span, ΔE (median · max)",
       "hint": "A smooth area: the colors vary by less than one just-noticeable difference within 3 px. A gradient spans at least three.",
-      "gentle": "Gentle",
-      "steep": "Steep",
-      "flatLegend": "Flat",
-      "none": "No smooth gradient."
+      "flatLegend": "Flat area",
+      "none": "No smooth gradient.",
+      "caption": "Gradient slope",
+      "gentle": "Gentle gradient",
+      "steep": "Steep gradient"
     }
   },
   "auto": {
@@ -606,14 +633,16 @@
     },
     "showScript": "Show {name}",
     "sharpness": {
-      "help": "Shows where edges are crisp and where they are soft or blurred.",
-      "status": {
-        "sharp": "Sharp edges",
-        "slightlySoft": "Slightly soft edges",
-        "soft": "Soft edges",
-        "none": "No edges"
-      },
-      "range": "Range"
+      "caption": "Edge sharpness",
+      "sharp": "Sharp edge",
+      "blurred": "Blurred edge",
+      "notKept": "Not kept",
+      "notMeasured": "Not measured",
+      "median": "Blur σ (median)",
+      "range": "Range",
+      "measured": "Edge points measured",
+      "scale": "Color scale",
+      "hint": "Each edge is colored by the median blur σ of its points, measured across the edge: a drawn edge measures under 1 px, an enlarged or out-of-focus one 1–2 px or more. Points without a measurement are left out of these figures."
     },
     "salient": {
       "help": "Small zones that stand out from their surroundings.",

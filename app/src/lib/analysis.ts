@@ -34,6 +34,27 @@ export function heatColor(t: number): [number, number, number] {
 /** CSS gradient of the heat scale, for legends. */
 export const HEAT_GRADIENT = `linear-gradient(to right, ${HEAT_STOPS.map((c) => `rgb(${c.join(' ')})`).join(', ')})`;
 
+/**
+ * Edge sharpness (σ_b, px) drawn on the edges: the heat scale, from its bright end (sharp) to a
+ * mid blue (blurred). Its darkest violet is left out, and the edges get a dark casing, so that both
+ * ends read on light and dark images. Perceptually ordered and colorblind-safe (viridis).
+ */
+export const SHARPNESS_RANGE: readonly [number, number] = [0, 2];
+const SHARPNESS_T: readonly [number, number] = [1, 0.3];
+/** Color of an edge of blur `blur` px. */
+export function sharpnessColor(blur: number): string {
+  const f = Math.min(1, Math.max(0, (blur - SHARPNESS_RANGE[0]) / (SHARPNESS_RANGE[1] - SHARPNESS_RANGE[0])));
+  const c = heatColor(SHARPNESS_T[0] + (SHARPNESS_T[1] - SHARPNESS_T[0]) * f);
+  return `rgb(${c.join(' ')})`;
+}
+/** CSS gradient of the sharpness scale, sharp on the left. */
+export const SHARPNESS_GRADIENT = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1]
+  .map((f) => sharpnessColor(SHARPNESS_RANGE[0] + f * (SHARPNESS_RANGE[1] - SHARPNESS_RANGE[0])))
+  .join(', ')})`;
+/** Colors of the edges not kept (under the minimum relevance) and of those whose blur was not measured. */
+export const NOT_KEPT_COLOR = '#6b7280';
+export const UNMEASURED_COLOR = '#f8fafc';
+
 /** Colors of the classes 1, 2… of the class layers. */
 export const CLASS_COLORS: Partial<Record<LayerKind, readonly string[]>> = {
   status: ['#16a34a', '#f97316'],
