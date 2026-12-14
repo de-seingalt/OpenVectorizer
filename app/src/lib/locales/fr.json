@@ -156,13 +156,6 @@
   "language": {
     "label": "Langue"
   },
-  "tabs": {
-    "label": "Panneaux",
-    "simple": "Simple",
-    "preprocessing": "Pré-traitement",
-    "detection": "Détection des repères",
-    "refinement": "Finition"
-  },
   "pre": {
     "noImage": "Ouvrez une image pour voir comment elle est préparée.",
     "intro": "Prépare l’image pour le tracé. Tout est automatique : ouvrez une étape pour voir son effet ou la régler.",
@@ -202,7 +195,9 @@
         "noJpeg": "Pas de compression JPEG",
         "small": "petite image",
         "transparent": "transparente"
-      }
+      },
+      "small": "Petite image",
+      "transparent": "Transparence"
     },
     "noise": {
       "name": "Grain",
@@ -247,7 +242,9 @@
       "blur": "Flou σ (médiane)",
       "thresholds": "Facteur des seuils",
       "flags": "Flancs de trait · serrés · repli",
-      "hint": "Baissez le facteur pour trouver des contours plus faibles, augmentez-le pour ignorer les contours faibles. Le facteur automatique suit le bruit propre à l’image."
+      "hint": "Baissez le facteur pour trouver des contours plus faibles, augmentez-le pour ignorer les contours faibles. Le facteur automatique suit le bruit propre à l’image.",
+      "levels": "Seuils (bas · haut)",
+      "skipped": "Zones plates sautées"
     },
     "thresholds": {
       "name": "Filtre du grain JPEG",
@@ -259,7 +256,10 @@
       "description": "Les lignes plus fines que l’échelle de détection (crêtes) et les petites taches rondes. La réparation des régions s’en sert pour reconnecter les traits brisés et restaurer les points.",
       "ridges": "Traits fins",
       "points": "points",
-      "blobs": "Taches"
+      "blobs": "Taches",
+      "perMp": "Traits fins par MP",
+      "width": "Largeur des traits (médiane)",
+      "radius": "Rayon des taches (médiane)"
     },
     "shapes": {
       "name": "Lignes et courbes",
@@ -279,7 +279,8 @@
       "description": "Densité de contours de chaque tuile comparée à la médiane de l’image. Mesurée seulement : le tracé ne l’utilise pas encore.",
       "why": "mesurée seulement, rien à désactiver : le tracé ne la lit pas.",
       "tiles": "Tuiles chargées ({tile} px)",
-      "max": "κ le plus grand"
+      "max": "κ le plus grand",
+      "share": "Part des tuiles chargées"
     },
     "zones": {
       "name": "Zones de couleur",
@@ -294,7 +295,9 @@
       },
       "hue": "Teinte {hue}°",
       "neutral": "Neutre (gris)",
-      "more": "{count} autres teintes"
+      "more": "{count} autres teintes",
+      "colorfulness": "Colorité",
+      "colorfulnessHint": "À quel point l’image est colorée (Hasler et Süsstrunk) : sous 15 peu colorée, au-dessus de 80 très colorée."
     },
     "views": {
       "original": {
@@ -456,7 +459,11 @@
       "size": "Taille de l’image (px)",
       "view": "{view} : {detail}"
     },
-    "moreViews": "Autres vues"
+    "moreViews": "Autres vues",
+    "sharpness": {
+      "name": "Netteté des contours",
+      "description": "Le flou de chaque point de contour, mesuré en travers du contour (σ, px). Le tracé s’en sert pour placer chaque contour et savoir à quelle distance une frontière peut s’en écarter."
+    }
   },
   "auto": {
     "label": "Auto",
@@ -566,6 +573,17 @@
     },
     "busy": {
       "help": "Montre les zones texturées (feuillage, grain, hachures)."
+    },
+    "showScript": "Afficher {name}",
+    "sharpness": {
+      "help": "Montre où les contours sont nets et où ils sont doux ou flous.",
+      "status": {
+        "sharp": "Contours nets",
+        "slightlySoft": "Contours un peu doux",
+        "soft": "Contours doux",
+        "none": "Aucun contour"
+      },
+      "range": "Étendue"
     }
   },
   "hq": {
@@ -616,5 +634,103 @@
   "tech": {
     "title": "Détails techniques",
     "show": "Afficher les détails techniques"
+  },
+  "modes": {
+    "label": "Mode",
+    "simple": "Simple",
+    "retouch": "Retoucher",
+    "expert": "Expert"
+  },
+  "expert": {
+    "group": {
+      "raster": "Raster",
+      "vector": "Vecteur"
+    },
+    "tab": {
+      "preparation": "Préparation",
+      "edges": "Contours",
+      "shapes": "Formes",
+      "zones": "Zones",
+      "overview": "Ensemble",
+      "palette": "Palette",
+      "tracing": "Tracé",
+      "regions": "Régions",
+      "finishing": "Finitions"
+    },
+    "intro": {
+      "edges": "Les frontières entre couleurs trouvées sur l’image, leur netteté, et où l’image est chargée.",
+      "shapes": "Les formes régulières, les traits fins et les petites taches trouvés sur les contours.",
+      "zones": "Les parties de l’image regroupées par couleur.",
+      "overview": "Tous les repères remis à la vectorisation. Masquez une analyse pour voir les autres.",
+      "palette": "Les couleurs du résultat.",
+      "tracing": "Comment les tracés suivent les contours, et la régularité de leur géométrie.",
+      "regions": "Les petites régions : celles gardées, réparées ou fusionnées, et l’assemblage des régions.",
+      "finishing": "Les angles, symétries et répétitions du dessin."
+    }
+  },
+  "retouch": {
+    "intro": "Modifiez le résultat à la main : ouvrez une section, puis travaillez sur l’image.",
+    "colors": {
+      "status": {
+        "one": "{count} couleur",
+        "other": "{count} couleurs"
+      },
+      "help": "Glissez une couleur sur une autre pour les fusionner ; cliquez-en une pour la changer."
+    },
+    "corners": {
+      "edited": {
+        "one": "{count} angle modifié",
+        "other": "{count} angles modifiés"
+      },
+      "help": "Cliquez un angle sur le résultat pour le rendre vif ou arrondi."
+    },
+    "guides": {
+      "name": "Repères",
+      "help": "Cliquez une ligne ou une courbe sur le résultat pour ne plus la suivre, ou la suivre à nouveau."
+    },
+    "more": "D’autres outils de retouche viendront."
+  },
+  "vector": {
+    "palette": {
+      "name": "Palette",
+      "help": "Les couleurs du résultat et leur part. Modifiez-les dans Retoucher.",
+      "colors": "Couleurs",
+      "sources": "Nuances trouvées",
+      "mainHint": "Couleurs principales : celles qui couvrent au moins 0,3 % de l’image."
+    },
+    "boundaries": {
+      "name": "Frontières",
+      "help": "En vert là où un tracé suit un vrai contour, en orange là où il sépare seulement deux nuances.",
+      "status": "{share} sur de vrais contours"
+    },
+    "geometry": {
+      "name": "Géométrie",
+      "help": "Redresse les lignes et régularise les arcs et cercles que suivent les tracés.",
+      "junctions": "Jonctions"
+    },
+    "smallest": {
+      "name": "Plus petite forme",
+      "help": "Les formes plus petites que ceci fusionnent avec leur voisine.",
+      "status": "{area} px²"
+    },
+    "repair": {
+      "name": "Réparation",
+      "help": "Les traits fins reconnectés et les petites taches restaurées là où les couleurs les avaient perdus.",
+      "status": "{strokes} traits · {spots} taches"
+    },
+    "seams": {
+      "name": "Découpes et jointures",
+      "help": "Comment les formes s’assemblent dans le fichier."
+    },
+    "corners": {
+      "name": "Angles",
+      "help": "Angles vifs ou arrondis, pour tout le dessin. Changez un angle dans Retoucher."
+    },
+    "regularity": {
+      "name": "Symétries et répétitions",
+      "help": "Les formes rendues symétriques, et les formes identiques dessinées une fois puis répétées.",
+      "status": "{symmetries} symétries · {repeats} répétitions"
+    },
+    "followedLegend": "Suivis · désactivés · non utilisés"
   }
 }

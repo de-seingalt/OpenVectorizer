@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Pre-processing tab (docs/UI.md §3.1, §8): the raster filters in pipeline order, one section
-  // each. A section shows its name, its switch and a status in plain words; opened, its 1–3
-  // settings and its view. Figures, timings and method explanations are in "Technical details".
+  // Expert › Raster › Preparation (docs/UI.md §3.1, §8, §9): the raster filters in pipeline order,
+  // one section each. A section shows its name, its switch and a status in plain words; opened,
+  // its 1–3 settings and its one view. Figures, timings and method explanations are in "Technical
+  // details".
   import { Loader2 } from '@lucide/svelte';
   import AutoReset from '$lib/components/AutoReset.svelte';
   import TechDetails from '$lib/components/TechDetails.svelte';
@@ -81,7 +82,6 @@
   const info = $derived(layerResult && layerResult.info.kind === view ? layerResult.info : null);
   const pre = $derived(options.preprocessing);
   const mb = (bytes: number) => decimal(bytes / (1024 * 1024), 1);
-  const int = (v: number) => new Intl.NumberFormat().format(Math.round(v));
   const factor = (v: number) => `×${decimal(v, v === Math.round(v) ? 0 : 2)}`;
   const tenth = (v: number) => Math.round(v * 10) / 10;
   /** The results on screen are the previous ones while newer ones are computed. */
@@ -118,13 +118,13 @@
   /** The values that the Detail slider gives the settings left on automatic. */
   const autoDenoise = $derived(driven(options.detail).denoise);
   const rounding = $derived(options.rounding ?? autoRounding(options.detail));
-  const filters = $derived(FILTERS.filter((f) => f.tab === 'preprocessing'));
+  const filters = $derived(FILTERS.filter((f) => f.tab === 'preparation'));
 
   /** Opens a section (its most useful view) or, with `''`, closes the open one. */
   function select(value: string) {
     const f = FILTERS.find((x) => x.id === value);
     selected = f?.id ?? null;
-    view = f ? f.views[0]! : 'original';
+    view = f ? f.view : 'original';
   }
 
   // Keep the open section in sight.
@@ -228,7 +228,7 @@
   {/if}
 {/snippet}
 
-<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab="preprocessing">
+<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab="preparation">
   <div class="flex items-start justify-between gap-2">
     <p class="text-xs text-muted-foreground">{t('pre.intro')}</p>
     <!-- Live region, always present so that its changes are announced. -->
@@ -418,7 +418,7 @@
             </div>
           {/if}
 
-          <ViewControls views={f.views} bind:view {info} {error} bind:opacity bind:dim />
+          <ViewControls view={f.view} {info} {error} bind:opacity bind:dim />
           {#if isManual(options, f.id)}
             <Button variant="ghost" size="sm" class="self-start" onclick={() => resetFilter(options, f.id)}>
               {t('pre.reset')}
@@ -438,12 +438,9 @@
                     t('pre.input.jpegSignificance'),
                     `${r.jpegSignificance >= 1e6 ? '∞' : decimal(r.jpegSignificance, 1)} / ${decimal(r.jpegSignificanceThreshold, 1)}`,
                   ],
-                  [t('pre.input.sigma0'), `${decimal(r.sigma0, 1)} px`],
-                  [t('pre.features.colors'), int(r.features.colors)],
-                  [t('pre.features.soft'), percent(r.features.soft)],
-                  [t('pre.features.strokes'), int(r.features.strokes)],
+                  [t('pre.input.small'), r.small ? t('common.yes') : t('common.no')],
+                  [t('pre.input.transparent'), r.transparent ? t('common.yes') : t('common.no')],
                 ])}
-                <p>{t('pre.features.hint')}</p>
               {:else if f.id === 'noise'}
                 <p>{t('pre.noise.scaleHint')}</p>
                 {@render facts([

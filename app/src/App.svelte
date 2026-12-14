@@ -16,7 +16,8 @@
   import { untrack } from 'svelte';
   import DetectionPanel from '$lib/components/DetectionPanel.svelte';
   import PreprocessingPanel from '$lib/components/PreprocessingPanel.svelte';
-  import RefinementPanel from '$lib/components/RefinementPanel.svelte';
+  import RetouchPanel, { type RetouchSection } from '$lib/components/RetouchPanel.svelte';
+  import VectorPanel from '$lib/components/VectorPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import Viewer from '$lib/components/Viewer.svelte';
   import { Button } from '$lib/components/ui/button';
@@ -24,7 +25,18 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Tabs from '$lib/components/ui/tabs';
   import { coverage, render, type Overlay } from '$lib/analysis';
-  import { FILTERS, SCRIPTS, type FilterId, type ShapeKind, type View } from '$lib/filters';
+  import {
+    FILTERS,
+    RASTER_TABS,
+    SCRIPTS,
+    VECTOR_TABS,
+    isRasterTab,
+    type ExpertTab,
+    type FilterId,
+    type ShapeKind,
+    type View,
+  } from '$lib/filters';
+  import { vectorView, type VectorSection } from '$lib/vector';
   import type { Rect } from '$lib/components/Viewer.svelte';
   import { editCorners, findCorner, targets } from '$lib/corners';
   import { toggleGuide } from '$lib/guides';
@@ -42,6 +54,7 @@
     type GridFit,
     type GuideItem,
     type GuideSet,
+    type ItemKind,
     type Stats,
     type ZoneSettings,
   } from '$lib/engine';
@@ -59,11 +72,9 @@
   let stats = $state<Stats | null>(null);
   let palette = $state<Palette | null>(null);
   let corners = $state<CornerInfo[]>([]);
-  let showCorners = $state(false);
   let selectedCorner = $state<CornerInfo | null>(null);
   let cornerGroup = $state(true); // edits apply to the whole group of the corner
   let guides = $state<Guide[]>([]);
-  let showGuides = $state(false);
   let ms = $state(0);
   // Vectorization requests, numbered: busy until the latest one has given a result or failed
   // (a result of an earlier one is shown meanwhile, still as busy).
@@ -72,19 +83,34 @@
   const vectorizing = $derived(requested !== settled);
   let dragging = $state(false);
 
-  // Pre-processing and Guide detection tabs (docs/UI.md §3.1–3.2): inspections of the last
-  // vectorization's analysis, made only while one of them is open.
-  type Panel = 'simple' | 'preprocessing' | 'detection' | 'refinement';
-  let panel = $state<Panel>('simple');
+  // Three modes (docs/UI.md §9): Simple, Retouch (the hand edits; the only mode where the preview
+  // is interactive) and Expert, whose tabs are the raster analyses, then the vector ones.
+  type Mode = 'simple' | 'retouch' | 'expert';
+  let mode = $state<Mode>('simple');
+  let expertTab = $state<ExpertTab>('preparation');
+  const rasterTab = $derived(mode === 'expert' && isRasterTab(expertTab) ? expertTab : null);
+  const vectorTab = $derived(mode === 'expert' && !isRasterTab(expertTab) ? expertTab : null);
+  let retouchSection = $state<RetouchSection | ''>('');
   /** Image and options of the last result: the analysis the worker holds. */
   let analyzed = $state.raw<{ image: ImageData; options: Options } | null>(null);
-  // Pre-processing opens with every section closed: the list of its filters over the original.
+  // A raster tab opens with every section closed: the original (the Overview: every guide).
   let preFilter = $state<FilterId | null>(null);
   let preView = $state<View>('original');
-  // Guide detection opens on its overview (no script selected).
   let detFilter = $state<FilterId | null>(null);
-  let detView = $state<View>('guides');
-  const view = $derived<View>(panel === 'detection' ? detView : preView);
+  let detView = $state<View>('original');
+  let vectorSection = $state<VectorSection | null>(null);
+  const vview = $derived(vectorView(vectorTab ? vectorSection : null));
+  /** Opens an Expert tab with its sections closed. */
+  function openTab(tab: ExpertTab) {
+    expertTab = tab;
+    detFilter = null;
+    detView = tab === 'overview' ? 'guides' : 'original';
+    vectorSection = null;
+    selectedGuide = null;
+  }
+  const view = $derived<View>(
+    rasterTab === 'preparation' ? preView : rasterTab ? detView : 'layer' in vview ? vview.layer : 'original',
+  );
   let layerOpacity = $state(1);
   // Dimming helps read vectors over the image; a map or a before/after split reads best without.
   let dimImage = $state(false);
@@ -100,11 +126,28 @@
   let square = $state.raw<{ rect: Rect; fit: GridFit | null } | null>(null);
   let inspecting = $state(0);
   let inspectError = $state<string | null>(null);
-  const inspected = $derived(panel === 'preprocessing' || panel === 'detection');
+  /** The preview shows the analysis (a map, or the guides over the image) rather than the result. */
+  const inspected = $derived(rasterTab !== null || 'layer' in vview);
+  /** A raster tab whose sections find guides (not Preparation). */
+  const guideTab = $derived(rasterTab !== null && rasterTab !== 'preparation' ? rasterTab : null);
+  // Scripts hidden in the Overview, and the kinds of guides each one draws.
+  let hiddenScripts = $state<Partial<Record<(typeof SCRIPTS)[number], boolean>>>({});
+  const SCRIPT_KINDS: Record<(typeof SCRIPTS)[number], ItemKind[]> = {
+    edges: ['chain'],
+    shapes: ['segment', 'arc', 'circle', 'ellipse'],
+    strokes: ['stroke', 'spot'],
+    grid: ['gridLine'],
+  };
+  const hiddenGuides = $derived.by(() => {
+    const hidden: Partial<Record<string, boolean>> = { ...hiddenKinds };
+    if (rasterTab === 'overview')
+      for (const x of SCRIPTS) if (hiddenScripts[x]) for (const k of SCRIPT_KINDS[x]) hidden[k] = true;
+    return hidden;
+  });
   const pixelArt = $derived(report?.report.pixelArt ?? null);
   /** The script whose guides are shown (none: the overview, every script). */
   const script = $derived.by(() => {
-    if (panel !== 'detection' || view !== 'guides') return null;
+    if (!guideTab || view !== 'guides') return null;
     return FILTERS.find((f) => f.id === detFilter)?.script ?? null;
   });
 
@@ -124,7 +167,7 @@
 
   $effect(() => {
     const a = analyzed;
-    if (!inspected || !a) return;
+    if (mode !== 'expert' || !a) return;
     untrack(() => inspecting++);
     engine
       .report(a.image, a.options)
@@ -137,7 +180,7 @@
   // The guides of the Guide detection step, with their relevance.
   $effect(() => {
     const a = analyzed;
-    if (panel !== 'detection' || !a) return;
+    if (!guideTab || !a) return;
     untrack(() => inspecting++);
     engine
       .guides(a.image, a.options)
@@ -194,8 +237,8 @@
 
   /** The pixel-art grid drawn over the preview: the snapped or set one while tuning it. */
   const shownGrid = $derived.by((): GridFit | null => {
-    if (panel === 'preprocessing' && preFilter === 'pixelArt') return square?.fit ?? pixelArt?.grid ?? null;
-    if (panel === 'detection' && detFilter === 'grid') return pixelArt?.grid ?? null;
+    if (rasterTab === 'preparation' && preFilter === 'pixelArt') return square?.fit ?? pixelArt?.grid ?? null;
+    if (rasterTab === 'shapes' && detFilter === 'grid') return pixelArt?.grid ?? null;
     return null;
   });
 
@@ -442,30 +485,37 @@
           width={image.pixels.width}
           height={image.pixels.height}
           {corners}
-          {showCorners}
+          showCorners={(mode === 'retouch' && retouchSection === 'corners') ||
+            (vectorTab !== null && 'corners' in vview && vview.corners)}
           bind:selectedCorner
           onToggleCorner={toggleCorner}
           onSetCornerRadius={setCornerRadius}
-          {guides}
-          {showGuides}
+          guides={mode === 'retouch'
+            ? guides
+            : 'guides' in vview
+              ? guides.filter((g) => vview.guides.includes(g.kind))
+              : []}
+          showGuides={(mode === 'retouch' && retouchSection === 'guides') ||
+            (vectorTab !== null && 'guides' in vview && vview.guides.length > 0)}
           onToggleGuide={(g) => toggleGuide(options, g)}
+          interactive={mode === 'retouch'}
           inspection={inspected
             ? {
                 overlay,
                 guides:
-                  panel === 'detection' && view === 'guides' && guideSet
+                  guideTab && view === 'guides' && guideSet
                     ? {
                         set: guideSet,
                         script,
                         min: SCRIPTS.map((_, i) => minRelevance[i] ?? guideSet!.autoMinRelevance[i] ?? 0),
-                        hidden: hiddenKinds,
+                        hidden: hiddenGuides,
                         selected: selectedGuide,
                         onSelect: (g: GuideItem | null) => (selectedGuide = g),
                       }
                     : null,
                 grid: shownGrid,
                 square:
-                  panel === 'preprocessing' && preFilter === 'pixelArt'
+                  rasterTab === 'preparation' && preFilter === 'pixelArt'
                     ? { active: drawingSquare, rect: square?.rect ?? null, onDraw: drawSquare }
                     : null,
                 opacity: layerOpacity,
@@ -500,81 +550,119 @@
       {/if}
     </main>
 
-    <!-- Panels: simple settings, and the advanced tab of each pipeline step (docs/UI.md) -->
+    <!-- Panels: the three modes, and in Expert the raster and vector tabs (docs/UI.md §9) -->
     <aside
       class="max-h-[45vh] w-full shrink-0 overflow-y-auto border-t md:max-h-none md:w-80 md:border-t-0 md:border-l"
     >
-      <Tabs.Root
-        value={panel}
-        onValueChange={(v) => (panel = v === 'preprocessing' || v === 'detection' || v === 'refinement' ? v : 'simple')}
-        class="gap-0"
-      >
-        <div class="sticky top-0 z-10 border-b bg-background p-2">
-          <Tabs.List class="w-full flex-wrap group-data-horizontal/tabs:h-auto" aria-label={t('tabs.label')}>
-            <Tabs.Trigger value="simple" class="h-7">{t('tabs.simple')}</Tabs.Trigger>
-            <Tabs.Trigger value="preprocessing" class="h-7">{t('tabs.preprocessing')}</Tabs.Trigger>
-            <Tabs.Trigger value="detection" class="h-7">{t('tabs.detection')}</Tabs.Trigger>
-            <Tabs.Trigger value="refinement" class="h-7">{t('tabs.refinement')}</Tabs.Trigger>
+      <div class="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background p-2">
+        <Tabs.Root
+          value={mode}
+          onValueChange={(v) => {
+            mode = v === 'retouch' || v === 'expert' ? v : 'simple';
+            if (mode !== 'retouch') selectedCorner = null;
+          }}
+        >
+          <Tabs.List class="w-full" aria-label={t('modes.label')}>
+            <Tabs.Trigger value="simple">{t('modes.simple')}</Tabs.Trigger>
+            <Tabs.Trigger value="retouch">{t('modes.retouch')}</Tabs.Trigger>
+            <Tabs.Trigger value="expert">{t('modes.expert')}</Tabs.Trigger>
           </Tabs.List>
-        </div>
-        <Tabs.Content value="simple">
-          <SettingsPanel bind:options {palette} {stats} />
-        </Tabs.Content>
-        <Tabs.Content value="refinement">
-          <RefinementPanel
+        </Tabs.Root>
+        {#if mode === 'expert'}
+          <Tabs.Root value={expertTab} onValueChange={(v) => openTab(v as ExpertTab)} class="gap-1" data-expert-tabs>
+            {#each [['raster', RASTER_TABS], ['vector', VECTOR_TABS]] as const as [group, tabs] (group)}
+              <div class="flex items-center gap-1">
+                <span
+                  id="expert-{group}"
+                  class="w-12 shrink-0 text-[0.65rem] font-medium tracking-wide text-muted-foreground uppercase"
+                >
+                  {t(`expert.group.${group}`)}
+                </span>
+                <Tabs.List
+                  variant="line"
+                  class="h-auto min-w-0 flex-1 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto"
+                  aria-labelledby="expert-{group}"
+                  data-group={group}
+                >
+                  {#each tabs as tab (tab)}
+                    <Tabs.Trigger value={tab} class="h-6 flex-none px-1.5 text-xs">
+                      {t(`expert.tab.${tab}`)}
+                    </Tabs.Trigger>
+                  {/each}
+                </Tabs.List>
+              </div>
+            {/each}
+          </Tabs.Root>
+        {/if}
+      </div>
+      {#if mode === 'simple'}
+        <SettingsPanel bind:options {palette} {stats} />
+      {:else if mode === 'retouch'}
+        <RetouchPanel
+          bind:options
+          {palette}
+          {stats}
+          {corners}
+          bind:selectedCorner
+          bind:cornerGroup
+          {guides}
+          bind:open={retouchSection}
+        />
+      {:else if !image}
+        <p class="p-4 text-xs text-muted-foreground">{t('pre.noImage')}</p>
+      {:else if rasterTab === 'preparation'}
+        <PreprocessingPanel
+          bind:options
+          {report}
+          bind:selected={preFilter}
+          bind:view={preView}
+          bind:opacity={layerOpacity}
+          bind:dim={dimImage}
+          {layerResult}
+          bind:drawingSquare
+          {square}
+          onKeepSquare={keepSquare}
+          loading={busyAnalysis.current}
+          error={inspectError}
+        />
+      {:else if rasterTab}
+        {#key rasterTab}
+          <DetectionPanel
+            tab={rasterTab}
+            bind:options
+            {report}
+            bind:selected={detFilter}
+            bind:view={detView}
+            bind:opacity={layerOpacity}
+            bind:dim={dimImage}
+            {layerResult}
+            {guideSet}
+            bind:minRelevance
+            bind:hiddenKinds
+            bind:hiddenScripts
+            bind:selectedGuide
+            bind:zoneSettings
+            loading={busyAnalysis.current}
+            error={inspectError}
+          />
+        {/key}
+      {:else if vectorTab}
+        {#key vectorTab}
+          <VectorPanel
+            tab={vectorTab}
             bind:options
             {stats}
-            {corners}
-            bind:showCorners
-            bind:selectedCorner
-            bind:cornerGroup
+            {palette}
+            {report}
             {guides}
-            bind:showGuides
+            bind:open={vectorSection}
+            {layerResult}
+            bind:opacity={layerOpacity}
+            bind:dim={dimImage}
+            error={inspectError}
           />
-        </Tabs.Content>
-        {#each ['preprocessing', 'detection'] as const as tab (tab)}
-          <Tabs.Content value={tab}>
-            <!-- Only the open tab is rendered: the two panels share element ids. -->
-            {#if !image}
-              <p class="p-4 text-xs text-muted-foreground">{t('pre.noImage')}</p>
-            {:else if panel !== tab}
-              <!-- (closed) -->
-            {:else if tab === 'preprocessing'}
-              <PreprocessingPanel
-                bind:options
-                {report}
-                bind:selected={preFilter}
-                bind:view={preView}
-                bind:opacity={layerOpacity}
-                bind:dim={dimImage}
-                {layerResult}
-                bind:drawingSquare
-                {square}
-                onKeepSquare={keepSquare}
-                loading={busyAnalysis.current}
-                error={inspectError}
-              />
-            {:else}
-              <DetectionPanel
-                bind:options
-                {report}
-                bind:selected={detFilter}
-                bind:view={detView}
-                bind:opacity={layerOpacity}
-                bind:dim={dimImage}
-                {layerResult}
-                {guideSet}
-                bind:minRelevance
-                bind:hiddenKinds
-                bind:selectedGuide
-                bind:zoneSettings
-                loading={busyAnalysis.current}
-                error={inspectError}
-              />
-            {/if}
-          </Tabs.Content>
-        {/each}
-      </Tabs.Root>
+        {/key}
+      {/if}
     </aside>
   </div>
 

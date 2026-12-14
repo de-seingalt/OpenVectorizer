@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Guide detection tab (docs/UI.md §3.2, §8): the scripts of the step in pipeline order, one
-  // section each, with its switch (or an "always on" mark) and a status in plain words; opened,
-  // its 1–3 settings and its view. With no section open, the overview: the relevant guides of
-  // every script over the processed image. Figures and explanations are in Technical details.
+  // Expert › Raster › Edges, Shapes, Zones and Overview (docs/UI.md §3.2, §8, §9): the scripts
+  // that read the raster, in pipeline order, one section each, with its switch (or an "always on"
+  // mark) and a status in plain words; opened, its 1–3 settings and its one view. The Overview tab
+  // has no section: the relevant guides of every script over the processed image, each script
+  // shown or hidden. Figures and explanations are in Technical details.
   import { Eye, EyeOff, Loader2 } from '@lucide/svelte';
   import AutoReset from '$lib/components/AutoReset.svelte';
   import StepSection from '$lib/components/StepSection.svelte';
@@ -30,6 +31,7 @@
   import {
     FILTERS,
     SCRIPTS,
+    sharpnessLevel,
     SHAPE_KINDS,
     factorToSlider,
     isManual,
@@ -38,6 +40,7 @@
     setOn,
     sliderToFactor,
     type FilterId,
+    type RasterTab,
     type ShapeKind,
     type View,
   } from '$lib/filters';
@@ -46,6 +49,7 @@
   import { prefs } from '$lib/prefs.svelte';
 
   let {
+    tab,
     options = $bindable(),
     report = null,
     selected = $bindable(null),
@@ -56,14 +60,17 @@
     guideSet = null,
     minRelevance = $bindable(),
     hiddenKinds = $bindable(),
+    hiddenScripts = $bindable(),
     selectedGuide = $bindable(null),
     zoneSettings = $bindable(),
     loading = false,
     error = null,
   }: {
+    /** The raster tab shown (not Preparation). */
+    tab: Exclude<RasterTab, 'preparation'>;
     options: Options;
     report?: ReportResult | null;
-    /** The script open; `null`: the overview. */
+    /** The section open; `null`: none (in the Overview tab, always none). */
     selected?: FilterId | null;
     view?: View;
     opacity?: number;
@@ -76,6 +83,8 @@
     minRelevance: (number | null)[];
     /** Kinds of base shapes not drawn over the image. */
     hiddenKinds: Partial<Record<ShapeKind, boolean>>;
+    /** Scripts hidden in the overview. */
+    hiddenScripts: Partial<Record<(typeof SCRIPTS)[number], boolean>>;
     selectedGuide?: GuideItem | null;
     zoneSettings: ZoneSettings;
     /** A map or the summary is being computed (shown after a short delay by the caller). */
@@ -103,13 +112,13 @@
 
   /** The image is traced as pixel art (its own pipeline: the other detections are skipped). */
   const pixel = $derived(r?.pixelArt ?? null);
-  const filters = $derived(FILTERS.filter((f) => f.tab === 'detection' && (!f.pixelArtOnly || pixel !== null)));
+  const filters = $derived(FILTERS.filter((f) => f.tab === tab && (!f.pixelArtOnly || pixel !== null)));
 
-  /** Opens a script (its most useful view) or, with `''`, goes back to the overview. */
+  /** Opens a section (its one view) or, with `''`, closes the open one. */
   function select(value: string) {
     const f = FILTERS.find((x) => x.id === value);
     selected = f?.id ?? null;
-    view = f ? f.views[0]! : 'guides';
+    view = f ? f.view : tab === 'overview' ? 'guides' : 'original';
   }
 
   /** Index of a script in `minRelevance`, and its minimum relevance in force. */
@@ -126,9 +135,9 @@
     const all = guideSet?.guides.filter((g) => g.script === script) ?? [];
     return { kept: all.filter((g) => g.relevance >= minOf(i)).length, all: all.length };
   }
-  const shownInOverview = $derived(
-    SCRIPTS.filter((x) => (x === 'grid') === (pixel !== null)).reduce((s, x) => s + retained(x).kept, 0),
-  );
+  /** The scripts of the image: the grid alone for pixel art, the others otherwise. */
+  const scripts = $derived(SCRIPTS.filter((x) => (x === 'grid') === (pixel !== null)));
+  const shownInOverview = $derived(scripts.filter((x) => !hiddenScripts[x]).reduce((s, x) => s + retained(x).kept, 0));
 
   // Keep the open section in sight.
   let list = $state<HTMLElement>();
@@ -146,6 +155,8 @@
         return pixel ? t('det.grid.headline', { columns: pixel.grid.columns, rows: pixel.grid.rows }) : '';
       case 'edges':
         return t('det.edges.status', { count: r.edges.chains });
+      case 'sharpness':
+        return r.blur ? t(`det.sharpness.status.${sharpnessLevel(r.blur.median)}`) : t('det.sharpness.status.none');
       case 'thresholds':
         if (!det.edges.localThresholds) return t('pre.off');
         return t(r.jpeg ? 'det.thresholds.status.active' : 'det.thresholds.status.idle');
@@ -325,9 +336,9 @@
   {/if}
 {/snippet}
 
-<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab="detection">
+<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab={tab}>
   <div class="flex items-start justify-between gap-2">
-    <p class="text-xs text-muted-foreground">{t('det.intro')}</p>
+    <p class="text-xs text-muted-foreground">{t(`expert.intro.${tab}`)}</p>
     <!-- Live region, always present so that its changes are announced. -->
     <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" role="status" aria-live="polite">
       {#if loading}
@@ -340,35 +351,47 @@
     </span>
   </div>
 
-  <!-- Overview: the relevant guides of every script (no section open). -->
-  {#if r}
-    <div
-      class="flex flex-col gap-2 rounded-lg border p-3 text-xs {selected === null ? 'border-primary/60' : ''}"
-      data-filter="overview"
-      data-selected={selected === null}
-    >
-      <button type="button" class="flex flex-col text-left" onclick={() => select('')} aria-pressed={selected === null}>
+  <!-- Overview: the relevant guides of every script, each shown or hidden. -->
+  {#if tab === 'overview' && r}
+    <div class="flex flex-col gap-3 rounded-lg border border-primary/60 p-3 text-xs" data-filter="overview">
+      <p class="flex flex-col">
         <span class="text-sm font-medium">{t('det.overview')}</span>
-        <span class="text-muted-foreground">{t('det.overviewStatus', { count: shownInOverview })}</span>
-      </button>
-      {#if selected === null}
-        {#if pixel}<p>{t('det.pixelArt')}</p>{/if}
-        {@render guideDetails()}
-        <TechDetails>
-          <p>{t('det.overviewHint')}</p>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-            {#each SCRIPTS.filter((x) => (x === 'grid') === (pixel !== null)) as x (x)}
-              {@const n = retained(x)}
-              {@render row(t(`det.script.${x}`), `${int(n.kept)} / ${int(n.all)}`)}
-            {/each}
-          </dl>
-        </TechDetails>
-      {/if}
+        <span class="text-muted-foreground" data-status>{t('det.overviewStatus', { count: shownInOverview })}</span>
+      </p>
+      {#if pixel}<p>{t('det.pixelArt')}</p>{/if}
+      <ul class="flex flex-col gap-1" aria-label={t('det.scripts')}>
+        {#each scripts as x (x)}
+          {@const name = t(`det.script.${x}`)}
+          <li class="flex items-center gap-2" data-overview-script={x}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-pressed={!hiddenScripts[x]}
+              aria-label={t('det.showScript', { name })}
+              onclick={() => (hiddenScripts = { ...hiddenScripts, [x]: !hiddenScripts[x] })}
+            >
+              {#if !hiddenScripts[x]}<Eye />{:else}<EyeOff />{/if}
+            </Button>
+            <span class="flex-1" class:text-muted-foreground={hiddenScripts[x]}>{name}</span>
+            <span class="text-muted-foreground tabular-nums">{int(retained(x).kept)}</span>
+          </li>
+        {/each}
+      </ul>
+      {@render guideDetails()}
+      <TechDetails>
+        <p>{t('det.overviewHint')}</p>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          {#each scripts as x (x)}
+            {@const n = retained(x)}
+            {@render row(t(`det.script.${x}`), `${int(n.kept)} / ${int(n.all)}`)}
+          {/each}
+        </dl>
+      </TechDetails>
     </div>
   {/if}
 
   <!-- Scripts, in pipeline order: one open at a time; its header closes it (back to the overview). -->
-  <section aria-label={t('det.scripts')} bind:this={list}>
+  <section aria-label={t('det.scripts')} bind:this={list} hidden={tab === 'overview'}>
     <Accordion.Root type="single" value={selected ?? ''} onValueChange={select} class="gap-2">
       {#each filters as f (f.id)}
         {@const open = selected === f.id}
@@ -495,15 +518,7 @@
             {/each}
           {/if}
 
-          <ViewControls
-            views={f.views.slice(0, f.mainViews ?? f.views.length)}
-            more={f.views.slice(f.mainViews ?? f.views.length)}
-            bind:view
-            {info}
-            {error}
-            bind:opacity
-            bind:dim
-          />
+          <ViewControls view={f.view} {info} {error} bind:opacity bind:dim />
           {#if f.script && f.id !== 'grid'}{@render guideDetails()}{/if}
           {#if isManual(options, f.id)}
             <Button variant="ghost" size="sm" class="self-start" onclick={() => resetFilter(options, f.id)}>
@@ -518,6 +533,7 @@
                 {@render facts([
                   [t('pre.edges.points'), `${int(r.edges.points)} / ${int(r.edges.candidates)}`],
                   [t('pre.edges.chains'), int(r.edges.chains)],
+                  [t('pre.input.sigma0'), `${decimal(r.sigma0, 1)} px`],
                   ...(r.edges.strength
                     ? [
                         [
@@ -526,15 +542,9 @@
                         ] as [string, string],
                       ]
                     : []),
-                  ...(r.blur
-                    ? [
-                        [t('pre.edges.blur'), `${decimal(r.blur.median, 2)} px (p90 ${decimal(r.blur.p90, 2)})`] as [
-                          string,
-                          string,
-                        ],
-                      ]
-                    : []),
                   [t('pre.edges.thresholds'), factor(r.edges.thresholdScale)],
+                  [t('pre.edges.levels'), `${num(r.edges.tLow)} · ${num(r.edges.tHigh)}`],
+                  [t('pre.edges.skipped'), percent(r.edges.skipped)],
                   [
                     t('pre.edges.flags'),
                     `${int(r.edges.strokeFlanks)} · ${int(r.edges.crowded)} · ${int(r.edges.fallback)}`,
@@ -552,6 +562,13 @@
                 {#if guideSet && guideSet.omitted[0]! > 0}
                   <p>{t('det.omitted', { count: int(guideSet.omitted[0]!) })}</p>
                 {/if}
+              {:else if f.id === 'sharpness'}
+                {#if r.blur}
+                  {@render facts([
+                    [t('pre.edges.blur'), `${decimal(r.blur.median, 2)} px (p90 ${decimal(r.blur.p90, 2)})`],
+                    [t('det.sharpness.range'), `${decimal(r.blur.min, 2)}–${decimal(r.blur.max, 2)} px`],
+                  ])}
+                {/if}
               {:else if f.id === 'thresholds'}
                 {@render facts([
                   [t('pre.thresholds.raised'), int(r.edges.raisedTiles)],
@@ -563,7 +580,24 @@
                     t('pre.strokes.ridges'),
                     `${int(r.edges.ridges)} (${int(r.edges.ridgePoints)} ${t('pre.strokes.points')})`,
                   ],
+                  [t('pre.strokes.perMp'), decimal(r.features.strokes, 1)],
+                  ...(r.edges.strokeWidth
+                    ? [
+                        [
+                          t('pre.strokes.width'),
+                          `${decimal(r.edges.strokeWidth.median, 2)} px (p90 ${decimal(r.edges.strokeWidth.p90, 2)})`,
+                        ] as [string, string],
+                      ]
+                    : []),
                   [t('pre.strokes.blobs'), int(r.edges.blobs)],
+                  ...(r.edges.spotRadius
+                    ? [
+                        [
+                          t('pre.strokes.radius'),
+                          `${decimal(r.edges.spotRadius.median, 1)} px (${decimal(r.edges.spotRadius.min, 1)}–${decimal(r.edges.spotRadius.max, 1)})`,
+                        ] as [string, string],
+                      ]
+                    : []),
                 ])}
               {:else if f.id === 'shapes'}
                 {@render facts([
@@ -603,6 +637,7 @@
               {:else if f.id === 'busy'}
                 {@render facts([
                   [t('pre.busy.tiles', { tile: r.busy.tile }), `${int(r.busy.busyTiles)} / ${int(r.busy.tiles)}`],
+                  [t('pre.busy.share'), percent(r.features.busy)],
                   [t('pre.busy.max'), decimal(r.busy.max, 2)],
                 ])}
               {:else if f.id === 'grid' && pixel}
@@ -614,6 +649,8 @@
                   [t('pre.pixelArt.quality'), percent(pixel.grid.quality)],
                 ])}
               {:else if f.id === 'zones'}
+                {@render facts([[t('pre.zones.colorfulness'), decimal(r.colorfulness, 1)]])}
+                <p>{t('pre.zones.colorfulnessHint')}</p>
                 {@render inputSettings(
                   'zones',
                   zoneSettings.image,
@@ -654,7 +691,7 @@
 
   <Separator />
   <div class="flex items-center justify-between gap-3">
-    <Label for="show-technical-detection" class="text-xs font-normal text-muted-foreground">{t('tech.show')}</Label>
-    <Switch id="show-technical-detection" checked={prefs.technical} onCheckedChange={(on) => (prefs.technical = on)} />
+    <Label for="show-technical-{tab}" class="text-xs font-normal text-muted-foreground">{t('tech.show')}</Label>
+    <Switch id="show-technical-{tab}" checked={prefs.technical} onCheckedChange={(on) => (prefs.technical = on)} />
   </div>
 </div>

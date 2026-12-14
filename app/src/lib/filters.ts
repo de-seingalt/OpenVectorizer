@@ -1,6 +1,6 @@
-// The filters of the Pre-processing tab and the scripts of the Guide detection tab
-// (docs/UI.md §3.1–3.2): in pipeline order, whether the rest of the pipeline needs them, how
-// each is turned off, and which views of the viewer help tune it.
+// The sections of the Expert mode's raster tabs (docs/UI.md §9): the filters of Preparation and
+// the scripts that find guides on the raster, in pipeline order, each in one tab, whether the
+// rest of the pipeline needs it, how it is turned off, and its one view.
 import { DEFAULT_OPTIONS, driven, type LayerKind, type Options, type Script } from '$lib/engine';
 
 export type FilterId =
@@ -10,16 +10,17 @@ export type FilterId =
   | 'pixelArt'
   | 'cleanup'
   | 'edges'
+  | 'sharpness'
   | 'thresholds'
-  | 'shapes'
-  | 'zones'
-  | 'strokes'
   | 'busy'
-  | 'grid';
+  | 'shapes'
+  | 'strokes'
+  | 'grid'
+  | 'zones';
 
 /**
  * What the viewer shows: the image alone, a map of the analysis (or the image with the filter
- * applied) over it, or the guides of the Guide detection step over the image their script reads.
+ * applied) over it, or the guides of a script over the image it reads.
  */
 export type View = 'original' | 'guides' | LayerKind;
 
@@ -29,17 +30,21 @@ export type View = 'original' | 'guides' | LayerKind;
  */
 export type Role = 'required' | 'optional' | 'inspection';
 
-export type Tab = 'preprocessing' | 'detection';
+/** The tabs of the Expert mode: the raster ones, then the vector ones (docs/UI.md §9). */
+export const RASTER_TABS = ['preparation', 'edges', 'shapes', 'zones', 'overview'] as const;
+export const VECTOR_TABS = ['palette', 'tracing', 'regions', 'finishing'] as const;
+export type RasterTab = (typeof RASTER_TABS)[number];
+export type VectorTab = (typeof VECTOR_TABS)[number];
+export type ExpertTab = RasterTab | VectorTab;
+export const isRasterTab = (tab: ExpertTab): tab is RasterTab => (RASTER_TABS as readonly string[]).includes(tab);
 
 export type Filter = {
   id: FilterId;
-  tab: Tab;
+  tab: RasterTab;
   role: Role;
-  /** Views offered, the most useful first (the one shown when the filter is selected). */
-  views: readonly View[];
-  /** How many of `views` the view switch shows; the others are under "Display" (all by default). */
-  mainViews?: number;
-  /** The script whose guides it produces (Guide detection). */
+  /** Its one view, shown while the section is open. */
+  view: View;
+  /** The script whose guides it produces. */
   script?: Script;
   /** Not used when the image is pixel art (its own pipeline, docs/ALGORITHM.md §4.1). */
   skippedInPixelArt?: boolean;
@@ -48,42 +53,19 @@ export type Filter = {
 };
 
 export const FILTERS: readonly Filter[] = [
-  { id: 'input', tab: 'preprocessing', role: 'required', views: ['blocks', 'original'] },
-  { id: 'noise', tab: 'preprocessing', role: 'required', views: ['noise'] },
-  { id: 'downscale', tab: 'preprocessing', role: 'required', views: ['original'] },
-  { id: 'pixelArt', tab: 'preprocessing', role: 'optional', views: ['pixelArt', 'original'] },
-  { id: 'cleanup', tab: 'preprocessing', role: 'optional', views: ['cleaned', 'removed'], skippedInPixelArt: true },
-  {
-    id: 'edges',
-    tab: 'detection',
-    role: 'required',
-    views: ['guides', 'edges', 'status', 'input', 'blur'],
-    mainViews: 3,
-    script: 'edges',
-    skippedInPixelArt: true,
-  },
-  { id: 'thresholds', tab: 'detection', role: 'optional', views: ['thresholds'], skippedInPixelArt: true },
-  {
-    id: 'shapes',
-    tab: 'detection',
-    role: 'optional',
-    views: ['guides', 'input'],
-    mainViews: 1,
-    script: 'shapes',
-    skippedInPixelArt: true,
-  },
-  { id: 'zones', tab: 'detection', role: 'inspection', views: ['zones'] },
-  {
-    id: 'strokes',
-    tab: 'detection',
-    role: 'optional',
-    views: ['guides', 'ridges', 'input'],
-    mainViews: 2,
-    script: 'strokes',
-    skippedInPixelArt: true,
-  },
-  { id: 'busy', tab: 'detection', role: 'inspection', views: ['busy'], skippedInPixelArt: true },
-  { id: 'grid', tab: 'detection', role: 'inspection', views: ['guides'], script: 'grid', pixelArtOnly: true },
+  { id: 'input', tab: 'preparation', role: 'required', view: 'blocks' },
+  { id: 'noise', tab: 'preparation', role: 'required', view: 'noise' },
+  { id: 'downscale', tab: 'preparation', role: 'required', view: 'original' },
+  { id: 'pixelArt', tab: 'preparation', role: 'optional', view: 'pixelArt' },
+  { id: 'cleanup', tab: 'preparation', role: 'optional', view: 'cleaned', skippedInPixelArt: true },
+  { id: 'edges', tab: 'edges', role: 'required', view: 'guides', script: 'edges', skippedInPixelArt: true },
+  { id: 'sharpness', tab: 'edges', role: 'inspection', view: 'blur', skippedInPixelArt: true },
+  { id: 'thresholds', tab: 'edges', role: 'optional', view: 'thresholds', skippedInPixelArt: true },
+  { id: 'busy', tab: 'edges', role: 'inspection', view: 'busy', skippedInPixelArt: true },
+  { id: 'shapes', tab: 'shapes', role: 'optional', view: 'guides', script: 'shapes', skippedInPixelArt: true },
+  { id: 'strokes', tab: 'shapes', role: 'optional', view: 'guides', script: 'strokes', skippedInPixelArt: true },
+  { id: 'grid', tab: 'shapes', role: 'inspection', view: 'guides', script: 'grid', pixelArtOnly: true },
+  { id: 'zones', tab: 'zones', role: 'inspection', view: 'zones' },
 ];
 
 /** The scripts of the Guide detection step, in the order of `GuideSet.autoMinRelevance`. */
@@ -244,4 +226,18 @@ export function cleanupLevel(changed: number, meanChange: number): CleanupLevel 
   if (change < CLEANUP_LEVELS[0]) return 'none';
   if (change < CLEANUP_LEVELS[1]) return 'light';
   return change < CLEANUP_LEVELS[2] ? 'medium' : 'strong';
+}
+
+/**
+ * Median blur of the edges (σ, px) under which the edges read as sharp, and from which they read
+ * as soft [taste]: a drawn edge, antialiased, measures under 1 px (docs/ALGORITHM.md §5.5); an
+ * image enlarged ×2 or slightly out of focus measures about 1–2 px.
+ */
+const SHARPNESS_LEVELS = [1, 2] as const;
+export type SharpnessLevel = 'sharp' | 'slightlySoft' | 'soft';
+
+/** How sharp the edges are, from the median of their blur (px). */
+export function sharpnessLevel(medianBlur: number): SharpnessLevel {
+  if (medianBlur < SHARPNESS_LEVELS[0]) return 'sharp';
+  return medianBlur < SHARPNESS_LEVELS[1] ? 'slightlySoft' : 'soft';
 }

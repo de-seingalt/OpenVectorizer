@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS } from '$lib/engine';
 import {
   FILTERS,
+  RASTER_TABS,
   SCRIPTS,
   cleanupLevel,
   factorToSlider,
@@ -10,6 +11,7 @@ import {
   isOn,
   resetFilter,
   setOn,
+  sharpnessLevel,
   sliderToFactor,
 } from './filters';
 
@@ -46,15 +48,22 @@ describe('pre-processing filters', () => {
     expect(o).toEqual(DEFAULT_OPTIONS);
   });
 
-  it('split into the raster filters, in their fixed order, and the guide scripts', () => {
+  it('split into the raster tabs, in pipeline order, one view each', () => {
     const ids = (tab: string) => FILTERS.filter((f) => f.tab === tab).map((f) => f.id);
-    expect(ids('preprocessing')).toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
-    expect(ids('detection')).toEqual(['edges', 'thresholds', 'shapes', 'zones', 'strokes', 'busy', 'grid']);
-    // Every script with guides has a minimum relevance, and the guides are their first view.
+    expect(ids('preparation')).toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
+    expect(ids('edges')).toEqual(['edges', 'sharpness', 'thresholds', 'busy']);
+    expect(ids('shapes')).toEqual(['shapes', 'strokes', 'grid']);
+    expect(ids('zones')).toEqual(['zones']);
+    // Every section is in a raster tab (the overview has no section of its own).
+    for (const f of FILTERS) expect(RASTER_TABS).toContain(f.tab);
+    // Every script with guides has a minimum relevance, and its guides are its view.
     for (const f of FILTERS.filter((f) => f.script)) {
       expect(SCRIPTS).toContain(f.script);
-      expect(f.views[0]).toBe('guides');
+      expect(f.view).toBe('guides');
     }
+    // Two sections never show the same map.
+    const maps = FILTERS.map((f) => f.view).filter((v) => v !== 'guides');
+    expect(new Set(maps).size).toBe(maps.length);
   });
 
   it('place factors on a log scale', () => {
@@ -77,5 +86,11 @@ describe('plain-word statuses', () => {
     expect(cleanupLevel(0.9, 2.8)).toBe('light'); // a blurred photo
     expect(cleanupLevel(0.99, 7.1)).toBe('medium'); // the door
     expect(cleanupLevel(1, 11.7)).toBe('strong'); // the benchmark's noise variant
+  });
+
+  it('grade the sharpness of the edges', () => {
+    expect(sharpnessLevel(0.6)).toBe('sharp'); // an antialiased drawing
+    expect(sharpnessLevel(1.4)).toBe('slightlySoft');
+    expect(sharpnessLevel(3)).toBe('soft');
   });
 });

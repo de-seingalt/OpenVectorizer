@@ -30,6 +30,7 @@
     guides = [],
     showGuides = false,
     onToggleGuide,
+    interactive = true,
     inspection = null,
     busy = null,
   }: {
@@ -50,6 +51,11 @@
     guides?: Guide[];
     showGuides?: boolean;
     onToggleGuide?: (guide: Guide) => void;
+    /**
+     * Corners and guides can be picked on the preview (the Retouch mode, docs/UI.md §9);
+     * otherwise they are drawn for display only.
+     */
+    interactive?: boolean;
     /**
      * Analysis tab (docs/UI.md, step 1): a map of the analysis takes the place of the result
      * (none: the original alone), drawn with `opacity`; `dim` darkens the original under it.
@@ -581,22 +587,25 @@
       >
         {#each guides as g, i (i)}
           <g
-            class="pointer-events-auto cursor-pointer outline-none"
+            class="outline-none {interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}"
             role="button"
-            tabindex={guides.length <= 300 ? 0 : -1}
+            aria-disabled={!interactive}
+            tabindex={interactive && guides.length <= 300 ? 0 : -1}
             aria-label={t('guides.marker', {
               kind: t(`guides.kind.${g.kind}`),
               status: t(`guides.status.${g.status}`),
               x: Math.round(g.x),
               y: Math.round(g.y),
             })}
-            aria-pressed={g.status === 'followed' || g.status === 'forced'}
+            aria-pressed={interactive ? g.status === 'followed' || g.status === 'forced' : undefined}
             data-status={g.status}
             data-guide={i}
             onpointerdown={(e) => e.stopPropagation()}
-            onclick={() => onToggleGuide?.(g)}
+            onclick={() => {
+              if (interactive) onToggleGuide?.(g);
+            }}
             onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+              if (interactive && (e.key === 'Enter' || e.key === ' ')) {
                 e.preventDefault();
                 onToggleGuide?.(g);
               }
@@ -633,20 +642,26 @@
           {@const g = cornerShape(k, dragging && isSelected(dragging.k) && sel ? dragging.r : k.sharp ? 0 : k.radius)}
           {@const color = k.edited ? '#2563eb' : g.round ? '#d97706' : '#16a34a'}
           <g
-            class="pointer-events-auto cursor-pointer outline-none"
+            class="outline-none {interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}"
             role="button"
-            tabindex={corners.length <= 300 ? 0 : -1}
+            aria-disabled={!interactive}
+            tabindex={interactive && corners.length <= 300 ? 0 : -1}
             aria-label={t('corners.marker', {
               state: k.sharp ? t('corners.sharp') : t('corners.rounded'),
               x: Math.round(k.x),
               y: Math.round(k.y),
             })}
-            aria-pressed={sel}
+            aria-pressed={interactive ? sel : undefined}
             data-corner={i}
             onpointerdown={(e) => e.stopPropagation()}
-            onclick={() => (selectedCorner = sel ? null : k)}
-            ondblclick={() => onToggleCorner?.(k)}
+            onclick={() => {
+              if (interactive) selectedCorner = sel ? null : k;
+            }}
+            ondblclick={() => {
+              if (interactive) onToggleCorner?.(k);
+            }}
             onkeydown={(e) => {
+              if (!interactive) return;
               if (e.key === 'Enter') selectedCorner = sel ? null : k;
               else if (e.key === ' ') {
                 e.preventDefault();
@@ -665,7 +680,7 @@
               vector-effect="non-scaling-stroke"
             />
           </g>
-          {#if sel}
+          {#if sel && interactive}
             <!-- Drag along the bisector to set the radius (to the apex: sharp). -->
             <circle
               class="pointer-events-auto cursor-move"

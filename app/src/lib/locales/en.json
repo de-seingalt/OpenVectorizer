@@ -150,13 +150,6 @@
   "language": {
     "label": "Language"
   },
-  "tabs": {
-    "label": "Panels",
-    "simple": "Simple",
-    "preprocessing": "Pre-processing",
-    "detection": "Guide detection",
-    "refinement": "Refinement"
-  },
   "pre": {
     "noImage": "Open an image to see how it is prepared.",
     "intro": "Prepares the image for tracing. Everything is automatic: open a step to see its effect or adjust it.",
@@ -196,7 +189,9 @@
         "noJpeg": "No JPEG compression",
         "small": "small image",
         "transparent": "transparent"
-      }
+      },
+      "small": "Small image",
+      "transparent": "Transparency"
     },
     "noise": {
       "name": "Grain",
@@ -241,7 +236,9 @@
       "blur": "Blur σ (median)",
       "thresholds": "Threshold factor",
       "flags": "Stroke flanks · crowded · fallback",
-      "hint": "Lower the factor to find fainter edges, raise it to ignore weak ones. The automatic factor follows the image's own noise."
+      "hint": "Lower the factor to find fainter edges, raise it to ignore weak ones. The automatic factor follows the image's own noise.",
+      "levels": "Thresholds (low · high)",
+      "skipped": "Flat areas skipped"
     },
     "thresholds": {
       "name": "JPEG grain filter",
@@ -253,7 +250,10 @@
       "description": "Lines thinner than the detection scale (ridges) and small round spots (blobs). The repair of the regions uses them to reconnect broken strokes and restore dots.",
       "ridges": "Thin strokes",
       "points": "points",
-      "blobs": "Spots"
+      "blobs": "Spots",
+      "perMp": "Thin strokes per MP",
+      "width": "Stroke width (median)",
+      "radius": "Spot radius (median)"
     },
     "shapes": {
       "name": "Lines and curves",
@@ -273,7 +273,8 @@
       "description": "Edge density of each tile compared with the image's median. Measured only: the tracing does not use it yet.",
       "why": "measured only, nothing to turn off: the tracing does not read it.",
       "tiles": "Busy tiles ({tile} px)",
-      "max": "Largest κ"
+      "max": "Largest κ",
+      "share": "Share of busy tiles"
     },
     "zones": {
       "name": "Color zones",
@@ -288,7 +289,9 @@
       },
       "hue": "Hue {hue}°",
       "neutral": "Neutral (grays)",
-      "more": "{count} more hues"
+      "more": "{count} more hues",
+      "colorfulness": "Colorfulness",
+      "colorfulnessHint": "How colorful the image is (Hasler and Süsstrunk): under 15 hardly colorful, above 80 very colorful."
     },
     "views": {
       "original": {
@@ -450,7 +453,11 @@
       "size": "Image size (px)",
       "view": "{view}: {detail}"
     },
-    "moreViews": "Other views"
+    "moreViews": "Other views",
+    "sharpness": {
+      "name": "Edge sharpness",
+      "description": "The blur of each edge point, measured across the edge (σ, px). The tracing uses it to place each edge and to know how far a boundary may be from it."
+    }
   },
   "auto": {
     "label": "Auto",
@@ -560,6 +567,17 @@
     },
     "busy": {
       "help": "Shows the textured areas (foliage, grain, hatching)."
+    },
+    "showScript": "Show {name}",
+    "sharpness": {
+      "help": "Shows where edges are crisp and where they are soft or blurred.",
+      "status": {
+        "sharp": "Sharp edges",
+        "slightlySoft": "Slightly soft edges",
+        "soft": "Soft edges",
+        "none": "No edges"
+      },
+      "range": "Range"
     }
   },
   "hq": {
@@ -610,5 +628,103 @@
   "tech": {
     "title": "Technical details",
     "show": "Show technical details"
+  },
+  "modes": {
+    "label": "Mode",
+    "simple": "Simple",
+    "retouch": "Retouch",
+    "expert": "Expert"
+  },
+  "expert": {
+    "group": {
+      "raster": "Raster",
+      "vector": "Vector"
+    },
+    "tab": {
+      "preparation": "Preparation",
+      "edges": "Edges",
+      "shapes": "Shapes",
+      "zones": "Zones",
+      "overview": "Overview",
+      "palette": "Palette",
+      "tracing": "Tracing",
+      "regions": "Regions",
+      "finishing": "Finishing"
+    },
+    "intro": {
+      "edges": "The boundaries between colors found on the image, how sharp they are, and where the image is busy.",
+      "shapes": "Regular shapes, thin strokes and small spots found on the edges.",
+      "zones": "Areas of the image grouped by color.",
+      "overview": "Every guide handed to the vectorization. Hide an analysis to see the others.",
+      "palette": "The colors of the result.",
+      "tracing": "How the outlines follow the edges, and how regular their geometry is.",
+      "regions": "The small regions: which are kept, repaired or merged, and how regions fit together.",
+      "finishing": "Corners, symmetries and repeats of the drawing."
+    }
+  },
+  "retouch": {
+    "intro": "Edit the result by hand: open a section, then work on the image.",
+    "colors": {
+      "status": {
+        "one": "{count} color",
+        "other": "{count} colors"
+      },
+      "help": "Drag a color onto another to merge them; click one to change it."
+    },
+    "corners": {
+      "edited": {
+        "one": "{count} corner changed",
+        "other": "{count} corners changed"
+      },
+      "help": "Click a corner on the result to make it sharp or rounded."
+    },
+    "guides": {
+      "name": "Guides",
+      "help": "Click a line or curve on the result to stop following it, or to follow it again."
+    },
+    "more": "More retouching tools will come."
+  },
+  "vector": {
+    "palette": {
+      "name": "Palette",
+      "help": "The colors of the result and their share. Edit them in Retouch.",
+      "colors": "Colors",
+      "sources": "Shades found",
+      "mainHint": "Main colors: those covering at least 0.3 % of the image."
+    },
+    "boundaries": {
+      "name": "Boundaries",
+      "help": "Green where an outline follows a real edge, orange where it only separates two shades.",
+      "status": "{share} on real edges"
+    },
+    "geometry": {
+      "name": "Geometry",
+      "help": "Straightens lines and evens out arcs and circles that the outlines follow.",
+      "junctions": "Junctions"
+    },
+    "smallest": {
+      "name": "Smallest shape",
+      "help": "Shapes smaller than this merge into their neighbor.",
+      "status": "{area} px²"
+    },
+    "repair": {
+      "name": "Repair",
+      "help": "Thin strokes reconnected and small spots restored where the colors lost them.",
+      "status": "{strokes} strokes · {spots} spots"
+    },
+    "seams": {
+      "name": "Cut-outs and seams",
+      "help": "How the shapes fit together in the file."
+    },
+    "corners": {
+      "name": "Corners",
+      "help": "Sharp or rounded corners, for the whole drawing. Change one corner in Retouch."
+    },
+    "regularity": {
+      "name": "Symmetries and repeats",
+      "help": "Shapes made symmetric, and identical shapes drawn once and repeated.",
+      "status": "{symmetries} symmetries · {repeats} repeats"
+    },
+    "followedLegend": "Followed · turned off · not used"
   }
 }
