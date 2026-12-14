@@ -571,16 +571,16 @@
         {#if mode === 'expert'}
           <Tabs.Root value={expertTab} onValueChange={(v) => openTab(v as ExpertTab)} class="gap-1" data-expert-tabs>
             {#each [['raster', RASTER_TABS], ['vector', VECTOR_TABS]] as const as [group, tabs] (group)}
-              <div class="flex items-center gap-1">
+              <div class="flex flex-col">
                 <span
                   id="expert-{group}"
-                  class="w-12 shrink-0 text-[0.65rem] font-medium tracking-wide text-muted-foreground uppercase"
+                  class="px-1.5 text-[0.65rem] leading-4 font-medium tracking-wide text-muted-foreground uppercase"
                 >
                   {t(`expert.group.${group}`)}
                 </span>
                 <Tabs.List
                   variant="line"
-                  class="h-auto min-w-0 flex-1 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto"
+                  class="h-auto w-full flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto"
                   aria-labelledby="expert-{group}"
                   data-group={group}
                 >
@@ -659,6 +659,7 @@
             {layerResult}
             bind:opacity={layerOpacity}
             bind:dim={dimImage}
+            loading={busyAnalysis.current}
             error={inspectError}
           />
         {/key}

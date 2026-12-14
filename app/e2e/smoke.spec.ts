@@ -6,6 +6,25 @@ async function shot(page: Page, name: string) {
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
+/** Switches to a mode (Simple, Retouch, Expert). */
+async function mode(page: Page, name: 'Simple' | 'Retouch' | 'Expert') {
+  await page.getByRole('tab', { name, exact: true }).first().click();
+}
+
+/** Opens a tab of the Expert mode. */
+async function expert(page: Page, tab: string) {
+  await mode(page, 'Expert');
+  await page.locator('[data-expert-tabs]').getByRole('tab', { name: tab, exact: true }).click();
+}
+
+/** Opens a section of the panel shown (a second call leaves it open). */
+async function openSection(page: Page, id: string) {
+  const section = page.locator(`[data-filter="${id}"]`);
+  if ((await section.getAttribute('data-selected')) !== 'true')
+    await section.locator('[data-accordion-trigger]').click();
+  await expect(section).toHaveAttribute('data-selected', 'true');
+}
+
 test('example image is vectorized and can be compared', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -59,30 +78,31 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('button', { name: 'Fit to view' }).click();
   await expect.poll(level).toBe(before);
 
-  // Corners tool (Refinement tab): all round → no sharp corner; all sharp → every corner is sharp.
-  await page.getByRole('tab', { name: 'Refinement' }).click();
-  await expect(page.locator('[data-refinement] [data-selected="true"]')).toHaveCount(0);
-  const openSection = async (id: string) => {
-    const section = page.locator(`[data-filter="${id}"]`);
-    if ((await section.getAttribute('data-selected')) !== 'true')
-      await section.locator('[data-accordion-trigger]').click();
-    await expect(section).toHaveAttribute('data-selected', 'true');
-  };
-  await openSection('corners');
+  // Corners (Expert › Finishing): all round → no sharp corner; all sharp → every corner is sharp.
+  // The corners are drawn for display only there.
+  await expert(page, 'Finishing');
+  await expect(page.locator('[data-tab="finishing"] [data-selected="true"]')).toHaveCount(0);
+  await openSection(page, 'corners');
   const cornerCount = page.locator('[data-filter="corners"] [data-status]');
   await page.getByRole('radio', { name: 'All rounded' }).click();
   await expect(cornerCount).toContainText(/\b0 of [1-9]\d* sharp/);
   await page.getByRole('radio', { name: 'All sharp' }).click();
   await expect(cornerCount).toHaveText(/\b(\d+) of \1 sharp\s*$/);
+  await expect(page.locator('[data-corner]').first()).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('[data-corner]').first().dispatchEvent('dblclick');
+  await expect(page.getByRole('button', { name: /Undo corner edits/ })).toHaveCount(0);
 
-  // Per-corner editing: double-click a marker rounds that corner (and its group).
-  await page.getByRole('switch', { name: 'Show corners' }).click();
+  // Per-corner editing, in Retouch only: double-click a marker rounds that corner (and its group).
+  await mode(page, 'Retouch');
+  await expect(page.locator('[data-more-tools]')).toBeVisible();
+  await openSection(page, 'corners');
   const marker = page.locator('[data-corner]').first();
+  await expect(marker).toHaveAttribute('aria-disabled', 'false');
   // (A corner is drawn as an L: its bounding box center is off the stroke, so dispatch.)
   await marker.dispatchEvent('dblclick');
-  await expect(cornerCount).not.toHaveText(/\b(\d+) of \1 sharp\s*$/);
   const resetCorners = page.getByRole('button', { name: /Undo corner edits/ });
   await expect(resetCorners).toBeVisible();
+  await expect(page.locator('[data-filter="corners"] [data-status]')).toContainText(/changed/);
   // A click selects it: the panel shows it rounded, with its radius.
   await page.locator('[data-corner][aria-label^="Rounded"]').first().dispatchEvent('click');
   const panel = page.locator('[aria-labelledby="corner-title"]');
@@ -111,42 +131,51 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(panel.getByRole('radio', { name: 'Sharp' })).toBeChecked();
   await panel.getByRole('radio', { name: 'Sharp' }).click();
   await resetCorners.click();
-  await expect(cornerCount).toHaveText(/\b(\d+) of \1 sharp\s*$/);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  await expert(page, 'Finishing');
+  await openSection(page, 'corners');
+  await expect(cornerCount).toHaveText(/\b(\d+) of \1 sharp\s*$/);
   const autoCorners = page.getByRole('radio', { name: 'Auto', exact: true });
   await autoCorners.click();
   await expect(autoCorners).toBeChecked();
   await page.screenshot({ path: 'test-results/screens/02c-corners.png' });
 
-  // Geometry and guides: the tracing settings of the Refinement tab (opening Geometry closes Corners).
-  await openSection('geometry');
+  // Guides, in Retouch: turn one line off (the tracing ignores it), then undo the choice.
+  await mode(page, 'Retouch');
+  await openSection(page, 'guides');
   await expect(page.locator('[data-filter="corners"]')).toHaveAttribute('data-selected', 'false');
-  // Guides: show them, turn one line off (the tracing ignores it), then undo the choice.
-  await page.getByRole('switch', { name: /Show guides/ }).click();
-  const guidesCount = page.locator('#guides-count');
-  await expect(guidesCount).toContainText(/[1-9]\d* followed/);
+  await expect(page.locator('[data-filter="guides"] [data-status]')).toContainText(/[1-9]\d* followed/);
   // (A horizontal line has an empty bounding box: dispatch the click instead of aiming at it.)
   await page.locator('[data-guide][data-status="followed"][aria-label^="Line"]').first().dispatchEvent('click');
   await expect(page.locator('[data-guide][data-status="off"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/screens/02e-guides.png' });
   await page.getByRole('button', { name: /Undo guide choices/ }).click();
   await expect(page.locator('[data-guide][data-status="off"]')).toHaveCount(0);
-  // Geometry 0: shapes are only candidates; a click forces one, which the tracing then follows.
+  // Geometry 0 (Expert › Tracing): shapes are only candidates; a click forces one, which the
+  // tracing then follows. The Tracing tab draws the guides for display only.
+  await expert(page, 'Tracing');
+  await openSection(page, 'geometry');
   const geometry = page.getByRole('slider', { name: 'Geometry' });
   await geometry.focus();
   await geometry.press('Home');
-  await expect(guidesCount).toContainText(/[1-9]\d* candidates?/);
+  await expect.poll(() => page.locator('[data-guide][data-status="candidate"]').count()).toBeGreaterThan(0);
+  await expect(page.locator('[data-guide]').first()).toHaveAttribute('aria-disabled', 'true');
+  await mode(page, 'Retouch');
+  await openSection(page, 'guides');
   await page.locator('[data-guide][data-status="candidate"]').first().dispatchEvent('click');
   await expect(page.locator('[data-guide][data-status="forced"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/screens/02f-forced-guide.png' });
   await page.getByRole('button', { name: /Undo guide choices/ }).click();
-  await geometry.press('End');
-  await shot(page, 'round4-refinement');
+  await expert(page, 'Tracing');
+  await openSection(page, 'geometry');
+  await page.getByRole('slider', { name: 'Geometry' }).focus();
+  await page.keyboard.press('End');
+  await shot(page, 'modes-tracing');
 
   // Simple: four controls only (Detail, Colors, HQ, Pixel art); Geometry set by hand is kept as
   // the slider moves, and counted in the banner until "Reset all to automatic".
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await mode(page, 'Simple');
   const simple = page.locator('[data-simple]');
   await page.getByRole('switch', { name: 'Automatic' }).click();
   await expect(simple.getByRole('checkbox')).toHaveCount(2);
@@ -159,12 +188,13 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   const detailSlider = simple.getByRole('slider', { name: 'Detail' });
   await detailSlider.focus();
   await detailSlider.press('Home');
-  await page.getByRole('tab', { name: 'Refinement' }).click();
-  await openSection('geometry');
+  await expert(page, 'Tracing');
+  await openSection(page, 'geometry');
   await expect(page.getByRole('slider', { name: 'Geometry' })).toHaveAttribute('aria-valuenow', '1');
-  await openSection('shapes');
+  await expert(page, 'Regions');
+  await openSection(page, 'smallest');
   await expect(page.getByRole('slider', { name: 'Smallest shape (px)' })).toHaveAttribute('aria-valuenow', '48');
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await mode(page, 'Simple');
   await page.getByRole('button', { name: 'Reset all to automatic' }).click();
   await expect(banner).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset Detail to automatic' }).click();
@@ -206,42 +236,67 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 15_000 });
   const vectorBefore = await vectorPaths();
 
-  // Four tabs, Simple selected by default (docs/UI.md, round 4).
-  await expect(page.getByRole('tab')).toHaveText(['Simple', 'Pre-processing', 'Guide detection', 'Refinement']);
+  // Three modes, Simple selected by default; Expert has its raster and vector tabs (docs/UI.md §9).
+  await expect(page.locator('aside [role="tablist"]').first().getByRole('tab')).toHaveText([
+    'Simple',
+    'Retouch',
+    'Expert',
+  ]);
+  await mode(page, 'Expert');
+  await expect(page.locator('[data-group="raster"] [role="tab"]')).toHaveText([
+    'Preparation',
+    'Edges',
+    'Shapes',
+    'Zones',
+    'Overview',
+  ]);
+  await expect(page.locator('[data-group="vector"] [role="tab"]')).toHaveText([
+    'Palette',
+    'Tracing',
+    'Regions',
+    'Finishing',
+  ]);
+  // The tab row is keyboard usable: the arrows move between the tabs of a group.
+  await page.locator('[data-group="raster"] [role="tab"]').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-group="raster"] [role="tab"]').nth(1)).toBeFocused();
 
-  // Pre-processing tab: the raster filters in their fixed order, each with its own view.
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  const preFilters = page.locator('[data-tab="preprocessing"] [data-filter]');
+  // Preparation: the raster filters in their fixed order, each with its one view.
+  await expert(page, 'Preparation');
+  const preFilters = page.locator('[data-tab="preparation"] [data-filter]');
   await expect
     .poll(() => preFilters.evaluateAll((els) => els.map((e) => e.getAttribute('data-filter'))))
     .toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
   // Every section closed at first; a click on a header opens it, a second click closes it again.
-  await expect(page.locator('[data-tab="preprocessing"] [data-selected="true"]')).toHaveCount(0);
+  await expect(page.locator('[data-tab="preparation"] [data-selected="true"]')).toHaveCount(0);
   const inputHeader = page.locator('[data-filter="input"] [data-accordion-trigger]');
   await inputHeader.click();
   await expect(page.locator('[data-filter="input"]')).toHaveAttribute('data-selected', 'true');
   await expect(page.locator('[data-layer="blocks"]')).toBeVisible({ timeout: 15_000 });
+  // One view per section: no view switch.
+  await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
   await inputHeader.click();
   await expect(page.locator('[data-filter="input"]')).toHaveAttribute('data-selected', 'false');
   await inputHeader.click();
   // Technical figures are folded away; the global switch shows them, and is remembered.
   await expect(page.getByText(/Engine memory/)).toBeHidden();
-  await expect(page.getByText('Main colors')).toBeHidden();
   const technical = page.getByRole('switch', { name: 'Show technical details' });
   await technical.click();
   await expect(page.getByText(/Engine memory/)).toBeVisible({ timeout: 15_000 });
-  // The image type is gone: no filter, no choice; what the image is made of is information only.
+  // The image type is gone: no filter, no choice.
   await expect(page.locator('[data-filter="preset"]')).toHaveCount(0);
   await expect(page.getByText('Image type')).toHaveCount(0);
-  await expect(page.locator('[data-filter="input"]')).toContainText('Main colors');
-  await shot(page, 'round3-preprocessing');
-  await technical.click();
-  await expect(page.getByText(/Engine memory/)).toBeHidden();
+  await shot(page, 'modes-preparation');
+  // The measurements of the vector tabs: the main colors are with the palette.
+  await expert(page, 'Palette');
+  await openSection(page, 'palette');
+  await expect(page.locator('[data-filter="palette"]')).toContainText('Main colors');
+  await page.getByRole('switch', { name: 'Show technical details' }).click();
+  await expect(page.locator('[data-filter="palette"]').getByText('Main colors', { exact: true })).toBeHidden();
 
-  // Guide detection: its overview draws the relevant guides of every script over the processed
-  // image; no junction is shown.
-  await page.getByRole('tab', { name: 'Guide detection' }).click();
-  await expect(page.locator('[data-filter="overview"]')).toHaveAttribute('data-selected', 'true');
+  // Overview: the relevant guides of every script over the processed image; no junction; each
+  // script can be hidden.
+  await expert(page, 'Overview');
   const guideLayer = page.locator('svg[data-guides]');
   await expect(guideLayer).toHaveAttribute('data-script', 'overview', { timeout: 15_000 });
   await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBeGreaterThan(0);
@@ -250,14 +305,19 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.getByText(/junction/i)).toHaveCount(0);
   await page.locator('[data-guide]').last().dispatchEvent('click');
   await expect(page.locator('[data-selected-guide]')).toContainText('relevance');
-  await shot(page, 'round3-detection-overview');
-
-  // Selecting a script shows its input and all of its guides, the dropped ones dashed.
+  await shot(page, 'modes-overview');
   const overviewCount = Number(await guideLayer.getAttribute('data-guides'));
-  await page.locator('[data-filter="edges"] [data-accordion-trigger]').click();
+  await page.getByRole('button', { name: 'Show Edges' }).click();
+  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBeLessThan(overviewCount);
+  await page.getByRole('button', { name: 'Show Edges' }).click();
+  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBe(overviewCount);
+
+  // Edges: the section shows its input and all of its guides, the dropped ones dashed.
+  await expert(page, 'Edges');
+  await expect(page.locator('svg[data-guides]')).toHaveCount(0);
+  await openSection(page, 'edges');
   await expect(guideLayer).toHaveAttribute('data-script', 'edges');
   await expect(page.locator('[data-layer="input"]')).toBeVisible();
-  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).not.toBe(overviewCount);
   // Opening it leaves the minimum relevance on automatic.
   await expect(page.getByRole('button', { name: 'Reset Minimum relevance to automatic' })).toHaveCount(0);
   // A higher minimum relevance drops more guides (display only).
@@ -266,42 +326,42 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.locator('[data-relevance="edges"] [role="slider"]').focus();
   await page.keyboard.press('End');
   await expect.poll(dropped).toBeGreaterThan(droppedBefore);
-  await shot(page, 'round3-detection-edges');
+  await shot(page, 'modes-edges');
   await page.getByRole('button', { name: 'Reset Minimum relevance to automatic' }).click();
-
-  // Edge detection: its map of edge points.
-  await page.getByRole('radio', { name: 'Points', exact: true }).click();
-  const edgeLayer = page.locator('[data-layer="edges"]');
-  await expect(edgeLayer).toBeVisible();
+  // Edge sharpness: its map of edge points by blur, with a plain-word status.
+  await openSection(page, 'sharpness');
+  await expect(page.locator('[data-filter="sharpness"] [data-status]')).toHaveText('Sharp edges');
+  const blurLayer = page.locator('[data-layer="blur"]');
+  await expect(blurLayer).toBeVisible();
   // The map has drawn pixels (edge points are opaque, the rest is clear).
   const drawn = () =>
-    edgeLayer.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+    blurLayer.locator('canvas').evaluate((c: HTMLCanvasElement) => {
       const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
       let n = 0;
       for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
       return n;
     });
   await expect.poll(drawn).toBeGreaterThan(0);
-  await page.getByRole('radio', { name: 'Status', exact: true }).click();
+  // A second click on the header closes it: the original alone.
+  await page.locator('[data-filter="sharpness"] [data-accordion-trigger]').click();
+  await expect(blurLayer).toHaveCount(0);
+
+  // Tracing › Boundaries: the boundary status (from the posterization) is a vector analysis.
+  await expert(page, 'Tracing');
+  await openSection(page, 'boundaries');
   await expect(page.locator('[data-layer="status"]')).toBeVisible();
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
-  // The other views are under "Display"; a second click on the header goes back to the overview.
-  await page.locator('[data-filter="edges"] [data-display]').click();
-  await page.getByRole('radio', { name: 'Blur', exact: true }).click();
-  await expect(page.locator('[data-layer="blur"]')).toBeVisible();
-  await page.locator('[data-filter="edges"] [data-accordion-trigger]').click();
-  await expect(page.locator('[data-filter="overview"]')).toHaveAttribute('data-selected', 'true');
 
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expert(page, 'Preparation');
   // Turning an optional filter off vectorizes again without it.
   await page.getByRole('switch', { name: 'Use Clean-up' }).click();
   await expect(page.locator('[data-filter="cleanup"]')).toContainText('Off');
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await mode(page, 'Simple');
   await expect(page.getByRole('img', { name: 'Vector' })).toBeVisible();
   await expect.poll(vectorPaths, { timeout: 15_000 }).not.toBe(vectorBefore);
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expert(page, 'Preparation');
   await page.getByRole('switch', { name: 'Use Clean-up' }).click();
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await mode(page, 'Simple');
   await expect.poll(vectorPaths, { timeout: 15_000 }).toBe(vectorBefore);
 
   // Language: switching to French translates the UI and <html lang>; the choice survives a reload.
@@ -364,7 +424,7 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await page.goto('/');
   await dropPixelArt(page);
   await expect(page.locator('footer')).toContainText('shapes', { timeout: 30_000 });
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expert(page, 'Preparation');
   await page.locator('[data-filter="pixelArt"] [data-accordion-trigger]').click();
   await expect(page.locator('[data-filter="pixelArt"]')).toContainText(/\d+ × \d+ pixels/, { timeout: 15_000 });
   // Before / after: the normalized pixel art over the original.
@@ -395,18 +455,19 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await page.keyboard.press('End');
   await expect(page.locator('[data-filter="pixelArt"]')).toContainText('100');
   // The skipped stages say so.
-  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  await expert(page, 'Edges');
   await expect(page.locator('[data-filter="edges"]')).toHaveAttribute('data-skipped', 'true');
-  await expect(page.locator('[data-filter="grid"]')).toBeVisible();
   await expect(page.locator('[data-filter="edges"]')).toContainText('Not used for pixel art');
-  await shot(page, 'round3-pixel-detection');
-  await page.getByRole('tab', { name: 'Refinement' }).click();
+  await expert(page, 'Shapes');
+  await expect(page.locator('[data-filter="grid"]')).toBeVisible();
+  await shot(page, 'modes-pixel-shapes');
+  await expert(page, 'Finishing');
   await expect(page.locator('[data-pixel-note]')).toBeVisible();
 
   // Detected automatically: the Simple checkbox shows it; unchecking forces it off, and back.
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expert(page, 'Preparation');
   await page.getByRole('button', { name: 'Reset the grid to automatic' }).click();
-  await page.getByRole('tab', { name: 'Simple' }).click();
+  await mode(page, 'Simple');
   const pixelArt = page.getByRole('checkbox', { name: 'Pixel art' });
   await expect(pixelArt).toBeChecked({ timeout: 15_000 });
   await expect(page.locator('[data-pixel-state]')).toContainText('Detected automatically');
@@ -421,20 +482,20 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   expect(errors).toEqual([]);
 });
 
-test('the technical-details switch is shared by the step tabs and survives a reload', async ({ page }) => {
+test('the technical-details switch is shared by the Expert tabs and survives a reload', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try an example' }).click();
   await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
+  await expert(page, 'Preparation');
   const technical = page.getByRole('switch', { name: 'Show technical details' });
   await expect(technical).not.toBeChecked();
   await technical.click();
-  await page.getByRole('tab', { name: 'Refinement' }).click();
+  await expert(page, 'Finishing');
   await expect(technical).toBeChecked();
   await page.reload();
   await page.getByRole('button', { name: 'Try an example' }).click();
   await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
-  await page.getByRole('tab', { name: 'Guide detection' }).click();
+  await expert(page, 'Overview');
   await expect(technical).toBeChecked();
   // Every fold opens with it: the overview's figures are shown.
   await expect(page.locator('[data-filter="overview"] [data-tech]')).toContainText('Edges', { timeout: 15_000 });

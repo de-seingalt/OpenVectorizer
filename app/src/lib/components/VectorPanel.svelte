@@ -43,6 +43,7 @@
     layerResult = null,
     opacity = $bindable(1),
     dim = $bindable(false),
+    loading = false,
     error = null,
   }: {
     tab: VectorTab;
@@ -58,6 +59,8 @@
     layerResult?: Omit<LayerResult, 'data'> | null;
     opacity?: number;
     dim?: boolean;
+    /** The map or the report is being computed (shown after a short delay by the caller). */
+    loading?: boolean;
     error?: string | null;
   } = $props();
 
@@ -216,7 +219,7 @@
   {/each}
 {/snippet}
 
-<div class="flex flex-col gap-4 p-4" data-tab={tab}>
+<div class="flex flex-col gap-4 p-4" aria-busy={loading} data-tab={tab}>
   <p class="text-xs text-muted-foreground">{t(`expert.intro.${tab}`)}</p>
   {#if pixel}
     <p class="rounded-md border p-2 text-xs" data-pixel-note>{t('refine.pixelArt')}</p>

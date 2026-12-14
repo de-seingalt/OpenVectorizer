@@ -1,19 +1,37 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Screenshots of the Pre-processing tab for review (docs/UI.md §8), with the example image and a
-// photo of the benchmark corpus. Runs only when SCREENSHOTS_DIR is set, on Chromium:
-//   SCREENSHOTS_DIR=DIR SCREENSHOTS_PREFIX=after pnpm test:e2e screens --project chromium
+// Screenshots for review (docs/UI.md §9): the three modes and every Expert tab with a section
+// open, on the example image, a photo and the coral reef of the benchmark corpus. Runs only when
+// SCREENSHOTS_DIR is set, on Chromium:
+//   SCREENSHOTS_DIR=DIR pnpm test:e2e screens --project chromium
 const dir = process.env.SCREENSHOTS_DIR;
 const prefix = process.env.SCREENSHOTS_PREFIX ?? 'ui';
-const PHOTO = '../testdata/corpus/photos/old-door-chania.jpg';
+const IMAGES = [
+  ['photo', '../testdata/corpus/photos/old-door-chania.jpg'],
+  ['reef', '../testdata/corpus/photos/colorful-underwater-landscape-of-a-coral-reef.jpg'],
+] as const;
+
+/** The section opened in each Expert tab for its second screenshot. */
+const SECTIONS: Record<string, string[]> = {
+  Preparation: ['noise', 'cleanup'],
+  Edges: ['edges', 'sharpness', 'busy'],
+  Shapes: ['shapes', 'strokes'],
+  Zones: ['zones'],
+  Overview: [],
+  Palette: ['palette'],
+  Tracing: ['boundaries', 'geometry'],
+  Regions: ['repair'],
+  Finishing: ['corners'],
+};
 
 test.use({ viewport: { width: 1280, height: 1000 } });
 
 async function shot(page: Page, name: string) {
   // (Let the maps and the summary of the step settle.)
   for (const tab of await page.locator('[data-tab]').all())
-    await expect(tab).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
-  await page.waitForTimeout(800);
+    await expect(tab).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+  await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 60_000 });
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: `${dir}/${prefix}-${name}.png` });
 }
 
@@ -23,46 +41,49 @@ async function openSection(page: Page, id: string) {
 }
 
 async function tour(page: Page, name: string) {
-  await expect(page.locator('footer')).toContainText('shapes', { timeout: 60_000 });
-  await page.getByRole('tab', { name: 'Pre-processing' }).click();
-  await shot(page, `${name}-tab`);
-  for (const id of ['input', 'noise', 'cleanup']) {
-    await openSection(page, id);
-    await shot(page, `${name}-${id}`);
-  }
-  // The other step tabs, when they follow the same layout (round 2).
-  await page.getByRole('tab', { name: 'Guide detection' }).click();
-  if ((await page.locator('[data-tab="detection"] [data-accordion-trigger]').count()) > 0) {
-    await shot(page, `${name}-detection`);
-    await openSection(page, 'edges');
-    await shot(page, `${name}-detection-edges`);
-    await page.getByRole('tab', { name: 'Refinement' }).click();
-    await shot(page, `${name}-refinement`);
-    for (const id of ['corners', 'geometry', 'shapes']) {
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 120_000 });
+  await page.getByRole('tab', { name: 'Simple' }).click();
+  await shot(page, `${name}-simple`);
+  await page.getByRole('tab', { name: 'Retouch' }).click();
+  await openSection(page, 'colors');
+  await shot(page, `${name}-retouch-colors`);
+  await openSection(page, 'corners');
+  await shot(page, `${name}-retouch-corners`);
+  await page.getByRole('tab', { name: 'Expert' }).click();
+  for (const [tab, sections] of Object.entries(SECTIONS)) {
+    const slug = tab.toLowerCase();
+    await page.locator('[data-expert-tabs]').getByRole('tab', { name: tab, exact: true }).click();
+    await shot(page, `${name}-expert-${slug}`);
+    for (const id of sections) {
       await openSection(page, id);
-      await shot(page, `${name}-refinement-${id}`);
+      await shot(page, `${name}-expert-${slug}-${id}`);
     }
   }
 }
 
-test('Pre-processing screenshots', async ({ page, browserName }) => {
-  test.skip(!dir || browserName !== 'chromium', 'screenshots for review only');
-  test.setTimeout(180_000);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Try an example' }).click();
-  await tour(page, 'example');
-
+async function open(page: Page, file: string) {
   await page.getByRole('tab', { name: 'Simple' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /^Open/ }).first().click();
-  await (await chooser).setFiles(PHOTO);
-  await tour(page, 'photo');
+  await (await chooser).setFiles(file);
+}
 
-  // The same section with every Technical details fold open (the global switch).
-  const technical = page.getByRole('switch', { name: 'Show technical details' });
-  if ((await technical.count()) > 0) {
-    await technical.click();
-    await shot(page, 'photo-cleanup-technical');
-    await technical.click();
+test('three modes screenshots', async ({ page, browserName }) => {
+  test.skip(!dir || browserName !== 'chromium', 'screenshots for review only');
+  test.setTimeout(900_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await tour(page, 'example');
+  for (const [name, file] of IMAGES) {
+    await open(page, file);
+    await tour(page, name);
   }
+
+  // One section with every Technical details fold open (the global switch).
+  await page.locator('[data-expert-tabs]').getByRole('tab', { name: 'Edges', exact: true }).click();
+  await openSection(page, 'edges');
+  const technical = page.getByRole('switch', { name: 'Show technical details' });
+  await technical.click();
+  await shot(page, 'reef-expert-edges-technical');
+  await technical.click();
 });
