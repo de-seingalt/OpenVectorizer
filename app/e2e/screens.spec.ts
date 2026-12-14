@@ -27,11 +27,12 @@ const SECTIONS: Record<string, string[]> = {
 test.use({ viewport: { width: 1280, height: 1000 } });
 
 async function shot(page: Page, name: string) {
-  // (Let the maps and the summary of the step settle.)
+  // (Let the maps and the summary of the step settle: the busy state shows after a delay.)
+  await page.waitForTimeout(800);
   for (const tab of await page.locator('[data-tab]').all())
     await expect(tab).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
   await expect(page.locator('[data-busy]')).toHaveCount(0, { timeout: 60_000 });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${dir}/${prefix}-${name}.png` });
 }
 
