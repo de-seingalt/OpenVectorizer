@@ -2,6 +2,7 @@
 //! model, input classification, Gaussian filters, pyramid, and the exact-coverage rasterizer.
 
 pub mod classify;
+pub mod colorfulness;
 pub mod coverage;
 pub mod gauss;
 pub mod noise;

@@ -53,6 +53,9 @@ pub struct AnalysisReport {
     pub cleanup: CleanupReport,
     /// What the image is made of: main colors, soft boundaries, thin strokes (information only).
     pub features: ImageFeatures,
+    /// Colorfulness of the analyzed image (Hasler and Süsstrunk), composited on white: under 15
+    /// hardly colorful, above 80 very colorful.
+    pub colorfulness: f64,
     /// Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
     /// junctions; the blobs are counted with the thin strokes).
     pub shapes: Vec<ShapeCount>,
@@ -227,6 +230,11 @@ pub struct EdgeReport {
     pub ridge_points: u32,
     pub ridges: u32,
     pub blobs: u32,
+    /// Width of the thin strokes (px), over their center points, and radius of the spots (px).
+    pub stroke_width: Option<Spread>,
+    pub spot_radius: Option<Spread>,
+    /// Share of the pixels in tiles that the edge detection skipped as flat.
+    pub skipped: f64,
 }
 
 /// Local complexity (§12.2): tiles whose edge density exceeds the image's.
@@ -428,6 +436,29 @@ impl Session {
             ridge_points: self.edges.ridges.len() as u32,
             ridges: self.edges.ridges.chains.len() as u32,
             blobs: self.detections.arena.count(Kind::Blob),
+            stroke_width: spread(
+                &mut self
+                    .edges
+                    .ridges
+                    .width
+                    .iter()
+                    .map(|&w| f64::from(w))
+                    .filter(|w| w.is_finite())
+                    .collect::<Vec<_>>(),
+            ),
+            spot_radius: spread(
+                &mut self
+                    .detections
+                    .arena
+                    .guides
+                    .iter()
+                    .filter_map(|g| match g.geometry {
+                        Geometry::Blob { r, .. } if g.kind == Kind::Blob => Some(r),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            skipped: s.skipped,
         };
         let (bw, bh, kappa) = self.busy.tiles();
         let busy = BusyReport {
@@ -464,6 +495,7 @@ impl Session {
             cleanup,
             shapes: self.shape_counts(),
             features: self.image_features(),
+            colorfulness: crate::raster::colorfulness::colorfulness(image),
             timings: self.timings.iter().map(|&(k, ms)| Timing { stage: k.to_owned(), ms }).collect(),
         }
     }

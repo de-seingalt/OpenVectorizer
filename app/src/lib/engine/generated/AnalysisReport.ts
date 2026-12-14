@@ -51,6 +51,11 @@ blur: Spread | null, edges: EdgeReport, busy: BusyReport, cleanup: CleanupReport
  */
 features: ImageFeatures, 
 /**
+ * Colorfulness of the analyzed image (Hasler and Süsstrunk), composited on white: under 15
+ * hardly colorful, above 80 very colorful.
+ */
+colorfulness: number, 
+/**
  * Base shapes of stage D, by kind (segments, corners, arcs, circles, ellipses,
  * junctions; the blobs are counted with the thin strokes).
  */

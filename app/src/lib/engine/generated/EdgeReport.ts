@@ -34,4 +34,12 @@ strength: Spread | null,
 /**
  * Thin strokes (Steger, §5.7): center points and strokes; blobs (§6.5).
  */
-ridgePoints: number, ridges: number, blobs: number, };
+ridgePoints: number, ridges: number, blobs: number, 
+/**
+ * Width of the thin strokes (px), over their center points, and radius of the spots (px).
+ */
+strokeWidth: Spread | null, spotRadius: Spread | null, 
+/**
+ * Share of the pixels in tiles that the edge detection skipped as flat.
+ */
+skipped: number, };

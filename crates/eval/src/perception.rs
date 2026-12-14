@@ -363,28 +363,11 @@ pub struct Triage {
 /// "slightly colorful" class of Hasler and Süsstrunk (2003), whose "not colorful" class is 0.
 pub const COLORFUL: f64 = 15.0;
 
-/// Colorfulness of an image composited on white (Hasler and Süsstrunk 2003, "Measuring
-/// colourfulness in natural images", SPIE 5007): with `rg = R − G` and `yb = (R + G) / 2 − B` on
-/// sRGB 0..255, `M = √(σ_rg² + σ_yb²) + 0.3 √(μ_rg² + μ_yb²)`. It follows the colorfulness people
-/// rate (correlation about 0.95 in their study): a lower M on the output is a duller image.
+/// Colorfulness of an image composited on white (Hasler and Süsstrunk 2003): the engine's own
+/// measurement ([`openvectorizer_core::raster::colorfulness`]), shared so that the benchmark and
+/// the interface report the same number. A lower value on the output is a duller image.
 pub fn colorfulness(img: &RgbaImage) -> f64 {
-    let (mut s, mut s2) = ([0.0f64; 2], [0.0f64; 2]);
-    let mut n = 0.0;
-    for p in img.data().as_chunks::<4>().0 {
-        let [r, g, b] = crate::over_white(p).map(|v| v * 255.0);
-        let (rg, yb) = (r - g, f64::midpoint(r, g) - b);
-        s[0] += rg;
-        s[1] += yb;
-        s2[0] += rg * rg;
-        s2[1] += yb * yb;
-        n += 1.0;
-    }
-    if n == 0.0 {
-        return 0.0;
-    }
-    let mean = [s[0] / n, s[1] / n];
-    let var = [(s2[0] / n - mean[0] * mean[0]).max(0.0), (s2[1] / n - mean[1] * mean[1]).max(0.0)];
-    (var[0] + var[1]).sqrt() + 0.3 * mean[0].hypot(mean[1])
+    openvectorizer_core::raster::colorfulness::colorfulness(img)
 }
 
 /// Seams and salient zones of `output` against `source`, with a map: the source dimmed to gray,
