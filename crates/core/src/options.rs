@@ -509,6 +509,9 @@ pub struct Experimental {
     /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
     /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
     pub relevant_guides: bool,
+    /// The edge detection (and the base shapes, thin strokes and spots that come from its edges)
+    /// reads the cleaned image, whatever `detection.edges.input.image` says (docs/UI.md §9.3).
+    pub edges_on_cleaned: bool,
     /// The parts of Detail measured apart (docs/research/08-detail-slider.md), in the units of the
     /// former single Detail: the initial number of colors of the palette, the merging of close
     /// colors and the tracing tolerance; `None`: from the slider's table ([`Driven`]).
@@ -527,6 +530,7 @@ impl Default for Experimental {
             repair: true,
             busy: false,
             relevant_guides: false,
+            edges_on_cleaned: false,
             detail_k0: None,
             detail_merge: None,
             detail_tolerance: None,
@@ -572,6 +576,7 @@ impl Experimental {
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
             "relevant_guides" => self.relevant_guides = flag,
+            "edges_on_cleaned" => self.edges_on_cleaned = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())
@@ -660,6 +665,15 @@ impl Options {
     /// Pixel art: the factor of Detail on the automatic merging tolerance of the cell colors.
     pub fn pixel_merge_factor(&self) -> f64 {
         pow(2.0, f64::from(PIXEL_MERGE_SLOPE * (DEFAULT_DETAIL - self.detail)))
+    }
+
+    /// The image the edge detection reads, resolved (the variant [`Experimental::edges_on_cleaned`]).
+    pub fn edge_input_image(&self) -> InputImage {
+        if self.experimental.edges_on_cleaned {
+            InputImage::Preprocessed
+        } else {
+            self.detection.edges.input.image
+        }
     }
 
     /// Strength of the clean-up, resolved.

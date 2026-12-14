@@ -103,6 +103,9 @@ enum Command {
         /// calibrated for it.
         #[arg(long)]
         compare: bool,
+        /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
+        #[arg(long)]
+        cleaned: bool,
     },
     /// Measure the primitive detectors of the custom algorithm (segments, corners, circles,
     /// ellipses, blobs) on synthetic scenes with an exact ground truth, their false detections
@@ -120,6 +123,9 @@ enum Command {
         /// Only list what the detectors miss under the condition of this row (0-based).
         #[arg(long)]
         dump: Option<usize>,
+        /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
+        #[arg(long)]
+        cleaned: bool,
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
@@ -233,7 +239,7 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`; numbers: `detail_k0`, `detail_merge`,
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `edges_on_cleaned`; numbers: `detail_k0`, `detail_merge`,
     /// `detail_tolerance` (docs/ALGORITHM.md §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
@@ -333,8 +339,12 @@ fn main() -> Result<()> {
             variants: &variants,
             filter: filter.as_deref(),
         }),
-        Command::Edges { scenes, size, compare } => edgebench::edges(scenes, size, compare),
-        Command::Detect { scenes, size, no_timings, dump, images } => {
+        Command::Edges { scenes, size, compare, cleaned } => {
+            edgebench::CLEANED.store(cleaned, std::sync::atomic::Ordering::Relaxed);
+            edgebench::edges(scenes, size, compare)
+        }
+        Command::Detect { scenes, size, no_timings, dump, images, cleaned } => {
+            edgebench::CLEANED.store(cleaned, std::sync::atomic::Ordering::Relaxed);
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
         Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, sites, opts } => {

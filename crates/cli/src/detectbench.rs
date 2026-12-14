@@ -5,9 +5,10 @@
 use std::time::Instant;
 
 use anyhow::Result;
+use openvectorizer_core::RgbaImage;
 use openvectorizer_core::analysis::analyze;
-use openvectorizer_core::detect::eval::{Accuracy, counts, measure, mismatches, run};
-use openvectorizer_core::detect::{DetectConfig, detect};
+use openvectorizer_core::detect::eval::{Accuracy, counts, measure, mismatches};
+use openvectorizer_core::detect::{DetectConfig, Detections, detect};
 use openvectorizer_core::edges::eval::{Content, scene};
 use openvectorizer_core::edges::{EdgeConfig, detect as edges};
 use openvectorizer_core::synth::Blend;
@@ -17,6 +18,21 @@ use openvectorizer_core::{Options, vectorize_traced};
 use crate::edgebench::{
     CONDITIONS, Condition, EMPTY_KINDS, degrade, empty_image, megapixels, peak_rss_mb, through_jpeg,
 };
+
+/// Stage D on `image` as the engine runs it (the edges read the cleaned image under `--cleaned`).
+fn run(image: &RgbaImage, config: &DetectConfig) -> Detections {
+    let (cleaned, analysis) = crate::edgebench::reading(image);
+    let image = cleaned.as_ref().unwrap_or(image);
+    let (e, _) = edges(image, &analysis, &EdgeConfig::default(), &mut || 0.0);
+    detect(image, &analysis, &e, config, &mut || 0.0).0
+}
+
+/// The default settings, with the edges on the cleaned image under `--cleaned`.
+fn options() -> Options {
+    let mut o = Options::default();
+    o.experimental.edges_on_cleaned = crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed);
+    o
+}
 
 fn conditions() -> Vec<Condition> {
     // sharp, 30 dB, 20 dB, blur 1, blur 2, JPEG q90, JPEG q50, JPEG q50 + blur 1, JPEG q30 + blur 1.
@@ -172,7 +188,7 @@ fn g_table(scenes: u32, size: u32) -> Result<()> {
         for k in 0..u64::from(scenes) {
             let sc = scene(1 + k, size, Content::Shapes, Blend::Srgb);
             let image = degrade(&sc, c, 1 + k)?;
-            let (_, trace) = vectorize_traced(&image, &Options::default(), true, &mut || 0.0)?;
+            let (_, trace) = vectorize_traced(&image, &options(), true, &mut || 0.0)?;
             let log = trace.association.pieces_log.unwrap_or_default();
             for (kind, pts) in primitives(&sc) {
                 let right = pts
@@ -255,7 +271,7 @@ fn f_table(scenes: u32) -> Result<()> {
     );
     for c in [CONDITIONS[0], CONDITIONS[10]] {
         for repair in [false, true] {
-            let mut options = Options::default();
+            let mut options = options();
             options.experimental.repair = repair;
             let (mut ok, mut total) = ([0u32; 2], [0u32; 2]);
             let mut found = [0u32; 11];
@@ -469,7 +485,7 @@ fn i_table(scenes: u32, size: u32) -> Result<()> {
         for k in 0..u64::from(scenes) {
             let sc = openvectorizer_core::synth::random::relation_scene(100 + k, size);
             let image = degrade(&sc, c, 100 + k)?;
-            let (_, trace) = vectorize_traced(&image, &Options::default(), true, &mut || 0.0)?;
+            let (_, trace) = vectorize_traced(&image, &options(), true, &mut || 0.0)?;
             let log = trace.association.pieces_log.unwrap_or_default();
             // Each element: the parameters of the piece of the right kind that draws most of it.
             let mut drawn: Vec<(u8, [f64; 3], [f64; 3])> = Vec::new();
@@ -627,7 +643,7 @@ fn timing_table(config: &DetectConfig) -> Result<()> {
     // The whole vectorization, with the stage-D and tracing laps (best of 3).
     let before = peak_rss_mb();
     {
-        let options = Options::default();
+        let options = options();
         let mut best = f64::INFINITY;
         let (mut lap, mut tracing) = (0.0, 0.0);
         for _ in 0..3 {

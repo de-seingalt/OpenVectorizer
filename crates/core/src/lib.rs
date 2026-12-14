@@ -182,6 +182,7 @@ impl SessionKey {
         let pre = &o.preprocessing;
         let det = &o.detection;
         let input = det.edges.input;
+        let image = o.edge_input_image();
         SessionKey {
             raster: RasterKey {
                 pixel_cap: analyzed_pixels((width, height), o),
@@ -195,9 +196,9 @@ impl SessionKey {
                 local_thresholds: det.edges.local_thresholds,
                 strokes: det.strokes,
                 shapes: det.shapes.enabled,
-                edge_input: input.image,
+                edge_input: image,
                 edge_blur: input.blur.to_bits(),
-                edge_denoise: if input.image == InputImage::Preprocessed {
+                edge_denoise: if image == InputImage::Preprocessed {
                     o.denoise_strength().to_bits()
                 } else {
                     0
@@ -248,6 +249,10 @@ struct RasterStages {
     /// the source.
     pixel: Option<pixel::Cells>,
     source_size: (u32, u32),
+    /// When the edges read the clean-up: the clean-up of `image` (`None` inside: it changed
+    /// nothing), which the palette then reads too (computed once).
+    #[allow(clippy::option_option)] // outer: the edges read it; inner: it changed something
+    cleaned: Option<Option<RgbaImage>>,
 }
 
 /// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
@@ -471,18 +476,31 @@ impl Session {
             Some(r) => r.edits_to_reduced(&options),
             None => options.clone(),
         };
-        // Stages A to D, kept from the previous session when their settings are the same.
-        let (raster, colors) = match previous {
+        // Stages A to D, kept from the previous session when their settings are the same. When
+        // the edges read the clean-up, it belongs to them (and its lap).
+        let (mut raster, colors) = match previous {
             Some(p) => {
+                let shared = p.key.raster.edge_input == InputImage::Preprocessed;
+                let (raster_cleaned, colors_cleaned) =
+                    if shared { (Some(p.cleaned), None) } else { (None, Some(p.cleaned)) };
                 let colors = p.key.same_colors(&key).then(|| {
                     let mut q = p.quantized;
                     q.labels = p.base_labels;
-                    let laps: analysis::Timings =
-                        p.timings.iter().filter(|t| matches!(t.0, "denoise" | "palette")).copied().collect();
-                    (p.cleaned, q, laps)
+                    let laps: analysis::Timings = p
+                        .timings
+                        .iter()
+                        .filter(|t| t.0 == "palette" || (t.0 == "denoise" && !shared))
+                        .copied()
+                        .collect();
+                    (colors_cleaned, q, laps)
                 });
-                let laps =
-                    p.timings.iter().filter(|t| matches!(t.0, "analysis" | "edges" | "detect")).copied();
+                let laps = p
+                    .timings
+                    .iter()
+                    .filter(|t| {
+                        matches!(t.0, "analysis" | "edges" | "detect") || (t.0 == "denoise" && shared)
+                    })
+                    .copied();
                 let raster = RasterStages {
                     image: p.image,
                     reduction: p.reduction,
@@ -494,6 +512,7 @@ impl Session {
                     inner: p.inner,
                     pixel: p.pixel_cells,
                     source_size: p.source_size,
+                    cleaned: raster_cleaned,
                 };
                 (raster, colors)
             }
@@ -512,12 +531,18 @@ impl Session {
             };
         // Compression artifacts are cleaned for the colors: the palette and the coverage
         // points are measured on the cleaned image.
+        let shared = raster.cleaned.take();
         let (cleaned, mut quantized) = if let Some((cleaned, quantized, laps)) = colors {
             timings.extend(laps);
-            (cleaned, quantized)
+            (cleaned.or(shared).flatten(), quantized)
         } else {
-            let cleaned = denoise::denoise(image, options.denoise_strength());
-            lap("denoise", &mut timings, clock);
+            let cleaned = if let Some(c) = shared {
+                c
+            } else {
+                let c = denoise::denoise(image, options.denoise_strength());
+                lap("denoise", &mut timings, clock);
+                c
+            };
             let quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
             lap("palette", &mut timings, clock);
             (cleaned, quantized)
@@ -866,14 +891,18 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
     lap("analysis", &mut timings, clock);
-    let input = edge_input(image, &options);
-    // The input's own planes, with the noise model of the pre-processing (its thresholds).
-    let input_analysis = input.as_ref().map(|input| {
-        let mut a = analysis::analyze_classified(input, analysis.info.clone(), false, &mut || 0.0).0;
-        a.noise = analysis.noise.clone();
-        a
-    });
-    let input_image = input.as_ref().unwrap_or(image);
+    // The clean-up, when the edges read it (docs/UI.md §9.3): computed once, the palette reads it.
+    let cleaned = (options.edge_input_image() == InputImage::Preprocessed)
+        .then(|| denoise::denoise(image, options.denoise_strength()));
+    if cleaned.is_some() {
+        lap("denoise", &mut timings, clock);
+    }
+    let base = cleaned.as_ref().and_then(Option::as_ref);
+    let blur = options.detection.edges.input.blur;
+    let blurred = (blur > 0.0).then(|| raster::gauss::blur_image(base.unwrap_or(image), f64::from(blur)));
+    let input = blurred.as_ref().or(base);
+    let input_analysis = input.map(|input| input_analysis(input, &analysis));
+    let input_image = input.unwrap_or(image);
     let read = input_analysis.as_ref().unwrap_or(&analysis);
     // Thin strokes (Steger) are for the topology repair (§8.2).
     let config = edges::EdgeConfig {
@@ -912,6 +941,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         inner,
         pixel: cells,
         source_size,
+        cleaned,
     }
 }
 
@@ -927,19 +957,25 @@ fn pixel_mode(options: &Options) -> Options {
     o
 }
 
-/// The image the edge detection reads when it is not `image` itself (docs/UI.md §3.2): its
-/// clean-up, blurred when asked. `None`: `image` as it is.
-fn edge_input(image: &RgbaImage, options: &Options) -> Option<RgbaImage> {
-    let input = options.detection.edges.input;
-    let cleaned = match input.image {
-        InputImage::Original => None,
-        InputImage::Preprocessed => denoise::denoise(image, options.denoise_strength()),
-    };
-    if input.blur > 0.0 {
-        Some(raster::gauss::blur_image(cleaned.as_ref().unwrap_or(image), f64::from(input.blur)))
-    } else {
-        cleaned
-    }
+/// The planes of `input`, an image derived from the one `analysis` measured (its clean-up, or a
+/// blur), with the noise model and classification of `analysis` (they set the thresholds).
+fn input_analysis(input: &RgbaImage, analysis: &analysis::Analysis) -> analysis::Analysis {
+    let mut a = analysis::analyze_classified(input, analysis.info.clone(), false, &mut || 0.0).0;
+    a.noise = analysis.noise.clone();
+    a
+}
+
+/// What the edge detection reads when it reads the cleaned image (docs/UI.md §9.3), for the
+/// measurement harnesses: the clean-up of `image` at `strength`, and its planes with the noise
+/// model of `analysis` (measured on `image`). `None`: the clean-up changed nothing.
+pub fn cleaned_reading(
+    image: &RgbaImage,
+    analysis: &analysis::Analysis,
+    strength: f32,
+) -> Option<(RgbaImage, analysis::Analysis)> {
+    let cleaned = denoise::denoise(image, strength)?;
+    let a = input_analysis(&cleaned, analysis);
+    Some((cleaned, a))
 }
 
 /// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the
@@ -1485,6 +1521,28 @@ mod tests {
         let blurred = with(ScriptInput { image: InputImage::Original, blur: 2.0 });
         let p90 = |r: &inspect::AnalysisReport| r.blur.expect("edge points").p90;
         assert!(p90(&blurred) > p90(&original) + 0.5, "{} vs {}", p90(&blurred), p90(&original));
+    }
+
+    #[test]
+    fn edges_on_the_cleaned_image_share_the_clean_up_with_the_palette() {
+        let image = scene();
+        let input = ScriptInput { image: InputImage::Preprocessed, blur: 0.0 };
+        let edges = EdgeDetection { input, ..EdgeDetection::default() };
+        let preprocessed =
+            Options { detection: Detection { edges, ..Detection::default() }, ..Options::default() };
+        let mut flagged = Options::default();
+        flagged.experimental.set("edges_on_cleaned=true").expect("known variant");
+        let svg = |o: &Options| vectorize(&image, o).expect("vectorize").svg;
+        let reference = svg(&preprocessed);
+        assert_eq!(svg(&flagged), reference);
+        assert_ne!(svg(&Options::default()), reference, "the edges read another image");
+        // A renewal that keeps the raster stages but not the colors reuses the clean-up.
+        let other = Options { max_colors: 6, ..preprocessed.clone() };
+        let renewed = Session::new(&image, &preprocessed, &mut || 0.0)
+            .and_then(|s| s.renew(&image, &other, &mut || 0.0))
+            .expect("session");
+        assert_eq!(renewed.trace(&other, false, &mut || 0.0).expect("trace").0.svg, svg(&other));
+        assert_eq!(renewed.timings.iter().filter(|t| t.0 == "denoise").count(), 1);
     }
 
     #[test]

@@ -2,11 +2,11 @@
 //! sub-pixel edge detection on synthetic scenes (docs/ALGORITHM.md §13.1).
 
 use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use openvectorizer_core::RgbaImage;
-use openvectorizer_core::analysis::analyze;
+use openvectorizer_core::analysis::{Analysis, analyze};
 use openvectorizer_core::calib::Tables;
 use openvectorizer_core::calib::generate::{calibrate as generate, to_rust};
 use openvectorizer_core::edges::eval::{
@@ -18,6 +18,7 @@ use openvectorizer_core::raster::Plane;
 use openvectorizer_core::synth::degrade::{blur, gaussian, noise, upscale_bilinear};
 use openvectorizer_core::synth::random::{ALL_KINDS, scene as random_scene};
 use openvectorizer_core::synth::{Blend, Fill, Geom, Scene, Shape, quantize};
+use openvectorizer_core::{Options, RgbaImage, cleaned_reading};
 
 use crate::bench::{from_dynamic, jpeg, to_dynamic};
 
@@ -113,10 +114,26 @@ pub(crate) fn degrade(sc: &Scene, c: Condition, seed: u64) -> Result<RgbaImage> 
     }
 }
 
-fn run(image: &RgbaImage, config: &EdgeConfig) -> Edges {
+/// `edges --cleaned` and `detect --cleaned`: the edges read the cleaned image, as under the
+/// engine variant `edges_on_cleaned` (docs/UI.md §9.3).
+pub(crate) static CLEANED: AtomicBool = AtomicBool::new(false);
+
+/// The image the edges are found on and its planes: `image`, or its clean-up at the default
+/// strength when `--cleaned` is set (the noise model stays that of `image`).
+pub(crate) fn reading(image: &RgbaImage) -> (Option<RgbaImage>, Analysis) {
     let mut clock = || 0.0;
     let (analysis, _) = analyze(image, &mut clock);
-    detect(image, &analysis, config, &mut clock).0
+    if CLEANED.load(Ordering::Relaxed)
+        && let Some((cleaned, a)) = cleaned_reading(image, &analysis, Options::default().denoise_strength())
+    {
+        return (Some(cleaned), a);
+    }
+    (None, analysis)
+}
+
+fn run(image: &RgbaImage, config: &EdgeConfig) -> Edges {
+    let (cleaned, analysis) = reading(image);
+    detect(cleaned.as_ref().unwrap_or(image), &analysis, config, &mut || 0.0).0
 }
 
 fn measure(
