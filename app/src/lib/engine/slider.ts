@@ -37,6 +37,8 @@ export const BUDGET_PIXELS = 1 << 20;
 export const BUDGET_DETAIL = 0.8;
 /** The engine's cap on the pixels analyzed. */
 export const PIXEL_CAP = 4 << 20;
+/** The smallest cap: no reduction below 256 × 256 pixels. */
+export const MIN_PIXEL_CAP = 1 << 16;
 /** Pixel art: automatic Rounding at Detail 0 (0 from the default up). */
 export const ROUNDING_AT_ZERO = 0.5;
 /** Pixel art without a grid: default and range of the cap on the cells of the longest side. */
@@ -72,9 +74,19 @@ export function driven(detail: number): Driven {
 /** Pixel art: Rounding on automatic. */
 export const autoRounding = (detail: number) => ROUNDING_AT_ZERO * Math.max(0, 1 - detail / DEFAULT_DETAIL);
 
+/**
+ * The pixels the engine analyzes for an image of `pixels` pixels (mirrors `Options::pixel_cap_for`):
+ * the cap, or the voluntary reduction `sizeRatio` (at least `MIN_PIXEL_CAP`, under `maxPixels`).
+ */
+export function analyzedPixels(o: Pick<Options, 'maxPixels' | 'sizeRatio'>, pixels: number): number {
+  if (o.sizeRatio === null) return Math.min(pixels, o.maxPixels || PIXEL_CAP);
+  const cap = Math.max(Math.ceil(pixels * o.sizeRatio * o.sizeRatio), MIN_PIXEL_CAP);
+  return Math.min(pixels, o.maxPixels ? Math.min(cap, o.maxPixels) : cap);
+}
+
 /** Detail as the engine applies it to an image of `pixels` pixels (the budget of HQ off). */
-export function budgetedDetail(o: Pick<Options, 'detail' | 'hq' | 'maxPixels'>, pixels: number): number {
-  const analyzed = Math.min(pixels, o.maxPixels || PIXEL_CAP);
+export function budgetedDetail(o: Pick<Options, 'detail' | 'hq' | 'maxPixels' | 'sizeRatio'>, pixels: number): number {
+  const analyzed = analyzedPixels(o, pixels);
   return !o.hq && analyzed > BUDGET_PIXELS ? Math.min(o.detail, BUDGET_DETAIL) : o.detail;
 }
 

@@ -137,6 +137,7 @@ pub fn vectorize_traced(
 #[allow(clippy::struct_excessive_bools)] // one switch per filter of step 1
 #[derive(Debug, Clone, PartialEq)]
 struct RasterKey {
+    /// The pixels analyzed at most (the cap of the settings for this source, §12.5).
     pixel_cap: u64,
     repair: bool,
     erf: bool,
@@ -176,13 +177,14 @@ struct SessionKey {
 }
 
 impl SessionKey {
-    fn of(o: &Options) -> Self {
+    /// The key of `o` for a source of `size` (the pixel cap depends on it, §9.3 of docs/UI.md).
+    fn of(o: &Options, (width, height): (u32, u32)) -> Self {
         let pre = &o.preprocessing;
         let det = &o.detection;
         let input = det.edges.input;
         SessionKey {
             raster: RasterKey {
-                pixel_cap: o.pixel_cap(),
+                pixel_cap: analyzed_pixels((width, height), o),
                 repair: o.experimental.repair,
                 erf: o.experimental.erf,
                 jpeg: pre.jpeg,
@@ -446,7 +448,7 @@ impl Session {
     /// keyed by `options`.
     fn keyed(mut session: Session, options: &Options, at: &Options) -> Session {
         if at.max_pixels != options.max_pixels {
-            session.key = SessionKey::of(options);
+            session.key = SessionKey::of(options, session.source_size);
             session.memory_pixels = session.image.width() * session.image.height();
         }
         session
@@ -463,7 +465,7 @@ impl Session {
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Built, Error> {
         let options = options.validated()?;
-        let key = SessionKey::of(&options);
+        let key = SessionKey::of(&options, (source.width(), source.height()));
         let previous = previous.filter(|p| p.key.raster == key.raster);
         let effective = |reduction: Option<Reduction>| match reduction {
             Some(r) => r.edits_to_reduced(&options),
@@ -701,7 +703,7 @@ impl Session {
     /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
     /// Smoothness, corner and guide edits, stacking and the seam filler differ).
     pub fn reusable(&self, options: &Options) -> bool {
-        SessionKey::of(&self.budgeted(options)) == self.key
+        SessionKey::of(&self.budgeted(options), self.source_size) == self.key
     }
 
     /// `options` within the budget of HQ off for this session's image ([`Options::budgeted`]).
@@ -836,8 +838,12 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         None => (source, options.clone()),
     };
     // Above the pixel cap, everything runs on the reduced image (§12.5).
-    let reduced = raster::resample::reduced_size(source.width(), source.height(), options.pixel_cap())
-        .map(|(w, h)| (raster::resample::reduce(source, w, h), Reduction::new(source, w, h)));
+    let reduced = raster::resample::reduced_size(
+        source.width(),
+        source.height(),
+        options.pixel_cap_for(source.width(), source.height()),
+    )
+    .map(|(w, h)| (raster::resample::reduce(source, w, h), Reduction::new(source, w, h)));
     let reduction = reduced.as_ref().map(|r| r.1);
     let pre = &options.preprocessing;
     let det = &options.detection;
@@ -914,6 +920,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
 fn pixel_mode(options: &Options) -> Options {
     let mut o = options.clone();
     o.denoise = Some(0.0);
+    o.size_ratio = None;
     o.detection.shapes.enabled = false;
     o.detection.strokes = false;
     o.experimental.repair = false;
@@ -1073,7 +1080,7 @@ fn sub_lap(stage: &str, name: &'static str) -> &'static str {
 
 /// The pixels analyzed for a source of `size`: up to the pixel cap.
 fn analyzed_pixels((w, h): (u32, u32), o: &Options) -> u64 {
-    (u64::from(w) * u64::from(h)).min(o.pixel_cap())
+    (u64::from(w) * u64::from(h)).min(o.pixel_cap_for(w, h))
 }
 
 /// Curve fitting settings derived from the user options.
@@ -1243,6 +1250,33 @@ mod tests {
         let out = vectorize(&image, &edited).expect("vectorize");
         let c = out.corners.iter().find(|c| c.edited).expect("edited corner");
         assert!(!c.sharp && (c.radius - 20.0).abs() < 1.0, "{c:?}");
+    }
+
+    #[test]
+    fn a_size_ratio_reduces_the_image_and_keeps_the_svg_size() {
+        let o = |r: Option<f32>, max_pixels: u32| Options { size_ratio: r, max_pixels, ..Options::default() };
+        // The cap follows the image's own size; Full size lifts the default cap; an explicit cap
+        // still lowers it; never below 256 × 256.
+        assert_eq!(o(Some(0.5), 0).pixel_cap_for(1000, 800), 200_000);
+        assert_eq!(o(Some(0.75), 0).pixel_cap_for(1000, 800), 450_000);
+        assert_eq!(o(Some(1.0), 0).pixel_cap_for(4000, 3000), 12_000_000);
+        assert_eq!(o(Some(1.0), 1 << 20).pixel_cap_for(4000, 3000), 1 << 20);
+        assert_eq!(o(Some(0.25), 0).pixel_cap_for(600, 400), u64::from(options::MIN_PIXEL_CAP));
+        assert_eq!(o(None, 0).pixel_cap_for(4000, 3000), options::PIXEL_CAP);
+        for bad in [0.0, -0.5, 1.5, f32::NAN] {
+            assert!(o(Some(bad), 0).validated().is_err(), "{bad}");
+        }
+        let (w, h) = (600u32, 480u32);
+        let data =
+            (0..w * h).flat_map(|i| if (i % w) < 300 { [200, 30, 30, 255] } else { [250, 250, 250, 255] });
+        let image = RgbaImage::new(w, h, data.collect()).expect("valid buffer");
+        let out = vectorize(&image, &o(Some(0.5), 0)).expect("vectorize");
+        assert!(out.svg.contains(r#"viewBox="0 0 300 240" width="600" height="480""#), "{}", &out.svg[..200]);
+        assert_eq!((out.stats.width, out.stats.height), (600, 480));
+        // Full size of an image under the cap is the automatic choice: the same session.
+        let session = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        assert!(session.reusable(&o(Some(1.0), 0)));
+        assert!(!session.reusable(&o(Some(0.5), 0)));
     }
 
     /// A 120 × 90 scene: a dark disc, a red square and a thin dark line on a light gradient, with

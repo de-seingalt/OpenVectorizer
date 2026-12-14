@@ -22,7 +22,8 @@ sourceWidth: number, sourceHeight: number,
  */
 width: number, height: number, 
 /**
- * Largest number of pixels analyzed.
+ * Pixels analyzed at most for this source: the cap of the settings (automatic, or the
+ * voluntary reduction), and no more than the source's own pixels.
  */
 pixelCap: number, 
 /**

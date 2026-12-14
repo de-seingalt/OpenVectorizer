@@ -87,4 +87,11 @@ hq: boolean,
  * Largest number of pixels analyzed; 0 = [`PIXEL_CAP`]. Above, the whole vectorization runs
  * on the image reduced by area resampling, and the SVG is scaled back to the image's size.
  */
-maxPixels: number, };
+maxPixels: number, 
+/**
+ * Voluntary reduction (docs/UI.md §9.3): the side of the analyzed image as a share of the
+ * source's (0 < r ≤ 1). `None`: automatic (the pixel cap). Set, it replaces the default cap
+ * ([`PIXEL_CAP`]: 1 is the full size); an explicit `max_pixels` and the memory safety net
+ * (§14.5) still lower it, and it never goes below [`MIN_PIXEL_CAP`]. Pixel art ignores it.
+ */
+sizeRatio: number | null, };

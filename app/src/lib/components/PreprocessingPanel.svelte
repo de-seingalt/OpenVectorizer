@@ -11,6 +11,7 @@
   import StepSection from '$lib/components/StepSection.svelte';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
+  import * as RadioGroup from '$lib/components/ui/radio-group';
   import { Separator } from '$lib/components/ui/separator';
   import { Slider } from '$lib/components/ui/slider';
   import { Switch } from '$lib/components/ui/switch';
@@ -28,6 +29,7 @@
   } from '$lib/engine';
   import {
     FILTERS,
+    SIZE_CHOICES,
     cleanupLevel,
     factorToSlider,
     grainLevel,
@@ -35,6 +37,9 @@
     isOn,
     resetFilter,
     setOn,
+    sizeAnalyzed,
+    sizeChoice,
+    sizeTooSmall,
     sliderToFactor,
     type FilterId,
     type View,
@@ -149,8 +154,12 @@
           .join(' · ');
       case 'noise':
         return t(`pre.noise.status.${grainLevel(meanNoise)}`);
-      case 'downscale':
+      case 'downscale': {
+        const choice = sizeChoice(options);
+        if (reduced && choice !== 'auto' && choice !== 'full')
+          return t('pre.downscale.status.chosen', { ratio: t(`pre.downscale.choices.${choice}.label`) });
         return t(reduced ? 'pre.downscale.status.reduced' : 'pre.downscale.status.full');
+      }
       case 'pixelArt':
         // The switch allows the detection; the status says what it decided (auto, on, off).
         if (pre.pixelArt === 'off') return t('pre.off');
@@ -173,7 +182,7 @@
   }
 
   /** The explanation of a view, for the Technical details (the pre-processing views). */
-  const VIEW_DETAILS = ['original', 'blocks', 'noise', 'pixelArt', 'cleaned', 'removed'] as const;
+  const VIEW_DETAILS = ['original', 'analyzed', 'blocks', 'noise', 'pixelArt', 'cleaned', 'removed'] as const;
   const viewDetail = (v: View) =>
     (VIEW_DETAILS as readonly View[]).includes(v)
       ? t(`pre.views.${v as (typeof VIEW_DETAILS)[number]}.detail`, { gain: info?.gain ?? 8 })
@@ -300,6 +309,37 @@
                 />
               </div>
             </div>
+          {:else if r && f.id === 'downscale'}
+            {#if pixel}
+              <p class="text-xs" data-size-pixel-art>{t('pre.downscale.notUsedInPixelArt')}</p>
+            {:else}
+              <div class="flex flex-col gap-2" data-size-choices>
+                <span id="size-label" class="text-sm">{t('pre.downscale.choice')}</span>
+                <RadioGroup.Root
+                  aria-labelledby="size-label"
+                  class="gap-1.5"
+                  value={sizeChoice(options)}
+                  onValueChange={(v) => {
+                    const c = SIZE_CHOICES.find((x) => x.id === v);
+                    if (c) options.sizeRatio = c.ratio;
+                  }}
+                >
+                  {#each SIZE_CHOICES as c (c.id)}
+                    {@const disabled = sizeTooSmall(c.id, r.sourceWidth, r.sourceHeight)}
+                    <div
+                      class="flex items-baseline gap-2 {disabled ? 'opacity-50' : ''}"
+                      title={disabled ? t('pre.downscale.tooSmall') : undefined}
+                    >
+                      <RadioGroup.Item value={c.id} id="size-{c.id}" {disabled} class="translate-y-0.5" />
+                      <Label for="size-{c.id}" class="shrink-0 font-normal">
+                        {t(`pre.downscale.choices.${c.id}.label`)}
+                      </Label>
+                      <span class="text-xs text-muted-foreground">{t(`pre.downscale.choices.${c.id}.hint`)}</span>
+                    </div>
+                  {/each}
+                </RadioGroup.Root>
+              </div>
+            {/if}
           {:else if r && f.id === 'noise'}
             <div class="flex flex-col gap-2">
               {@render setting('noise-scale', t('pre.noise.scale'), factor(pre.noiseScale ?? AUTO_VALUES.noiseScale), {
@@ -469,6 +509,15 @@
                   [t('pre.downscale.analyzed'), `${r.width}×${r.height}`],
                   [t('pre.downscale.cap'), `${decimal(r.pixelCap / (1 << 20), 1)} MP`],
                 ])}
+                <p>{t('pre.downscale.sizes')}</p>
+                {@render facts(
+                  SIZE_CHOICES.filter((c) => !sizeTooSmall(c.id, r.sourceWidth, r.sourceHeight)).map(
+                    (c): [string, string] => {
+                      const [w, h] = sizeAnalyzed(options, c.id, r.sourceWidth, r.sourceHeight);
+                      return [t(`pre.downscale.choices.${c.id}.label`), `${w}×${h}`];
+                    },
+                  ),
+                )}
               {:else if f.id === 'pixelArt'}
                 {#if pixel}
                   <p>{t('pre.pixelArt.roundingHint')}</p>

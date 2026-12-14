@@ -329,6 +329,11 @@
         "hint": "The image as given.",
         "detail": "nothing is drawn over the image."
       },
+      "analyzed": {
+        "label": "Image analyzed",
+        "hint": "The image at the size it is analyzed, before the clean-up.",
+        "detail": "the source reduced to the size analyzed (area resampling), drawn over the original's size, one square per analyzed pixel."
+      },
       "cleaned": {
         "label": "Cleaned image",
         "hint": "Drag the split to compare with the original.",
@@ -424,15 +429,46 @@
     "notUsedInPixelArt": "Not used for pixel art.",
     "downscale": {
       "name": "Image size",
-      "description": "The image is analyzed at most at the pixel cap (4 MP); the result is drawn at the original size.",
+      "description": "On automatic the image is analyzed at most at the pixel cap (4 MP); a ratio reduces its side on purpose (Full size lifts the cap). The result is always drawn at the original size. Measured on two photos (2.7 and 6 MP), the reef photo and two enlarged drawings (docs/UI.md §9.3): time ×0.55–0.7 at 3/4, ×0.3–0.45 at 1/2, ×0.15–0.3 at 1/3, ×0.12–0.25 at 1/4 of full size; drawings keep their accuracy down to 1/2, photos lose fine detail from 3/4.",
       "why": "the time and memory needed grow with the size.",
       "analyzed": "Analyzed (px)",
       "cap": "Cap",
-      "help": "Very large images are analyzed smaller to stay fast; the result keeps the full size.",
+      "help": "A smaller image is analyzed faster and gives a lighter result, with fewer details; the result keeps the full size.",
       "status": {
         "full": "Full size",
-        "reduced": "Reduced for speed"
-      }
+        "reduced": "Reduced for speed",
+        "chosen": "Reduced to {ratio}"
+      },
+      "choice": "Size analyzed",
+      "choices": {
+        "auto": {
+          "label": "Automatic",
+          "hint": "full size, reduced only when very large"
+        },
+        "full": {
+          "label": "Full size",
+          "hint": "every pixel; slower on very large images"
+        },
+        "threeQuarters": {
+          "label": "3/4",
+          "hint": "about 1.5× faster, little visible loss"
+        },
+        "half": {
+          "label": "1/2",
+          "hint": "about 2–3× faster, small details may go"
+        },
+        "third": {
+          "label": "1/3",
+          "hint": "about 3–6× faster, fine details lost"
+        },
+        "quarter": {
+          "label": "1/4",
+          "hint": "about 4–8× faster, main shapes only"
+        }
+      },
+      "tooSmall": "Not offered: the image would be smaller than 256 × 256 px.",
+      "sizes": "Size analyzed for each choice",
+      "notUsedInPixelArt": "Pixel art keeps one pixel per cell: the size is not reduced."
     },
     "pixelArt": {
       "name": "Pixel art",

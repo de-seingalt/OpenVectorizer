@@ -476,6 +476,11 @@ pub struct Options {
     /// Largest number of pixels analyzed; 0 = [`PIXEL_CAP`]. Above, the whole vectorization runs
     /// on the image reduced by area resampling, and the SVG is scaled back to the image's size.
     pub max_pixels: u32,
+    /// Voluntary reduction (docs/UI.md §9.3): the side of the analyzed image as a share of the
+    /// source's (0 < r ≤ 1). `None`: automatic (the pixel cap). Set, it replaces the default cap
+    /// ([`PIXEL_CAP`]: 1 is the full size); an explicit `max_pixels` and the memory safety net
+    /// (§14.5) still lower it, and it never goes below [`MIN_PIXEL_CAP`]. Pixel art ignores it.
+    pub size_ratio: Option<f32>,
     /// Engine variants under measurement (docs/ALGORITHM.md §16): not a user setting, not sent
     /// to the UI; set by the command-line tools.
     #[serde(skip)]
@@ -594,6 +599,7 @@ impl Default for Options {
             rounding: None,
             hq: false,
             max_pixels: 0,
+            size_ratio: None,
             experimental: Experimental::default(),
         }
     }
@@ -606,6 +612,17 @@ impl Options {
     /// The cap on the pixels analyzed (§12.5).
     pub fn pixel_cap(&self) -> u64 {
         if self.max_pixels == 0 { PIXEL_CAP } else { u64::from(self.max_pixels) }
+    }
+
+    /// The cap on the pixels analyzed for a source of `width` × `height` px: [`Options::pixel_cap`],
+    /// or the voluntary reduction [`Options::size_ratio`] (at least [`MIN_PIXEL_CAP`], under an
+    /// explicit `max_pixels`).
+    pub fn pixel_cap_for(&self, width: u32, height: u32) -> u64 {
+        let Some(r) = self.size_ratio else { return self.pixel_cap() };
+        let pixels = u64::from(width) * u64::from(height);
+        let r = f64::from(r);
+        let cap = ((pixels as f64 * r * r).ceil() as u64).max(u64::from(MIN_PIXEL_CAP));
+        if self.max_pixels == 0 { cap } else { cap.min(u64::from(self.max_pixels)) }
     }
 
     /// The settings driven by Detail, with the values set by hand in their place.
@@ -740,6 +757,11 @@ impl Options {
                 "maxPixels must be 0 or at least {MIN_PIXEL_CAP}, got {}",
                 self.max_pixels
             )));
+        }
+        if let Some(r) = self.size_ratio
+            && !(r > 0.0 && r <= 1.0)
+        {
+            return Err(Error::InvalidOption(format!("sizeRatio must be in (0, 1], got {r}")));
         }
         if let Some(a) = self.min_area_px
             && !(0.0..=128.0).contains(&a)

@@ -199,19 +199,22 @@
       .finally(() => inspecting--);
   });
 
+  /** The prepared image: the output of Preparation, which the later raster tabs read (§9.3). */
+  const prepared = $derived<View>(pixelArt ? 'pixelArt' : 'cleaned');
   /**
    * The raster under the view: a map of the analysis (or the image with the filter applied); for
    * guides, the image their script reads (the overview: the processed image the vectorization
-   * receives).
+   * receives). A raster tab with no section open shows the prepared image (docs/UI.md §9.3).
    */
   const layerKind = $derived.by((): View | null => {
+    if (view === 'original' && rasterTab) return prepared;
     if (view !== 'guides') return view;
     if (rasterTab === 'overview' && overviewMap) {
       const map = FILTERS.find((f) => f.id === overviewMap);
       if (map && !(pixelArt && map.skippedInPixelArt)) return map.view;
     }
     if (script === 'edges' || script === 'shapes' || script === 'strokes') return 'input';
-    return pixelArt ? 'pixelArt' : 'cleaned';
+    return prepared;
   });
 
   $effect(() => {
@@ -235,7 +238,8 @@
           kind,
           image: render(info, data),
           cover: coverage(info),
-          tiles: info.cell > 1,
+          // The analyzed image shows its own pixels: the reduction is visible.
+          tiles: info.cell > 1 || kind === 'analyzed',
           label: t(`pre.views.${kind}.label`),
         };
       }, inspectionFailed)

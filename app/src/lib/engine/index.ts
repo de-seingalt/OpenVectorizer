@@ -86,6 +86,7 @@ export const DEFAULT_OPTIONS: Options = {
   rounding: null,
   hq: false,
   maxPixels: 0,
+  sizeRatio: null,
 };
 
 /**

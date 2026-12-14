@@ -30,7 +30,8 @@ pub struct AnalysisReport {
     /// Size analyzed: the source, or its reduction to the pixel cap.
     pub width: u32,
     pub height: u32,
-    /// Largest number of pixels analyzed.
+    /// Pixels analyzed at most for this source: the cap of the settings (automatic, or the
+    /// voluntary reduction), and no more than the source's own pixels.
     pub pixel_cap: f64,
     /// JPEG detection (§4.1): the block-boundary step ratio and its significance (standard
     /// errors), with the thresholds both must reach.
@@ -282,6 +283,9 @@ pub struct Timing {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum LayerKind {
+    /// The image analyzed: the source reduced to the pixel cap (or by the size ratio), before
+    /// the clean-up (RGBA, at its own size).
+    Analyzed,
     /// The image after the clean-up.
     Cleaned,
     /// What the clean-up removed, amplified around mid gray.
@@ -851,6 +855,7 @@ impl Session {
                     data,
                 }
             }
+            LayerKind::Analyzed => Layer { info: info(Encoding::Rgba, w, h, 1), data: image.data().to_vec() },
             LayerKind::Cleaned => Layer {
                 info: info(Encoding::Rgba, w, h, 1),
                 data: self.cleaned.as_ref().unwrap_or(image).data().to_vec(),
@@ -1297,6 +1302,7 @@ mod tests {
         let session = Session::new(&image, &options, &mut || 0.0).expect("session");
         let before = session.trace(&options, false, &mut || 0.0).expect("trace").0.svg;
         for kind in [
+            LayerKind::Analyzed,
             LayerKind::Cleaned,
             LayerKind::Removed,
             LayerKind::Noise,

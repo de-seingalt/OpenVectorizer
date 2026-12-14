@@ -1,7 +1,15 @@
 // The sections of the Expert mode's raster tabs (docs/UI.md §9): the filters of Preparation and
 // the scripts that find guides on the raster, in pipeline order, each in one tab, whether the
 // rest of the pipeline needs it, how it is turned off, and its one view.
-import { DEFAULT_OPTIONS, driven, type LayerKind, type Options, type Script } from '$lib/engine';
+import {
+  DEFAULT_OPTIONS,
+  MIN_PIXEL_CAP,
+  analyzedPixels,
+  driven,
+  type LayerKind,
+  type Options,
+  type Script,
+} from '$lib/engine';
 
 export type FilterId =
   | 'input'
@@ -56,7 +64,7 @@ export type Filter = {
 export const FILTERS: readonly Filter[] = [
   { id: 'input', tab: 'preparation', role: 'required', view: 'blocks' },
   { id: 'noise', tab: 'preparation', role: 'required', view: 'noise' },
-  { id: 'downscale', tab: 'preparation', role: 'required', view: 'original' },
+  { id: 'downscale', tab: 'preparation', role: 'required', view: 'analyzed' },
   { id: 'pixelArt', tab: 'preparation', role: 'optional', view: 'pixelArt' },
   { id: 'cleanup', tab: 'preparation', role: 'optional', view: 'cleaned', skippedInPixelArt: true },
   { id: 'edges', tab: 'edges', role: 'required', view: 'guides', script: 'edges', skippedInPixelArt: true },
@@ -150,6 +158,8 @@ export function isManual(o: Options, id: FilterId): boolean {
       );
     case 'noise':
       return p.noiseScale !== null;
+    case 'downscale':
+      return o.sizeRatio !== null;
     case 'cleanup':
       return o.denoise !== null;
     case 'edges':
@@ -186,6 +196,9 @@ export function resetFilter(o: Options, id: FilterId) {
     case 'noise':
       p.noiseScale = null;
       break;
+    case 'downscale':
+      o.sizeRatio = null;
+      break;
     case 'cleanup':
       o.denoise = null;
       break;
@@ -203,6 +216,49 @@ export function resetFilter(o: Options, id: FilterId) {
       o.detection.shapes = structuredClone(DEFAULT_OPTIONS.detection.shapes);
       break;
   }
+}
+
+// Image size: the voluntary reduction (docs/UI.md §9.3, item 1).
+
+/** The choices of Image size: automatic (the engine's cap), then a ratio of the side. */
+export const SIZE_CHOICES = [
+  { id: 'auto', ratio: null },
+  { id: 'full', ratio: 1 },
+  { id: 'threeQuarters', ratio: 0.75 },
+  { id: 'half', ratio: 0.5 },
+  { id: 'third', ratio: 1 / 3 },
+  { id: 'quarter', ratio: 0.25 },
+] as const;
+export type SizeChoice = (typeof SIZE_CHOICES)[number]['id'];
+
+/** The choice of Image size that `o` holds (a ratio set elsewhere reads as the nearest one). */
+export function sizeChoice(o: Pick<Options, 'sizeRatio'>): SizeChoice {
+  const r = o.sizeRatio;
+  if (r === null) return 'auto';
+  let best: { id: SizeChoice; ratio: number } = { id: 'full', ratio: 1 };
+  for (const c of SIZE_CHOICES) if (c.ratio !== null && Math.abs(c.ratio - r) < Math.abs(best.ratio - r)) best = c;
+  return best.id;
+}
+
+/** The size analyzed with the choice `id` for an image of `width` × `height` px. */
+export function sizeAnalyzed(
+  o: Pick<Options, 'maxPixels'>,
+  id: SizeChoice,
+  width: number,
+  height: number,
+): [number, number] {
+  const ratio = SIZE_CHOICES.find((c) => c.id === id)?.ratio ?? null;
+  const pixels = width * height;
+  const analyzed = analyzedPixels({ maxPixels: o.maxPixels, sizeRatio: ratio }, pixels);
+  if (analyzed >= pixels) return [width, height];
+  const k = Math.sqrt(analyzed / pixels);
+  return [Math.max(1, Math.floor(width * k)), Math.max(1, Math.floor(height * k))];
+}
+
+/** Whether the choice `id` would go below the smallest size (256 × 256 px): then it is offered disabled. */
+export function sizeTooSmall(id: SizeChoice, width: number, height: number): boolean {
+  const ratio = SIZE_CHOICES.find((c) => c.id === id)?.ratio ?? null;
+  return ratio !== null && ratio < 1 && width * height * ratio * ratio < MIN_PIXEL_CAP;
 }
 
 /** A factor as a slider position: log₂, so that ×½ and ×2 are as far from ×1. */

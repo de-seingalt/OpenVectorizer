@@ -11,6 +11,10 @@ import {
   isOn,
   resetFilter,
   setOn,
+  SIZE_CHOICES,
+  sizeAnalyzed,
+  sizeChoice,
+  sizeTooSmall,
   sliderToFactor,
 } from './filters';
 
@@ -85,5 +89,36 @@ describe('plain-word statuses', () => {
     expect(cleanupLevel(0.9, 2.8)).toBe('light'); // a blurred photo
     expect(cleanupLevel(0.99, 7.1)).toBe('medium'); // the door
     expect(cleanupLevel(1, 11.7)).toBe('strong'); // the benchmark's noise variant
+  });
+});
+
+describe('image size', () => {
+  it('reads the choice back from the options, and resets to automatic', () => {
+    const o = structuredClone(DEFAULT_OPTIONS);
+    expect(sizeChoice(o)).toBe('auto');
+    expect(isManual(o, 'downscale')).toBe(false);
+    for (const c of SIZE_CHOICES) {
+      o.sizeRatio = c.ratio;
+      expect(sizeChoice(o)).toBe(c.id);
+    }
+    expect(isManual(o, 'downscale')).toBe(true);
+    resetFilter(o, 'downscale');
+    expect(o.sizeRatio).toBeNull();
+  });
+
+  it('gives the size analyzed by each choice, the full size lifting the cap', () => {
+    const o = structuredClone(DEFAULT_OPTIONS);
+    expect(sizeAnalyzed(o, 'half', 2000, 1356)).toEqual([1000, 678]);
+    expect(sizeAnalyzed(o, 'threeQuarters', 2000, 1356)).toEqual([1500, 1017]);
+    expect(sizeAnalyzed(o, 'full', 4000, 3000)).toEqual([4000, 3000]);
+    const [w, h] = sizeAnalyzed(o, 'auto', 4000, 3000);
+    expect(w * h).toBeLessThanOrEqual(4 << 20);
+  });
+
+  it('disables the choices that would go below 256 × 256 px', () => {
+    expect(sizeTooSmall('half', 960, 639)).toBe(false);
+    expect(sizeTooSmall('quarter', 960, 639)).toBe(true);
+    expect(sizeTooSmall('full', 100, 100)).toBe(false);
+    expect(sizeTooSmall('auto', 100, 100)).toBe(false);
   });
 });
