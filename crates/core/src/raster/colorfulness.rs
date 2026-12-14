@@ -4,7 +4,7 @@
 //! the benchmark to tell when an output is duller than its source (`crates/eval`).
 
 use crate::RgbaImage;
-use crate::num::math::hypot;
+use crate::num::math::hypot_corrected;
 
 /// sRGB (0..1) of an RGBA pixel composited over white.
 fn over_white(p: [u8; 4]) -> [f64; 3] {
@@ -31,7 +31,7 @@ pub fn colorfulness(img: &RgbaImage) -> f64 {
     }
     let mean = [s[0] / n, s[1] / n];
     let var = [(s2[0] / n - mean[0] * mean[0]).max(0.0), (s2[1] / n - mean[1] * mean[1]).max(0.0)];
-    (var[0] + var[1]).sqrt() + 0.3 * hypot(mean[0], mean[1])
+    (var[0] + var[1]).sqrt() + 0.3 * hypot_corrected(mean[0], mean[1])
 }
 
 #[cfg(test)]

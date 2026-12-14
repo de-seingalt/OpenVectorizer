@@ -8,9 +8,9 @@
 //! difference). Everything is computed in f64 in a fixed order: deterministic.
 
 use openvectorizer_core::RgbaImage;
+use openvectorizer_core::perception::{BoxStats, dist, mean_over};
+pub use openvectorizer_core::perception::{JND, LabImage, SIMILAR};
 
-/// \[perception] One just-noticeable difference, Oklab ×100 (about 0.02 in Oklab units).
-pub const JND: f64 = 2.0;
 /// \[perception] A step of the output is a visible boundary when the colors on either side
 /// differ by at least this much (one JND).
 const SEAM_VISIBLE: f64 = JND;
@@ -20,34 +20,6 @@ const SEAM_EDGE: f64 = 2.0 * JND;
 /// \[perception] … or by at least this share of the output step: a source change that explains
 /// most of the output step is an edge (or a steep ramp) the output follows.
 const SEAM_EXPLAINED: f64 = 0.5;
-/// \[perception] A seam lies in a smooth area: the spread of the smoothed source in a window of
-/// radius [`SMOOTH_RADIUS`] around it is under one JND (a ramp of up to about 1 ΔE per pixel;
-/// texture, such as ripples or foliage, is above).
-const SMOOTH_SPREAD: f64 = JND;
-/// \[taste] Radius of that window (px).
-const SMOOTH_RADIUS: usize = 3;
-/// \[taste] Radii of the surround windows, as shares of the image's shorter side (the
-/// center-surround scales, docs/research/10-perception.md §2.1).
-const SURROUND: [f64; 5] = [1.0 / 64.0, 1.0 / 32.0, 1.0 / 16.0, 1.0 / 8.0, 1.0 / 4.0];
-/// \[budget] Smallest surround radius (px), for small images.
-const MIN_SURROUND: usize = 3;
-/// \[perception] Smallest center-surround contrast of a salient pixel: four JNDs, an obvious
-/// difference.
-const SALIENT_CONTRAST: f64 = 4.0 * JND;
-/// \[perception] Smallest pop-out of a salient pixel: its distance to the surround mean in units
-/// of the surround's own spread (the target–distractor contrast against the distractor spread).
-const SALIENT_Z: f64 = 2.0;
-/// \[perception] Floor of the surround spread: one JND (a uniform surround does not make an
-/// invisible difference infinitely salient).
-const SPREAD_FLOOR: f64 = JND;
-/// \[taste] A salient zone with at least this many others of a similar color around it (within
-/// twice the largest surround radius) is an element of a texture, not a detail of its own: the group
-/// is seen as one textured region (docs/research/10-perception.md §2.2).
-const TEXTURE_NEIGHBORS: usize = 5;
-/// \[perception] Colors of zones closer than this (three JNDs) are similar.
-const SIMILAR: f64 = 3.0 * JND;
-/// \[taste] Smallest salient zone counted (px).
-const MIN_ZONE: usize = 9;
 /// \[perception] A salient zone is lost when the output's mean color over it is further from the
 /// source's than this share of the zone's contrast with its surround (melted into it) …
 const LOST_SHARE: f64 = 0.5;
@@ -56,52 +28,17 @@ const LOST_ALTERED: f64 = 5.0 * JND;
 /// \[perception] … and than this floor (two JNDs).
 const LOST_FLOOR: f64 = 2.0 * JND;
 
-/// An image in Oklab ×100, composited on white.
-#[derive(Debug, Clone)]
-pub struct LabImage {
-    pub width: usize,
-    pub height: usize,
-    pub px: Vec<[f64; 3]>,
-}
-
-impl LabImage {
-    pub fn of(img: &RgbaImage) -> Self {
-        let px = img
-            .data()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|p| crate::oklab(crate::over_white(p)).map(|v| v * 100.0))
-            .collect();
-        LabImage { width: img.width() as usize, height: img.height() as usize, px }
-    }
-
-    /// 3×3 box mean (over the pixels inside the image).
-    fn smoothed(&self) -> LabImage {
-        let (w, h) = (self.width, self.height);
-        let mut px = vec![[0.0; 3]; w * h];
-        for y in 0..h {
-            for x in 0..w {
-                let mut s = [0.0; 3];
-                let mut n = 0.0;
-                for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-                    for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
-                        let c = self.px[yy * w + xx];
-                        for k in 0..3 {
-                            s[k] += c[k];
-                        }
-                        n += 1.0;
-                    }
-                }
-                px[y * w + x] = s.map(|v| v / n);
-            }
-        }
-        LabImage { width: w, height: h, px }
-    }
-}
-
-fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+/// An image in Oklab ×100, composited on white, with the benchmark's own conversion
+/// ([`crate::oklab`], the one of its ΔE).
+pub fn lab_of(img: &RgbaImage) -> LabImage {
+    let px = img
+        .data()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| crate::oklab(crate::over_white(p)).map(|v| v * 100.0))
+        .collect();
+    LabImage { width: img.width() as usize, height: img.height() as usize, px }
 }
 
 /// The cracks (pairs of 4-neighbors) where the output has a visible boundary that the source
@@ -112,8 +49,7 @@ fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// step is a local maximum across the crack (so an anti-aliased step is counted once) and the
 /// colors one pixel beyond, at p − 1 and q + 1, differ by at least [`SEAM_VISIBLE`]. It is a seam
 /// when the source, smoothed 3×3, differs over the same span by less than [`SEAM_EDGE`] and
-/// less than [`SEAM_EXPLAINED`] of that output step, in a smooth area (the spread of the smoothed
-/// source around p under [`SMOOTH_SPREAD`]).
+/// less than [`SEAM_EXPLAINED`] of that output step, in a smooth area ([`BoxStats::smooth`]).
 pub fn seams(source: &LabImage, output: &LabImage) -> (Vec<bool>, u64) {
     let (w, h) = (source.width, source.height);
     let smooth = source.smoothed();
@@ -141,67 +77,13 @@ pub fn seams(source: &LabImage, output: &LabImage) -> (Vec<bool>, u64) {
                 continue;
             }
             let explained = dist(smooth.px[a], smooth.px[b]);
-            if explained < SEAM_EDGE
-                && explained < SEAM_EXPLAINED * visible
-                && stats.at(p % w, p / w, SMOOTH_RADIUS).1 < SMOOTH_SPREAD * SMOOTH_SPREAD
-            {
+            if explained < SEAM_EDGE && explained < SEAM_EXPLAINED * visible && stats.smooth(p % w, p / w) {
                 flags[p] = true;
                 count += 1;
             }
         }
     }
     (flags, count)
-}
-
-/// Box means and spreads of an image, from summed-area tables of L, a, b and L² + a² + b².
-struct BoxStats {
-    w: usize,
-    h: usize,
-    sums: [Vec<f64>; 4],
-}
-
-impl BoxStats {
-    fn of(img: &LabImage) -> Self {
-        let (w, h) = (img.width, img.height);
-        BoxStats {
-            w,
-            h,
-            sums: [
-                integral(w, h, |i| img.px[i][0]),
-                integral(w, h, |i| img.px[i][1]),
-                integral(w, h, |i| img.px[i][2]),
-                integral(w, h, |i| img.px[i].iter().map(|v| v * v).sum()),
-            ],
-        }
-    }
-
-    /// Mean color and total variance over the square of radius `r` around (x, y), clipped to the
-    /// image.
-    fn at(&self, x: usize, y: usize, r: usize) -> ([f64; 3], f64) {
-        let (w, h) = (self.w, self.h);
-        let (x0, x1, y0, y1) =
-            (x.saturating_sub(r), (x + r + 1).min(w), y.saturating_sub(r), (y + r + 1).min(h));
-        let n = ((x1 - x0) * (y1 - y0)) as f64;
-        let box_sum = |t: &Vec<f64>| {
-            t[y1 * (w + 1) + x1] - t[y0 * (w + 1) + x1] - t[y1 * (w + 1) + x0] + t[y0 * (w + 1) + x0]
-        };
-        let mean = [box_sum(&self.sums[0]) / n, box_sum(&self.sums[1]) / n, box_sum(&self.sums[2]) / n];
-        let var = (box_sum(&self.sums[3]) / n - mean.iter().map(|v| v * v).sum::<f64>()).max(0.0);
-        (mean, var)
-    }
-}
-
-/// Summed-area table of a per-pixel value, (w + 1) × (h + 1).
-fn integral(w: usize, h: usize, f: impl Fn(usize) -> f64) -> Vec<f64> {
-    let mut t = vec![0.0; (w + 1) * (h + 1)];
-    for y in 0..h {
-        let mut row = 0.0;
-        for x in 0..w {
-            row += f(y * w + x);
-            t[(y + 1) * (w + 1) + x + 1] = t[y * (w + 1) + x + 1] + row;
-        }
-    }
-    t
 }
 
 /// A salient zone of the source and how the output kept it.
@@ -228,123 +110,22 @@ impl Zone {
     }
 }
 
-/// The salient pixels of the source: center-surround pop-out in Oklab (docs/research/10 §2.1).
-/// Each pixel (smoothed 3×3) is compared with the mean of a square surround at five scales
-/// ([`SURROUND`]); it is salient at a scale when its distance to that mean is at least
-/// [`SALIENT_CONTRAST`] and at least [`SALIENT_Z`] times the surround's spread (the root of its
-/// total variance, floored at [`SPREAD_FLOOR`]). Returns, per pixel, the surround mean of the
-/// scale where it pops out most, or `None`.
-pub fn salient_pixels(source: &LabImage) -> Vec<Option<[f64; 3]>> {
-    let (w, h) = (source.width, source.height);
-    let s = source.smoothed();
-    let stats = BoxStats::of(&s);
-    let radii = radii(w, h);
-    let mut out = vec![None; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let c = s.px[y * w + x];
-            let mut best: Option<(f64, [f64; 3])> = None;
-            for &r in &radii {
-                let (mean, var) = stats.at(x, y, r);
-                let contrast = dist(c, mean);
-                let z = contrast / (var + SPREAD_FLOOR * SPREAD_FLOOR).sqrt();
-                if contrast >= SALIENT_CONTRAST && z >= SALIENT_Z && best.is_none_or(|(b, _)| z > b) {
-                    best = Some((z, mean));
-                }
-            }
-            out[y * w + x] = best.map(|(_, m)| m);
-        }
-    }
-    out
-}
-
-/// The surround radii of an image (px), increasing.
-fn radii(w: usize, h: usize) -> Vec<usize> {
-    let short = w.min(h) as f64;
-    let mut radii: Vec<usize> =
-        SURROUND.iter().map(|f| ((short * f).round() as usize).max(MIN_SURROUND)).collect();
-    radii.dedup();
-    radii
-}
-
-/// The salient zones (8-connected components of salient pixels of at least [`MIN_ZONE`] px, a
-/// pixel joining a neighbor of a similar color, closer than [`SIMILAR`]: the stripes of a
-/// multicolored object are zones of their own; less the elements of textures: [`TEXTURE_NEIGHBORS`]) and how `output` kept them: a zone is
-/// lost when the output's mean color over it is further from the source's than [`LOST_SHARE`] of
-/// the zone's contrast or than [`LOST_ALTERED`], and than [`LOST_FLOOR`].
+/// The salient zones of the source ([`openvectorizer_core::perception::salient_zones`]), less
+/// the texture elements, and how `output` kept them: a zone is lost when the output's mean color
+/// over it is further from the source's than [`LOST_SHARE`] of the zone's contrast or than
+/// [`LOST_ALTERED`], and than [`LOST_FLOOR`].
 pub fn salient_zones(source: &LabImage, output: &LabImage) -> Vec<Zone> {
-    let (w, h) = (source.width, source.height);
-    let salient = salient_pixels(source);
-    let mut seen = vec![false; w * h];
-    let mut zones = Vec::new();
-    let mut stack = Vec::new();
-    for start in 0..w * h {
-        if seen[start] || salient[start].is_none() {
-            continue;
-        }
-        seen[start] = true;
-        stack.push(start);
-        let mut pixels = Vec::new();
-        while let Some(i) = stack.pop() {
-            pixels.push(i);
-            let (x, y) = (i % w, i / w);
-            for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-                for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
-                    let j = yy * w + xx;
-                    if !seen[j] && salient[j].is_some() && dist(source.px[i], source.px[j]) < SIMILAR {
-                        seen[j] = true;
-                        stack.push(j);
-                    }
-                }
-            }
-        }
-        if pixels.len() < MIN_ZONE {
-            continue;
-        }
-        pixels.sort_unstable();
-        let mean = |f: &dyn Fn(usize) -> [f64; 3]| {
-            let mut s = [0.0; 3];
-            for &i in &pixels {
-                let c = f(i);
-                for k in 0..3 {
-                    s[k] += c[k];
-                }
-            }
-            s.map(|v| v / pixels.len() as f64)
-        };
-        let src = mean(&|i| source.px[i]);
-        let out = mean(&|i| output.px[i]);
-        let surround = mean(&|i| salient[i].unwrap_or_default());
-        let mut zone = Zone { pixels, source: src, output: out, surround, lost: false };
-        zone.lost = zone.error() > LOST_FLOOR.max((LOST_SHARE * zone.contrast()).min(LOST_ALTERED));
-        zones.push(zone);
-    }
-    // Texture elements: many similar zones close together.
-    let reach = 2.0 * radii(w, h).last().copied().unwrap_or(MIN_SURROUND) as f64;
-    let centers: Vec<(f64, f64)> = zones
-        .iter()
+    openvectorizer_core::perception::salient_zones(source)
+        .into_iter()
+        .filter(|z| !z.texture)
         .map(|z| {
-            let n = z.pixels.len() as f64;
-            let (sx, sy) =
-                z.pixels.iter().fold((0.0, 0.0), |(sx, sy), &i| (sx + (i % w) as f64, sy + (i / w) as f64));
-            (sx / n, sy / n)
+            let out = mean_over(&z.pixels, &|i| output.px[i]);
+            let mut zone =
+                Zone { pixels: z.pixels, source: z.source, output: out, surround: z.surround, lost: false };
+            zone.lost = zone.error() > LOST_FLOOR.max((LOST_SHARE * zone.contrast()).min(LOST_ALTERED));
+            zone
         })
-        .collect();
-    let texture: Vec<bool> = (0..zones.len())
-        .map(|a| {
-            let near = (0..zones.len())
-                .filter(|&b| {
-                    b != a
-                        && (centers[a].0 - centers[b].0).hypot(centers[a].1 - centers[b].1) <= reach
-                        && dist(zones[a].source, zones[b].source) < SIMILAR
-                })
-                .count();
-            near >= TEXTURE_NEIGHBORS
-        })
-        .collect();
-    let mut it = texture.iter();
-    zones.retain(|_| !*it.next().unwrap_or(&false));
-    zones
+        .collect()
 }
 
 /// The triage metrics of one (source, output) pair.
@@ -634,6 +415,46 @@ mod tests {
         let (v, d, g) = (m(vivid), m(dull), m(gray));
         assert!(v > 2.0 * d && d > COLORFUL, "{v} {d}");
         assert!(g < 1e-9, "{g}");
+    }
+
+    /// A synthetic scene of the benchmark, rendered (testdata/synthetic).
+    fn scene(name: &str) -> RgbaImage {
+        let path = format!("{}/../../testdata/synthetic/{name}.svg", env!("CARGO_MANIFEST_DIR"));
+        let svg = std::fs::read_to_string(&path).expect("a synthetic scene");
+        let size = |attr: &str| -> u32 {
+            let at = svg.find(&format!("{attr}=\"")).expect("a size") + attr.len() + 2;
+            svg[at..].split('"').next().and_then(|v| v.parse().ok()).expect("a number")
+        };
+        crate::render_svg(&svg, size("width"), size("height")).expect("rendered")
+    }
+
+    /// The engine's analyses on scenes 08 to 10 (docs/ALGORITHM.md §7.5): the spots are salient
+    /// zones, each with the hue of its paint; the backgrounds are smooth gradients.
+    #[test]
+    fn synthetic_spots_are_salient_and_their_ramps_smooth() {
+        use openvectorizer_core::perception::{salient_zones, smooth_areas};
+        // (Scene, spots, the largest gradient's share of the image at least.)
+        for (name, spots, share) in [
+            ("08-water-gradient-spots", 7, 0.9),
+            ("09-radial-gradient-spots", 6, 0.9),
+            ("10-sky-shared-hue", 6, 0.6),
+        ] {
+            let img = scene(name);
+            let lab = LabImage::of(&img);
+            let zones: Vec<_> = salient_zones(&lab).into_iter().filter(|z| !z.texture).collect();
+            assert_eq!(zones.len(), spots, "{name}");
+            assert!(zones.iter().all(|z| z.hue().is_some()), "{name}: the spots are colored");
+            let areas = smooth_areas(&lab);
+            let n = (lab.width * lab.height) as f64;
+            let largest = areas.iter().filter(|a| a.gradient()).map(|a| a.pixels.len()).max().unwrap_or(0);
+            assert!(largest as f64 >= share * n, "{name}: largest gradient {:.2}", largest as f64 / n);
+            eprintln!(
+                "{name}: {} zones, gradient {:.2}, {} areas",
+                zones.len(),
+                largest as f64 / n,
+                areas.len()
+            );
+        }
     }
 
     #[test]

@@ -2,6 +2,8 @@
 import type { Encoding } from "./Encoding";
 import type { LayerKind } from "./LayerKind";
 import type { LegendEntry } from "./LegendEntry";
+import type { SalientReport } from "./SalientReport";
+import type { SmoothReport } from "./SmoothReport";
 
 /**
  * Description of the bytes of a [`Layer`].
@@ -35,4 +37,12 @@ counts: Array<number>,
 /**
  * Zones: the families of the map.
  */
-legend: Array<LegendEntry>, };
+legend: Array<LegendEntry>, 
+/**
+ * Salient zones: what the map shows.
+ */
+salient: SalientReport | null, 
+/**
+ * Smooth areas: what the map shows.
+ */
+smooth: SmoothReport | null, };

@@ -127,7 +127,7 @@ pub fn evaluate(source: &RgbaImage, svg: &str) -> Result<Metrics, Error> {
 pub fn evaluate_with_map(source: &RgbaImage, svg: &str) -> Result<(Metrics, RgbaImage), Error> {
     let rendered = render_svg(svg, source.width(), source.height())?;
     let (mut des, sq_err) = per_pixel(source, &rendered);
-    let (src_lab, out_lab) = (perception::LabImage::of(source), perception::LabImage::of(&rendered));
+    let (src_lab, out_lab) = (perception::lab_of(source), perception::lab_of(&rendered));
     let (triage, zones, seams) = perception::triage(&src_lab, &out_lab, &des);
     let map =
         RgbaImage::new(source.width(), source.height(), perception::triage_map(&src_lab, &zones, &seams))?;

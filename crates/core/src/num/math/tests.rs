@@ -3,7 +3,9 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use super::{acos, asin, atan, atan2, cbrt, cos, exp, hypot, ln, ln_1p, pow, sin, sin_cos, tan};
+use super::{
+    acos, asin, atan, atan2, cbrt, cos, exp, hypot, hypot_corrected, ln, ln_1p, pow, sin, sin_cos, tan,
+};
 
 /// `SplitMix64`: tiny deterministic generator, local to the tests.
 struct Rng(u64);
@@ -299,6 +301,30 @@ fn hypot_matches_std() {
         ],
     );
     check2("hypot", hypot, f64::hypot, &ps, 1);
+}
+
+#[test]
+fn hypot_corrected_gives_the_bits_of_std() {
+    // (Of glibc's, correctly rounded: the benchmark's colorfulness and salient zones were
+    // measured with it.)
+    let ps = sample(
+        11,
+        &[
+            (200_000, &|r| (r.uniform(-300.0, 300.0), r.uniform(-300.0, 300.0))),
+            (100_000, &|r| (r.log_uniform(-400, 400, true), r.log_uniform(-400, 400, true))),
+            (50_000, &|r| {
+                let x = r.log_uniform(-40, 40, true);
+                (x, r.jitter(x, 1 << 40))
+            }),
+            (20_000, &|r| (r.log_uniform(-1022, 1023, true), r.log_uniform(-1022, 1023, true))),
+        ],
+    );
+    let inside = ps.iter().filter(|(a, b)| a.abs().max(b.abs()) < 1e150 && a.abs().min(b.abs()) > 1e-150);
+    let exact: Vec<(f64, f64)> = inside.copied().collect();
+    check2("hypot_corrected", hypot_corrected, f64::hypot, &exact, 0);
+    check2("hypot_corrected (all)", hypot_corrected, f64::hypot, &ps, 1);
+    assert_eq!(hypot_corrected(3.0, 4.0), 5.0);
+    assert_eq!(hypot_corrected(0.0, -2.5), 2.5);
 }
 
 const SPECIAL: [f64; 18] = [

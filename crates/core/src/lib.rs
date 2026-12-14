@@ -27,6 +27,7 @@ pub mod inspect;
 pub mod num;
 mod options;
 pub mod palette;
+pub mod perception;
 pub mod pixel;
 pub mod planar;
 pub mod raster;

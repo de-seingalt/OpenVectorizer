@@ -112,8 +112,19 @@ pub struct Zones {
     pub families: Vec<Family>,
 }
 
+/// The color that paints a family of hue `hue` (degrees; `None`: neutral) on a map (sRGB).
+pub(crate) fn family_color(hue: Option<f64>) -> [u8; 3] {
+    match hue {
+        None => oklab_to_srgb(Lab { l: NEUTRAL_L, a: 0.0, b: 0.0 }),
+        Some(h) => {
+            let (sn, cs) = sin_cos(h.to_radians());
+            oklab_to_srgb(Lab { l: PAINT_L, a: PAINT_C * cs as f32, b: PAINT_C * sn as f32 })
+        }
+    }
+}
+
 /// Circular distance between two hues (degrees).
-fn hue_distance(a: f64, b: f64) -> f64 {
+pub(crate) fn hue_distance(a: f64, b: f64) -> f64 {
     let d = (a - b).rem_euclid(360.0);
     d.min(360.0 - d)
 }
@@ -311,19 +322,10 @@ pub fn zones(image: &RgbaImage, settings: &ZoneSettings) -> Zones {
         sums[f].0 += f64::from(c) * cs;
         sums[f].1 += f64::from(c) * sn;
     }
-    let paint = |hue: Option<f64>, l: f32| -> [u8; 3] {
-        match hue {
-            None => oklab_to_srgb(Lab { l, a: 0.0, b: 0.0 }),
-            Some(h) => {
-                let (sn, cs) = sin_cos(h.to_radians());
-                oklab_to_srgb(Lab { l, a: PAINT_C * cs as f32, b: PAINT_C * sn as f32 })
-            }
-        }
-    };
     let mut families: Vec<(usize, Family)> = (0..k)
         .map(|f| {
             let hue = (f > 0).then(|| atan2(sums[f].1, sums[f].0).to_degrees().rem_euclid(360.0));
-            let color = paint(hue, if f == 0 { NEUTRAL_L } else { PAINT_L });
+            let color = family_color(hue);
             (f, Family { hue, pixels: pixels[f], zones: count[f], color })
         })
         .filter(|(f, fam)| *f == 0 || fam.pixels > 0)

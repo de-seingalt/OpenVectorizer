@@ -25,6 +25,7 @@
     clippy::eq_op
 )]
 
+mod corrected;
 mod exp_log;
 mod inv_trig;
 mod misc;
@@ -37,6 +38,7 @@ mod trig;
 #[allow(clippy::disallowed_methods)] // compares against `std`'s transcendental functions
 mod tests;
 
+pub use corrected::hypot_corrected;
 pub use exp_log::{exp, ln, ln_1p};
 pub use inv_trig::{acos, asin, atan, atan2};
 pub use misc::{cbrt, hypot};

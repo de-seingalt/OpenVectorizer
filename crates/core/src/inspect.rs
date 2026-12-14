@@ -13,9 +13,10 @@ use crate::detect::arena::{Geometry, Kind, RasterGuide, dto_kind, path};
 use crate::edges::{FLAG_CROWDED, FLAG_FALLBACK, FLAG_STROKE};
 use crate::guide::GuideKind;
 use crate::num::math::ln;
+use crate::perception::{LabImage, SLOPE_TOP, Salient, salient_zones, smooth_areas};
 use crate::raster::classify::{JPEG_SCORE, JPEG_SIGNIFICANCE};
 use crate::raster::noise::{FACTOR_RANGE, TILE as NOISE_TILE};
-use crate::zones::{ZoneSettings, zones};
+use crate::zones::{HUE_TOLERANCE, ZoneSettings, family_color, hue_distance, zones};
 use crate::{RgbaImage, Session};
 
 /// What the raster analysis of a session measured (stages A to C).
@@ -307,6 +308,12 @@ pub enum LayerKind {
     Input,
     /// Pixel art: each cell painted with its output color, at the size of the source (RGBA).
     PixelArt,
+    /// Salient zones: the image in dim gray, the zones that pop out painted by hue family, the
+    /// texture elements light (RGBA, with a legend and [`LayerInfo::salient`]).
+    Salient,
+    /// Smooth areas: the image in dim gray, the smooth gradients painted by their slope, the
+    /// flat smooth areas a lighter gray (RGBA, with [`LayerInfo::smooth`]).
+    Smooth,
 }
 
 /// How the bytes of a layer are read.
@@ -345,6 +352,42 @@ pub struct LayerInfo {
     pub counts: Vec<u32>,
     /// Zones: the families of the map.
     pub legend: Vec<LegendEntry>,
+    /// Salient zones: what the map shows.
+    pub salient: Option<SalientReport>,
+    /// Smooth areas: what the map shows.
+    pub smooth: Option<SmoothReport>,
+}
+
+/// The salient zones of the analyzed image ([`crate::perception::salient_zones`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SalientReport {
+    /// Zones that pop out of their surround, texture elements left out.
+    pub zones: u32,
+    /// Texture elements: salient zones with many similar ones around them.
+    pub textures: u32,
+    /// Share of the image covered by the zones.
+    pub share: f64,
+    /// Contrast of the zones with their surround (ΔE, Oklab ×100; about 2 is just noticeable).
+    pub contrast: Option<Spread>,
+}
+
+/// The smooth areas of the analyzed image ([`crate::perception::smooth_areas`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SmoothReport {
+    /// Smooth gradients, and flat smooth areas.
+    pub gradients: u32,
+    pub flat: u32,
+    /// Shares of the image covered by each.
+    pub gradient_share: f64,
+    pub flat_share: f64,
+    /// Mean slope of each gradient (ΔE per px).
+    pub slope: Option<Spread>,
+    /// Color span of each gradient (ΔE).
+    pub span: Option<Spread>,
 }
 
 /// A map: its description and its bytes (1 per cell, 4 for RGBA).
@@ -731,6 +774,8 @@ impl Session {
                 gain: 1.0,
                 counts: vec![z.family_of.len() as u32],
                 legend,
+                salient: None,
+                smooth: None,
             },
             data: z.paint(),
         }
@@ -779,6 +824,8 @@ impl Session {
             gain: 1.0,
             counts: Vec::new(),
             legend: Vec::new(),
+            salient: None,
+            smooth: None,
         };
         match kind {
             LayerKind::Input => {
@@ -854,6 +901,9 @@ impl Session {
             }
             LayerKind::Ridges => self.ridge_layer(&info(Encoding::Classes, w, h, 1)),
             LayerKind::Zones => self.zone_layer(&ZoneSettings::default()),
+            LayerKind::Salient | LayerKind::Smooth => {
+                perception_layer(kind, info(Encoding::Rgba, w, h, 1), image)
+            }
         }
     }
 
@@ -1062,9 +1112,133 @@ pub fn block_layer(image: &RgbaImage) -> Layer {
             gain: 1.0,
             counts: vec![count],
             legend: Vec::new(),
+            salient: None,
+            smooth: None,
         },
         data,
     }
+}
+
+/// \[taste] Colors of the perception maps: the texture elements, the flat smooth areas, and the
+/// shallow and steep ends of the gradient scale (sRGB).
+const TEXTURE_COLOR: [u8; 3] = [232, 232, 232];
+const FLAT_COLOR: [u8; 3] = [200, 200, 190];
+const SHALLOW_COLOR: [u8; 3] = [120, 220, 230];
+const STEEP_COLOR: [u8; 3] = [60, 40, 200];
+
+/// The maps of the salient zones and the smooth areas of `image`, described by `info`.
+fn perception_layer(kind: LayerKind, info: LayerInfo, image: &RgbaImage) -> Layer {
+    if kind == LayerKind::Salient {
+        let (data, legend, report) = salient_map(image);
+        Layer { info: LayerInfo { legend, salient: Some(report), ..info }, data }
+    } else {
+        let (data, report) = smooth_map(image);
+        Layer { info: LayerInfo { min: 0.0, max: SLOPE_TOP, smooth: Some(report), ..info }, data }
+    }
+}
+
+/// The background of a perception map: the image's lightness in a compressed dim gray (RGBA).
+fn dim_gray(lab: &LabImage) -> Vec<[u8; 4]> {
+    lab.px
+        .iter()
+        .map(|c| {
+            let g = (c[0].clamp(0.0, 100.0) * 1.2 + 40.0) as u8;
+            [g, g, g, 255]
+        })
+        .collect()
+}
+
+/// The map, legend and report of the salient zones of `image`: the zones grouped into hue
+/// families (leader clustering, the zones by decreasing contrast, within the similar-color zones'
+/// hue tolerance; the neutral ones together).
+fn salient_map(image: &RgbaImage) -> (Vec<u8>, Vec<LegendEntry>, SalientReport) {
+    let lab = LabImage::of(image);
+    let n = (lab.width * lab.height).max(1) as f64;
+    let mut zones = salient_zones(&lab);
+    let textures = zones.iter().filter(|z| z.texture).count() as u32;
+    let mut out = dim_gray(&lab);
+    for z in zones.iter().filter(|z| z.texture) {
+        for &i in &z.pixels {
+            out[i] = [TEXTURE_COLOR[0], TEXTURE_COLOR[1], TEXTURE_COLOR[2], 255];
+        }
+    }
+    zones.retain(|z| !z.texture);
+    zones.sort_by(|a, b| b.contrast().total_cmp(&a.contrast()).then(a.pixels[0].cmp(&b.pixels[0])));
+    // (Leader hue, pixels, zones) per family; the neutral one has no hue.
+    let mut families: Vec<(Option<f64>, usize, u32)> = Vec::new();
+    for z in &zones {
+        let hue = z.hue();
+        let f = families.iter().position(|(h, _, _)| match (h, hue) {
+            (None, None) => true,
+            (Some(a), Some(b)) => hue_distance(*a, b) <= f64::from(HUE_TOLERANCE),
+            _ => false,
+        });
+        let f = f.unwrap_or_else(|| {
+            families.push((hue, 0, 0));
+            families.len() - 1
+        });
+        families[f].1 += z.pixels.len();
+        families[f].2 += 1;
+        let c = family_color(families[f].0);
+        for &i in &z.pixels {
+            out[i] = [c[0], c[1], c[2], 255];
+        }
+    }
+    let legend = families
+        .iter()
+        .map(|&(hue, pixels, zones)| LegendEntry {
+            color: family_color(hue),
+            hue,
+            share: pixels as f64 / n,
+            zones,
+        })
+        .collect();
+    let covered: usize = zones.iter().map(|z| z.pixels.len()).sum();
+    let mut contrast: Vec<f64> = zones.iter().map(Salient::contrast).collect();
+    let report = SalientReport {
+        zones: zones.len() as u32,
+        textures,
+        share: covered as f64 / n,
+        contrast: spread(&mut contrast),
+    };
+    (out.concat(), legend, report)
+}
+
+/// The map and report of the smooth areas of `image`.
+fn smooth_map(image: &RgbaImage) -> (Vec<u8>, SmoothReport) {
+    let lab = LabImage::of(image);
+    let n = (lab.width * lab.height).max(1) as f64;
+    let areas = smooth_areas(&lab);
+    let mut out = dim_gray(&lab);
+    let (mut slope, mut span) = (Vec::new(), Vec::new());
+    let (mut gradient_px, mut flat_px, mut flat) = (0usize, 0usize, 0u32);
+    for a in &areas {
+        let c = if a.gradient() {
+            slope.push(a.slope);
+            span.push(a.span);
+            gradient_px += a.pixels.len();
+            let t = (a.slope / SLOPE_TOP).clamp(0.0, 1.0);
+            [0, 1, 2].map(|k| {
+                (f64::from(SHALLOW_COLOR[k]) * (1.0 - t) + f64::from(STEEP_COLOR[k]) * t).round() as u8
+            })
+        } else {
+            flat += 1;
+            flat_px += a.pixels.len();
+            FLAT_COLOR
+        };
+        for &i in &a.pixels {
+            out[i] = [c[0], c[1], c[2], 255];
+        }
+    }
+    let report = SmoothReport {
+        gradients: slope.len() as u32,
+        flat,
+        gradient_share: gradient_px as f64 / n,
+        flat_share: flat_px as f64 / n,
+        slope: spread(&mut slope),
+        span: spread(&mut span),
+    };
+    (out.concat(), report)
 }
 
 #[cfg(test)]
@@ -1122,6 +1296,8 @@ mod tests {
             LayerKind::Blur,
             LayerKind::Status,
             LayerKind::Ridges,
+            LayerKind::Salient,
+            LayerKind::Smooth,
         ] {
             let l = session.layer(kind);
             let bytes = if l.info.encoding == Encoding::Rgba { 4 } else { 1 };
@@ -1132,6 +1308,12 @@ mod tests {
         assert!(edges.data.iter().any(|&b| b > 0));
         let status = session.layer(LayerKind::Status);
         assert!(status.info.counts[0] > 0, "the disc's outline is a real edge");
+        // The disc is wider than the largest surround window (a quarter of the 64 px side): a
+        // region, not a zone that pops out. The gradient outside it is smooth.
+        let salient = session.layer(LayerKind::Salient).info.salient.expect("a salient report");
+        assert_eq!((salient.zones, salient.share), (0, 0.0));
+        let smooth = session.layer(LayerKind::Smooth).info.smooth.expect("a smooth report");
+        assert!(smooth.gradients >= 1 && smooth.gradient_share > 0.3, "{smooth:?}");
         assert_eq!(session.trace(&options, false, &mut || 0.0).expect("trace").0.svg, before);
     }
 
