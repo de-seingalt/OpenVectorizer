@@ -547,7 +547,10 @@ shapes and spots (`--experiment relevant_guides=true`) changes 107 cases of 515,
 **Future work: detail triage.** Use the relevance to decide which details the tracing keeps and which
 it simplifies: a boundary that follows a relevant guide keeps its geometry, a boundary on texture
 alone may be simplified or merged; the Simple tab's Detail would move the minimum relevance with the
-palette. Each step to be measured on the benchmark and the round-trip corpus before adoption.
+palette. Each step to be measured on the benchmark and the round-trip corpus before adoption. Phase
+B1 (no change to the output): the perceptual grounds (`research/10-perception.md`), the triage
+metrics (§20.4) and the diagnosis with the plan of phases B2–B6
+(`research/11-detail-triage-diagnosis.md`).
 
 ---
 
@@ -1746,6 +1749,35 @@ share of cases above 1 per family. A ratio above 1 means the SVG describes textu
 drawing. Measured (research/08 §8.1): at the default, median 0.21 for logos, 0.37 for
 illustrations, 3.35 for photos; photos pass 1 at about 27 % of the slider, engravings everywhere but
 at 0 %.
+
+### 20.4 Triage metrics
+
+The detail triage (docs/UI.md §3.2) keeps the key details and drops the others; mean ΔE judges it
+badly (posterization bands are close to a ramp on average, a lost 50 px spot barely moves a
+megapixel's mean). Three measures, grounded in
+[`research/10-perception.md`](research/10-perception.md) §4, are computed by `eval` on every case
+(`crates/eval/src/perception.rs`; source and rendered output composited on white, Oklab ×100, one
+JND = 2; deterministic) and reported in the console, `report.json` and `index.html` (with a triage
+map per case: the source in gray, seams red, salient zones green when kept and magenta when lost),
+per category and variant and against a baseline:
+
+- **Gradient seams** (`seam_per_mp`): output boundaries where the source has no real edge, in crack
+  pixels per megapixel. A crack whose output step is a local maximum across it and spans at least
+  one JND (p − 1 to q + 1) is a seam when the source, smoothed 3×3, changes over that span by less
+  than two JNDs and less than half the output step, in a smooth area (spread of the smoothed source
+  within 3 px under one JND).
+- **Salient-zone fidelity** (`salient_zones`, `salient_lost`, `salient_delta_e_mean`, `…_p95`):
+  zones that pop out of their surround (Oklab distance of a pixel, smoothed 3×3, to the mean of a
+  square surround of radius 1/64 to 1/4 of the shorter side: at least 4 JNDs and at least twice the
+  surround's spread), 8-connected over neighbors of similar color, at least 9 px, texture elements
+  (5 similar zones near) left out. A zone is lost when the output's mean color over it is further
+  from the source's than half its contrast with the surround or than 5 JNDs (and than 2 JNDs).
+  Summaries average the share lost and the zone ΔE over the cases with zones.
+- **Colorfulness kept** (`colorfulness`, `colorfulness_out`): Hasler and Süsstrunk's colorfulness
+  of the source and the output; the summary averages their ratio over colorful sources (M ≥ 15).
+  Below 1, the output is duller.
+
+Today's values and their causes: [`research/11-detail-triage-diagnosis.md`](research/11-detail-triage-diagnosis.md).
 
 ---
 

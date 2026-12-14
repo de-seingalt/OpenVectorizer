@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">
+  <!-- Sky gradient over a dark ground (one real edge), with small vivid red spots of one hue scattered
+       over both (radius 2 to 7): one shared representative color should serve them all. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d5fb0"/>
+      <stop offset="0.55" stop-color="#79b4e6"/>
+      <stop offset="1" stop-color="#f3d9b1"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="190" fill="url(#sky)"/>
+  <rect y="190" width="480" height="50" fill="#2f3b2a"/>
+  <circle cx="60" cy="50" r="3" fill="#e3262e"/>
+  <circle cx="170" cy="110" r="5" fill="#e3262e"/>
+  <circle cx="300" cy="35" r="2" fill="#e3262e"/>
+  <circle cx="410" cy="150" r="7" fill="#e3262e"/>
+  <circle cx="120" cy="215" r="4" fill="#e3262e"/>
+  <circle cx="360" cy="220" r="6" fill="#e3262e"/>
+</svg>

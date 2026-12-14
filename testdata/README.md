@@ -21,16 +21,19 @@ ground truth: the photo itself is the reference, and its degraded variants are c
 
 Metrics: mean ΔE and p95 (perceptual color difference, Oklab ×100; < 1 invisible, > 5 obvious), node count
 (ease of editing), SVG bytes, the ratio of the SVG bytes to the input as a lossless PNG-24 (median and
-share above 1), and time. The report is broken down by category and by variant.
+share above 1), and time; and the triage metrics (docs/ALGORITHM.md §20.4): gradient seams per
+megapixel, salient zones lost and their ΔE, colorfulness kept, with a triage map per case
+(`*.triage.png`: seams red, salient zones green when kept, magenta when lost). The report is broken
+down by category and by variant.
 
 ## Contents
 The corpus covers the use cases described in [docs/USE-CASES.md](../docs/USE-CASES.md):
-111 sources, i.e. 651 cases once the degradations are applied (about 5 min in release, most of it on
+117 sources, i.e. 687 cases once the degradations are applied (about 5 min in release, most of it on
 the photos).
 
 | Folder | Contents |
 |---|---|
-| `synthetic/` | test shapes, thin strokes, adjacent colors, small icon, chart |
+| `synthetic/` | test shapes, thin strokes, adjacent colors, small icon, chart; smooth gradients (linear, radial, sky over ground) with small saturated spots of several sizes and hues, some sharing one hue (triage metrics) |
 | `corpus/logos/` | 15 logos (script lettering, stripes, negative space, gradients, illustration logo) |
 | `corpus/emblems/` | 6 highly detailed coats of arms and seals |
 | `corpus/lettering/` | 6 typographic compositions (script, handwritten, condensed, Didone, small text, badge) |
@@ -41,7 +44,7 @@ the photos).
 | `corpus/flags/` | 10 flags |
 | `corpus/pixelart/` | 3 sprites |
 | `corpus/drawings/` | 3 real engravings (no vector ground truth; `clean` only) |
-| `corpus/photos/` | 23 photographs, at most 2 MP (landscape, macro, architecture, objects, animals, food, low light, texture; the photo is its own reference, with every degradation) |
+| `corpus/photos/` | 26 photographs, at most 2 MP (landscape, macro, architecture, objects, animals, food, low light, texture, underwater, sky gradient with a small vivid subject; the photo is its own reference, with every degradation) |
 | `fonts/` | OFL fonts used to render `lettering/` |
 
 Provenance and licenses: [corpus/SOURCES.md](corpus/SOURCES.md). Everything can be rebuilt with `scripts/fetch-corpus.sh`.

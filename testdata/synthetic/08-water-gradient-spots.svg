@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="256">
+  <!-- Shallow linear gradient (water) with small saturated spots: four disjoint yellow spots of one hue
+       (radius 2 to 8), and single orange, red and magenta spots. Ground truth of the triage metrics. -->
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5cc2d6"/>
+      <stop offset="1" stop-color="#0d4f73"/>
+    </linearGradient>
+  </defs>
+  <rect width="384" height="256" fill="url(#water)"/>
+  <circle cx="48" cy="40" r="2" fill="#ffd400"/>
+  <circle cx="150" cy="70" r="3" fill="#ffd400"/>
+  <circle cx="300" cy="120" r="5" fill="#ffd400"/>
+  <circle cx="90" cy="200" r="8" fill="#ffd400"/>
+  <circle cx="220" cy="40" r="4" fill="#ff7a00"/>
+  <circle cx="330" cy="210" r="3" fill="#e0182d"/>
+  <circle cx="200" cy="170" r="6" fill="#d81b9a"/>
+</svg>
