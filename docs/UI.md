@@ -602,6 +602,14 @@ reason.
    unit tests of the filter list (one view each, every section in one tab), e2e updated (modes,
    Expert tabs, one view per section, Retouch corner editing, Technical details) · the vectorization
    output is unchanged (report fields only).
+   - *Done.* Deviations, for the operator's review: Retouch also hosts the guide on/off and
+     forcing by click (an existing interactive tool, so it moved there with the corners); the
+     boundary status left Edges for Tracing › Boundaries (it reads the posterized label map);
+     edge sharpness is its own section in Edges (its view: the blur map); the views that no
+     longer have a section (the edge-strength map, "Image read", "What was removed" of the
+     clean-up, the ridge map of strokes) are dropped by the one-view rule. The colorfulness
+     moved into the core uses its deterministic `hypot`: eval's per-case values are to be checked
+     bit-identical in item 5.
 2. **Stop point**: screenshots of the three modes and of every Expert tab (the example image, one
    photo of `testdata/corpus/photos` and the reef) in
    `/mnt/data/dev-out/vectorizer/screens/three-modes/` (`SCREENSHOTS_DIR`), committed work, a
