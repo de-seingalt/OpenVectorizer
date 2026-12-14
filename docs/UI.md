@@ -610,6 +610,11 @@ reason.
      clean-up, the ridge map of strokes) are dropped by the one-view rule. The colorfulness
      moved into the core uses its deterministic `hypot`: eval's per-case values are to be checked
      bit-identical in item 5.
+   - Operator's review of the stop point: approved. The Overview must show every raster analysis
+     with its eye toggle: the guide scripts (edges, lines and curves, thin strokes and spots; the
+     grid for pixel art) and, one at a time under the guides, the maps of the Edges, Shapes and
+     Zones tabs (done with item 3). Preparation's maps stay in their tab: the Overview's image is
+     their result.
 2. **Stop point**: screenshots of the three modes and of every Expert tab (the example image, one
    photo of `testdata/corpus/photos` and the reef) in
    `/mnt/data/dev-out/vectorizer/screens/three-modes/` (`SCREENSHOTS_DIR`), committed work, a
@@ -618,7 +623,9 @@ reason.
    implementation so its metrics stay bit-identical: **Salient zones** (multi-scale center–surround
    pop-out in Oklab, grouped by hue family, a priority, textures set aside) and **Smooth areas**
    (smooth gradients without real edges, with extent and slope). Display only, in Expert › Zones,
-   and toggleable in the Overview. · new core module(s), `perception.rs`, `inspect.rs`, wasm, app,
+   and toggleable in the Overview. *Done*: `crates/core/src/perception.rs` (docs/ALGORITHM.md §7.5);
+   the benchmark is identical on all 687 cases (every field of `testdata/baseline.json` but the
+   times), colorfulness included, thanks to a correctly rounded `hypot` in the engine. · new core module(s), `perception.rs`, `inspect.rs`, wasm, app,
    `docs/ALGORITHM.md` §7.5 · unit tests on the synthetic scenes 08–10 (spots salient, ramps
    smooth), determinism · eval columns identical on every case.
 4. **Quality review of the existing detections** → `docs/research/12-raster-guides-review.md`:
@@ -718,8 +725,9 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Thin strokes and spots (their guides) [17, 18] | strokes, points, strokes per MP [25], stroke widths, spots and their radii |
 | | Pixel-art grid (grid lines; pixel art only) [5] | cell, fit quality |
 | Zones | Similar-color zones (zones) [22] | settings, families; the source's colorfulness [29] |
-| | (item 3) Salient zones [27], Smooth areas [28] | |
-| Overview | All guides (every script, each toggleable) [23] | retained / all per script |
+| | Salient zones (salient map: zones by hue family, texture elements light) [27] | zones, texture elements set aside, share, contrast median · max |
+| | Smooth areas (smooth map: gradients by slope, flat areas light) [28] | gradients and flat areas, their shares, slope and span median · max |
+| Overview | All guides (every script, each toggleable) [23]; under them, one map at a time: similar-color zones, salient zones, smooth areas, texture, edge sharpness, JPEG grain filter (the last three not for pixel art) | retained / all per script |
 | Palette | Palette (result) [31] | colors, main colors [32], sources |
 | Tracing | Boundaries (boundary status map) [33] | share of soft boundaries [32] |
 | | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness, Scale; junctions found and followed [34] |

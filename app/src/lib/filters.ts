@@ -16,7 +16,9 @@ export type FilterId =
   | 'shapes'
   | 'strokes'
   | 'grid'
-  | 'zones';
+  | 'zones'
+  | 'salient'
+  | 'smooth';
 
 /**
  * What the viewer shows: the image alone, a map of the analysis (or the image with the filter
@@ -66,7 +68,24 @@ export const FILTERS: readonly Filter[] = [
   { id: 'strokes', tab: 'shapes', role: 'optional', view: 'guides', script: 'strokes', skippedInPixelArt: true },
   { id: 'grid', tab: 'shapes', role: 'inspection', view: 'guides', script: 'grid', pixelArtOnly: true },
   { id: 'zones', tab: 'zones', role: 'inspection', view: 'zones' },
+  { id: 'salient', tab: 'zones', role: 'inspection', view: 'salient' },
+  { id: 'smooth', tab: 'zones', role: 'inspection', view: 'smooth' },
 ];
+
+/**
+ * The maps of the raster analyses that the Overview can show under the guides, one at a time:
+ * those of the Edges, Shapes and Zones tabs (Preparation has its own tab; the Overview's image is
+ * its result).
+ */
+export const OVERVIEW_MAPS = [
+  'zones',
+  'salient',
+  'smooth',
+  'busy',
+  'sharpness',
+  'thresholds',
+] as const satisfies readonly FilterId[];
+export type OverviewMap = (typeof OVERVIEW_MAPS)[number];
 
 /** The scripts of the Guide detection step, in the order of `GuideSet.autoMinRelevance`. */
 export const SCRIPTS = ['edges', 'shapes', 'strokes', 'grid'] as const satisfies readonly Script[];

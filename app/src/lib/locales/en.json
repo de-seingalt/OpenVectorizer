@@ -359,6 +359,14 @@
       "guides": {
         "label": "Guides",
         "hint": "The guides over the image their script reads. Faint dashed guides are under the minimum relevance: not shown in the overview."
+      },
+      "salient": {
+        "label": "Salient zones",
+        "hint": "The image in gray; each zone that stands out painted with its hue family, texture elements light."
+      },
+      "smooth": {
+        "label": "Smooth areas",
+        "hint": "The image in gray; each smooth gradient painted by its slope (light: gentle, dark: steep), flat areas light gray."
       }
     },
     "unit": {
@@ -457,6 +465,34 @@
     "sharpness": {
       "name": "Edge sharpness",
       "description": "The blur of each edge point, measured across the edge (σ, px). The tracing uses it to place each edge and to know how far a boundary may be from it."
+    },
+    "salient": {
+      "name": "Salient zones",
+      "description": "Small zones that stand out from their surroundings: a detail the eye goes to first. Elements of a texture (many similar zones close together) are set aside. For inspection: the vectorization does not use it.",
+      "why": "an inspection filter: it does not change the result.",
+      "zones": "Zones that stand out",
+      "textures": "Texture elements set aside",
+      "share": "Share of the image",
+      "contrast": "Contrast with the surround (median · max)",
+      "contrastHint": "Distance in Oklab ×100: about 2 is just noticeable, 8 is obvious.",
+      "texture": "Texture elements",
+      "none": "No zone stands out."
+    },
+    "smooth": {
+      "name": "Smooth areas",
+      "description": "Smooth gradients with no real edge, such as a sky or a shaded wall: where few colors would show bands. Flat areas are lighter. For inspection: the vectorization does not use it.",
+      "why": "an inspection filter: it does not change the result.",
+      "gradients": "Smooth gradients",
+      "flat": "Flat areas",
+      "gradientShare": "Share of the image in gradients",
+      "flatShare": "Share of the image in flat areas",
+      "slope": "Slope, ΔE per px (median · max)",
+      "span": "Color span, ΔE (median · max)",
+      "hint": "A smooth area: the colors vary by less than one just-noticeable difference within 3 px. A gradient spans at least three.",
+      "gentle": "Gentle",
+      "steep": "Steep",
+      "flatLegend": "Flat",
+      "none": "No smooth gradient."
     }
   },
   "auto": {
@@ -578,7 +614,23 @@
         "none": "No edges"
       },
       "range": "Range"
-    }
+    },
+    "salient": {
+      "help": "Small zones that stand out from their surroundings.",
+      "status": {
+        "one": "{count} zone stands out",
+        "other": "{count} zones stand out"
+      }
+    },
+    "smooth": {
+      "help": "Smooth gradients without a real edge, where bands could show.",
+      "status": {
+        "one": "{count} gradient · {share} of the image",
+        "other": "{count} gradients · {share} of the image"
+      }
+    },
+    "overviewMaps": "Under the guides",
+    "showMap": "Show {name} under the guides"
   },
   "hq": {
     "label": "High quality",

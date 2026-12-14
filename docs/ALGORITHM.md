@@ -552,6 +552,35 @@ B1 (no change to the output): the perceptual grounds (`research/10-perception.md
 metrics (§20.4) and the diagnosis with the plan of phases B2–B6
 (`research/11-detail-triage-diagnosis.md`).
 
+### 7.5 Salient zones and smooth areas (display)
+
+Two perceptual analyses of the image, in `perception.rs`, shown in Expert › Raster › Zones and, one
+at a time, under the guides of the Overview (`LayerKind::Salient`, `LayerKind::Smooth`). Nothing in
+the vectorization reads them. They are the very functions the benchmark scores its outputs with
+(§20.4): `crates/eval` calls them on its own Oklab conversion, so its metrics did not change by a
+bit when they moved into the engine.
+
+- **Salient zones**: the center–surround pop-out of §20.4 (each pixel, smoothed 3×3, against the
+  mean of square surrounds of 1/64 to 1/4 of the shorter side: at least 4 JNDs and twice the
+  surround's spread), 8-connected over similar colors, at least 9 px; zones with 5 similar ones
+  within twice the largest surround are texture elements, set aside. Each zone's priority is its
+  contrast with its surround; the zones are grouped into hue families (leader clustering by
+  decreasing contrast, within the similar-color zones' tolerance of 20°; under chroma 0.04,
+  neutral). Report: zones, texture elements, the share of the image, the contrast spread.
+- **Smooth areas**: the pixels where the 3×3-smoothed image spreads less than one JND within 3 px
+  (the smoothness test of the seams), 4-connected, at least 0.2 % of the image and 64 px. Each area
+  has a slope (the mean of the central-difference gradient, ΔE per px) and a span, that of the
+  uniform ramp of the same variance, √(12 σ²); it is a **gradient** at a span of 3 JNDs or more
+  (a posterization of it would show bands), else flat. Report: gradients and flat areas, their
+  shares, the slope and span spreads.
+
+Both use the engine's deterministic maths; the colorfulness (§20.4) and the texture test use a
+correctly rounded `hypot` (`num::math::hypot_corrected`, the corrected algorithm of Borges 2021),
+which gives the same bits as the platform's correctly rounded `hypot` the benchmark was measured
+with. Unit tests: a ramp is one gradient, an edge splits areas, a checker has none, a vivid spot is
+salient with its hue; on the synthetic scenes 08–10 every spot is a salient zone and the backgrounds
+are gradients (`crates/eval`).
+
 ---
 
 ## 8. Stage F — Topology
@@ -1756,7 +1785,7 @@ The detail triage (docs/UI.md §3.2) keeps the key details and drops the others;
 badly (posterization bands are close to a ramp on average, a lost 50 px spot barely moves a
 megapixel's mean). Three measures, grounded in
 [`research/10-perception.md`](research/10-perception.md) §4, are computed by `eval` on every case
-(`crates/eval/src/perception.rs`; source and rendered output composited on white, Oklab ×100, one
+(`crates/eval/src/perception.rs`, the salient zones and the smoothness test from the engine, §7.5; source and rendered output composited on white, Oklab ×100, one
 JND = 2; deterministic) and reported in the console, `report.json` and `index.html` (with a triage
 map per case: the source in gray, seams red, salient zones green when kept and magenta when lost),
 per category and variant and against a baseline:

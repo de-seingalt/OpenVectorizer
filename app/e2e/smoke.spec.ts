@@ -312,6 +312,33 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('button', { name: 'Show Edges' }).click();
   await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBe(overviewCount);
 
+  // Every raster analysis has its place in the overview: the guide scripts, and the maps of the
+  // Edges, Shapes and Zones tabs under the guides, one at a time.
+  await expect(page.locator('[data-overview-script]')).toHaveCount(3);
+  const maps = page.locator('[data-overview-map]');
+  await expect
+    .poll(() => maps.evaluateAll((els) => els.map((e) => e.getAttribute('data-overview-map'))))
+    .toEqual(['zones', 'salient', 'smooth', 'busy', 'sharpness', 'thresholds']);
+  await page.locator('[data-overview-map="zones"] button').click();
+  await expect(page.locator('[data-layer="zones"]')).toBeVisible({ timeout: 15_000 });
+  await expect(guideLayer).toHaveAttribute('data-script', 'overview');
+  await expect.poll(async () => Number(await guideLayer.getAttribute('data-guides'))).toBe(overviewCount);
+  await page.locator('[data-overview-map="salient"] button').click();
+  await expect(page.locator('[data-layer="salient"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-overview-map="zones"] button')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('[data-overview-map="salient"] button').click();
+  await expect(page.locator('[data-layer="cleaned"]')).toBeVisible({ timeout: 15_000 });
+
+  // Zones: the salient zones and the smooth areas, display only, each with its one view.
+  await expert(page, 'Zones');
+  await openSection(page, 'salient');
+  await expect(page.locator('[data-layer="salient"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-legend="salient"]')).toBeVisible();
+  await openSection(page, 'smooth');
+  await expect(page.locator('[data-layer="smooth"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-filter="smooth"] [data-status]')).toContainText(/gradient/);
+  await expect(page.locator('[data-legend="smooth"]')).toBeVisible();
+
   // Edges: the section shows its input and all of its guides, the dropped ones dashed.
   await expert(page, 'Edges');
   await expect(page.locator('svg[data-guides]')).toHaveCount(0);
@@ -461,6 +488,15 @@ test('pixel art: a square drawn around one pixel snaps the grid, drawn on the pr
   await expert(page, 'Shapes');
   await expect(page.locator('[data-filter="grid"]')).toBeVisible();
   await shot(page, 'modes-pixel-shapes');
+  // The overview: the grid alone among the scripts; no map of the stages pixel art skips.
+  await expert(page, 'Overview');
+  await expect(page.locator('[data-overview-script]')).toHaveCount(1);
+  await expect(page.locator('[data-overview-script="grid"]')).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator('[data-overview-map]').evaluateAll((els) => els.map((e) => e.getAttribute('data-overview-map'))),
+    )
+    .toEqual(['zones', 'salient', 'smooth']);
   await expert(page, 'Finishing');
   await expect(page.locator('[data-pixel-note]')).toBeVisible();
 

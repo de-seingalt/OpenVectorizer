@@ -53,7 +53,7 @@ describe('pre-processing filters', () => {
     expect(ids('preparation')).toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
     expect(ids('edges')).toEqual(['edges', 'sharpness', 'thresholds', 'busy']);
     expect(ids('shapes')).toEqual(['shapes', 'strokes', 'grid']);
-    expect(ids('zones')).toEqual(['zones']);
+    expect(ids('zones')).toEqual(['zones', 'salient', 'smooth']);
     // Every section is in a raster tab (the overview has no section of its own).
     for (const f of FILTERS) expect(RASTER_TABS).toContain(f.tab);
     // Every script with guides has a minimum relevance, and its guides are its view.

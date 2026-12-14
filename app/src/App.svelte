@@ -33,6 +33,7 @@
     isRasterTab,
     type ExpertTab,
     type FilterId,
+    type OverviewMap,
     type ShapeKind,
     type View,
   } from '$lib/filters';
@@ -132,6 +133,8 @@
   const guideTab = $derived(rasterTab !== null && rasterTab !== 'preparation' ? rasterTab : null);
   // Scripts hidden in the Overview, and the kinds of guides each one draws.
   let hiddenScripts = $state<Partial<Record<(typeof SCRIPTS)[number], boolean>>>({});
+  /** The map under the guides of the Overview; `null`: the processed image. */
+  let overviewMap = $state<OverviewMap | null>(null);
   const SCRIPT_KINDS: Record<(typeof SCRIPTS)[number], ItemKind[]> = {
     edges: ['chain'],
     shapes: ['segment', 'arc', 'circle', 'ellipse'],
@@ -203,6 +206,10 @@
    */
   const layerKind = $derived.by((): View | null => {
     if (view !== 'guides') return view;
+    if (rasterTab === 'overview' && overviewMap) {
+      const map = FILTERS.find((f) => f.id === overviewMap);
+      if (map && !(pixelArt && map.skippedInPixelArt)) return map.view;
+    }
     if (script === 'edges' || script === 'shapes' || script === 'strokes') return 'input';
     return pixelArt ? 'pixelArt' : 'cleaned';
   });
@@ -640,6 +647,7 @@
             bind:minRelevance
             bind:hiddenKinds
             bind:hiddenScripts
+            bind:overviewMap
             bind:selectedGuide
             bind:zoneSettings
             loading={busyAnalysis.current}

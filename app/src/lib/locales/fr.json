@@ -365,6 +365,14 @@
       "guides": {
         "label": "Repères",
         "hint": "Les repères sur l’image que lit leur script. Les repères pâles en tirets sont sous la pertinence minimale : absents de la vue d’ensemble."
+      },
+      "salient": {
+        "label": "Zones saillantes",
+        "hint": "L'image en gris ; chaque zone qui ressort peinte de sa famille de teinte, les éléments de texture en clair."
+      },
+      "smooth": {
+        "label": "Zones lisses",
+        "hint": "L'image en gris ; chaque dégradé lisse peint selon sa pente (clair : douce, foncé : forte), les aplats en gris clair."
       }
     },
     "unit": {
@@ -463,6 +471,34 @@
     "sharpness": {
       "name": "Netteté des contours",
       "description": "Le flou de chaque point de contour, mesuré en travers du contour (σ, px). Le tracé s’en sert pour placer chaque contour et savoir à quelle distance une frontière peut s’en écarter."
+    },
+    "salient": {
+      "name": "Zones saillantes",
+      "description": "Petites zones qui ressortent de leur entourage : un détail que l'œil voit en premier. Les éléments d'une texture (beaucoup de zones semblables rapprochées) sont mis de côté. Pour inspection : la vectorisation ne s'en sert pas.",
+      "why": "un filtre d'inspection : il ne change pas le résultat.",
+      "zones": "Zones qui ressortent",
+      "textures": "Éléments de texture mis de côté",
+      "share": "Part de l'image",
+      "contrast": "Contraste avec l'entourage (médiane · max)",
+      "contrastHint": "Distance en Oklab ×100 : environ 2 est à peine visible, 8 est net.",
+      "texture": "Éléments de texture",
+      "none": "Aucune zone ne ressort."
+    },
+    "smooth": {
+      "name": "Zones lisses",
+      "description": "Dégradés lisses sans vrai contour, comme un ciel ou un mur ombré : là où peu de couleurs feraient des bandes. Les aplats sont plus clairs. Pour inspection : la vectorisation ne s'en sert pas.",
+      "why": "un filtre d'inspection : il ne change pas le résultat.",
+      "gradients": "Dégradés lisses",
+      "flat": "Aplats",
+      "gradientShare": "Part de l'image en dégradés",
+      "flatShare": "Part de l'image en aplats",
+      "slope": "Pente, ΔE par px (médiane · max)",
+      "span": "Étendue des couleurs, ΔE (médiane · max)",
+      "hint": "Une zone lisse : les couleurs varient de moins d'une différence à peine visible sur 3 px. Un dégradé en couvre au moins trois.",
+      "gentle": "Douce",
+      "steep": "Forte",
+      "flatLegend": "Aplat",
+      "none": "Aucun dégradé lisse."
     }
   },
   "auto": {
@@ -584,7 +620,23 @@
         "none": "Aucun contour"
       },
       "range": "Étendue"
-    }
+    },
+    "salient": {
+      "help": "Petites zones qui ressortent de leur entourage.",
+      "status": {
+        "one": "{count} zone ressort",
+        "other": "{count} zones ressortent"
+      }
+    },
+    "smooth": {
+      "help": "Dégradés lisses sans vrai contour, où des bandes pourraient se voir.",
+      "status": {
+        "one": "{count} dégradé · {share} de l'image",
+        "other": "{count} dégradés · {share} de l'image"
+      }
+    },
+    "overviewMaps": "Sous les guides",
+    "showMap": "Afficher {name} sous les guides"
   },
   "hq": {
     "label": "Haute qualité",

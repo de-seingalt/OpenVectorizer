@@ -16,7 +16,7 @@ const SECTIONS: Record<string, string[]> = {
   Preparation: ['noise', 'cleanup'],
   Edges: ['edges', 'sharpness', 'busy'],
   Shapes: ['shapes', 'strokes'],
-  Zones: ['zones'],
+  Zones: ['zones', 'salient', 'smooth'],
   Overview: [],
   Palette: ['palette'],
   Tracing: ['boundaries', 'geometry'],
@@ -59,6 +59,14 @@ async function tour(page: Page, name: string) {
       await openSection(page, id);
       await shot(page, `${name}-expert-${slug}-${id}`);
     }
+    if (tab === 'Overview') {
+      // Each map under the guides, one at a time.
+      for (const m of ['zones', 'salient', 'smooth', 'busy']) {
+        await page.locator(`[data-overview-map="${m}"] button`).click();
+        await shot(page, `${name}-expert-overview-${m}`);
+      }
+      await page.locator('[data-overview-map="busy"] button').click();
+    }
   }
 }
 
@@ -86,5 +94,11 @@ test('three modes screenshots', async ({ page, browserName }) => {
   const technical = page.getByRole('switch', { name: 'Show technical details' });
   await technical.click();
   await shot(page, 'reef-expert-edges-technical');
+  await technical.click();
+  // And the perception maps' figures.
+  await page.locator('[data-expert-tabs]').getByRole('tab', { name: 'Zones', exact: true }).click();
+  await openSection(page, 'smooth');
+  await technical.click();
+  await shot(page, 'reef-expert-zones-smooth-technical');
   await technical.click();
 });

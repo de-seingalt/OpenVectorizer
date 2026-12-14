@@ -39,7 +39,9 @@
     resetFilter,
     setOn,
     sliderToFactor,
+    OVERVIEW_MAPS,
     type FilterId,
+    type OverviewMap,
     type RasterTab,
     type ShapeKind,
     type View,
@@ -61,6 +63,7 @@
     minRelevance = $bindable(),
     hiddenKinds = $bindable(),
     hiddenScripts = $bindable(),
+    overviewMap = $bindable(null),
     selectedGuide = $bindable(null),
     zoneSettings = $bindable(),
     loading = false,
@@ -85,6 +88,8 @@
     hiddenKinds: Partial<Record<ShapeKind, boolean>>;
     /** Scripts hidden in the overview. */
     hiddenScripts: Partial<Record<(typeof SCRIPTS)[number], boolean>>;
+    /** The map shown under the guides in the overview; `null`: the processed image. */
+    overviewMap?: OverviewMap | null;
     selectedGuide?: GuideItem | null;
     zoneSettings: ZoneSettings;
     /** A map or the summary is being computed (shown after a short delay by the caller). */
@@ -100,6 +105,9 @@
   /** A value with a sensible number of decimals. */
   const num = (v: number) => decimal(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
   const int = (v: number) => new Intl.NumberFormat().format(Math.round(v));
+  /** "median · max" of a spread, or a dash. */
+  const medMax = (sp: { median: number; max: number } | null | undefined) =>
+    sp ? `${num(sp.median)} · ${num(sp.max)}` : '–';
   const factor = (v: number) => `×${decimal(v, v === Math.round(v) ? 0 : 2)}`;
   /** The results on screen are the previous ones while newer ones are computed. */
   const stale = $derived(loading && r !== null);
@@ -137,6 +145,11 @@
   }
   /** The scripts of the image: the grid alone for pixel art, the others otherwise. */
   const scripts = $derived(SCRIPTS.filter((x) => (x === 'grid') === (pixel !== null)));
+  /** The maps the overview offers (those of the stages pixel art skips left out), and the view of the one shown. */
+  const overviewMaps = $derived(
+    OVERVIEW_MAPS.filter((m) => !(pixel !== null && FILTERS.find((f) => f.id === m)?.skippedInPixelArt)),
+  );
+  const mapView = $derived(overviewMap ? (FILTERS.find((f) => f.id === overviewMap)?.view ?? null) : null);
   const shownInOverview = $derived(scripts.filter((x) => !hiddenScripts[x]).reduce((s, x) => s + retained(x).kept, 0));
 
   // Keep the open section in sight.
@@ -164,6 +177,16 @@
         return det.strokes ? t('det.strokes.status', { strokes: r.edges.ridges, spots: r.edges.blobs }) : t('pre.off');
       case 'shapes':
         return det.shapes.enabled ? t('det.shapes.status', { count: shapesKept }) : t('pre.off');
+      case 'salient': {
+        const sal = info?.kind === 'salient' ? info.salient : null;
+        return sal ? t('det.salient.status', { count: sal.zones }) : t('det.viewOnly');
+      }
+      case 'smooth': {
+        const sm = info?.kind === 'smooth' ? info.smooth : null;
+        return sm
+          ? t('det.smooth.status', { count: sm.gradients, share: percent(sm.gradientShare) })
+          : t('det.viewOnly');
+      }
       case 'busy':
       case 'zones':
         return t('det.viewOnly');
@@ -377,6 +400,33 @@
           </li>
         {/each}
       </ul>
+      <p class="text-muted-foreground">{t('det.overviewMaps')}</p>
+      <ul class="flex flex-col gap-1" aria-label={t('det.overviewMaps')}>
+        {#each overviewMaps as m (m)}
+          {@const name = t(`pre.${m}.name` as 'pre.zones.name')}
+          <li class="flex items-center gap-2" data-overview-map={m}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-pressed={overviewMap === m}
+              aria-label={t('det.showMap', { name })}
+              onclick={() => (overviewMap = overviewMap === m ? null : m)}
+            >
+              {#if overviewMap === m}<Eye />{:else}<EyeOff />{/if}
+            </Button>
+            <span class="flex-1" class:text-muted-foreground={overviewMap !== m}>{name}</span>
+          </li>
+        {/each}
+      </ul>
+      {#if mapView}
+        <ViewControls
+          view={mapView}
+          info={layerResult?.info.kind === mapView ? layerResult.info : null}
+          {error}
+          bind:opacity
+          bind:dim
+        />
+      {/if}
       {@render guideDetails()}
       <TechDetails>
         <p>{t('det.overviewHint')}</p>
@@ -648,6 +698,26 @@
                   ],
                   [t('pre.pixelArt.quality'), percent(pixel.grid.quality)],
                 ])}
+              {:else if f.id === 'salient' && info?.salient}
+                {@const sal = info.salient}
+                {@render facts([
+                  [t('pre.salient.zones'), int(sal.zones)],
+                  [t('pre.salient.textures'), int(sal.textures)],
+                  [t('pre.salient.share'), percent(sal.share)],
+                  [t('pre.salient.contrast'), medMax(sal.contrast)],
+                ])}
+                <p>{t('pre.salient.contrastHint')}</p>
+              {:else if f.id === 'smooth' && info?.smooth}
+                {@const sm = info.smooth}
+                {@render facts([
+                  [t('pre.smooth.gradients'), int(sm.gradients)],
+                  [t('pre.smooth.gradientShare'), percent(sm.gradientShare)],
+                  [t('pre.smooth.flat'), int(sm.flat)],
+                  [t('pre.smooth.flatShare'), percent(sm.flatShare)],
+                  [t('pre.smooth.slope'), medMax(sm.slope)],
+                  [t('pre.smooth.span'), medMax(sm.span)],
+                ])}
+                <p>{t('pre.smooth.hint')}</p>
               {:else if f.id === 'zones'}
                 {@render facts([[t('pre.zones.colorfulness'), decimal(r.colorfulness, 1)]])}
                 <p>{t('pre.zones.colorfulnessHint')}</p>

@@ -32,6 +32,11 @@
   const num = (v: number) => decimal(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
   const int = (v: number) => new Intl.NumberFormat().format(Math.round(v));
   let displayOpen = $state(false);
+  // The colors the engine paints the perception maps with (crates/core/src/inspect.rs).
+  const TEXTURE = 'rgb(232 232 232)';
+  const FLAT = 'rgb(200 200 190)';
+  const GENTLE = 'rgb(120 220 230)';
+  const STEEP = 'rgb(60 40 200)';
 </script>
 
 <div class="flex flex-col gap-2" id="layer-legend" aria-live="polite">
@@ -87,6 +92,55 @@
     </ul>
     {#if info.legend.length > 8}
       <p class="text-xs text-muted-foreground">{t('pre.zones.more', { count: info.legend.length - 8 })}</p>
+    {/if}
+  {:else if info && info.kind === 'salient' && info.salient}
+    {#if info.salient.zones === 0}
+      <p class="text-xs" data-legend="salient">{t('pre.salient.none')}</p>
+    {:else}
+      <ul class="flex flex-col gap-1 text-xs" data-legend="salient">
+        {#each info.legend.slice(0, 8) as entry, i (i)}
+          <li class="flex items-center gap-2">
+            <span
+              class="size-2.5 shrink-0 rounded-sm"
+              style:background="rgb({entry.color.join(' ')})"
+              aria-hidden="true"
+            ></span>
+            <span class="flex-1">
+              {typeof entry.hue === 'number'
+                ? t('pre.zones.hue', { hue: Math.round(entry.hue) })
+                : t('pre.zones.neutral')}
+            </span>
+            <span class="text-muted-foreground tabular-nums">{t('pre.zones.count', { count: entry.zones })}</span>
+          </li>
+        {/each}
+        {#if info.salient.textures > 0}
+          <li class="flex items-center gap-2">
+            <span class="size-2.5 shrink-0 rounded-sm border" style:background={TEXTURE} aria-hidden="true"></span>
+            <span class="flex-1">{t('pre.salient.texture')}</span>
+            <span class="text-muted-foreground tabular-nums">{int(info.salient.textures)}</span>
+          </li>
+        {/if}
+      </ul>
+    {/if}
+  {:else if info && info.kind === 'smooth' && info.smooth}
+    {#if info.smooth.gradients === 0}
+      <p class="text-xs" data-legend="smooth">{t('pre.smooth.none')}</p>
+    {:else}
+      <div class="flex flex-col gap-1" data-legend="smooth">
+        <div
+          class="h-2 rounded-sm"
+          style:background="linear-gradient(to right, {GENTLE}, {STEEP})"
+          aria-hidden="true"
+        ></div>
+        <div class="flex justify-between text-xs text-muted-foreground">
+          <span>{t('pre.smooth.gentle')}</span>
+          <span>{t('pre.smooth.steep')}</span>
+        </div>
+        <p class="flex items-center gap-2 text-xs">
+          <span class="size-2.5 shrink-0 rounded-sm" style:background={FLAT} aria-hidden="true"></span>
+          {t('pre.smooth.flatLegend')}
+        </p>
+      </div>
     {/if}
   {/if}
   {#if error}
