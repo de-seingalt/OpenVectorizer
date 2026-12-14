@@ -271,8 +271,8 @@
       "skipped": "Flat areas skipped"
     },
     "thresholds": {
-      "name": "JPEG grain filter",
-      "description": "On a JPEG, raises the edge thresholds in the tiles whose noise exceeds the global estimate, so compression grain does not make edges.",
+      "name": "JPEG noise tolerance",
+      "description": "On a JPEG, raises the edge thresholds in the 32 px tiles whose noise exceeds the global estimate, so that compression noise does not make false edges.",
       "raised": "Tiles with raised thresholds"
     },
     "strokes": {
@@ -648,7 +648,7 @@
         "active": "Active on this JPEG",
         "idle": "Not needed (no JPEG)"
       },
-      "help": "On a JPEG, ignores the edges made by compression grain."
+      "help": "On a JPEG, makes edges harder to detect in areas of compression noise."
     },
     "strokes": {
       "status": "{strokes} strokes · {spots} spots",

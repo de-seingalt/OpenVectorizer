@@ -14,7 +14,7 @@ const IMAGES = [
 /** The section opened in each Expert tab for its second screenshot. */
 const SECTIONS: Record<string, string[]> = {
   Preparation: ['noise', 'cleanup'],
-  Edges: ['edges', 'thresholds', 'busy'],
+  Edges: ['thresholds', 'edges', 'busy'],
   Shapes: ['shapes', 'strokes'],
   Zones: ['zones', 'salient', 'smooth'],
   Overview: [],

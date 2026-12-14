@@ -277,8 +277,8 @@
       "skipped": "Zones plates sautées"
     },
     "thresholds": {
-      "name": "Filtre du grain JPEG",
-      "description": "Sur un JPEG, relève les seuils des contours dans les tuiles dont le bruit dépasse l’estimation globale, pour que le grain de compression ne crée pas de contours.",
+      "name": "Tolérance au bruit JPEG",
+      "description": "Sur un JPEG, relève les seuils des contours dans les tuiles de 32 px dont le bruit dépasse l’estimation globale, pour que le bruit de compression ne crée pas de faux contours.",
       "raised": "Tuiles aux seuils relevés"
     },
     "strokes": {
@@ -654,7 +654,7 @@
         "active": "Actif sur ce JPEG",
         "idle": "Inutile (pas de JPEG)"
       },
-      "help": "Sur un JPEG, ignore les contours dus au grain de compression."
+      "help": "Sur un JPEG, rend plus difficile la détection de contours dans les zones de bruit de compression."
     },
     "strokes": {
       "status": "{strokes} traits · {spots} taches",

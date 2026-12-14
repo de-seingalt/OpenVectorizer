@@ -767,6 +767,48 @@ files · tests · acceptance check. Deviations are recorded under the item with 
    `filters.ts`, locales · core tests (cap from the ratio, Full size lifts the default cap, the
    SVG keeps the source size, pixel art unchanged, session key), unit tests of the choices,
    e2e · the default output is bit-identical (benchmark).
+   *Done.* `Options.sizeRatio` (`pixel_cap_for` in `options.rs`, mirrored by `analyzedPixels` in
+   `slider.ts`); the session key holds the pixels analyzed, so Full size on an image under the cap
+   reuses the automatic session. The choices are a radio list in Image size, each with its hint;
+   the size analyzed per choice is in Technical details. Measured natively (release build, one
+   run through `safe-run.sh`; photos: best of 3), default settings, HQ off; ΔE against the
+   source (photos: `score`) or the ground truth (drawings: `eval`, clean variant):
+
+   | Image (size) | Choice | Pixels | Time (ms) | ΔE | p95 | Nodes | Bytes | Salient lost |
+   |---|---|---|---|---|---|---|---|---|
+   | Photo, butterfly (2000 × 1356) | Automatic = Full | 2.71 MP | 1836 | 2.348 | 6.22 | 148,528 | 3.16 MB | 2/13 |
+   | | 3/4 | 1.53 MP | 1102 (×0.60) | 2.415 | 6.72 | 79,897 | 1.67 MB | 4/13 |
+   | | 1/2 | 0.68 MP | 570 (×0.31) | 2.568 | 7.63 | 35,722 | 0.73 MB | 6/13 |
+   | | 1/3 | 0.30 MP | 303 (×0.17) | 2.676 | 8.38 | 17,555 | 0.36 MB | 8/13 |
+   | | 1/4 | 0.17 MP | 223 (×0.12) | 2.722 | 9.41 | 9,602 | 0.20 MB | 8/13 |
+   | Photo, pomegranate (3011 × 2004) | Automatic | 4.19 MP | 6644 | 2.983 | 6.67 | 252,094 | 5.52 MB | 7/27 |
+   | | Full | 6.03 MP | 9060 | 2.995 | 6.63 | 327,274 | 7.20 MB | 5/27 |
+   | | 3/4 | 3.39 MP | 5056 (×0.56 of Full) | 2.937 | 6.28 | 223,841 | 4.86 MB | 8/27 |
+   | | 1/2 | 1.51 MP | 2866 (×0.32) | 3.050 | 6.65 | 147,871 | 3.06 MB | 9/27 |
+   | | 1/3 | 0.67 MP | 1792 (×0.20) | 3.338 | 7.52 | 95,019 | 1.93 MB | 9/27 |
+   | | 1/4 | 0.38 MP | 1304 (×0.14) | 3.615 | 8.71 | 79,314 | 1.57 MB | 11/27 |
+   | Reef (960 × 639, benchmark) | Automatic = Full | 0.61 MP | 2013 | 6.780 | 17.21 | 202,411 | 4.01 MB | 19/70 |
+   | | 3/4 | 0.35 MP | 1173 (×0.58) | 7.715 | 20.70 | 116,848 | 2.30 MB | 24/70 |
+   | | 1/2 | 0.15 MP | 569 (×0.28) | 8.980 | 26.78 | 62,971 | 1.22 MB | 42/70 |
+   | | 1/3 | 0.07 MP | 289 (×0.14) | 10.666 | 34.12 | 31,877 | 0.60 MB | 58/70 |
+   | Illustration, butterfly (1280², enlarged) | Automatic = Full | 1.64 MP | 1118 | 0.825 | 2.51 | 5,411 | 133 kB | 0/10 |
+   | | 3/4 | 0.92 MP | 700 (×0.63) | 0.809 | 2.44 | 4,737 | 109 kB | 0/10 |
+   | | 1/2 | 0.41 MP | 507 (×0.45) | 0.821 | 2.47 | 3,793 | 83 kB | 0/10 |
+   | | 1/3 | 0.18 MP | 352 (×0.31) | 0.926 | 2.59 | 2,852 | 62 kB | 4/10 |
+   | | 1/4 | 0.10 MP | 222 (×0.20) | 1.036 | 3.10 | 2,257 | 48 kB | 4/10 |
+   | Logo, NASA (1536 × 1284, enlarged) | Automatic = Full | 1.97 MP | 672 | 0.043 | 0.06 | 1,405 | 31 kB | 0/11 |
+   | | 3/4 | 1.11 MP | 490 (×0.73) | 0.075 | 0.30 | 1,436 | 32 kB | 1/11 |
+   | | 1/2 | 0.49 MP | 307 (×0.46) | 0.093 | 0.30 | 994 | 25 kB | 1/11 |
+   | | 1/3 | 0.22 MP | 209 (×0.31) | 0.200 | 0.39 | 1,059 | 23 kB | 1/11 |
+   | | 1/4 | 0.12 MP | 164 (×0.24) | 0.305 | 0.68 | 869 | 19 kB | 1/11 |
+
+   The time does not fall as fast as the pixels: below 1 MP, HQ off no longer drops the costly
+   stages, and drawings spend more of their time in the tracing, which follows the outlines. The
+   hints are the rounded ranges: 3/4 "about 1.5× faster, little visible loss", 1/2 "about 2–3×
+   faster, small details may go", 1/3 "about 3–6× faster, fine details lost", 1/4 "about 4–8×
+   faster, main shapes only"; Full size "slower on very large images" (pomegranate: 9.1 s against
+   6.6 s automatic). The benchmark's own drawings are too small to reduce (the butterfly is
+   256 × 256, the logo 384 × 321): they were enlarged for this measurement.
 2. **Preparation shows the result of the chain.** With no section open, the Preparation preview is
    the prepared image (after size reduction, the pixel-art grid when active, and the clean-up), not
    the original; the Image size section shows the image as analyzed (reduced, before the clean-up).

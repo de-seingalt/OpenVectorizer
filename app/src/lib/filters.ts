@@ -67,8 +67,9 @@ export const FILTERS: readonly Filter[] = [
   { id: 'downscale', tab: 'preparation', role: 'required', view: 'analyzed' },
   { id: 'pixelArt', tab: 'preparation', role: 'optional', view: 'pixelArt' },
   { id: 'cleanup', tab: 'preparation', role: 'optional', view: 'cleaned', skippedInPixelArt: true },
-  { id: 'edges', tab: 'edges', role: 'required', view: 'guides', script: 'edges', skippedInPixelArt: true },
+  // The JPEG noise tolerance comes first: it sets where the edges below can be found.
   { id: 'thresholds', tab: 'edges', role: 'optional', view: 'thresholds', skippedInPixelArt: true },
+  { id: 'edges', tab: 'edges', role: 'required', view: 'guides', script: 'edges', skippedInPixelArt: true },
   { id: 'busy', tab: 'edges', role: 'inspection', view: 'busy', skippedInPixelArt: true },
   { id: 'shapes', tab: 'shapes', role: 'optional', view: 'guides', script: 'shapes', skippedInPixelArt: true },
   { id: 'strokes', tab: 'shapes', role: 'optional', view: 'guides', script: 'strokes', skippedInPixelArt: true },
