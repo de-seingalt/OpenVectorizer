@@ -555,3 +555,62 @@ contrasted-for-this-image, persistent, non-texture, in-focus edge". The display 
 value that keeps the subject outlines of the synthetic truth (recall ≥ 99 %) at the best precision:
 0.35 for the Overview (§5.4). For the tracing, §6 uses two thresholds derived from one setting and
 measured on the benchmark, not fixed here.
+
+## 6. How the tracing should use the relevance
+
+Today every chain reaches the tracing through the boundary ↔ edge association (F″, §9): a crack
+matched to an edge point makes its sub-piece a **real edge**, which gets the geometric models
+(lines, arcs, on-guide, symmetries) and the coverage or edge-point positions with their variance;
+the rest is a **posterization edge**, traced with Béziers only. The relevance never enters. The
+proposal gives each real-edge sub-piece the relevance of the chains it follows and lets that decide
+how much precision the piece is worth, so that the Minimum relevance acts on the SVG.
+
+1. **Relevance of a boundary piece.** `RunStatus.matched` already gives, per crack, the matched
+   edge point, and `EdgePoints.chain` its chain: the piece's relevance is the length-weighted mean R
+   of the chains of its matched points (no new association). Unknown cracks take their neighbors'.
+2. **Three classes, one threshold.** With R_min the Minimum relevance (Detail-driven, point 4):
+   - **R ≥ R_min — kept**: traced as today (real-edge geometry, its tolerance, guides, symmetries).
+     For graphics nearly everything is here or in the next class (§5.4 guard).
+   - **R_min / 2 ≤ R < R_min — simplified**: still a real edge for its position, but traced with
+     the tolerance and τ_perc multiplied by a factor k_s (first value to measure: 2), without
+     whole-shape geometry (no symmetry, no repeat, no on-guide model), corners only at turns of more
+     than the Smoothness angle × 1.5. Fewer nodes where nobody looks (DeCarlo & Santella 2002).
+   - **R < R_min / 2 — detail**: treated as a posterization edge (Béziers only, coverage position,
+     tolerance × k_s), and its regions become candidates for the small-region merge (§6.3).
+3. **Small regions on irrelevant boundaries.** A region whose whole boundary is "detail" and whose
+   area is under the Scale-driven merge area × k_a (first value: 4) merges with its most similar
+   neighbor (the existing `SmallZones` path, §3.5 point 3), unless it is a salient zone
+   (`perception.rs`: a salient zone is never merged for irrelevance; this is the protection of phase B4 in
+   research/11). This is where the operator's "details that may go" leave the output: the texture's
+   specks, not the subject's.
+4. **Minimum relevance and Detail.** The Minimum relevance of the edges becomes a real setting of
+   the Tracing tab (Expert), with the Overview showing the three classes in three colors; its
+   automatic value is driven by Detail (a new column of the `SLIDER` table, measured like research/08:
+   one sweep of R_min per anchor, the value on the fidelity/size front). The per-image adaptivity
+   lives in the score itself (L*, the NFA, the surround, the relative sharpness all come from the
+   image's own distributions), so one default threshold behaves sensibly across image types; §5.5
+   checks it.
+
+### 6.1 Measurement protocol
+
+Each step behind an experiment switch first (`--experiment relevance_trace=…`), then default:
+
+- `eval testdata --baseline testdata/baseline.json --jobs 1` through `scripts/safe-run.sh`, all
+  687 cases; columns: mean ΔE, p95, nodes, bytes, SVG/PNG ratio (median and share above 1), seams
+  per MP, salient zones lost and their ΔE, colorfulness kept; per family and variant.
+- **Expected**: graphics (logos, icons, flags, pictograms, lettering, signatures, emblems,
+  illustrations) bit-identical or within ±0.01 ΔE, since the guard of §5.4 keeps their edges out of the lowest class; photos
+  fewer nodes and bytes (the target: the SVG/PNG ratio of photos falls, today median 3.35 at the
+  default, research/08 §8.1) at a small ΔE cost; salient zones lost not worse (they are protected).
+- **Never regress**: the gate of `eval --baseline` (mean ΔE worse by at most 0.25) holds on the
+  whole benchmark; in addition, per family, mean ΔE not worse by more than 0.02 on graphics, and on
+  photos the ΔE cost is reported against the nodes and bytes saved for the operator's decision.
+- The heatmaps of the photos (`target/eval/*.diff.png`) and the triage maps are read where ΔE rises,
+  to check the error lies in texture, not on the subject's outline.
+- Sweep of k_s, k_a and R_min with `--report-only`, one process at a time, to place the new Detail
+  anchors.
+- **Relation to the past experiment.** `relevant_guides=true` removed the irrelevant *base shapes
+  and spots* from the tracing, which then fell back on the free models on the same edge points:
+  nothing changed (0.7894 → 0.7892 ΔE). The proposal acts on the **edge chains**, through the
+  tolerance and the merge of the pieces they explain, which is where the nodes of photos are
+  (research/08 §8.1: photos are the cases above the PNG size).
