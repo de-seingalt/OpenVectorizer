@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // The preparation chain (docs/UI.md §9.3): the raster tabs show the prepared image, Image size
@@ -62,9 +63,14 @@ test('the raster tabs show the prepared image; small images keep their size', as
 test('a photo can be analyzed smaller, its result keeps the full size', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: /^Open/ }).first().click();
-  await (await chooser).setFiles('../testdata/corpus/photos/colorful-underwater-landscape-of-a-coral-reef.jpg');
+  // Dropped on the window (a file chooser opened from a detached input does not reach Firefox).
+  const photo = readFileSync('../testdata/corpus/photos/colorful-underwater-landscape-of-a-coral-reef.jpg');
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'reef.jpg', { type: 'image/jpeg' }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, photo.toString('base64'));
   await expect(page.locator('footer')).toContainText('shapes', { timeout: 60_000 });
   await expect(page.locator('footer')).toContainText('960×639');
 

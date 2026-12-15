@@ -919,3 +919,13 @@ files · tests · acceptance check. Deviations are recorded under the item with 
    Preparation base image, JPEG section first in Edges); screenshots in
    `/mnt/data/dev-out/vectorizer/screens/preparation/` (`SCREENSHOTS_DIR`); benchmark
    bit-identical for items 1, 2 and 4 (only item 3, if adopted, changes the output).
+   *Done.* The steps of `scripts/check.sh` were run one by one (its benchmark at `--jobs 1`, one
+   category at a time: the workstation crashed twice during long runs): format, clippy, constants,
+   Rust tests, TS types up to date, the benchmark **identical on all 687 cases** (every field of
+   `testdata/baseline.json` but the times), WASM build, golden test (6 SVGs identical native and
+   WASM), app check, lint, unit tests (45), build, e2e (Chromium and Firefox, 16 tests, among them
+   `preparation.spec.ts`: the prepared image under the closed sections, the size choices and their
+   disabling, the reduction kept at the full size, the JPEG section first in Edges, the image each
+   section reads). Screenshots: `/mnt/data/dev-out/vectorizer/screens/preparation/`
+   (`preparation-*`, and the tour `ui-*`). The reef photo opens by a drop event in the e2e test:
+   Firefox does not receive a file chosen through a detached input under Playwright.
