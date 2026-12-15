@@ -139,7 +139,6 @@ pub fn vectorize_traced(
 struct RasterKey {
     /// The pixels analyzed at most (the cap of the settings for this source, §12.5).
     pixel_cap: u64,
-    repair: bool,
     erf: bool,
     jpeg: Option<bool>,
     pixel_art: options::PixelArtMode,
@@ -162,6 +161,8 @@ struct RasterKey {
 #[derive(Debug, Clone, PartialEq)]
 struct SessionKey {
     raster: RasterKey,
+    /// Stage F′ (the raster stages do not depend on it).
+    repair: bool,
     denoise: u32,
     /// Detail, by the parts that the palette and the tracing read.
     detail: [u32; 3],
@@ -186,7 +187,6 @@ impl SessionKey {
         SessionKey {
             raster: RasterKey {
                 pixel_cap: analyzed_pixels((width, height), o),
-                repair: o.experimental.repair,
                 erf: o.experimental.erf,
                 jpeg: pre.jpeg,
                 pixel_art: pre.pixel_art,
@@ -207,6 +207,7 @@ impl SessionKey {
                     .pixel_grid
                     .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
             },
+            repair: o.experimental.repair,
             denoise: o.denoise_strength().to_bits(),
             detail: o.detail_parts().map(f32::to_bits),
             min_area_px: o.min_area().to_bits(),
@@ -911,9 +912,10 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let input_analysis = input.map(|input| input_analysis(input, &analysis));
     let input_image = input.unwrap_or(image);
     let read = input_analysis.as_ref().unwrap_or(&analysis);
-    // Thin strokes (Steger) are for the topology repair (§8.2).
+    // Thin strokes (Steger): a Shapes analysis, which the topology repair reads (§8.2); turning
+    // the repair off does not remove it (research/14-linear-chain.md §1.4).
     let config = edges::EdgeConfig {
-        ridges: options.experimental.repair && det.strokes,
+        ridges: det.strokes,
         erf: options.experimental.erf,
         local_thresholds: det.edges.local_thresholds,
         threshold_factor: f64::from(det.edges.threshold_factor()),
@@ -1477,6 +1479,10 @@ mod tests {
         let strokes = session(&pre(Detection { strokes: false, ..Detection::default() }));
         let r = strokes.analysis_report();
         assert_eq!((r.edges.ridges, r.edges.blobs), (0, 0));
+        // The repair (a later stage) turned off leaves the thin strokes found.
+        let mut no_repair = Options::default();
+        no_repair.experimental.repair = false;
+        assert_eq!(session(&no_repair).analysis_report().edges.ridges, auto.analysis_report().edges.ridges);
         let off = pre(Detection {
             shapes: BaseShapes { enabled: false, ..BaseShapes::default() },
             ..Detection::default()
