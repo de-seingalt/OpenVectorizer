@@ -337,3 +337,137 @@ the share of chain length:
   repeats length. Lowering the minimum to 0.20 keeps 53 % of the photos' length but the subject over
   texture falls to 46 % precision: no single fixed minimum suits both, because the score has no term
   that separates texture from outline once length stops doing it.
+
+### 4.3 Adaptive length thresholds
+
+Each method computed per image on its own chain lengths; a chain is kept when L ≥ the threshold
+(no other factor). Recall / precision as in §3.2; "length" is the share of chain length kept:
+
+| Threshold | graphics clean: recall | graphics noise: recall / precision | photos JPEG 35: length / recall | photos noise: precision | texture clean: recall / precision |
+|---|---|---|---|---|---|
+| none | 100 % | 100 / 91.4 % | 100 / 100 % | 72.8 % | 100 / 43.1 % |
+| Otsu on log L | 83.4 % | 84.7 / 92.5 % | 85.4 / 84.9 % | 75.1 % | 96.1 / 45.4 % |
+| triangle (Rosin) on log L | 65.3 % | 72.6 / 93.8 % | 28.5 / 30.5 % | 81.7 % | 87.6 / 85.3 % |
+| head/tail, first break (the mean) | 77.1 % | 79.7 / 94.1 % | 68.7 / 69.2 % | 78.1 % | 93.6 / 52.7 % |
+| head/tail, second break | 60.0 % | 66.9 / 97.2 % | 37.9 / 39.8 % | 84.2 % | 88.4 / 72.7 % |
+| power-law tail onset x_min (Clauset) | 95.0 % | 95.3 / 92.9 % | 59.1 / 60.0 % | 81.9 % | 96.6 / 49.5 % |
+| current R ≥ 0.45 | 84.3 % | 96.1 / 98.2 % | 14.5 / 16.5 % | 94.2 % | 91.6 / 96.5 % |
+
+- Every length-only cut **loses real edges on graphics** (5 to 40 % of the outline length): a short
+  chain of a logo is a real, wanted detail. Length must not be a hard cut; on graphics nothing should
+  be cut at all.
+- On photos the methods disagree wildly (the triangle keeps 28 % of the length, Otsu 85 %): the
+  log-length histogram has no natural break. The **head/tail breaks** behave most predictably across
+  families (the first break keeps 69–77 % of photo length and the second 38–44 %, on every photo
+  variant), which is what "many small, some medium, few large" asks for: the first break is the
+  mean, the line between small and medium; the second, between medium and large. The power-law
+  x_min fits graphics (it keeps nearly everything there) but is erratic on photos.
+- Used alone, no length threshold separates texture from the subject on the synthetic scenes
+  (precision 45–73 % at good recall, against the current score's 96 %, which there benefits from
+  the subject's size): length belongs **inside** the score, relative to the image (§5), not as the
+  score.
+
+### 4.4 Which cue separates what
+
+Precision of the kept length when the threshold is set, per image, to keep 95 % of the truth (a
+ranking test: it does not depend on a threshold value), mean over cases:
+
+| Cases | current R | length | contrast | −log NFA | surround (low) | persistence ½ | persistence ¼ | proposed (§5) |
+|---|---|---|---|---|---|---|---|---|
+| graphics JPEG 35 (junk) | 97.7 | 97.5 | 99.7 | 98.3 | 97.9 | 98.3 | 96.0 | 98.6 |
+| graphics noise (junk) | 99.1 | 99.3 | 99.8 | 99.8 | 98.3 | 99.5 | 99.0 | 99.7 |
+| photos noise (junk) | 76.0 | 75.8 | 78.2 | 77.0 | 78.1 | 76.2 | 74.9 | 77.4 |
+| sparse texture, sharp | 99.5 | 99.5 | 80.4 | 97.9 | 47.0 | 80.6 | 97.7 | 99.5 |
+| dense texture, blurred background | 83.2 | 81.0 | 81.6 | 85.1 | 53.5 | 54.2 | 80.4 | 92.5 |
+| dense texture, sharp | 47.6 | 47.3 | 45.4 | 49.3 | 21.6 | 43.9 | **68.3** | **70.7** |
+| dense texture, sharp, JPEG 35 | 31.5 | 30.1 | 51.6 | 34.1 | 24.7 | 44.3 | **70.5** | **63.3** |
+| dense texture, sharp, noise | 31.3 | 31.6 | 48.8 | 33.3 | 29.9 | 49.5 | **67.8** | **63.1** |
+| mean of the 15 texture and graphics rows | 81.5 | | | | | | | **89.5** |
+
+- **Junk** (noise and JPEG chains) is best rejected by **contrast** and by the a contrario
+  significance (§4.5); all cues are close on photos (75–78 %), where the clean photo's own chains are
+  the truth and include its texture.
+- **Texture against the subject**: once the subject is not simply the longest thing in the image
+  (dense, sharp texture), the measured **persistence at ¼ scale** is the single best cue (68 % against
+  47 % for the current score and for length), and the only one that holds under JPEG and noise.
+  Persistence at ½ is too weak a blur: texture elements of 2–8 px survive it.
+- The surround energy alone ranks poorly (22–53 %): the subject's own outline crosses busy
+  neighborhoods too. It helps a little in combination (§5).
+
+### 4.5 A contrario significance of chains
+
+−log₁₀ NFA = −log₁₀ N_chains − (L / 2) · log₁₀ H(μ), with μ the 10th percentile of the color
+gradient norm (Oklab ×100, σ₀-smoothed, with the opacity gradient) along the chain, H the share of
+the image's pixels at least that strong, L / 2 independent samples (Desolneux et al. 2001; the
+minimum instead of the 10th percentile gives the same picture, slightly stricter).
+
+- On graphics, chains with NFA > 1 cover 0.4 % of the clean truth (1.0 % at half size, 0.2–0.6 % on
+  the other variants), while they hold a large part of the JPEG and noise junk: as a gate (NFA > 1 →
+  R = 0) it raises the precision on JPEG 35 from 88.3 to 93.3 % and on noise from 91.4 to 95.5 % for
+  a recall of 99.0–99.8 %.
+- On photos it keeps 62 % of the chains of the JPEG variant (88 % of the length) and 42 % of the
+  noise variant's: it says "this edge is real", nothing about its importance. On the synthetic
+  scenes it keeps the texture (75 % of chains, precision 44 %): texture is meaningful, as Cao et al.
+  (2005) warn.
+- It replaces the significance factor that is 1 for every chain today, costs one sorted histogram
+  of the gradient norm per image (17 ms on a 2 MP photo, a plane of floats that the edge detection
+  already builds), and adapts to the image by construction.
+
+### 4.6 Measured persistence
+
+Share of a chain's points with an edge point of the coarser level (the analyzed image reduced by
+2 or 4, edges detected with the same settings) within one coarse pixel plus 1 px, normals within 20°.
+
+- **Discrimination** (length-weighted AUC, main vs not): subject over texture 0.85 at ½; true vs
+  junk on degraded graphics 0.96 at ½. At ¼ it is the best texture cue of §4.4.
+- **Cost**, measured with a full detection on the reduced image (the upper bound): ¼ scale **9 %**
+  of the edge stage on photos (25 ms of 273 ms, median), ½ scale 28 %. The engine version needs only
+  the tensor and non-maximum suppression on the L plane halved twice (no localizer, no chaining),
+  so it is cheaper still; the memory is a sixteenth of one plane. The pyramid is not built during the
+  vectorization today (research/12 §2.4): building L at ¼ once and sharing it with the blob detector,
+  which halves L by itself, is the cheap path.
+- **Limit**: on small graphics (the half variants, 100–200 px), the fine details of a drawing (the
+  inner lines of a small icon) do not survive ¼ and get a low persistence although they are wanted;
+  persistence must not be a gate, and its weight must be checked on the graphics recall (§5.4).
+
+### 4.7 Texture: surround energy
+
+ρ = (sum of the contrasts of the **other** chains' points within 8 px of each point) / (2 · 8 px ·
+the chain's own contrast), averaged over the chain: about the number of edges of comparable
+strength crossing its neighborhood (Grigorescu et al. 2003, with strengths instead of counts).
+
+- Medians: subject outlines 0.59, texture 0.74 (synthetic, clean); true edges 1.28, junk 2.43
+  (graphics noise); photos 1.9–2.2. The best single cut (Youden) is ρ ≈ 1.5 on the degraded
+  graphics, which sets the constant ρ₀ = 1.5 below.
+- The current isolation counts neighbors of comparable or smaller *length* within 0.1 D (110 px on a
+  photo), whatever their strength: every photo chain has dozens, so it multiplies R by 0.1–0.3 on
+  photos and by 1 on logos. Removing it alone raises the photos from 2 to 15 % of the chains kept
+  (§4.2).
+
+### 4.8 Sharpness
+
+- **Measured share.** σ_b is measured on **under 1 %** of the edge points of the door, the cavern,
+  the reef's coral, the spruce forest, the rusty chain and Hokusai's wave (`blur_raw` is NaN: no
+  response at the second scale or a fallback), on 20–48 % of the points of photos with a smooth
+  subject (balloon 44 %, pomegranate 44 %, underwater 43 %, gazania 48 %). Where measured, the median
+  chain σ_b is 0 on most photos and the 90th percentile 0.3–2.6 px.
+- **Where it works it works well.** Subject over a blurred background (σ = 2.5 px): subject outlines
+  median σ_b 0.04 px (90th percentile 0.38), background texture 2.25 px (10th percentile 1.51): a
+  clean separation, and the score with sharpness keeps 92.5 % precision against 83.2 % today (§4.4,
+  "dense texture, blurred background").
+- **Hence a relative and conditional factor**: compare a chain's σ_b with the image's own quartiles,
+  and only when the image has enough measured chains (≥ 15 % of them, ≥ 20) whose interquartile range
+  is at least 0.5 px; otherwise the factor is 1. A uniformly soft photo or a blurred logo is not
+  penalized: only the softer part of an image with a sharp part is.
+
+### 4.9 Photos: what a better score shows
+
+Overlays of the chains kept on the door and the reef (not committed; read as images). The current
+score keeps 0 chains on the door and 12 on the reef, in the coral texture. The proposed score at a
+minimum of 0.5 keeps 3,152 of 41,251 chains on the door (27 % of the length): the arch, the lintel,
+the door's planks, the steps, the joints of the larger stones; the wood grain and the small stones
+are partly kept, the fine stone texture dropped. On the reef it keeps 1,231 of 10,994 (35 % of the
+length): the outlines of the coral heads, the fish, the surface's ripples. On a rubble wall the
+stones are the drawing; whether their joints are "main lines" or texture to drop is a question of
+the output's size, which only the benchmark of §6 can settle: the relevance should rank, and the
+tracing should spend precision by rank.
