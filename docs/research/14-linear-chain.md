@@ -656,3 +656,88 @@ measured against the study; 5–7 recalibrate what 4 invalidates, each measurabl
 The other decisions of §7 keep the note's recommendations (predict the residual noise from the
 strength; one strength per signature until a measurable family exists between 2 and 7 codes; Zones
 where §2 places them; JPEG test unchanged; two-level noise model as a separate item).
+
+## 8. Implementation (the plan of §6 with the answers of §7.1)
+
+The items of §6 in their order, amended. Items 1–3 and every experiment switch leave the
+benchmark bit-identical (checked against `testdata/baseline.json` on every field but the times);
+the output changes only at item 8 (adoption, with its own baseline commit) and after.
+
+**The clean-up's strength (amendment 1).** `strength = override ?? base(signature) × f(Detail)`.
+The base is the rule of §3.4 (pixel art 0; JPEG flag or noise at mid gray ≥ 3 codes: 0.7; else
+0): a 0 stays 0 at every Detail, so sharp drawings and pixel art are never cleaned. `f` is the
+Detail factor, 1 at the default: with HQ off the slider is cut into three bands (light below 1/3,
+middle, detailed from 2/3) and `f` takes one value per band, so the strength, and the raster
+chain, change only when the slider crosses a band boundary; with HQ on `f` is continuous, piecewise
+linear through the three band values placed at 1/6, the default (0.6) and 5/6, so the default is
+the same with HQ on or off. The band values are calibrated in item 8 on the benchmark's
+size/fidelity front of the cleaned cases (training sources, then the held-out third scored once,
+research 08 §1). The palette keeps its own Detail-driven smoothing (`Options.denoise`, §3.7) on top
+of the prepared image. The raster stages are reused across a Detail move whenever the resolved
+strength is unchanged (always for an image whose base is 0).
+
+1. **Interface order.** Goal: §2.2. Preparation: Source image · Pixel art · Size · Grain ·
+   Clean-up; the tabs Palette · Regions · Tracing · Finishing; Smallest shape in Palette; Cut-outs
+   and seams in Finishing; Regions holds Repair (and Small regions from item 4 of the engine
+   move, below); the stroke-flank count from Edges › Technical details to Shapes › Thin strokes.
+   · `app/src/lib/{filters.ts,vector.ts}`, panels, locales, docs/UI.md · tests: `pnpm check`,
+   `pnpm test` (order of the filters and sections), e2e of the tab and section order with
+   screenshots · acceptance: SVG unchanged (no engine change).
+2. **Thin strokes independent of the repair switch.** · `lib.rs` (`EdgeConfig.ridges` reads
+   `detection.strokes` only) · test: with `repair=false` the ridges are still found · acceptance:
+   default SVG bit-identical.
+3. **Signature, rule and override as an engine module.** · new `crates/core/src/raster/cleanup.rs`
+   (signature from the classification and the noise model of the analyzed image, the rule, the
+   Detail factor by bands or continuous, constants tagged), `options.rs`
+   (`preprocessing.cleanStrength: Option<f32>`, automatic by default), `inspect.rs`
+   (`CleanupReport`: the automatic strength, its reason, the noise at mid gray), generated TS,
+   `DEFAULT_OPTIONS`, `chain --signals-only` (the engine's strength beside the study's) · tests:
+   sharp logo → 0 at every Detail, its JPEG q35 and its noisy version → 0.7 at the default, pixel
+   art → 0, the bands (a move inside a band keeps the strength, HQ continuous), the override
+   wins · acceptance: SVG unchanged; the engine's strength equals `auto_strength` on every
+   benchmark case at the default Detail.
+4. **The prepared image feeds the whole chain** (experiment `linear_chain`, off). The clean-up at
+   the strength of item 3 runs in the raster stages; the edges (and the ¼ level, cues, shapes,
+   strokes, spots), the association F″, the similar-color zones, the salient zones and smooth
+   areas read the prepared image with the noise model of the image before it; the palette
+   smooths the prepared image at `denoise`; the Preparation views (cleaned, removed) show the
+   prepared image. Retires `edges_on_cleaned`. Scale's small-region merges get their place in
+   Regions (amendment 3): the engine already computes them there (stage F′, before the topology);
+   the interface moves their count and the Scale control's effect description from Tracing ›
+   Geometry to Regions › Small regions. · `lib.rs`, `assoc.rs` callers, `inspect.rs`,
+   `options.rs`, docs/ALGORITHM.md · tests: sharp logo, switch on = default SVG; a noisy disc has
+   fewer false chains; a Detail move inside a band reuses the raster stages; renew = fresh ·
+   acceptance: `eval` with the switch close to `--pre-clean auto` (§3.4; the harness scales the
+   noise of the cleaned image back by one factor at mid gray, the engine keeps the model itself,
+   so small differences are expected and reported); `perf`: a Detail move inside a band costs
+   what it costs today; `perf --memory` within the §14.5 estimate.
+5. **Tables after the clean-up.** A second calibration set generated on the scenes passed
+   through the filter at 0.7, read by the localizers and Steger when the chain cleaned the image.
+   · `calib/` (`generate.rs`, `tables.rs`, `mod.rs`), `edges/local.rs`, `edges/steger.rs`,
+   `calibrate --write` · tests: the calibration tests on both sets · acceptance: `edges --cleaned
+   --strength 0.7` predicted RMS within 25 % of measured; `eval` no family worse than item 4 by
+   more than 0.005 ΔE.
+6. **Residual noise model** (decision 2: predicted from the strength). g(s) tabulated by
+   simulation (white and JPEG noise through the filter, M2 statistic of λ− at σ₀). · `raster/noise.rs`,
+   `calib/`, the edge thresholds and the association read it · acceptance as §6 item 6; if false
+   points rise, keep the model of the image before the clean-up and record it.
+7. **JPEG tolerance and relevance on the chain.** Re-run UI §9.3 item 4 and `relevance` with the
+   switch; constants kept unless a target of research 13 is missed.
+8. **Detail factor and adoption.** Calibrate the band values (training sources: light band at
+   Detail 0.2, detailed at 0.9, middle at the default; candidates 0.5–1.0 for the light band,
+   0.35–0.7 for the detailed one, the middle fixed at 1 × 0.7 unless 0.5 is better; J_k of
+   research 08 at the slope of the front there; held-out scored once), then `linear_chain` on by
+   default: the old paths removed, `detection.edges.input.image` removed (the edges read the
+   prepared image), Preparation › Clean-up shows "Automatic: 0.7, JPEG compression" or
+   "Automatic: off, sharp image" with the Expert override (Auto/reset), the palette's smoothing
+   shown in Palette; `slider.ts` mirrors the factor. · acceptance: `eval --baseline` passes, mean
+   ΔE not worse than today, no family worse than +0.05; per family ΔE, p95, nodes, bytes,
+   SVG/PNG, time, triage metrics; `perf` timings of Detail moves (HQ on/off); new baseline and
+   goldens in their own commit; golden native = WASM; e2e with screenshots in
+   `/mnt/data/dev-out/vectorizer/screens/linear-chain/`.
+9. **Research 13 items 5–7 on the chain**, as written there, if the session allows; otherwise
+   left as the next item.
+
+Not done here (§7.1): a strength graded by the noise (needs a family of 2–7 codes); a looser JPEG
+test; the noise model of two-level images (uniform noise on black-and-white drawings reads 0.5–2.4
+codes, §3.4): a noise-model item of its own.
