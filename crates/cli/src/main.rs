@@ -99,6 +99,9 @@ enum Command {
         filter: Option<String>,
         #[arg(long)]
         out: PathBuf,
+        /// Only the signals and the strengths (the study's and the engine's), no edges.
+        #[arg(long)]
+        signals_only: bool,
     },
     /// Measure the raster analysis of the custom algorithm (input classes, noise, timings).
     Analyze {
@@ -452,8 +455,8 @@ fn main() -> Result<()> {
             // `auto` (any non-number): the adaptive rule, a negative strength.
             pre_clean: pre_clean.map(|r| r.parse::<f32>().unwrap_or(-1.0)),
         }),
-        Command::Chain { corpus, variants, filter, out } => {
-            chainbench::run(&corpus, filter.as_deref(), &variants, &out)
+        Command::Chain { corpus, variants, filter, out, signals_only } => {
+            chainbench::run(&corpus, filter.as_deref(), &variants, &out, signals_only)
         }
     }
 }

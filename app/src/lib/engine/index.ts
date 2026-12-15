@@ -73,6 +73,7 @@ export const DEFAULT_OPTIONS: Options = {
     maxCells: 256,
     pixelGrid: null,
     pixelMerge: null,
+    cleanStrength: null,
   },
   detection: {
     edges: { input: { image: 'original', blur: 0 }, threshold: null, localThresholds: true },

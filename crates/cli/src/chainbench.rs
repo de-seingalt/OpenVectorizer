@@ -14,7 +14,7 @@ use anyhow::{Context, Result, bail};
 use openvectorizer_core::analysis::analyze_levels;
 use openvectorizer_core::edges::{EdgeConfig, detect};
 use openvectorizer_core::raster::oklab::{decode, decode_slope};
-use openvectorizer_core::{Options, RgbaImage, clean_up, cleaned_reading, pixel};
+use openvectorizer_core::{Options, RgbaImage, clean_up, clean_up_signature, cleaned_reading, pixel};
 use openvectorizer_eval::{render_svg_with, usvg};
 use serde::Serialize;
 
@@ -194,11 +194,19 @@ struct Row<'a> {
     variant: &'static str,
     signals: Signals,
     auto: f32,
+    /// The strength the engine decides (`raster::cleanup`) with the default settings.
+    engine: f32,
     edges: Vec<EdgeCount>,
 }
 
 /// `chain`: one JSON line per case on `out`.
-pub(crate) fn run(corpus: &Path, filter: Option<&str>, variants: &[Variant], out: &Path) -> Result<()> {
+pub(crate) fn run(
+    corpus: &Path,
+    filter: Option<&str>,
+    variants: &[Variant],
+    out: &Path,
+    signals_only: bool,
+) -> Result<()> {
     let mut sources = Vec::new();
     collect(corpus, corpus, &mut sources)?;
     sources.retain(|s| filter.is_none_or(|f| s.name.contains(f)));
@@ -225,9 +233,10 @@ pub(crate) fn run(corpus: &Path, filter: Option<&str>, variants: &[Variant], out
             let input = variant.apply(&reference)?;
             let signals = signals(&input);
             let auto = auto_strength(&signals);
+            let engine = clean_up_signature(&input, &Options::default()).strength(&Options::default());
             let (analysis, _) = analyze_levels(&input, true, &mut || 0.0);
             let mut edges = Vec::new();
-            for s in STRENGTHS {
+            for s in STRENGTHS.into_iter().filter(|_| !signals_only) {
                 let t = Instant::now();
                 let cleaned = if s > 0.0 && !signals.pixel_art { clean_up(&input, s) } else { None };
                 let cleanup_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -255,6 +264,7 @@ pub(crate) fn run(corpus: &Path, filter: Option<&str>, variants: &[Variant], out
                 variant: variant.name(),
                 signals,
                 auto,
+                engine,
                 edges,
             };
             writeln!(file, "{}", serde_json::to_string(&row)?)?;

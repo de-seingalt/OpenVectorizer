@@ -5,8 +5,7 @@ import type { PixelArtMode } from "./PixelArtMode";
 /**
  * Pre-processing (docs/UI.md §3.1): the analyses that set thresholds and the treatments of the
  * raster before the vectorization reads it. `None` is the engine's automatic choice, and every
- * default is automatic: the inspection report gives the values the engine resolved. The
- * clean-up's strength is [`Options::denoise`].
+ * default is automatic: the inspection report gives the values the engine resolved.
  */
 export type Preprocessing = { 
 /**
@@ -34,4 +33,10 @@ pixelGrid: GridSpec | null,
  * Tolerance (Oklab ΔE × 100, 0..=[`MAX_PIXEL_MERGE`]) under which the colors of pixel-art
  * cells merge into one; `None`: from the spread of the colors inside the cells.
  */
-pixelMerge: number | null, };
+pixelMerge: number | null, 
+/**
+ * Strength of the Preparation clean-up (0 = off, 1 = strongest), set by hand; `None`:
+ * automatic, from the image's signature and Detail (`raster::cleanup`,
+ * docs/research/14-linear-chain.md §3.4). Pixel art is never cleaned.
+ */
+cleanStrength: number | null, };

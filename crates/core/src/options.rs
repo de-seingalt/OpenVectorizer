@@ -278,8 +278,7 @@ impl<'de> Deserialize<'de> for PixelArtMode {
 
 /// Pre-processing (docs/UI.md §3.1): the analyses that set thresholds and the treatments of the
 /// raster before the vectorization reads it. `None` is the engine's automatic choice, and every
-/// default is automatic: the inspection report gives the values the engine resolved. The
-/// clean-up's strength is [`Options::denoise`].
+/// default is automatic: the inspection report gives the values the engine resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -298,6 +297,10 @@ pub struct Preprocessing {
     /// Tolerance (Oklab ΔE × 100, 0..=[`MAX_PIXEL_MERGE`]) under which the colors of pixel-art
     /// cells merge into one; `None`: from the spread of the colors inside the cells.
     pub pixel_merge: Option<f32>,
+    /// Strength of the Preparation clean-up (0 = off, 1 = strongest), set by hand; `None`:
+    /// automatic, from the image's signature and Detail (`raster::cleanup`,
+    /// docs/research/14-linear-chain.md §3.4). Pixel art is never cleaned.
+    pub clean_strength: Option<f32>,
 }
 
 impl Default for Preprocessing {
@@ -309,6 +312,7 @@ impl Default for Preprocessing {
             max_cells: DEFAULT_MAX_CELLS,
             pixel_grid: None,
             pixel_merge: None,
+            clean_strength: None,
         }
     }
 }
@@ -321,6 +325,9 @@ impl Preprocessing {
             return Err(Error::InvalidOption(format!(
                 "preprocessing.pixelMerge must be in 0..={MAX_PIXEL_MERGE}"
             )));
+        }
+        if !self.clean_strength.is_none_or(|s| (0.0..=1.0).contains(&s)) {
+            return Err(Error::InvalidOption("preprocessing.cleanStrength must be in 0..=1".into()));
         }
         if let Some(g) = self.pixel_grid {
             let cell = GRID_CELL_RANGE.0..=GRID_CELL_RANGE.1;

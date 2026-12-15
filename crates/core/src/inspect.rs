@@ -263,6 +263,13 @@ pub struct BusyReport {
 pub struct CleanupReport {
     /// The setting used (0..=1).
     pub strength: f32,
+    /// The strength of the Preparation clean-up of the linear chain (research 14 §3.4): as set
+    /// (the override, or automatic), the automatic one, why, and the noise at mid gray it was
+    /// decided from (8-bit codes).
+    pub prepared_strength: f32,
+    pub automatic_strength: f32,
+    pub reason: crate::raster::cleanup::CleanupReason,
+    pub noise_mid: f64,
     /// Share of the pixels changed, and their mean and largest change (RGB distance, codes).
     pub changed: f64,
     pub mean_change: f64,
@@ -804,8 +811,19 @@ impl Session {
 
     fn cleanup_report(&self) -> CleanupReport {
         let strength = f32::from_bits(self.key.denoise);
+        let sig = &self.signature;
+        let empty = CleanupReport {
+            strength,
+            prepared_strength: self.clean_strength[0],
+            automatic_strength: self.clean_strength[1],
+            reason: sig.base().1,
+            noise_mid: sig.noise_mid,
+            changed: 0.0,
+            mean_change: 0.0,
+            max_change: 0.0,
+        };
         let Some(cleaned) = &self.cleaned else {
-            return CleanupReport { strength, changed: 0.0, mean_change: 0.0, max_change: 0.0 };
+            return empty;
         };
         let (mut changed, mut sum, mut max) = (0u64, 0.0f64, 0.0f64);
         let pairs = self.image.data().as_chunks::<4>().0.iter().zip(cleaned.data().as_chunks::<4>().0);
@@ -819,10 +837,10 @@ impl Session {
         }
         let n = f64::from(self.image.width()) * f64::from(self.image.height());
         CleanupReport {
-            strength,
             changed: changed as f64 / n,
             mean_change: if changed > 0 { sum / changed as f64 } else { 0.0 },
             max_change: max,
+            ..empty
         }
     }
 

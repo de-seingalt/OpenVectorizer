@@ -163,6 +163,8 @@ struct SessionKey {
     raster: RasterKey,
     /// Stage F′ (the raster stages do not depend on it).
     repair: bool,
+    /// What of the settings the Preparation clean-up's strength depends on (research 14 §8).
+    clean: (Option<u32>, u32),
     denoise: u32,
     /// Detail, by the parts that the palette and the tracing read.
     detail: [u32; 3],
@@ -208,6 +210,7 @@ impl SessionKey {
                     .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
             },
             repair: o.experimental.repair,
+            clean: raster::cleanup::settings_key(o),
             denoise: o.denoise_strength().to_bits(),
             detail: o.detail_parts().map(f32::to_bits),
             min_area_px: o.min_area().to_bits(),
@@ -256,6 +259,8 @@ struct RasterStages {
     /// nothing), which the palette then reads too (computed once).
     #[allow(clippy::option_option)] // outer: the edges read it; inner: it changed something
     cleaned: Option<Option<RgbaImage>>,
+    /// What the strength of the Preparation clean-up is decided from (research 14 §3.4).
+    signature: raster::cleanup::Signature,
 }
 
 /// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
@@ -309,6 +314,10 @@ pub struct Session {
     /// The pixels processed when the image was reduced below the cap of its settings to stay
     /// within the memory budget (§14.5); 0 otherwise.
     memory_pixels: u32,
+    /// What the strength of the Preparation clean-up is decided from (research 14 §3.4), and
+    /// the strength with the session's settings and on automatic.
+    signature: raster::cleanup::Signature,
+    clean_strength: [f32; 2],
 }
 
 /// What [`Session::build_at`] made.
@@ -519,6 +528,7 @@ impl Session {
                     pixel: p.pixel_cells,
                     source_size: p.source_size,
                     cleaned: raster_cleaned,
+                    signature: p.signature,
                 };
                 (raster, colors)
             }
@@ -663,6 +673,8 @@ impl Session {
             source_size: raster.source_size,
             memory_estimate: estimate,
             memory_pixels: 0,
+            signature: raster.signature,
+            clean_strength: clean_strengths(&raster.signature, &options),
         })))
     }
 
@@ -898,6 +910,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     }
     let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
+    let signature = raster::cleanup::Signature::of(&analysis, cells.is_some());
     lap("analysis", &mut timings, clock);
     // The clean-up, when the edges read it (docs/UI.md §9.3): computed once, the palette reads it.
     let cleaned = (options.edge_input_image() == InputImage::Preprocessed)
@@ -971,7 +984,16 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         pixel: cells,
         source_size,
         cleaned,
+        signature,
     }
+}
+
+/// The strength of the Preparation clean-up for `signature` with the settings `o`, and on
+/// automatic.
+fn clean_strengths(signature: &raster::cleanup::Signature, o: &Options) -> [f32; 2] {
+    let mut auto = o.clone();
+    auto.preprocessing.clean_strength = None;
+    [signature.strength(o), signature.strength(&auto)]
 }
 
 /// The settings of pixel art (docs/ALGORITHM.md §4.1): the stages run on the cells, which have
@@ -1011,6 +1033,27 @@ pub fn cleaned_reading(
 /// measurement harnesses (docs/research/14-linear-chain.md).
 pub fn clean_up(image: &RgbaImage, strength: f32) -> Option<RgbaImage> {
     denoise::denoise(image, strength)
+}
+
+/// The signature the Preparation clean-up's strength is decided from, for `source` with the
+/// settings `options`, measured as the raster stages measure it (pixel art on the full-size
+/// input, then the classification and the noise model at the size analyzed), for the measurement
+/// harnesses (docs/research/14-linear-chain.md §8 item 3).
+pub fn clean_up_signature(source: &RgbaImage, options: &Options) -> raster::cleanup::Signature {
+    let cells = pixel::cells(source, options);
+    let (source, options) = match &cells {
+        Some(c) => (&c.image, pixel_mode(options)),
+        None => (source, options.clone()),
+    };
+    let reduced = raster::resample::reduced_size(
+        source.width(),
+        source.height(),
+        options.pixel_cap_for(source.width(), source.height()),
+    )
+    .map(|(w, h)| raster::resample::reduce(source, w, h));
+    let image = reduced.as_ref().unwrap_or(source);
+    let (analysis, _) = analyze(source, image, reduced.is_some(), &options.preprocessing, &mut || 0.0);
+    raster::cleanup::Signature::of(&analysis, cells.is_some())
 }
 
 /// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the
@@ -1582,6 +1625,62 @@ mod tests {
             .expect("session");
         assert_eq!(renewed.trace(&other, false, &mut || 0.0).expect("trace").0.svg, svg(&other));
         assert_eq!(renewed.timings.iter().filter(|t| t.0 == "denoise").count(), 1);
+    }
+
+    /// `image` through a JPEG encoder at `quality`.
+    fn jpeg(image: &RgbaImage, quality: u8) -> RgbaImage {
+        let (w, h) = (image.width(), image.height());
+        let rgb: Vec<u8> = image.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let mut bytes = Vec::new();
+        ::image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, quality)
+            .encode(&rgb, w, h, ::image::ExtendedColorType::Rgb8)
+            .expect("encode");
+        let decoded = ::image::load_from_memory(&bytes).expect("decode").to_rgba8();
+        RgbaImage::new(w, h, decoded.into_raw()).expect("valid buffer")
+    }
+
+    #[test]
+    fn the_clean_up_strength_follows_the_signature() {
+        // research 14 §3.4: a sharp drawing is left as it is at every Detail; its JPEG and its noisy
+        // version are cleaned at 0.7 at the default; pixel art never.
+        let logo = synth::random::scene(3, 320, 240, 10, &synth::random::ALL_KINDS).image();
+        let report = |image: &RgbaImage, o: &Options| {
+            Session::new(image, o, &mut || 0.0).expect("session").analysis_report().cleanup
+        };
+        let at = |detail| Options { detail, ..Options::default() };
+        for detail in [0.0, 0.6, 1.0] {
+            let r = report(&logo, &at(detail));
+            assert_eq!((r.prepared_strength, r.reason), (0.0, raster::cleanup::CleanupReason::Clean));
+        }
+        let r = report(&jpeg(&logo, 35), &Options::default());
+        assert_eq!((r.prepared_strength, r.reason), (0.7, raster::cleanup::CleanupReason::Jpeg));
+        let mut seed = 99u32;
+        let noisy: Vec<u8> = logo
+            .data()
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                let n = ((seed >> 16) % 33) as i32 - 16;
+                if i % 4 == 3 { v } else { (i32::from(v) + n).clamp(0, 255) as u8 }
+            })
+            .collect();
+        let noisy = RgbaImage::new(logo.width(), logo.height(), noisy).expect("valid buffer");
+        let r = report(&noisy, &Options::default());
+        assert_eq!((r.prepared_strength, r.reason), (0.7, raster::cleanup::CleanupReason::Noisy));
+        assert!(r.noise_mid >= raster::cleanup::NOISY_CODES, "{}", r.noise_mid);
+        // The override wins over the rule; the automatic value is still reported.
+        let mut forced = Options::default();
+        forced.preprocessing.clean_strength = Some(0.2);
+        let r = report(&noisy, &forced);
+        assert_eq!((r.prepared_strength, r.automatic_strength), (0.2, 0.7));
+        let (cells, palette) = synth::pixel::sprite(10, 8, 4, 1);
+        let up =
+            synth::pixel::Upscale { cell: (8.0, 8.0), offset: (0.0, 0.0), drift: 0.0, blur: 0.0, noise: 0.0 };
+        let sprite = synth::pixel::render(&cells, 10, &palette, 80, 64, up, 1).data().to_vec();
+        let sprite = RgbaImage::new(80, 64, sprite).expect("valid buffer");
+        let r = report(&sprite, &forced);
+        assert_eq!((r.prepared_strength, r.reason), (0.0, raster::cleanup::CleanupReason::PixelArt));
     }
 
     #[test]

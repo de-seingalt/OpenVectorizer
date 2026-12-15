@@ -226,6 +226,22 @@ Image noise is neither uniform nor independent across channels in Oklab. The thr
 
 If alpha is not constant, it forms a separate channel, with its own noise and a floor of 0.5/255. A constant channel is removed from the computation, otherwise its weight would be infinite. The boundary with transparency is the 50% alpha crossing. This edge takes precedence over the color edge at the same location: semi-transparent premultiplied edge pixels otherwise create a false colored fringe. In practice (P2): the color under a transparent pixel is arbitrary (often that of the neighboring shape), so detection and localization read **premultiplied** colors, a point's Oklab contrast is weighted by opacity, the alpha step is stored separately and counts as contrast (a transparent side counts as a full step), and the normal points toward the opaque side. The transparent region is a "none" entry in the palette. Semi-transparent fills (shadows, halos) are outside the scope of this version: they are treated as opaque colors blended with the background.
 
+### 4.5 Clean-up strength (research 14)
+
+The strength of the Preparation clean-up is decided once, before the clean-up, from signals
+measured on the image at the size analyzed (`raster::cleanup`, docs/research/14-linear-chain.md
+§3.4, §8): the **base** is 0 for pixel art and for images that are neither recognized as JPEG nor
+noisy (noise at mid gray, from the noise model, under 3 codes), and 0.7 otherwise. **Detail**
+multiplies it by a factor of its own (a 0 stays 0, so sharp drawings are never cleaned): with High
+quality off the slider is cut into three bands (light below 1/3, middle, detailed from 2/3) and
+the factor takes one value per band, so the strength changes only when the slider crosses a band
+boundary; with High quality on it is continuous, through the band values placed at 1/6, the
+default and 5/6. The Expert override `preprocessing.cleanStrength` replaces the result (pixel art
+is never cleaned). The inspection report gives the strength, its automatic value, its reason
+(pixel art, JPEG, noisy, clean) and the noise at mid gray. Measured on the benchmark: the engine
+gives the strength of the study's rule on all 687 cases (289 cleaned at the default). Until the
+chain reads it (research 14 §8 item 4), it is a report only.
+
 ---
 
 ## 5. Stages B and C — Sub-pixel color edges

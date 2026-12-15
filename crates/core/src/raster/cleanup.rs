@@ -1,0 +1,195 @@
+//! The strength of the Preparation clean-up (docs/research/14-linear-chain.md §3.4, §8): decided
+//! once, before the clean-up, from signals measured on the image at the size analyzed (the
+//! classification and the noise model), then modulated by Detail. Nothing measured after the
+//! clean-up feeds it back.
+//!
+//! The base strength is 0 for sharp, blurred, reduced and textured images and for pixel art, and
+//! [`CLEANED_STRENGTH`] for JPEG and noisy ones; Detail multiplies it by a factor of its own
+//! ([`detail_factor`]), so a 0 stays 0 at every Detail. With High quality off the factor moves
+//! only by steps (three bands of the slider), so that a small move of Detail never runs the raster
+//! stages again; with High quality on it is continuous.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::analysis::Analysis;
+use crate::options::{DEFAULT_DETAIL, Options};
+use crate::raster::oklab::{decode, decode_slope};
+
+/// \[calibration] Noise at mid gray (8-bit codes, mean of R, G, B) from which an image is cleaned
+/// (research 14 §3.4: the noisy families of the benchmark read 10–11 codes, the clean ones 0–2.3;
+/// any threshold from 2.5 to 8 gives the same result; 3 is the lowest above the JPEG floor of 2).
+pub const NOISY_CODES: f64 = 3.0;
+/// \[calibration] Base strength of the clean-up of a JPEG or noisy image (research 14 §3.3: the
+/// best fixed strength on every such family but the heaviest JPEG).
+pub const CLEANED_STRENGTH: f32 = 0.7;
+
+/// \[taste] The bands of the Detail slider with High quality off: light below the first
+/// boundary, middle, detailed from the second.
+pub const DETAIL_BANDS: [f32; 2] = [1.0 / 3.0, 2.0 / 3.0];
+/// \[definition] Where the band values sit on the continuous curve of High quality on: the
+/// middle one at the default, so that the default is the same with High quality on or off.
+pub const BAND_POSITIONS: [f32; 3] = [1.0 / 6.0, DEFAULT_DETAIL, 5.0 / 6.0];
+/// \[calibration] The factor of Detail on the base strength in each band (light, middle,
+/// detailed). Provisional: the ratios of the former Detail column of the clean-up (1.0, 0.7, 0.5
+/// over 0.7; research 08 §4), until the calibration of research 14 §8 item 8.
+pub const BAND_FACTORS: [f32; 3] = [1.0 / 0.7, 1.0, 0.5 / 0.7];
+
+/// Why the clean-up has its automatic strength.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CleanupReason {
+    /// Pixel art: its cells are never cleaned (docs/ALGORITHM.md §4.1).
+    PixelArt,
+    /// Recognized as a decoded JPEG.
+    Jpeg,
+    /// Noise at mid gray of at least [`NOISY_CODES`].
+    Noisy,
+    /// None of the above: a sharp, blurred or textured image, left as it is.
+    Clean,
+}
+
+/// The signals the strength is decided from, measured before the clean-up.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Signature {
+    pub pixel_art: bool,
+    /// The classification's JPEG flag (after the user's override).
+    pub jpeg: bool,
+    /// Noise at mid gray (8-bit codes, mean of R, G, B), from the noise model (after the user's
+    /// factor on it).
+    pub noise_mid: f64,
+}
+
+impl Signature {
+    /// The signature of an image from its analysis (classification and noise model).
+    pub fn of(analysis: &Analysis, pixel_art: bool) -> Signature {
+        let lin = decode(0.5);
+        let slope = decode_slope(0.5);
+        let noise_mid =
+            analysis.noise.channels.iter().map(|lf| lf.sigma(lin, 1.0) / slope * 255.0).sum::<f64>() / 3.0;
+        Signature { pixel_art, jpeg: analysis.info.jpeg, noise_mid }
+    }
+
+    /// The base strength of the rule (research 14 §3.4), and why.
+    pub fn base(&self) -> (f32, CleanupReason) {
+        if self.pixel_art {
+            (0.0, CleanupReason::PixelArt)
+        } else if self.jpeg {
+            (CLEANED_STRENGTH, CleanupReason::Jpeg)
+        } else if self.noise_mid >= NOISY_CODES {
+            (CLEANED_STRENGTH, CleanupReason::Noisy)
+        } else {
+            (0.0, CleanupReason::Clean)
+        }
+    }
+
+    /// The strength the clean-up runs at with the settings `o`: the override of the Expert
+    /// setting, else the base modulated by Detail; 0 for pixel art in every case.
+    pub fn strength(&self, o: &Options) -> f32 {
+        if self.pixel_art {
+            return 0.0;
+        }
+        if let Some(s) = o.preprocessing.clean_strength {
+            return s;
+        }
+        let (base, _) = self.base();
+        (base * detail_factor(o.detail, o.hq)).clamp(0.0, 1.0)
+    }
+}
+
+/// The band of the slider `detail` falls in (0: light, 1: middle, 2: detailed).
+pub fn detail_band(detail: f32) -> usize {
+    DETAIL_BANDS.iter().filter(|&&b| detail >= b).count()
+}
+
+/// The factor of Detail on the base strength: by bands with High quality off, continuous (piecewise
+/// linear through the band values at [`BAND_POSITIONS`], flat beyond) with it on.
+pub fn detail_factor(detail: f32, hq: bool) -> f32 {
+    if !hq {
+        return BAND_FACTORS[detail_band(detail)];
+    }
+    let d = detail.clamp(0.0, 1.0);
+    let p = BAND_POSITIONS;
+    if d <= p[0] {
+        return BAND_FACTORS[0];
+    }
+    for k in 0..2 {
+        if d <= p[k + 1] {
+            let t = (d - p[k]) / (p[k + 1] - p[k]);
+            return BAND_FACTORS[k] + (BAND_FACTORS[k + 1] - BAND_FACTORS[k]) * t;
+        }
+    }
+    BAND_FACTORS[2]
+}
+
+/// What of the settings the strength depends on, besides the image: the override, and Detail by
+/// its band (High quality off) or itself (on). Two settings with the same key give the same
+/// strength on any image.
+pub fn settings_key(o: &Options) -> (Option<u32>, u32) {
+    let detail = if o.hq { o.detail.to_bits() } else { detail_band(o.detail) as u32 };
+    (o.preprocessing.clean_strength.map(f32::to_bits), detail)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sig(jpeg: bool, noise_mid: f64) -> Signature {
+        Signature { pixel_art: false, jpeg, noise_mid }
+    }
+
+    #[test]
+    fn the_rule_cleans_only_jpeg_and_noisy_images() {
+        assert_eq!(sig(false, 0.5).base(), (0.0, CleanupReason::Clean));
+        assert_eq!(sig(true, 2.0).base(), (CLEANED_STRENGTH, CleanupReason::Jpeg));
+        assert_eq!(sig(false, 10.0).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
+        let pixel = Signature { pixel_art: true, jpeg: true, noise_mid: 10.0 };
+        assert_eq!(pixel.base(), (0.0, CleanupReason::PixelArt));
+        let forced = Options {
+            preprocessing: crate::Preprocessing { clean_strength: Some(0.4), ..Default::default() },
+            ..Options::default()
+        };
+        assert_eq!(pixel.strength(&forced), 0.0, "pixel art is never cleaned");
+        assert_eq!(sig(false, 0.5).strength(&forced), 0.4, "the override wins");
+    }
+
+    #[test]
+    fn detail_never_turns_a_zero_into_a_clean_up() {
+        for hq in [false, true] {
+            for i in 0..=20 {
+                let o = Options { detail: i as f32 / 20.0, hq, ..Options::default() };
+                assert_eq!(sig(false, 1.0).strength(&o), 0.0);
+                assert!(sig(true, 1.0).strength(&o) > 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn with_hq_off_detail_moves_the_strength_only_across_a_band() {
+        let at =
+            |detail: f32, hq: bool| sig(true, 0.0).strength(&Options { detail, hq, ..Options::default() });
+        assert_eq!(at(DEFAULT_DETAIL, false), CLEANED_STRENGTH);
+        assert_eq!(at(DEFAULT_DETAIL, true), CLEANED_STRENGTH, "the default is the same with HQ on");
+        assert_eq!(at(0.4, false), at(0.65, false));
+        assert_eq!(at(0.0, false), at(0.3, false));
+        assert_eq!(at(0.7, false), at(1.0, false));
+        assert!(at(0.3, false) > at(0.4, false) && at(0.65, false) > at(0.7, false));
+        // HQ on: continuous, monotone, equal to the bands at their positions.
+        let mut last = at(0.0, true);
+        for i in 1..=100 {
+            let s = at(i as f32 / 100.0, true);
+            assert!(s <= last + 1e-6, "{i}");
+            last = s;
+        }
+        for (k, p) in BAND_POSITIONS.into_iter().enumerate() {
+            let band = [0.0, 0.5, 1.0][k];
+            assert!((at(p, true) - at(band, false)).abs() < 1e-6);
+        }
+        // The key follows the strength: the same band, the same key.
+        let key = |detail: f32, hq: bool| settings_key(&Options { detail, hq, ..Options::default() });
+        assert_eq!(key(0.4, false), key(0.65, false));
+        assert_ne!(key(0.3, false), key(0.4, false));
+        assert_ne!(key(0.4, true), key(0.41, true));
+    }
+}
