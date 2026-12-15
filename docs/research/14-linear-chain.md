@@ -634,3 +634,25 @@ measured against the study; 5–7 recalibrate what 4 invalidates, each measurabl
    (noise measured at the levels present, clipped noise modeled) is a noise-model item of its own.
 8. **An Expert override of the Preparation strength** (auto, off, or a value): proposed, with the
    raster rerun it implies.
+
+### 7.1 Operator's answers (2026-12-16)
+
+1. **Detail keeps acting on the clean-up.** The single slider must stay meaningful by acting at every
+   level of the chain; speed is not a reason to take the clean-up away from it. Instead, with High
+   quality off (fast mode), Detail acts on the smoothing only by steps: its range is cut into three
+   bands, and the clean-up strength changes only when the slider crosses a band boundary, so small
+   adjustments never rerun the raster chain; with High quality on, Detail acts continuously. The
+   adaptive rule (§3.4) gives the base strength from the image's signature (0 for sharp drawings and
+   pixel art); Detail modulates it within each signature, never turning a 0 into a cleaning of sharp
+   drawings. To be measured and calibrated on the benchmark like the other driven settings.
+2. **An Expert override of the clean-up strength** in Preparation, Automatic by default (the rule
+   and Detail), with the usual Auto/reset control.
+3. **Scale's small-region merges move into Regions**, before Tracing, so nothing downstream rebuilds
+   what Tracing shows above it.
+4. **Order of work:** this linear chain first; then the colors work (the colors count driven by
+   Detail but never bounded by it once set by hand, extraction re-run to reach the requested count;
+   and the compensation of the duller colors on photos), calibrated on the final chain.
+
+The other decisions of §7 keep the note's recommendations (predict the residual noise from the
+strength; one strength per signature until a measurable family exists between 2 and 7 codes; Zones
+where §2 places them; JPEG test unchanged; two-level noise model as a separate item).
