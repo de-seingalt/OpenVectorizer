@@ -687,6 +687,59 @@ Order rationale: 1 is a bug and free; 2–3 give the measurements (and the pyram
 4 makes the Overview right without touching the output; 5–7 are the output changes, each measurable
 alone.
 
+### 7.1 Implementation (approved plan, as carried out)
+
+The order of §7, one commit or more per item, each checked by `cargo test`, clippy, and for the
+engine items `eval --baseline` (`--jobs 1`, by category through `scripts/safe-run.sh`) and the
+golden test. Items 1–4 must leave every SVG bit-identical.
+
+1. **Contrast with opacity.** Goal: transparent outlines get their contrast. Files: `relevance.rs`
+   (`support_contrast` reads `EdgePoints.alpha`, √(ΔE² + Δα²) in engine units), ALGORITHM §7.4.
+   Test: a black disc on a transparent background has an outline at or above the automatic
+   minimum. Acceptance: SVG unchanged (`relevant_guides` is off).
+2. **¼ level and measured persistence.** Goal: p¼ per chain. Files: `raster/pyramid.rs` (two
+   halvings of L, a, b, and of the opacity on a transparent image, kept by the raster stage),
+   `edges/coarse.rs` (color tensor and non-maximum suppression on the ¼ planes, perceptual floor,
+   points on a grid with their orientation; p¼ of a run of points), `detect/blobs.rs` (reads the
+   shared halvings of L instead of halving L itself: same bits), `lib.rs` (raster stage),
+   ALGORITHM §7.4, §14.5. Tests: a disc's outline persists (≥ 0.9), a field of 2 px dots does not
+   (≤ 0.2), determinism, blobs unchanged. Acceptance: `perf` edge stage + ≤ 10 % on 2 MP;
+   `perf --memory` on the large photos within the §14.5 estimate; SVG unchanged.
+   The color planes (not only L) are halved so that an isoluminant outline (a flag's red against
+   blue) persists; the blobs keep reading L.
+3. **The other cues.** Goal: per chain the a contrario −log₁₀ NFA, the continuation group (length,
+   closure), the surround energy ρ, the sharpness; per image L*, c̃, the σ_b quartiles and the
+   spread condition. Files: `relevance/cues.rs` (the module becomes `relevance/mod.rs`), the raster
+   stage (the gradient-norm histogram is read before the smoothed planes are freed; the cues of
+   the chains are kept by the session: a few floats per chain). Tests of §7 item 3. Acceptance:
+   `perf` + ≤ 5 % on 2 MP; SVG unchanged.
+4. **The new score and its display.** Goal: §5.2's gate and five factors for the edge chains and
+   the base shapes (their own NFA in the gate, the factors on their support), strokes and spots
+   unchanged; the Overview's edge minimum 0.35; the §5.4 guard (flag per guide, and per image the
+   sparse-image skip of the lowest class) exposed for item 5. Files: `relevance/`, `inspect.rs`,
+   generated TS (`Factors` fields become optional: a guide shows its own factors), the guide
+   details of `DetectionPanel.svelte`, locales en + fr, ALGORITHM §7.4, UI.md; the dev command
+   `openvectorizer relevance` (`crates/cli/src/relevancebench.rs`, the protocol of §3 and the
+   tables of §4.2, §4.4, §5.4) with the subject-over-texture generator in `synth/texture.rs`.
+   Tests: disc relevant and dots not; transparent disc relevant; three corpus logos (a transparent
+   one among them) with every truth edge above the lowest class; determinism; golden.
+   Acceptance: on `openvectorizer relevance`, graphics clean recall ≥ 99.5 % outside the lowest
+   class, dense-texture ranking ≥ 74 %; screenshots of the door and the reef in the Overview;
+   SVG unchanged.
+5. **Relevance of boundary pieces** (`--experiment relevance_trace`, off). Goal: each real-edge
+   run of a boundary gets the length-weighted mean R of the chains of its matched points, and a
+   class (kept / simplified / detail, with the guard). Files: `assoc.rs` / `planar.rs`,
+   `options.rs` (`Experimental`), `inspect.rs`, the Tracing › Boundaries view. Tests of §7 item 5.
+   Acceptance: SVG unchanged with the switch off.
+6. **Precision by class** (behind the switch). Files: `trace/`, `repair.rs`, `options.rs`,
+   ALGORITHM §9–§10. Sweep k_s, k_a, R_min with `--report-only`, one process, by category.
+   Acceptance of §6.1; if the front is ambiguous, the numbers go to the operator.
+7. **Detail-driven setting.** Only if item 6 is accepted: three `SLIDER` columns (minimum
+   relevance, simplified/detail limit, loosening of the simplified class) measured per anchor with
+   held-out validation (research/08), the Expert setting under Vector › Tracing with Auto/reset,
+   `slider.ts` mirror and its test, `DEFAULT_OPTIONS`, generated TS, locales, e2e and screenshots,
+   new baseline in its own commit.
+
 ## 8. Decisions for the operator
 
 1. **Rank, then spend precision; do not delete.** The study finds no fixed minimum that both keeps
