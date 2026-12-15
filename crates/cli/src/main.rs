@@ -8,6 +8,7 @@
 //! openvectorizer perf [images…]        # time of the whole vectorization on 2 MP scenes
 //! openvectorizer calibrate [--write]    # calibration tables of the edge detection
 //! openvectorizer score ref.png a.svg b.svg  # metrics of SVGs from any tool against a raster
+//! openvectorizer relevance [--filter logos]  # the relevance of the edge chains against a truth
 //! ```
 
 mod bench;
@@ -15,6 +16,7 @@ mod detectbench;
 mod edgebench;
 mod memory;
 mod perfbench;
+mod relevancebench;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -174,6 +176,19 @@ enum Command {
         /// SVGs to score, rendered with resvg at the size of the reference.
         #[arg(required = true)]
         svgs: Vec<PathBuf>,
+    },
+    /// Measure the relevance of the edge chains as a boundary classifier (docs/research/13-relevance.md
+    /// §3): recall, precision and ranking against the truth of the graphics, the clean photos and
+    /// the subject-over-texture scenes.
+    Relevance {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        /// Only run sources whose path contains this text.
+        #[arg(long)]
+        filter: Option<String>,
+        /// Corpora to measure (comma-separated): graphics, photos, texture.
+        #[arg(long, value_delimiter = ',', default_values_t = ["graphics".to_string(), "photos".to_string(), "texture".to_string()])]
+        only: Vec<String>,
     },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
@@ -362,6 +377,13 @@ fn main() -> Result<()> {
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Score { reference, svgs } => score(&reference, &svgs),
+        Command::Relevance { corpus, filter, only } => relevancebench::run(&relevancebench::RelevanceArgs {
+            corpus: &corpus,
+            filter: filter.as_deref(),
+            graphics: only.iter().any(|o| o == "graphics"),
+            photos: only.iter().any(|o| o == "photos"),
+            texture: only.iter().any(|o| o == "texture"),
+        }),
         Command::Seams => {
             edgebench::seams();
             Ok(())

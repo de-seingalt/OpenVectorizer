@@ -223,7 +223,16 @@
     };
   }
 
-  const FACTORS = ['scale', 'contrast', 'significance', 'persistence', 'isolation'] as const;
+  const FACTORS = [
+    'length',
+    'contrast',
+    'persistence',
+    'texture',
+    'sharpness',
+    'scale',
+    'significance',
+    'isolation',
+  ] as const;
 </script>
 
 {#snippet row(label: string, value: string, hint: string = '')}
@@ -365,14 +374,17 @@
     <div class="flex flex-col gap-1 rounded-md border p-2 text-xs" aria-live="polite" data-selected-guide={g.kind}>
       <p class="font-medium">
         {t(`det.kind.${g.kind}`)} · {t('det.relevance', { value: percent(g.relevance) })}
-        {#if g.relevance < minOf(SCRIPTS.indexOf(g.script))}
+        {#if !g.meaningful}
+          <Badge variant="outline" class="ml-1">{t('det.notMeaningful')}</Badge>
+        {:else if g.relevance < minOf(SCRIPTS.indexOf(g.script))}
           <Badge variant="outline" class="ml-1">{t('det.dropped')}</Badge>
         {/if}
       </p>
       <TechDetails>
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
           {#each FACTORS as k (k)}
-            {@render row(t(`det.factor.${k}`), percent(g.factors[k]), t(`det.factorHint.${k}`))}
+            {@const v = g.factors[k]}
+            {#if v != null}{@render row(t(`det.factor.${k}`), percent(v), t(`det.factorHint.${k}`))}{/if}
           {/each}
           {@render row(t('det.length'), `${decimal(g.length, 1)} px`)}
           {#if g.significance > 0}{@render row(t('det.significance'), decimal(g.significance, 1))}{/if}

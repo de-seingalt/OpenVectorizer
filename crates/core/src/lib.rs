@@ -559,7 +559,8 @@ impl Session {
         };
         if options.experimental.relevant_guides {
             let (w, h) = (raster.image.width(), raster.image.height());
-            let score = relevance::raster_relevance(&detections.arena.guides, &raster.edges, w, h);
+            let score =
+                relevance::raster_relevance(&detections.arena.guides, &raster.edges, &raster.cues, w, h);
             let mut k = 0;
             detections.arena.guides.retain(|g| {
                 k += 1;

@@ -13,6 +13,7 @@ pub mod geom;
 pub mod pixel;
 pub mod random;
 pub mod svg;
+pub mod texture;
 
 pub use geom::{Cubic, Feature, Geom, Pt};
 

@@ -16,6 +16,15 @@ x: number, y: number,
  */
 length: number, significance: number, relevance: number, factors: Factors, 
 /**
+ * Edge chains and base shapes: whether the a contrario test finds it real (NFA < 1); a
+ * guide that fails it has relevance 0. Always true for the others.
+ */
+meaningful: boolean, 
+/**
+ * Never in the lowest class (the guard of the graphics: a long group or a strong contrast).
+ */
+guarded: boolean, 
+/**
  * Used by the tracing (base shapes kept by their filter, strokes and spots; always for
  * edges and grid lines).
  */

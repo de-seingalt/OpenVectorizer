@@ -68,7 +68,8 @@ pub struct ImageCues {
     pub c_tilde: f32,
     /// The quartiles of the measured chain blurs, when they spread (else the sharpness is 1).
     pub blur_quartiles: Option<(f32, f32)>,
-    /// Edge chains per megapixel.
+    /// Edge chains, and per megapixel.
+    pub chains: u32,
     pub chains_per_mp: f32,
     /// Image diagonal (px).
     pub diagonal: f32,
@@ -379,7 +380,7 @@ pub fn measure(
     }
     let contrast: Vec<f64> = (0..p.len()).map(|i| point_contrast(edges, i)).collect();
     let persists: Vec<bool> =
-        (0..p.len()).map(|i| coarse.persists(p.x[i], p.y[i], p.nx[i], p.ny[i])).collect();
+        (0..p.len()).map(|i| coarse.persists(p.x[i], p.y[i], p.nx[i], p.ny[i], contrast[i] as f32)).collect();
     let tail = Tail::new(smoothed, alpha);
     let log_tests = crate::detect::log10(n as f64);
     let mut lengths = vec![0.0f64; n];
@@ -449,6 +450,7 @@ pub fn measure(
             l_star: l_star as f32,
             c_tilde: c_tilde as f32,
             blur_quartiles: spread.then_some((q25 as f32, q75 as f32)),
+            chains: n as u32,
             chains_per_mp: (n as f64 * 1e6 / (f64::from(width) * f64::from(height))) as f32,
             diagonal: diagonal as f32,
         },

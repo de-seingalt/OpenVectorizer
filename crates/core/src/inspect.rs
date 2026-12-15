@@ -743,6 +743,12 @@ impl Session {
         if blur > 0.0 { crate::raster::gauss::blur_image(base, f64::from(blur)) } else { base.clone() }
     }
 
+    /// The edge chains, their relevance cues and the size of the image they are in (the
+    /// measurements of research 13, `openvectorizer relevance`).
+    pub fn relevance_inputs(&self) -> (&crate::edges::Edges, &crate::relevance::cues::Cues, (u32, u32)) {
+        (&self.edges, &self.cues, (self.image.width(), self.image.height()))
+    }
+
     /// The guides of the Guide detection step with their relevance (docs/UI.md §3.2): edge
     /// chains, base shapes (no junctions), thin strokes and spots; for pixel art, its grid.
     pub fn guide_set(&self) -> crate::relevance::GuideSet {
@@ -755,7 +761,7 @@ impl Session {
         shapes.extend(
             self.raw_detections.arena.guides.iter().filter(|g| g.kind == Kind::Blob).map(|g| (g, true)),
         );
-        crate::relevance::guide_set(&self.edges, &shapes, self.image.width(), self.image.height())
+        crate::relevance::guide_set(&self.edges, &self.cues, &shapes, self.image.width(), self.image.height())
     }
 
     pub fn zone_layer(&self, settings: &ZoneSettings) -> Layer {

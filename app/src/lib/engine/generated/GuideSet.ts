@@ -16,4 +16,8 @@ autoMinRelevance: [number, number, number, number],
 /**
  * Guides left out per script beyond [`MAX_PER_SCRIPT`] (edges, shapes, strokes, grid).
  */
-omitted: [number, number, number, number], };
+omitted: [number, number, number, number], 
+/**
+ * Too few edge chains for a lowest class (a drawing, not a photograph).
+ */
+sparse: boolean, };

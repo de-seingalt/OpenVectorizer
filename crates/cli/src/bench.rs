@@ -42,7 +42,7 @@ impl Variant {
     pub const ALL: [Variant; 6] =
         [Variant::Clean, Variant::Jpeg75, Variant::Jpeg35, Variant::Half, Variant::Blur, Variant::Noise];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Variant::Clean => "clean",
             Variant::Jpeg75 => "jpeg75",
@@ -53,7 +53,7 @@ impl Variant {
         }
     }
 
-    fn apply(self, reference: &RgbaImage) -> Result<RgbaImage> {
+    pub(crate) fn apply(self, reference: &RgbaImage) -> Result<RgbaImage> {
         let img = to_dynamic(reference)?;
         let out = match self {
             Variant::Clean => img,
@@ -116,7 +116,7 @@ pub fn load_raster(path: &Path) -> Result<RgbaImage> {
     from_dynamic(img)
 }
 
-fn svg_size(svg: &str) -> Option<(u32, u32)> {
+pub(crate) fn svg_size(svg: &str) -> Option<(u32, u32)> {
     let tag = &svg[svg.find("<svg")?..];
     let tag = &tag[..tag.find('>')?];
     let attr = |name: &str| -> Option<u32> {

@@ -155,19 +155,25 @@ vectorization receives. Selecting a script switches the preview to that script's
 layer: the image it reads after its input settings) and its output (all its guides). A second click
 on the selected script, or the Overview card, goes back.
 
-**Relevance** (`crates/core/src/relevance.rs`, `Session::guide_set`). Every guide gets a
-deterministic relevance in 0..1, shown with its factors when it is clicked: the weighted geometric
-mean of
+**Relevance** (`crates/core/src/relevance/`, `Session::guide_set`; docs/research/13-relevance.md).
+Every guide gets a deterministic relevance in 0..1, shown when it is clicked (plain words; the
+factors under Technical details). Edge chains and base shapes: 0 when the a contrario test finds the
+edge is not real (shown as "not a real edge"), otherwise the weighted geometric mean of
 
-- *scale*: its length against a share of the image's diagonal (long guides structure the image);
-- *contrast*: the median strength of its edge points against the image's range;
-- *significance*: −log₁₀ NFA (shapes; the edges' own chains are significant by construction);
-- *persistence*: its extent against the blur of a coarser pyramid level (closed contours by their
-  diameter), whether it would survive a lower level of detail;
-- *isolation*: one of many similar small guides nearby is texture, not structure.
+- *length*: the length of the line it continues against this image's long lines;
+- *contrast*: its step (color and opacity) against this image's typical edge;
+- *persistence*: the share of it still found when the image is reduced to a quarter;
+- *texture*: low when comparable edges crowd around it;
+- *sharpness*: lower when it is blurrier than the image's sharp edges (only on images with a sharp
+  part and a blurred part).
+
+Every cue comes from the edge stage (the edges, the ¼ level the edge stage builds, the gradients of
+the planes it read), so the relevance respects the chain order of §1: the Edges section shows it for
+the chains, the Shapes section for the shapes, and no later analysis (zones) enters it. Thin strokes
+and spots keep the first score (scale, contrast, significance, persistence of the extent, isolation).
 
 By default only relevant guides are shown: each script has a minimum relevance, automatic
-(`GuideSet.autoMinRelevance`: edges and shapes 0.45, strokes and spots 0.30, grid 0) and overridable
+(`GuideSet.autoMinRelevance`: edges and shapes 0.35, strokes and spots 0.30, grid 0) and overridable
 with a slider and its reset. Guides under it are hidden in the overview and drawn faint and dashed when
 their script is selected. **Display only**: the tracing receives the same guides whatever the minimum
 (a guide's "Used by the tracing" says whether the tracing reads it).
@@ -702,7 +708,7 @@ vector outlines), **I** internal only.
 | 20 | Gradient orientations of the a contrario tests (`detect::mask_gradients`) | edge input → orientation per pixel near edges | the NFA of #19 | — | **I** |
 | 21 | Busyness κ_loc (`edges/busy.rs`) | edge-point density per 32 px tile | tracing only under the experiment `busy` (off) | G: Texture (κ map, TD) | **G** as today; the share of busy tiles (`ImageFeatures.busy`, shown nowhere) becomes its TD figure |
 | 22 | Similar-color zones (`zones.rs`) | cleaned image → hue families, zones | nothing (inspection) | G: Color zones | **G** as today |
-| 23 | Relevance (`relevance.rs`) | guides → scale, contrast, significance, persistence, isolation | display (tracing only under the experiment `relevant_guides`, off) | G: overview filter, clicked guide | **G** as today. Note: "persistence" is a formula on the guide's extent (half at 8 px), not a measurement on a coarser level: item 5 |
+| 23 | Relevance (`relevance/`) | edge chains and shapes → a contrario gate, length, contrast, persistence (measured on the ¼ level), texture, sharpness; strokes and spots → scale, contrast, significance, persistence, isolation | display (tracing only under the experiment `relevant_guides`, off) | G: overview filter, clicked guide | **G** as today (research 13) |
 | 24 | Image pyramids (`raster/pyramid.rs`, `Analysis.pyramids`) | Oklab planes → halved levels | **not built by the vectorization** (only `analysis::analyze` for the CLI); the blobs halve L themselves | — | **I**: nothing to show |
 | 25 | Thin strokes per MP (`ImageFeatures.strokes`) | ridges → count per MP | nothing (information) | P: Input classification TD | **G**: moves to Thin strokes and spots TD |
 | 26 | Script input image (`Input` layer) | analyzed or cleaned image, blurred → the image a script reads | edges, zones | G: "Image read" view | **G** as today |
