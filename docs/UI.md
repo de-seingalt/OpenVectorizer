@@ -26,7 +26,12 @@ top to bottom, are the stages in the order they run. A module may use what the m
 the earlier tabs produced, never what a module below it or a later tab produces, and never the
 source image once Pre-processing has run: the pre-processing (size, pixel art, clean-up with a
 strength decided from signals measured before it) is the first stage, and every later stage reads its
-output. A setting therefore only affects the sections below it and the later tabs. Where today's
+output. A setting therefore only affects the sections below it and the later tabs. Conversely, every module
+uses the conclusions of the modules before it to shape its own result (the edges use the clean-up's
+output, the noise left after it, the JPEG and pixel-art findings; the shapes use the edges; and so
+on), and turning a module off removes its influence on every later module, which then works as if it
+had not run. Until now the edges ignored the stages before them (they read the source and did not
+use the clean-up): a design defect to fix, not a choice. Where today's
 engine or layout breaks this rule (edges read before the clean-up; a relevance that would use
 later-tab analyses such as salient zones), it is recorded as a deviation to remove, not a
 precedent.
