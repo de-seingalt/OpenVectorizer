@@ -102,7 +102,15 @@ fn coverage_truth(cov: &Plane<f64>) -> Truth {
     Truth { width: w, height: h, items }
 }
 
+/// `--pre-clean auto`: the sessions read the input cleaned by the adaptive rule of
+/// docs/research/14-linear-chain.md, as `eval --pre-clean auto` does.
+pub(crate) static PRE_CLEAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn session(image: &RgbaImage) -> Result<Session> {
+    if PRE_CLEAN.load(std::sync::atomic::Ordering::Relaxed) {
+        let (prepared, options, _) = crate::bench::pre_clean(image, &Options::default(), -1.0, "relevance");
+        return Session::new(prepared.as_ref().unwrap_or(image), &options, &mut || 0.0).context("session");
+    }
     Session::new(image, &Options::default(), &mut || 0.0).context("session")
 }
 

@@ -220,6 +220,10 @@ enum Command {
         /// Corpora to measure (comma-separated): graphics, photos, texture.
         #[arg(long, value_delimiter = ',', default_values_t = ["graphics".to_string(), "photos".to_string(), "texture".to_string()])]
         only: Vec<String>,
+        /// Measurement of the linear chain: read the input cleaned by the adaptive rule of
+        /// docs/research/14-linear-chain.md.
+        #[arg(long)]
+        pre_clean_auto: bool,
     },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
@@ -408,13 +412,16 @@ fn main() -> Result<()> {
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Score { reference, svgs } => score(&reference, &svgs),
-        Command::Relevance { corpus, filter, only } => relevancebench::run(&relevancebench::RelevanceArgs {
-            corpus: &corpus,
-            filter: filter.as_deref(),
-            graphics: only.iter().any(|o| o == "graphics"),
-            photos: only.iter().any(|o| o == "photos"),
-            texture: only.iter().any(|o| o == "texture"),
-        }),
+        Command::Relevance { corpus, filter, only, pre_clean_auto } => {
+            relevancebench::PRE_CLEAN.store(pre_clean_auto, std::sync::atomic::Ordering::Relaxed);
+            relevancebench::run(&relevancebench::RelevanceArgs {
+                corpus: &corpus,
+                filter: filter.as_deref(),
+                graphics: only.iter().any(|o| o == "graphics"),
+                photos: only.iter().any(|o| o == "photos"),
+                texture: only.iter().any(|o| o == "texture"),
+            })
+        }
         Command::Seams => {
             edgebench::seams();
             Ok(())
