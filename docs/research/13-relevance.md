@@ -705,6 +705,10 @@ alone.
    reproducible in the repo; the subject-over-texture generator would live in `synth` (it is
    deterministic and has an exact truth).
 
+**Operator's answers (2026-12-14).** (1) Rank and simplify, do not delete: approved. (2) The stone
+joints: left to the benchmark's size/fidelity front and the Detail setting. (3) Conditional
+sharpness: accepted. (4) The `openvectorizer relevance` dev command: kept in the repo.
+
 ## References
 
 Arbeláez, Maire, Fowlkes & Malik 2011 (IEEE TPAMI 33(5)); Bae & Durand 2007 (Computer Graphics Forum
