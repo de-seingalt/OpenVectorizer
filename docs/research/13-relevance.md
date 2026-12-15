@@ -740,6 +740,85 @@ golden test. Items 1–4 must leave every SVG bit-identical.
    `slider.ts` mirror and its test, `DEFAULT_OPTIONS`, generated TS, locales, e2e and screenshots,
    new baseline in its own commit.
 
+**Scope change (operator, 2026-12-14).** The pipeline becomes a strict linear chain (docs/UI.md §1):
+the pre-processing (size, pixel art, a clean-up whose strength is decided from signals measured
+before it) runs first and every detection reads its output. The edge chains the score is measured
+on will change, so items 1–4 were carried out and items 5–7 (tracing by class, Detail-driven
+thresholds) **stopped**, to be planned again on the new chain. The constants of §5 stay reproducible:
+`openvectorizer relevance` measures them again on whatever chains the engine produces.
+
+**Chain order** (docs/UI.md §1: a module uses only what earlier modules and tabs produced). Every
+cue of the score comes from the edge stage or before it: the edge chains and their points (σ_b
+included), the ¼ level that the edge stage builds from the planes it reads, the gradients of those
+planes' σ₀ smoothing. Nothing comes from the Zones tab (salient zones, smooth areas) or later. The
+base shapes' relevance adds only their own length and test, from the Shapes stage where it is shown.
+The relevance therefore stays in the Edges and Shapes sections and the Overview, with no loss;
+§2.6's texture cue is the surround energy of the chains, not the salient zones.
+
+#### Results
+
+Commits: plan `35b2eee`; item 1 `b0e5764`; items 2–3 `334b58f`; item 4 `755caaf` (and the
+documentation commit that carries this section).
+
+- **SVG unchanged.** Every case of the benchmark gives the same ΔE, p95, nodes, bytes and paths as
+  `testdata/baseline.json` (eval by category, `--jobs 1`); golden test native = WASM.
+- **Cost** (`perf`, 2 MP scenes, best of 3): the ¼ level 13 ms (after vectorizing the halving's
+  horizontal pass, same bits; 20 ms before), the cues 7–13 ms. Edge stage 69 → 89 ms on the sharp
+  scene, 286 → 312 ms on the blurred noisy JPEG; stage D 69 → 62 and 43 → 36 ms (the blobs read the
+  shared halvings of L): edges + stage D +6 to +9 %, whole vectorization +1 to +2 %. The plan's
+  "edge stage + ≤ 10 %" holds for edges and stage D together, not for the edge stage alone on the
+  simple scenes (the halvings cost per pixel, the edges per point).
+- **Memory** (`perf --memory`, the two largest photos): the door 497 → 500 MB at peak (session
+  221 → 224 MB), the rusty chain 543 → 546 MB (240 → 243 MB); within the §14.5 estimate, not
+  recalibrated.
+- **Deviations from §5**, measured:
+  - persistence also asks the coarse edge to keep half the fine point's step: without it, 5 px
+    specks of strong contrast and the mean tone of a field of dots persisted (the old unit test's
+    dots scored 0.353 against the 0.35 minimum, persistence 0.83); with it they score under it;
+  - the sparse-image guard counts chains, not chains per megapixel: on the benchmark the graphics
+    have 9 to 5,067 chains per megapixel and the photos 163 to 29,500 (small drawings are small),
+    while in absolute count the graphics have at most 170 chains but for four emblems (854–1,323)
+    and the photos at least 606 but for the balloon (100): the limit is 300;
+  - the gradient histogram of the NFA reads every other pixel of every other row (128 bins per
+    octave of the squared norm), for time.
+- **Protocol** (`openvectorizer relevance`, the tables of §4.2 and §5.4 on the engine's chains;
+  len = share of chain length kept, rec = recall, prec = precision, class = recall outside the lowest
+  class at R_min = 0.35 with the guard, rank = precision at 95 % recall), in %:
+
+| Cases | chains | R ≥ 0.20 len / rec / prec | R ≥ 0.35 len / rec / prec | R ≥ 0.50 len / rec / prec | class | rank |
+|---|---|---|---|---|---|---|
+| graphics clean (85) | 73 | 97.9 / 98.4 / 99.8 | 92.0 / 93.6 / 99.9 | 85.1 / 87.7 / 99.9 | **99.74** | 99.8 |
+| graphics JPEG 35 | 105 | 90.3 / 98.9 / 95.4 | 84.6 / 95.6 / 97.4 | 77.6 / 89.0 / 98.8 | 99.86 | 97.9 |
+| graphics noise | 168 | 90.2 / 98.5 / 97.9 | 84.0 / 93.6 / 99.6 | 77.3 / 87.7 / 99.8 | 99.68 | 99.7 |
+| graphics blur | 53 | 98.0 / 98.4 / 99.6 | 94.6 / 95.7 / 99.9 | 88.0 / 90.2 / 99.9 | 99.65 | 99.7 |
+| graphics half | 39 | 95.9 / 97.1 / 98.2 | 81.9 / 85.0 / 99.4 | 73.4 / 77.5 / 99.6 | 99.56 | 99.2 |
+| photos JPEG 35 (26) | 3,073 | 84.6 / 87.6 / 96.1 | 64.8 / 69.5 / 96.8 | 46.6 / 51.8 / 97.6 | 88.6 | 95.5 |
+| photos noise | 8,059 | 73.0 / 85.2 / 76.8 | 56.5 / 72.3 / 79.4 | 35.0 / 52.7 / 85.7 | 86.5 | 75.8 |
+| photos half | 2,549 | 68.4 / 77.6 / 86.2 | 57.5 / 68.0 / 87.4 | 39.8 / 50.6 / 89.8 | 82.4 | 82.7 |
+| texture clean (44) | 798 | 92.1 / 99.9 / 45.3 | 70.9 / 99.9 / 54.8 | 62.3 / 99.9 / 61.0 | 99.92 | 95.8 |
+| dense texture, sharp, clean | 1,853 | 93.6 / 99.7 / 11.9 | 51.6 / 99.7 / 21.1 | 36.2 / 99.6 / 29.3 | 99.72 | **85.1** |
+| dense texture, sharp, JPEG 35 | 2,042 | 86.9 / 99.5 / 14.3 | 60.4 / 99.5 / 20.3 | 41.8 / 99.3 / 28.5 | 99.69 | **82.4** |
+| dense texture, sharp, noise | 1,501 | 92.9 / 99.7 / 16.5 | 59.8 / 99.7 / 24.8 | 39.1 / 99.6 / 37.4 | 99.84 | **87.7** |
+| dense texture, blurred background, clean | 832 | 85.3 / 100 / 46.8 | 79.5 / 100 / 51.7 | 69.6 / 100 / 59.9 | 100 | 99.7 |
+
+  Acceptance of item 4: graphics clean recall outside the lowest class 99.74 % (target ≥ 99.5 %);
+  dense-texture ranking 82–88 % (target ≥ 74 %). The ranking test here is the precision of the
+  most relevant chains that reach 95 % of the truth they explain, by points, close to but not the
+  same as §4.4's (length precision at the threshold that keeps 95 % of the truth): the figures are
+  not comparable digit for digit with §4.4. The graphics that still lose outline to the lowest
+  class are the four dense emblems (89–97 %, not sparse at 854–1,323 chains), the flag of Brazil
+  (86–94 %: its motto and stars) and some half-size variants. The subject's precision on texture
+  (21–25 % at 0.35 on dense sharp texture) is the §5.4 limit, unchanged: the texture's specks are
+  real, visible, persistent edges; the score ranks them below the subject (rank 82–88 %) but no
+  minimum removes them, which is what the classes of §6 were for.
+- **Overview** at the default minimum (screenshots of the e2e `screens` run, not committed): on the
+  door, the arch, the lintel, the planks, the steps and the joints of the stones; on the reef, the
+  fish, the coral heads and the surface's ripples. The edges list stops at its 1,500 most relevant
+  chains (`MAX_PER_SCRIPT`): on the busiest photos more chains pass the minimum than are listed.
+- **Sharpness**: its spread condition uses the quartiles of all measured chains, so it acts only
+  when the sharp part and the blurred part each hold a good share of the measured chains (a test
+  with half the image blurred triggers it; six sharp discs over 168 blurred dots do not).
+
 ## 8. Decisions for the operator
 
 1. **Rank, then spend precision; do not delete.** The study finds no fixed minimum that both keeps

@@ -523,27 +523,68 @@ A test checks that more than 95% of the edits saved on the old pipeline still ap
 ### 7.4 Relevance of the guides (display; detail triage as future work)
 
 The guides of the Guide detection step (docs/UI.md §3.2) are listed by `Session::guide_set`
-(`relevance.rs`): the edge chains, the base shapes of the arena (segments, arcs, circles, ellipses;
+(`relevance/`): the edge chains, the base shapes of the arena (segments, arcs, circles, ellipses;
 junctions are left to the tracing), the thin strokes and spots; for pixel art, the grid lines. Each
-gets a relevance R in 0..1, the weighted geometric mean (weights 0.4, 0.15, 0.15, 0.15, 0.15) of five
-factors in 0..1 (a zero factor is floored at 10⁻⁶ in the logarithm):
+gets a relevance R in 0..1. The score of the edge chains and the base shapes answers two questions
+(research/13-relevance.md §5):
 
-- **scale**: min(1, L / (0.15 · D)), L the length (perimeter of a closed shape), D the diagonal;
-- **contrast**: c / (c + 0.05), c the mean visible step √(ΔE² + Δα²) of its edge points (Oklab step
-  and opacity step: a shape on a transparent background has only the latter); 1 for spots;
-- **significance**: min(1, −log₁₀ NFA / 10) for a detected shape; 1 for edge chains and thin
-  strokes, which passed the noise thresholds but have no a contrario test;
-- **persistence**: E / (E + 8 px), E the extent (L for an open line, L/π for a closed contour), what
-  survives the blur of a coarser pyramid level;
-- **isolation**: 1 / (1 + n / 4), n the guides of the same script whose key point lies within
-  0.1 · D and that are at most twice as long: one of many similar small features is texture.
+- **Is the edge real?** The a contrario test of Desolneux, Moisan & Morel (2001) on each chain:
+  −log₁₀ NFA = −log₁₀ N_chains − (L / 2) · log₁₀ H(μ), μ the 10th percentile of the squared
+  gradient norm of the σ₀-smoothed Oklab planes (with the opacity's) along the chain, H(μ) the share
+  of the image's pixels at least as strong (a histogram of 128 bins per octave on every other pixel
+  of every other row), L/2 independent samples, ε = 1. A chain with NFA ≥ 1 has R = 0; a base shape
+  passed its own test at its detection.
+- **Is it a main line or a detail?** The weighted geometric mean (weights 2, 1, 2, 0.5, 1) of five
+  factors in 0..1, each relative to the image's own distributions:
+  - **length**: L_g / (L_g + L*), L_g the length of the chain's continuation group (ends within
+    4 px, tangents within 35°, contrasts within ×2, nearest compatible end, union-find in a fixed
+    order; doubled when the group closes; a base shape's own length), L* the image's second
+    head/tail break of its chain lengths (Jiang 2013);
+  - **contrast**: c / (c + c̃), c the mean visible step √(ΔE² + Δα²) (Oklab and opacity: a shape on
+    a transparent background has only the latter), c̃ the image's median chain contrast, at least
+    two JNDs (0.04);
+  - **persistence**: the share of the points found again on the ¼ level, at least 0.05;
+  - **texture**: 1 / (1 + (ρ / 1.5)²), ρ the visible steps of the other chains' points in a square
+    of about 8 px around each point (a summed-area table on 2 px cells, scaled to the disc's area,
+    its own chain's points within 24 along it removed), over 2 · 8 px · its own contrast, averaged
+    over the chain (Grigorescu et al. 2003 with strengths);
+  - **sharpness**: 1 / (1 + s), s = max(0, σ_b − q₂₅) / max(0.5 px, q₇₅ − q₂₅) on the quartiles of the
+    chains' median measured blurs; 1 unless at least 15 % of the chains (and 20) have a measured blur
+    whose interquartile range is at least 0.5 px, and 1 for a chain with no measured blur.
 
-All are computed in f64 from the engine's own data, deterministic and identical natively and in WASM.
-The automatic minimum relevance shown is per script (edges and shapes 0.45, strokes and spots 0.30,
+**The ¼ level.** The raster stage halves L, a, b (and the opacity of a transparent image) twice
+(§5.1's halving kernel; the blob detector reads the same halvings of L instead of making its own:
+same bits). On the ¼ planes, the color structure tensor (central differences, Di Zenzo), the
+non-maximum suppression of λ+ along the normal (nearest of 8 directions) and the perceptual floor
+δ_min on the step √λ+ · √(2π) s (s the level's blur with the central difference's) give at most one
+edge per coarse pixel with its normal and step. A fine point persists when a coarse edge lies within
+one coarse pixel plus 1 px, its normal within 20° and its step at least half the point's: a speck
+that survives only as a smudge has dissolved. The cues are computed once per session, while the
+smoothed planes are alive; it keeps per chain eight numbers, per point its persistence and surround.
+Cost (2 MP scenes, `perf`): the ¼ level 13 ms and the cues 7–13 ms, the edge stage 69 → 89 ms on
+the sharp scene while stage D gains 6–9 ms from the shared halvings (edges + stage D +6 to +9 %).
+
+**The guard of the graphics** (for the tracing classes of research/13 §6): a chain is never in the
+lowest class when its group is longer than 0.05 · D or its contrast above 2 c̃, and an image with
+fewer than 300 edge chains has no lowest class (`GuideItem.guarded`, `GuideSet.sparse`).
+
+Thin strokes and spots keep the first score until a study of their own: the weighted geometric mean
+(weights 0.4, 0.15, 0.15, 0.15, 0.15) of **scale** min(1, L / (0.15 · D)), **contrast** c / (c + 0.05)
+(1 for spots), **significance** min(1, −log₁₀ NFA / 10) (1 without a test), **persistence**
+E / (E + 8 px) (E the extent: L for an open line, L/π for a closed contour) and **isolation**
+1 / (1 + n / 4), n the guides of the same script within 0.1 · D at most twice as long.
+
+The protocol that set and checks the constants is kept as `openvectorizer relevance` (recall,
+precision and ranking against the graphics' clean renderings, the clean photos' chains and the
+subject-over-texture scenes of `synth::texture`), to be run again whenever the edge chains change.
+
+All are computed from the engine's own data with its deterministic maths, identical natively and in WASM.
+The automatic minimum relevance shown is per script (edges and shapes 0.35, strokes and spots 0.30,
 grid 0); at most 1,500 guides per script are listed, the most relevant first. **Display only**: the
 tracing receives the same guides. Measured: giving the repair and the tracing only the relevant base
-shapes and spots (`--experiment relevant_guides=true`) changes 107 cases of 515, mean ΔE
-0.7894 → 0.7892, p95 2.556 → 2.555, nodes −0.16 %, none worse by more than 10 %: not adopted.
+shapes and spots (`--experiment relevant_guides=true`, measured with the first score) changes 107
+cases of 515, mean ΔE 0.7894 → 0.7892, p95 2.556 → 2.555, nodes −0.16 %, none worse by more than
+10 %: not adopted.
 
 **Future work: detail triage.** Use the relevance to decide which details the tracing keeps and which
 it simplifies: a boundary that follows a relevant guide keeps its geometry, a boundary on texture
@@ -1447,6 +1488,11 @@ These figures are measured from phase P2 onward (§13.5). The per-mode resolutio
 **Measured in the memory round** (docs/research/09-memory.md §3; heap above the input, native): 2 MP scenes 101–119 MB (process 213 MiB, WASM 136–153 MiB), within the objective; photos at the 4 Mi px cap 178–924 MB (WASM 183–894 MiB). On photos the peak follows the output, not the pixels: the boundaries of the topology (kept by the session), the plans of every run until stage I and stage I's candidate pairs. The objective of 300 MB at 4 MP holds for scenes and simple photos, not for the busiest ones (door: 971 k segments, 28 MB of SVG).
 
 **Safety net.** After stage F the session estimates the peak of the vectorization from the pixels processed, the boundary points of the topology and the runs on a real edge (40, 210 and 3700 bytes each \[calibration], within ±14 % of the measured peaks). Above **1 GiB** \[budget] it drops its stages and runs them again on the image reduced to the cap that brings the estimate under 85 % of the budget (at least 1 Mi px, at most four times), a deterministic function of the image and the settings. `Stats.memoryPixels` reports the pixels processed and the interface shows a one-line message. Pixel art is never reduced. No benchmark image is affected. Cost: the abandoned stages (the door at 8 Mi px takes twice the time of a direct 4 Mi px run, and its first attempt sets the WASM peak, 1060 MiB).
+
+**Relevance cues** (§7.4): the session keeps eight numbers per edge chain and, per edge point, its
+persistence and surround energy (5 bytes); the ¼ planes live only during the raster stage. Measured
+(`perf --memory`): the door 497 → 500 MB at peak, session 221 → 224 MB; the rusty chain 543 → 546 MB,
+240 → 243 MB; within the estimate (500 and 571 MB), not recalibrated.
 
 **Measured in P2** at 2 MP: source 8 MB; Oklab and smoothed Oklab 50 MB; pyramid 8 MB; stage C transient 27 to 30 MB, of which 25 MB for the three stabilized detection planes (M1), freed before per-point analysis; result 1.1 MB for 14,600 points (74 bytes per point). That is about 95 MB at peak for stages A to C, within budget.
 
