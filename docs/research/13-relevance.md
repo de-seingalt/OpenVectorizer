@@ -588,8 +588,8 @@ how much precision the piece is worth, so that the Minimum relevance acts on the
    automatic value is driven by Detail (a new column of the `SLIDER` table, measured like research/08:
    one sweep of R_min per anchor, the value on the fidelity/size front). The per-image adaptivity
    lives in the score itself (L*, the NFA, the surround, the relative sharpness all come from the
-   image's own distributions), so one default threshold behaves sensibly across image types; §5.5
-   checks it.
+   image's own distributions), so one threshold means the same kind of edge across image types
+   (§5.5); its value is set by the benchmark, not here.
 
 ### 6.1 Measurement protocol
 
@@ -696,8 +696,10 @@ alone.
 2. **The stones of a rubble wall.** On the door, the score keeps the stone joints as structure. If
    the operator wants them simplified at the default, that is a Detail position chosen on the
    benchmark's size/fidelity front (item 7), not a change of the score.
-3. **Sharpness is conditional.** It acts only on images whose measured σ_b spreads (about a third of
-   the photos, §4.8). Making it act more widely needs σ_b measured on more points (research/12 §2.5),
+3. **Sharpness is conditional.** It acts only on images whose measured σ_b spreads (photos with a
+   smooth subject or a shallow depth of field, such as the balloon, the pomegranate, the underwater
+   gradient, the gazania, §4.8; not the door, the cavern or the reef's coral, where σ_b is measured on
+   under 1 % of the points). Making it act more widely needs σ_b measured on more points (research/12 §2.5),
    a separate study of the localizer.
 4. **The dev command** of item 4 (`openvectorizer relevance`) makes this note's protocol
    reproducible in the repo; the subject-over-texture generator would live in `synth` (it is
