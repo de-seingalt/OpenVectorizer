@@ -770,6 +770,26 @@ gave ΔE −0.0018, nodes −14.4 %, bytes −13 %):
 Graphics blur and half, photos blur and pixel art: unchanged (strength 0). The chain reproduces
 the study's rule within 0.0001 ΔE and 0.1 point of nodes.
 
+**Item 4, interactive cost** (`perf --detail-moves`, ms, best of 3: a session at Detail 0.6
+renewed to the new Detail and traced; the first run for reference). 2 MP scenes, chain off → on:
+
+| Scene | first run | → 0.65 (same band) | → 0.7 (next band) | → 0.3 (light band) |
+|---|---|---|---|---|
+| sharp | 768 → 769 | 392 → 390 | 385 → 382 | 404 → 402 |
+| blur 0.7 + noise 3 % | 1073 → 1276 | 605 → 575 | 600 → 1292 | 702 → 1488 |
+| JPEG q60 | 812 → 934 | 455 → 438 | 445 → 946 | 461 → 968 |
+| blurred, noisy, JPEG q50 | 1175 → 1282 | 618 → 576 | 613 → 1292 | 726 → 1481 |
+
+With HQ on (continuous factor) every move of a cleaned image reruns the raster stages: 1312–1532
+ms on the noisy scenes; the sharp scene is unchanged (400 ms). A 1.4 MP JPEG photo (chain off →
+on): 1901 → 1840 inside the band, 2035 → 2871 across, 1095 → 2059 to the light band; HQ on 2651
+inside the band. A move inside a band costs what it costs today; a band crossing costs one raster
+run (0.7–1 s at 2 MP), as §4.2 predicted.
+
+**Item 4, memory** (`perf --memory`, chain off → on): old-door-chania (1.42 MP) peak 500 → 475 MB,
+estimate 500 → 460 MB; very-rusty-chain (1.27 MP) 546 → 514 MB, estimate 571 → 533 MB. The peaks
+follow the output (−9 % segments); the estimate stays within 3 % of the peak: not recalibrated.
+
 **Item 5, the tables of cleaned images.** `calibrate --write` now generates two sets; the second
 runs the same scenes through the clean-up at 0.7 with the noise model of the scene before it
 (50 s for both). Regenerating also moved the JPEG systematic error of the first set by up to 0.009
