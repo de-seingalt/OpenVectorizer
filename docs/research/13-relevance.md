@@ -708,6 +708,10 @@ alone.
 **Operator's answers (2026-12-14).** (1) Rank and simplify, do not delete: approved. (2) The stone
 joints: left to the benchmark's size/fidelity front and the Detail setting. (3) Conditional
 sharpness: accepted. (4) The `openvectorizer relevance` dev command: kept in the repo.
+Plan of §7 approved, with item 7 made explicit: the Simple tab's Detail slider drives the
+minimum relevance, the limit between the "simplified" and "detail" classes, and the loosening of the
+simplified class, calibrated on the size/fidelity front like the other driven settings; a manual
+setting in Expert overrides the slider. To start once the preparation work (UI §9.3) is merged.
 
 ## References
 
