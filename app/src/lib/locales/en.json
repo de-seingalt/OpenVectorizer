@@ -244,7 +244,7 @@
     },
     "cleanup": {
       "name": "Clean-up",
-      "description": "An edge-preserving filter that smooths JPEG artifacts and noise before the colors are measured. Edges are detected on the original.",
+      "description": "An edge-preserving filter that smooths JPEG artifacts and noise before the colors are measured. The edges, shapes, thin strokes and spots are found on the image before it (at the size analyzed): measured, reading the cleaned image loses sub-pixel precision and most lines and circles on sharp drawings (docs/UI.md §9.3).",
       "strength": "Strength",
       "changed": "Pixels changed",
       "change": "Mean change",
@@ -258,7 +258,7 @@
     },
     "edges": {
       "name": "Edges",
-      "description": "Sub-pixel edges of the original image, with their strength and blur.",
+      "description": "Sub-pixel edges of the image before the clean-up (at the size analyzed), with their strength and blur.",
       "why": "the shapes, the status of the boundaries and the repair are all built on the edges.",
       "points": "Points / candidates",
       "chains": "Chains",
@@ -695,7 +695,11 @@
       }
     },
     "overviewMaps": "Under the guides",
-    "showMap": "Show {name} under the guides"
+    "showMap": "Show {name} under the guides",
+    "reads": {
+      "beforeCleanup": "Reads the image before the clean-up, at the size analyzed.",
+      "prepared": "Reads the prepared image, after the clean-up."
+    }
   },
   "hq": {
     "label": "High quality",

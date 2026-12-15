@@ -250,7 +250,7 @@
     },
     "cleanup": {
       "name": "Nettoyage",
-      "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit avant la mesure des couleurs. Les contours sont détectés sur l’original.",
+      "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit avant la mesure des couleurs. Les contours, formes, traits fins et taches sont cherchés sur l’image d’avant (à la taille analysée) : mesuré, lire l’image nettoyée perd la précision sous-pixel et la plupart des droites et cercles des dessins nets (docs/UI.md §9.3).",
       "strength": "Force",
       "changed": "Pixels modifiés",
       "change": "Changement moyen",
@@ -264,7 +264,7 @@
     },
     "edges": {
       "name": "Contours",
-      "description": "Les contours sous-pixel de l’image originale, avec leur force et leur flou.",
+      "description": "Contours sous-pixel de l’image avant le nettoyage (à la taille analysée), avec leur force et leur flou.",
       "why": "les formes, le statut des frontières et la réparation reposent tous sur les contours.",
       "points": "Points / candidats",
       "chains": "Chaînes",
@@ -701,7 +701,11 @@
       }
     },
     "overviewMaps": "Sous les guides",
-    "showMap": "Afficher {name} sous les guides"
+    "showMap": "Afficher {name} sous les guides",
+    "reads": {
+      "beforeCleanup": "Lit l’image avant le nettoyage, à la taille analysée.",
+      "prepared": "Lit l’image préparée, après le nettoyage."
+    }
   },
   "hq": {
     "label": "Haute qualité",

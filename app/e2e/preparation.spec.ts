@@ -52,6 +52,9 @@ test('the raster tabs show the prepared image; small images keep their size', as
   await expect(page.locator('[data-filter="thresholds"]')).toContainText('JPEG noise tolerance');
   await expect(page.locator('[data-layer="cleaned"]')).toBeVisible({ timeout: 15_000 });
   await shot(page, 'example-edges');
+  // Each section says which image it reads: the edges, the image before the clean-up.
+  await openSection(page, 'edges');
+  await expect(page.locator('[data-filter="edges"] [data-reads="beforeCleanup"]')).toBeVisible();
   await expert(page, 'Shapes');
   await expect(page.locator('[data-layer="cleaned"]')).toBeVisible({ timeout: 15_000 });
 });

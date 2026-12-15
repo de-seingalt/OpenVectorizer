@@ -160,6 +160,29 @@
     if (card && 'scrollIntoView' in card) requestAnimationFrame(() => card.scrollIntoView({ block: 'nearest' }));
   });
 
+  /**
+   * Which image a section's analysis reads (docs/UI.md §9.3): the edges and what comes from them
+   * read their input setting (the image before the clean-up by default); the zones theirs; the
+   * salient zones and smooth areas the image before the clean-up.
+   */
+  function readsOf(id: FilterId): 'beforeCleanup' | 'prepared' | null {
+    switch (id) {
+      case 'edges':
+      case 'thresholds':
+      case 'busy':
+      case 'shapes':
+      case 'strokes':
+        return det.edges.input.image === 'preprocessed' ? 'prepared' : 'beforeCleanup';
+      case 'zones':
+        return zoneSettings.image === 'preprocessed' ? 'prepared' : 'beforeCleanup';
+      case 'salient':
+      case 'smooth':
+        return 'beforeCleanup';
+      default:
+        return null;
+    }
+  }
+
   /** The status of a script in plain words, shown under its name. */
   function status(id: FilterId): string {
     if (!r) return '';
@@ -487,6 +510,10 @@
           alwaysOn={f.role === 'required' ? t(`pre.${f.id}.why` as 'pre.edges.why') : null}
         >
           {@render help(t(`det.${f.id}.help` as 'det.edges.help'))}
+          {@const reads = skipped ? null : readsOf(f.id)}
+          {#if reads}
+            <p class="text-xs text-muted-foreground" data-reads={reads}>{t(`det.reads.${reads}`)}</p>
+          {/if}
           {#if skipped}
             <p class="text-xs font-medium" data-not-used>{t('pre.notUsedInPixelArt')}</p>
           {/if}
