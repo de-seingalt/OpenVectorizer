@@ -314,8 +314,10 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `cleaned_tables`, `residual_noise`; numbers: `detail_k0`, `detail_merge`, `detail_tolerance`, `clean_factor`
-    /// (docs/ALGORITHM.md §4.5, §16, §18.2, §20).
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `cleaned_tables`, `residual_noise`,
+    /// `relevance_trace`; numbers: `detail_k0`, `detail_merge`, `detail_tolerance`, `clean_factor`,
+    /// `relevance_min`, `relevance_split`, `relevance_loosen`, `relevance_merge`
+    /// (docs/ALGORITHM.md §4.5, §9.5, §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
 }

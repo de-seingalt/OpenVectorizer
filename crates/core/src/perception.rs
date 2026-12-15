@@ -26,7 +26,7 @@ const SURROUND: [f64; 5] = [1.0 / 64.0, 1.0 / 32.0, 1.0 / 16.0, 1.0 / 8.0, 1.0 /
 const MIN_SURROUND: usize = 3;
 /// \[perception] Smallest center-surround contrast of a salient pixel: four JNDs, an obvious
 /// difference.
-const SALIENT_CONTRAST: f64 = 4.0 * JND;
+pub const SALIENT_CONTRAST: f64 = 4.0 * JND;
 /// \[perception] Smallest pop-out of a salient pixel: its distance to the surround mean in units
 /// of the surround's own spread (the target–distractor contrast against the distractor spread).
 const SALIENT_Z: f64 = 2.0;

@@ -31,7 +31,7 @@ pub const DETAIL_BANDS: [f32; 2] = [1.0 / 3.0, 2.0 / 3.0];
 /// middle one at the default, so that the default is the same with High quality on or off.
 pub const BAND_POSITIONS: [f32; 3] = [1.0 / 6.0, DEFAULT_DETAIL, 5.0 / 6.0];
 /// \[calibration] The factor of Detail on the base strength in each band (light, middle,
-/// detailed): strengths 1.0, 0.7 and 0.5 on a base of 0.7, the minima of J_k of research 08 at the
+/// detailed): strengths 1.0, 0.7 and 0.5 on a base of 0.7, the minima of `J_k` of research 08 at the
 /// slope of the front in each band (training sources, confirmed on the held-out ones; research 14
 /// §8.1, item 8).
 pub const BAND_FACTORS: [f32; 3] = [1.0 / 0.7, 1.0, 0.5 / 0.7];

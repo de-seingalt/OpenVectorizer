@@ -310,7 +310,8 @@ pub enum LayerKind {
     Edges,
     /// Edge points by blur `σ_b`.
     Blur,
-    /// Boundary points of the posterization: on a real edge (1) or a posterization edge (2).
+    /// Boundary points of the posterization: on a real edge (1) or a posterization edge (2);
+    /// under the tracing by relevance (§9.5), a real edge simplified (3) or detail (4).
     Status,
     /// Thin-stroke center points (1) and blob outlines (2).
     Ridges,
@@ -924,15 +925,16 @@ impl Session {
             LayerKind::Edges | LayerKind::Blur => self.point_layer(kind, &info(Encoding::Heat, w, h, 1)),
             LayerKind::Status => {
                 let mut data = vec![0u8; (w * h) as usize];
-                let mut counts = vec![0u32; 2];
-                for (x, y, real) in self.boundary_status() {
-                    let class = if real { 1 } else { 2 };
-                    counts[usize::from(!real)] += 1;
-                    if let Some(i) = cell_index(x, y, w, h) {
-                        // A posterization point does not hide a real one.
-                        if data[i] != 1 {
-                            data[i] = class;
-                        }
+                let classes = self.boundary_classes();
+                let mut counts = vec![0u32; if classes.iter().any(|c| c.2 > 2) { 4 } else { 2 }];
+                // The more precise class shows where points of several classes meet.
+                let rank = |c: u8| [0u8, 4, 1, 3, 2][usize::from(c)];
+                for (x, y, class) in classes {
+                    counts[usize::from(class - 1)] += 1;
+                    if let Some(i) = cell_index(x, y, w, h)
+                        && rank(class) > rank(data[i])
+                    {
+                        data[i] = class;
                     }
                 }
                 Layer { info: LayerInfo { counts, ..info(Encoding::Classes, w, h, 1) }, data }

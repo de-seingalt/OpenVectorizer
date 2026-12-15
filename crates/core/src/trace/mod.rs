@@ -9,6 +9,7 @@
 //! primitives), the primitives that end beside a fixed point refitted through it.
 
 pub(crate) mod attach;
+pub mod classes;
 pub(crate) mod criterion;
 pub mod memo;
 pub(crate) mod moments;

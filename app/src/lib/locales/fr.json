@@ -431,7 +431,9 @@
     "class": {
       "status": {
         "0": "Vrai contour",
-        "1": "Contour de postérisation"
+        "1": "Contour de postérisation",
+        "2": "Vrai contour, simplifié",
+        "3": "Vrai contour, détail"
       },
       "ridges": {
         "0": "Point central de trait fin",

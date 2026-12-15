@@ -200,6 +200,11 @@ pub struct AssocReport {
     /// Stage F′ (§8.2): strokes joined or drawn, blobs inserted, blend bands merged, pixels
     /// relabeled; and the small regions merged under the perception scale (§3.5).
     pub repair: [u64; 5],
+    /// The tracing by relevance (§9.5): boundary points kept, simplified and detail; the runs
+    /// loosened; the pixels of the small regions bounded by detail merged.
+    pub classes: [u64; 3],
+    pub loose_runs: u64,
+    pub detail_merged: u64,
 }
 
 impl AssocReport {
@@ -225,6 +230,11 @@ impl AssocReport {
         for (a, b) in self.repair.iter_mut().zip(other.repair) {
             *a += b;
         }
+        for (a, b) in self.classes.iter_mut().zip(other.classes) {
+            *a += b;
+        }
+        self.loose_runs += other.loose_runs;
+        self.detail_merged += other.detail_merged;
         let (r, o) = (&mut self.relations, &other.relations);
         r.lines += o.lines;
         r.arcs += o.arcs;
@@ -303,7 +313,13 @@ fn decide_corners(runs: &[Prepared], options: &Options) -> (Vec<Vec<CornerStyle>
             for &(r, c) in &all {
                 let k = runs[r].corners[c];
                 let close = k.gap <= AUTO_SHARP_GAP || runs[r].radii(c).0 <= AUTO_SHARP_RADIUS;
-                sharp[r][c] = close && k.turn >= min_turn;
+                // A loose boundary keeps only its sharper turns (§9.5).
+                let turn = if runs[r].loose {
+                    (min_turn * crate::trace::classes::CORNER_TURN_FACTOR).min(std::f64::consts::PI)
+                } else {
+                    min_turn
+                };
+                sharp[r][c] = close && k.turn >= turn;
             }
             // Corners of one group (the tips of a star) get one decision: the majority's.
             for (r, groups) in groups.iter().enumerate() {
@@ -562,6 +578,122 @@ impl Topology {
         }
         out
     }
+
+    /// Every boundary point off the image frame and its class (§9.5): 1 on a real edge (kept),
+    /// 2 on a posterization edge, 3 on a simplified real edge, 4 on a detail one; without
+    /// `inputs`, 1 or 2 as [`Topology::boundary_status`].
+    pub fn boundary_classes(&self, inputs: Option<&crate::trace::classes::Inputs>) -> Vec<(f64, f64, u8)> {
+        use crate::trace::classes::{Class, point_classes};
+        let (w, h) = (self.w as f64, self.h as f64);
+        let mut out = Vec::new();
+        for run in &self.prepared {
+            let classes = inputs.map(|c| point_classes(run, c.chain_of, c.relevance, &c.settings));
+            for (i, p) in run.pts().iter().enumerate() {
+                if p.x <= 0.0 || p.y <= 0.0 || p.x >= w || p.y >= h {
+                    continue;
+                }
+                let class = match classes.as_ref().and_then(|c| c[i]) {
+                    _ if run.poster.get(i).copied().unwrap_or(false) => 2,
+                    Some(Class::Simplified) => 3,
+                    Some(Class::Detail) => 4,
+                    _ => 1,
+                };
+                out.push((p.x, p.y, class));
+            }
+        }
+        out
+    }
+
+    /// The small regions bounded by detail alone (§9.5, research 13 §6 point 3), merged with
+    /// their most similar neighbor: the pixels and their new label. A region is a candidate when
+    /// every real-edge piece of its boundary is detail (posterization pieces allowed, at least one
+    /// detail piece), it does not touch the frame, and its area is at most `merge` times the
+    /// smallest shape `min_area` (Detail-driven). It stays when it holds a thin stroke
+    /// (`protected` pixels) or when it stands out from that neighbor by a salient contrast (four
+    /// JNDs, `perception.rs`). A region that receives a merge does not merge itself.
+    pub fn detail_merges(
+        &self,
+        q: &Quantized,
+        inputs: &crate::trace::classes::Inputs,
+        min_area: f64,
+        protected: &[bool],
+    ) -> Vec<(u32, u16)> {
+        use crate::trace::classes::{Class, point_classes};
+        let s = &inputs.settings;
+        if s.merge <= 0.0 || inputs.relevance.sparse {
+            return Vec::new();
+        }
+        // Per run: some kept or simplified piece; some detail piece.
+        let flags: Vec<(bool, bool)> = self
+            .prepared
+            .iter()
+            .map(|run| {
+                let classes = point_classes(run, inputs.chain_of, inputs.relevance, s);
+                let detail = classes.contains(&Some(Class::Detail));
+                let other = classes.iter().any(|c| matches!(c, Some(Class::Kept | Class::Simplified)));
+                (other, detail)
+            })
+            .collect();
+        // The regions on both sides of each run.
+        let mut sides: Vec<[u32; 2]> = vec![[NONE; 2]; self.prepared.len()];
+        for (c, list) in self.cycles.iter().enumerate() {
+            for &(idx, _) in list.iter().flat_map(|cycle| &cycle.runs) {
+                let slot = &mut sides[idx];
+                if slot[0] == NONE {
+                    slot[0] = c as u32;
+                } else if slot[0] != c as u32 {
+                    slot[1] = c as u32;
+                }
+            }
+        }
+        // Per region: its area.
+        let area: Vec<f64> =
+            self.cycles.iter().map(|region| region.iter().map(|cycle| -cycle.area).sum::<f64>()).collect();
+        let lab = |c: usize| crate::color::srgb_to_oklab(q.palette[self.comp_labels[c] as usize]);
+        let limit = crate::num::sq(crate::perception::SALIENT_CONTRAST / 100.0);
+        let mut target = vec![NONE; self.cycles.len()];
+        for (c, region) in self.cycles.iter().enumerate() {
+            if region.is_empty() || self.comp_labels[c] == TRANSPARENT {
+                continue;
+            }
+            let runs = || region.iter().flat_map(|cycle| &cycle.runs).map(|&(i, _)| i);
+            if runs().any(|i| self.border[i] || flags[i].0) || !runs().any(|i| flags[i].1) {
+                continue;
+            }
+            // The most similar neighbor.
+            let own = lab(c);
+            let best = runs()
+                .flat_map(|i| sides[i])
+                .filter(|&o| o != NONE && o as usize != c && self.comp_labels[o as usize] != TRANSPARENT)
+                .map(|o| (own.dist2(lab(o as usize)), o))
+                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let Some((d2, o)) = best else { continue };
+            if f64::from(d2) >= limit || area[c] > s.merge * min_area {
+                continue;
+            }
+            target[c] = o;
+        }
+        // A region that receives a merge stays itself.
+        for c in 0..target.len() {
+            let o = target[c];
+            if o != NONE && target[o as usize] != NONE {
+                target[o as usize] = NONE;
+            }
+        }
+        let mut held = vec![false; target.len()];
+        for (i, &c) in self.comp.iter().enumerate() {
+            if c != NONE && protected.get(i).copied().unwrap_or(false) {
+                held[c as usize] = true;
+            }
+        }
+        let mut out = Vec::new();
+        for (i, &c) in self.comp.iter().enumerate() {
+            if c != NONE && !held[c as usize] && target[c as usize] != NONE {
+                out.push((i as u32, self.comp_labels[target[c as usize] as usize]));
+            }
+        }
+        out
+    }
 }
 
 /// [`to_svg`] with the association of the boundaries with the edges of the source image and the
@@ -579,7 +711,7 @@ pub fn to_svg_with(
     memo: Option<&mut crate::trace::memo::Memo>,
 ) -> (String, CornerStats, AssocReport) {
     let topology = Topology::new(q, image, assoc, log_cracks);
-    trace_topology(&topology, q, raster, None, options, params, memo, &mut Vec::new(), &mut || 0.0)
+    trace_topology(&topology, q, raster, None, None, options, params, memo, &mut Vec::new(), &mut || 0.0)
 }
 
 /// Stages G to J on a [`Topology`] of `q`: fit the runs, regularize, write the SVG. The time of
@@ -590,6 +722,7 @@ pub fn trace_topology(
     q: &Quantized,
     raster: Option<&crate::detect::Arena>,
     busy: Option<&crate::edges::busy::Busy>,
+    classes: Option<crate::trace::classes::Inputs>,
     options: &Options,
     params: &FitParams,
     memo: Option<&mut crate::trace::memo::Memo>,
@@ -616,6 +749,28 @@ pub fn trace_topology(
         report: topology.report.clone(),
         copies: vec![None; topology.prepared.len()],
     };
+    // The tracing by relevance (§9.5): detail pieces become posterization edges, boundaries with
+    // no kept piece are loosened.
+    if let Some(c) = &classes {
+        for prepared in &mut runs.prepared {
+            let found = crate::trace::classes::point_classes(prepared, c.chain_of, c.relevance, &c.settings);
+            let counts = crate::trace::classes::apply(prepared, &found);
+            for (a, b) in runs.report.classes.iter_mut().zip(counts.points) {
+                *a += b;
+            }
+            runs.report.loose_runs += u64::from(prepared.loose);
+        }
+        // An isolated shape whose edge became detail (a posterization edge) gets no whole-shape
+        // geometry.
+        let (plain, kept): (Vec<Isolated>, Vec<Isolated>) =
+            std::mem::take(&mut runs.isolated).into_iter().partition(|(idx, _, _)| runs.prepared[*idx].soft);
+        if !plain.is_empty() {
+            runs.isolated = plain;
+            finish_isolated_plain(&mut runs);
+        }
+        runs.isolated = kept;
+    }
+    let loosen = classes.map_or(1.0, |c| c.settings.loosen);
     for prepared in &mut runs.prepared {
         prepared.add_fillet_corners(arc_tolerance(runs.geometry), runs.relative, &runs.guides);
         split_frame_corners(prepared, (grid.w as f64, grid.h as f64));
@@ -663,6 +818,7 @@ pub fn trace_topology(
         &runs.copies,
         options,
         *params,
+        loosen,
         (&taus, &budgets, &models, busy),
         (grid.w as f64, grid.h as f64),
         memo,
@@ -862,6 +1018,7 @@ fn fit_runs(
     copies: &[Option<crate::regular::repeat::Placement>],
     options: &Options,
     params: FitParams,
+    loosen: f64,
     (taus, budgets, models, busy): SegmentedInputs,
     frame: (f64, f64),
     mut memo: Option<&mut crate::trace::memo::Memo>,
@@ -891,7 +1048,13 @@ fn fit_runs(
             continue;
         }
         let t0 = clock();
-        let mut seg = segmented_settings(run, taus[i], models, options);
+        // A loose boundary (§9.5): tolerance and perception scale loosened, no raster guide.
+        let (params, tau, run_models) = if run.loose {
+            (FitParams { tolerance: params.tolerance * loosen, ..params }, taus[i] * loosen, &[][..])
+        } else {
+            (params, taus[i], models)
+        };
+        let mut seg = segmented_settings(run, tau, run_models, options);
         // Where the image is busy, a geometric primitive costs more (§12.2, M10).
         if let Some(b) = busy.filter(|b| b.any()) {
             let pts = run.pts();
@@ -976,7 +1139,8 @@ fn fit_runs(
         // Corners moved onto their primitives must not make the run stray from its points (a
         // sharp tip): drawn again with the corners in place.
         let run = &prepared[i];
-        let limit = params.tolerance + VERIFY_SLACK + params.relative * run.size();
+        let tolerance = if run.loose { params.tolerance * loosen } else { params.tolerance };
+        let limit = tolerance + VERIFY_SLACK + params.relative * run.size();
         if !corners.is_empty() && !run.soft && run.deviation(&styles[i], &curves[i]) > limit {
             guides.found.clear();
             out = SegmentedReport { log, ..SegmentedReport::default() };
@@ -1019,9 +1183,10 @@ fn fit_runs(
     // Check every geometric fit against the measured boundary: one that strays from it (a
     // shape imposed where the image does not have it) is replaced by the plain tracing, and
     // its guides are dropped.
-    let limit = params.tolerance + VERIFY_SLACK;
     let mut replaced = vec![false; prepared.len()];
     for (i, run) in prepared.iter().enumerate() {
+        let tolerance = if run.loose { params.tolerance * loosen } else { params.tolerance };
+        let limit = tolerance + VERIFY_SLACK;
         // Only runs that got some geometry: a plain fit follows the points by construction.
         let geometric = region_shapes[i].is_some()
             || copies[i].is_some()
@@ -1036,7 +1201,7 @@ fn fit_runs(
         }
         copies[i] = None;
         replaced[i] = true;
-        curves[i] = fit_plain(run, &styles[i], params, &Guides::default());
+        curves[i] = fit_plain(run, &styles[i], FitParams { tolerance, ..params }, &Guides::default());
         if !run.closed {
             // Its junctions may have moved with the neighboring runs (stage H).
             let pts = run.pts();

@@ -72,7 +72,7 @@
     {/if}
   {:else if info && info.encoding === 'classes'}
     <ul class="flex flex-col gap-1 text-xs" data-legend="classes">
-      {#each CLASS_COLORS[info.kind] ?? [] as color, i (color)}
+      {#each (CLASS_COLORS[info.kind] ?? []).slice(0, Math.max(info.counts.length, 2)) as color, i (color)}
         <li class="flex items-center gap-2">
           <span class="size-2.5 shrink-0 rounded-full" style:background={color} aria-hidden="true"></span>
           <span class="flex-1">{t(`pre.class.${info.kind}.${i}` as 'pre.class.status.0')}</span>

@@ -227,6 +227,10 @@ pub struct Prepared {
     /// an edge of the drawing, docs/ALGORITHM.md §9.3): no whole-shape geometry is imposed on
     /// it.
     pub soft: bool,
+    /// A boundary whose edges are all of low relevance (the "simplified" and "detail" classes of
+    /// the tracing by relevance, docs/ALGORITHM.md §9.5): traced with a looser tolerance and
+    /// perception scale, without raster guides.
+    pub loose: bool,
     /// Per point, whether it lies on a posterization edge; empty when none does. Those
     /// sub-pieces are traced freely, without lines, arcs or fillets.
     pub poster: Shared<bool>,
@@ -333,6 +337,7 @@ impl Prepared {
     /// Take the edge status of `old`, the same boundary before it was regularized.
     pub fn take_status(&mut self, old: &mut Prepared) {
         self.soft = old.soft;
+        self.loose = old.loose;
         if old.poster.len() == self.pts.len() {
             self.poster = std::mem::take(&mut old.poster);
         }
@@ -363,7 +368,7 @@ impl Prepared {
     }
 
     /// Whether point `i` lies on a posterization edge.
-    fn is_poster(&self, i: usize) -> bool {
+    pub(crate) fn is_poster(&self, i: usize) -> bool {
         self.soft && self.poster.is_empty() || self.poster.get(i).copied().unwrap_or(false)
     }
 
@@ -551,6 +556,7 @@ pub fn prepare(vertices: &[(i64, i64)], mids: &[P], ends: (P, P), closed: bool) 
         shape: None,
         round: None,
         soft: false,
+        loose: false,
         poster: Shared::default(),
         var: Shared::default(),
         measured: Shared::default(),

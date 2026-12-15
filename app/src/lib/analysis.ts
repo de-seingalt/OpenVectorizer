@@ -57,7 +57,7 @@ export const UNMEASURED_COLOR = '#f8fafc';
 
 /** Colors of the classes 1, 2… of the class layers. */
 export const CLASS_COLORS: Partial<Record<LayerKind, readonly string[]>> = {
-  status: ['#16a34a', '#f97316'],
+  status: ['#16a34a', '#f97316', '#0ea5e9', '#a1a1aa'],
   ridges: ['#a855f7', '#eab308'],
 };
 

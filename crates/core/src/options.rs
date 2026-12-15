@@ -530,7 +530,20 @@ pub struct Experimental {
     /// The factor of the clean-up's strength in place of Detail's (research 14 §8 item 8): an image
     /// whose base is 0 stays uncleaned; `None`: from Detail.
     pub clean_factor: Option<f32>,
+    /// The tracing by relevance class (docs/ALGORITHM.md §9.5, research 13 §6), and its numbers
+    /// when set: the minimum relevance of a kept piece, the detail limit as a share of it, the
+    /// loosening factor of the simplified boundaries and the area factor of the merge of the small
+    /// regions bounded by detail (`None`: [`RELEVANCE_TRACE`]).
+    pub relevance_trace: bool,
+    pub relevance_min: Option<f32>,
+    pub relevance_split: Option<f32>,
+    pub relevance_loosen: Option<f32>,
+    pub relevance_merge: Option<f32>,
 }
+
+/// \[taste] The first values of the tracing by relevance (research 13 §6): minimum relevance, detail
+/// limit as a share of it, loosening of the simplified class, area factor of the detail merge.
+pub const RELEVANCE_TRACE: [f32; 4] = [0.35, 0.5, 2.0, 4.0];
 
 impl Default for Experimental {
     fn default() -> Self {
@@ -548,6 +561,11 @@ impl Default for Experimental {
             detail_merge: None,
             detail_tolerance: None,
             clean_factor: None,
+            relevance_trace: false,
+            relevance_min: None,
+            relevance_split: None,
+            relevance_loosen: None,
+            relevance_merge: None,
         }
     }
 }
@@ -563,6 +581,20 @@ impl Experimental {
     /// Returns a message for an unknown name or value.
     pub fn set(&mut self, spec: &str) -> Result<(), String> {
         let (name, value) = spec.split_once('=').unwrap_or((spec, "true"));
+        if let Some((slot, range)) = match name {
+            "relevance_min" => Some((&mut self.relevance_min, (0.0, 1.0))),
+            "relevance_split" => Some((&mut self.relevance_split, (0.0, 1.0))),
+            "relevance_loosen" => Some((&mut self.relevance_loosen, (1.0, 16.0))),
+            "relevance_merge" => Some((&mut self.relevance_merge, (0.0, 64.0))),
+            _ => None,
+        } {
+            let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
+            if !(range.0..=range.1).contains(&v) {
+                return Err(format!("{name}: expected {}..={}, got {v}", range.0, range.1));
+            }
+            *slot = Some(v);
+            return Ok(());
+        }
         if let Some(slot) = match name {
             "detail_k0" => Some(&mut self.detail_k0),
             "detail_merge" => Some(&mut self.detail_merge),
@@ -593,6 +625,7 @@ impl Experimental {
             "relevant_guides" => self.relevant_guides = flag,
             "cleaned_tables" => self.cleaned_tables = flag,
             "residual_noise" => self.residual_noise = flag,
+            "relevance_trace" => self.relevance_trace = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())
@@ -681,6 +714,22 @@ impl Options {
     /// Pixel art: the factor of Detail on the automatic merging tolerance of the cell colors.
     pub fn pixel_merge_factor(&self) -> f64 {
         pow(2.0, f64::from(PIXEL_MERGE_SLOPE * (DEFAULT_DETAIL - self.detail)))
+    }
+
+    /// The tracing by relevance class, resolved (`None`: off).
+    pub fn relevance_classes(&self) -> Option<crate::trace::classes::ClassSettings> {
+        let x = &self.experimental;
+        if !x.relevance_trace {
+            return None;
+        }
+        let [min, split, loosen, merge] = RELEVANCE_TRACE;
+        let min = f64::from(x.relevance_min.unwrap_or(min));
+        Some(crate::trace::classes::ClassSettings {
+            min,
+            detail: min * f64::from(x.relevance_split.unwrap_or(split)),
+            loosen: f64::from(x.relevance_loosen.unwrap_or(loosen)),
+            merge: f64::from(x.relevance_merge.unwrap_or(merge)),
+        })
     }
 
     /// Strength of the clean-up, resolved.

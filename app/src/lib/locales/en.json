@@ -425,7 +425,9 @@
     "class": {
       "status": {
         "0": "Real edge",
-        "1": "Posterization edge"
+        "1": "Posterization edge",
+        "2": "Real edge, simplified",
+        "3": "Real edge, detail"
       },
       "ridges": {
         "0": "Thin-stroke center point",

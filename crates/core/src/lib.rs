@@ -308,10 +308,14 @@ pub struct Session {
     busy: edges::busy::Busy,
     /// The relevance cues of the edge chains (§7.4).
     cues: relevance::cues::Cues,
+    /// The relevance of the edge chains, for the tracing by class (§9.5).
+    relevance: trace::classes::Relevance,
     /// Costs of the spans of the last tracing (R7), for the next one.
     memo: std::cell::RefCell<trace::memo::Memo>,
     /// Raster guides (indices in `detections.arena`) that the last tracing followed.
     followed: std::cell::RefCell<Vec<usize>>,
+    /// The settings of the tracing by relevance of the last tracing (§9.5), for its view.
+    classes: std::cell::RefCell<Option<trace::classes::ClassSettings>>,
     /// Pixel art (docs/ALGORITHM.md §4.1): its cells and their merged colors; the stages above
     /// ran on the image of one pixel per cell. The size of the source.
     pixel_cells: Option<pixel::Cells>,
@@ -393,6 +397,9 @@ struct TopologyKey {
     applied: Vec<bool>,
     merges: Vec<(u32, u16)>,
     cracks: bool,
+    /// The tracing by relevance's merge of the small regions bounded by detail (§9.5): its
+    /// settings and the smallest shape, when it runs.
+    detail: Option<[u64; 5]>,
 }
 
 /// The topology of a session and its key. A tracing that needs another one drops it first, then
@@ -401,6 +408,8 @@ struct TopologyKey {
 struct CachedTopology {
     key: TopologyKey,
     topology: planar::Topology,
+    /// The merges of the small regions bounded by detail that the topology holds (§9.5).
+    detail_merges: Vec<(u32, u16)>,
 }
 
 /// \[definition] Stage laps of a session, in pipeline order.
@@ -662,13 +671,21 @@ impl Session {
             timings,
             inner,
             topology: std::cell::RefCell::new(CachedTopology {
-                key: TopologyKey { applied: applied.clone(), merges: Vec::new(), cracks: false },
+                key: TopologyKey {
+                    applied: applied.clone(),
+                    merges: Vec::new(),
+                    cracks: false,
+                    detail: None,
+                },
                 topology,
+                detail_merges: Vec::new(),
             }),
             busy: raster.busy,
+            relevance: trace::classes::Relevance::of(&raster.cues),
             cues: raster.cues,
             memo: std::cell::RefCell::default(),
             followed: std::cell::RefCell::default(),
+            classes: std::cell::RefCell::default(),
             pixel_cells: raster.pixel,
             pixel,
             source_size: raster.source_size,
@@ -715,10 +732,82 @@ impl Session {
         self.topology.borrow().topology.boundary_status()
     }
 
+    /// Every boundary point of the topology the last tracing used, and its class (§9.5): 1 on a
+    /// real edge (kept), 2 on a posterization edge, 3 on a simplified real edge, 4 on a detail one
+    /// (inspection; 3 and 4 only under the tracing by relevance).
+    pub(crate) fn boundary_classes(&self) -> Vec<(f64, f64, u8)> {
+        let inputs = self.classes.borrow().map(|settings| self.class_inputs(settings));
+        self.topology.borrow().topology.boundary_classes(inputs.as_ref())
+    }
+
+    /// What the tracing by relevance reads with `settings` (§9.5).
+    fn class_inputs(&self, settings: trace::classes::ClassSettings) -> trace::classes::Inputs<'_> {
+        trace::classes::Inputs { relevance: &self.relevance, chain_of: &self.edges.points.chain, settings }
+    }
+
     /// The image the stages after the clean-up read: the prepared image under the linear chain
     /// (when the clean-up changed anything), else the analyzed image.
     pub(crate) fn prepared(&self) -> &RgbaImage {
         self.prepared.as_ref().unwrap_or(&self.image)
+    }
+
+    /// The topology of `quantized` for a tracing of key `key`, kept from the last tracing when the
+    /// key is the same (the crack log is only kept when asked for: then it is built again; the
+    /// kept topology is dropped before the new one is built). Under the tracing by relevance, the
+    /// small regions bounded by detail merge with their most similar neighbor (§9.5) and the
+    /// topology is built again: the label map with those merges is returned.
+    fn cached_topology(
+        &self,
+        quantized: &palette::Quantized,
+        key: TopologyKey,
+        classes: Option<&trace::classes::Inputs>,
+        min_area: f64,
+    ) -> (std::cell::RefMut<'_, CachedTopology>, Option<palette::Quantized>) {
+        let mut cached = self.topology.borrow_mut();
+        if cached.key != key {
+            cached.topology = planar::Topology::default();
+            cached.detail_merges = Vec::new();
+            let assoc = assoc::Association::new(self.prepared(), &self.analysis, &self.edges);
+            cached.topology = planar::Topology::new(quantized, Some(self.colors()), Some(&assoc), key.cracks);
+            if let (Some(c), Some(_)) = (classes, key.detail) {
+                let detail_merges =
+                    cached.topology.detail_merges(quantized, c, min_area, &self.thin_strokes());
+                if !detail_merges.is_empty() {
+                    let mut q = quantized.clone();
+                    for &(i, l) in &detail_merges {
+                        q.labels[i as usize] = l;
+                    }
+                    cached.topology = planar::Topology::default();
+                    cached.topology =
+                        planar::Topology::new(&q, Some(self.colors()), Some(&assoc), key.cracks);
+                    cached.detail_merges = detail_merges;
+                }
+            }
+            cached.key = key;
+        }
+        let merged = (!cached.detail_merges.is_empty()).then(|| {
+            let mut q = quantized.clone();
+            for &(i, l) in &cached.detail_merges {
+                q.labels[i as usize] = l;
+            }
+            q
+        });
+        (cached, merged)
+    }
+
+    /// The pixels on a thin stroke of the raster (its center points): a region that holds one
+    /// is a distinct object, never merged as detail (§9.5).
+    fn thin_strokes(&self) -> Vec<bool> {
+        let (w, h) = (self.image.width() as usize, self.image.height() as usize);
+        let mut out = vec![false; w * h];
+        let ridges = &self.edges.ridges;
+        for k in 0..ridges.len() {
+            let (x, y) = (ridges.x[k], ridges.y[k]);
+            if x >= 0.0 && y >= 0.0 && (x as usize) < w && (y as usize) < h {
+                out[y as usize * w + x as usize] = true;
+            }
+        }
+        out
     }
 
     /// The image the palette read: its smoothing, or the image before it.
@@ -804,16 +893,15 @@ impl Session {
             q
         });
         let quantized = relabeled.as_ref().unwrap_or(&self.quantized);
-        // The crack log is only kept when asked for: build the topology again then. The kept
-        // topology is dropped before the new one is built.
-        let key = TopologyKey { applied: applied.clone(), merges: merges.clone(), cracks };
-        let mut cached = self.topology.borrow_mut();
-        if cached.key != key {
-            cached.topology = planar::Topology::default();
-            let assoc = assoc::Association::new(self.prepared(), &self.analysis, &self.edges);
-            cached.topology = planar::Topology::new(quantized, Some(self.colors()), Some(&assoc), cracks);
-            cached.key = key;
-        }
+        let classes = options.relevance_classes().map(|settings| self.class_inputs(settings));
+        let min_area = f64::from(options.min_area());
+        let detail = classes.filter(|c| c.settings.merge > 0.0 && !c.relevance.sparse).map(|c| {
+            let s = c.settings;
+            [s.min, s.detail, s.loosen, s.merge, min_area].map(f64::to_bits)
+        });
+        let key = TopologyKey { applied: applied.clone(), merges: merges.clone(), cracks, detail };
+        let (cached, with_detail_merges) = self.cached_topology(quantized, key, classes.as_ref(), min_area);
+        let quantized = with_detail_merges.as_ref().unwrap_or(quantized);
         let topology = &cached.topology;
         let mut laps = Vec::new();
         let (svg, corners, mut association) = planar::trace_topology(
@@ -821,6 +909,7 @@ impl Session {
             quantized,
             Some(&self.detections.arena),
             options.experimental.busy.then_some(&self.busy),
+            classes,
             &options,
             &fit_params(&options),
             Some(&mut self.memo.borrow_mut()),
@@ -838,9 +927,11 @@ impl Session {
             }
             corners.guides.extend(o.guide(&edits));
         }
+        association.detail_merged = cached.detail_merges.len() as u64;
         association.followed.sort_unstable();
         association.followed.dedup();
         self.followed.borrow_mut().clone_from(&association.followed);
+        *self.classes.borrow_mut() = classes.map(|c| c.settings);
         let r = self.repair.stats;
         let small = merges.len() as u64;
         association.repair =
@@ -1808,6 +1899,66 @@ mod tests {
         assert_eq!(o.forced_guides, []);
         let back: Options = serde_json::from_str(&serde_json::to_string(&o).expect("save")).expect("load");
         assert_eq!(back, o);
+    }
+
+    fn relevance_traced(o: &Options) -> Options {
+        let mut o = o.clone();
+        o.experimental.relevance_trace = true;
+        o
+    }
+
+    #[test]
+    fn the_tracing_by_relevance_leaves_a_drawing_as_it_is() {
+        let image = two_color_square();
+        let off = vectorize(&image, &Options::default()).expect("vectorize").svg;
+        let on = vectorize(&image, &relevance_traced(&Options::default())).expect("vectorize").svg;
+        assert_eq!(on, off);
+    }
+
+    #[test]
+    fn the_tracing_by_relevance_simplifies_the_texture_and_keeps_the_subject() {
+        use synth::texture::{Texture, subject_over_texture};
+        let t = Texture {
+            width: 384,
+            height: 288,
+            seed: 1,
+            density: 60.0,
+            texture_offset: 0.18,
+            background_blur: 0.0,
+            subject_offset: 0.35,
+        };
+        let (planes, coverage) = subject_over_texture(&t);
+        let image = synth::quantize(&planes);
+        let mut s = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        assert!(!s.relevance.sparse, "{} chains", s.relevance.score.len());
+        let (off, _) = s.trace(&Options::default(), false, &mut || 0.0).expect("trace");
+        let on_options = relevance_traced(&Options::default());
+        s = s.renew(&image, &on_options, &mut || 0.0).expect("renew");
+        let (on, trace) = s.trace(&on_options, false, &mut || 0.0).expect("trace");
+        let a = &trace.association;
+        assert!(a.classes[2] > 0 && a.loose_runs > 0, "{:?} {}", a.classes, a.loose_runs);
+        let nodes = |svg: &str| svg.matches(['C', 'L']).count();
+        assert!(nodes(&on.svg) < nodes(&off.svg), "{} vs {}", nodes(&on.svg), nodes(&off.svg));
+        // The error on the subject's outlines (where its coverage steps, ±2 px) stays as it was.
+        let error = |svg: &str| {
+            let out = synth::svg::composite(&synth::svg::parse(svg).expect("svg"), 1);
+            let (w, h) = (t.width, t.height);
+            let (mut sum, mut n) = (0.0, 0.0);
+            for y in 2..h - 2 {
+                for x in 2..w - 2 {
+                    let c = coverage.get(x, y);
+                    let near = (y - 2..=y + 2)
+                        .any(|yy| (x - 2..=x + 2).any(|xx| (coverage.get(xx, yy) - c).abs() > 0.5));
+                    if near {
+                        sum += (0..3).map(|k| (out[k].get(x, y) - planes[k].get(x, y)).abs()).sum::<f64>();
+                        n += 1.0;
+                    }
+                }
+            }
+            sum / n
+        };
+        let (e_off, e_on) = (error(&off.svg), error(&on.svg));
+        assert!(e_on <= e_off * 1.05 + 1e-3, "{e_on} vs {e_off}");
     }
 
     #[test]

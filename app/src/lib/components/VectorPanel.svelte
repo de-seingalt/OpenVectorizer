@@ -384,6 +384,12 @@
                 {@render facts([
                   [t('pre.class.status.0'), int(info.counts[0] ?? 0)],
                   [t('pre.class.status.1'), int(info.counts[1] ?? 0)],
+                  ...(info.counts.length > 2
+                    ? ([
+                        [t('pre.class.status.2'), int(info.counts[2] ?? 0)],
+                        [t('pre.class.status.3'), int(info.counts[3] ?? 0)],
+                      ] as [string, string][])
+                    : []),
                 ])}
               {/if}
             {:else if s === 'geometry'}
