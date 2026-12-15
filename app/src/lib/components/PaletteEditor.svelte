@@ -45,18 +45,38 @@
     options.paletteEdit = { key: palette.key, groups, colors } satisfies PaletteEdit;
     expectPalette();
   }
+  /**
+   * Moving tints between colors keeps every color as it is: a color is recomputed (the average of its
+   * tints) only when the user asks for it ("Use the average color"). So the colors a gesture touches
+   * are pinned to their current value.
+   */
+  function pin(colors: (string | null)[], g: number) {
+    colors[g] ??= palette.groups[g]?.color ?? null;
+  }
   function moveSource(source: number, to: number) {
-    if (groupOf(source) !== to) edit((groups) => (groups[source] = to));
+    const from = groupOf(source);
+    if (from === to) return;
+    edit((groups, colors) => {
+      groups[source] = to;
+      pin(colors, to);
+      if (countOf(from) > 1) pin(colors, from);
+    });
   }
   function splitSource(source: number) {
-    if (countOf(groupOf(source)) < 2) return; // already alone in its color
+    const from = groupOf(source);
+    if (countOf(from) < 2) return; // already alone in its color
     edit((groups, colors) => {
       groups[source] = colors.length;
-      colors.push(null);
+      pin(colors, from);
+      colors.push(null); // the new color is the tint's own
     });
   }
   function mergeGroups(from: number, to: number) {
-    if (from !== to) edit((groups) => groups.forEach((g, i) => g === from && (groups[i] = to)));
+    if (from !== to)
+      edit((groups, colors) => {
+        groups.forEach((g, i) => g === from && (groups[i] = to));
+        pin(colors, to);
+      });
     selected = null;
   }
   function setColor(g: number, color: string | null) {

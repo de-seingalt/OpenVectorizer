@@ -59,14 +59,14 @@
     "max": "Maximum number of colors",
     "reset": "Undo palette changes",
     "area": "Result colors and the shades they group",
-    "help": "Drag a small bubble onto another color to move it there, or onto empty space to make it a new color. Drag one color onto another to merge them. Click a color to edit it.",
+    "help": "Drag a small bubble onto another color to move it there, or onto empty space to make it a new color. Drag one color onto another to merge them. Moving tints keeps the colors as they are. Click a color to edit it or to use the average of its tints.",
     "color": {
       "one": "Color {color}, {count} shade",
       "other": "Color {color}, {count} shades"
     },
     "shade": "Shade {color}",
     "newColor": "New color",
-    "revert": "Revert"
+    "revert": "Use the average color"
   },
   "corners": {
     "label": "Corners",

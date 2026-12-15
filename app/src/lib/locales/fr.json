@@ -59,14 +59,14 @@
     "max": "Nombre maximal de couleurs",
     "reset": "Annuler les modifications de palette",
     "area": "Couleurs du résultat et teintes qu’elles regroupent",
-    "help": "Glissez une petite bulle vers une autre couleur pour l’y déplacer, ou dans le vide pour en faire une nouvelle couleur. Glissez une couleur sur une autre pour les fusionner. Cliquez sur une couleur pour la modifier.",
+    "help": "Glissez une petite bulle vers une autre couleur pour l’y déplacer, ou dans le vide pour en faire une nouvelle couleur. Glissez une couleur sur une autre pour les fusionner. Déplacer des nuances ne change pas les couleurs. Cliquez sur une couleur pour la modifier ou utiliser la moyenne de ses nuances.",
     "color": {
       "one": "Couleur {color}, {count} teinte",
       "other": "Couleur {color}, {count} teintes"
     },
     "shade": "Teinte {color}",
     "newColor": "Nouvelle couleur",
-    "revert": "Rétablir"
+    "revert": "Utiliser la couleur moyenne"
   },
   "corners": {
     "label": "Coins",

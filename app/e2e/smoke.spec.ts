@@ -59,6 +59,12 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   // Drag the orange tint itself onto the yellow color: it joins it, and the empty orange is gone.
   await page.getByRole('button', { name: /^Shade #e6/ }).dragTo(yellow);
   await expect(colors).toHaveCount(3);
+  // The yellow keeps its color: it is averaged only on request.
+  const joined = page.getByRole('button', { name: /^Color #e9c46a, 2 shades/ });
+  await expect(joined).toHaveCount(1);
+  await joined.click();
+  await page.getByRole('button', { name: 'Use the average color' }).click();
+  await expect(page.getByRole('button', { name: /^Color #e9c46a/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo palette changes' }).click();
   await expect(colors).toHaveCount(4);
 
