@@ -246,13 +246,17 @@ fn path_length(n: usize, closed: bool, at: &impl Fn(usize) -> (f64, f64)) -> f64
     l
 }
 
-/// Mean color step (Oklab) of the edge points in `support`.
+/// Mean visible step of the edge points in `support`: √(ΔE² + Δα²), the Oklab step and the
+/// opacity step together (the outline of a shape on a transparent background is an opacity step
+/// over colors that are not seen).
 fn support_contrast(edges: &Edges, support: &[(u32, u32)]) -> Option<f64> {
+    let p = &edges.points;
     let (mut sum, mut n) = (0.0, 0usize);
     for &(a, b) in support {
-        let end = (b as usize).min(edges.points.contrast.len());
-        for c in edges.points.contrast.iter().take(end).skip(a as usize) {
-            sum += f64::from(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
+        let end = (b as usize).min(p.contrast.len());
+        for i in (a as usize)..end {
+            let (c, alpha) = (p.contrast[i], p.alpha[i]);
+            sum += f64::from(c[0] * c[0] + c[1] * c[1] + c[2] * c[2] + alpha * alpha).sqrt();
             n += 1;
         }
     }
@@ -507,6 +511,23 @@ mod tests {
         // The edge chains carry their sharpness; the other guides none.
         assert!(edges.iter().any(|g| g.blur.is_some_and(|b| (0.0..3.0).contains(&b))));
         assert!(a.guides.iter().filter(|g| g.script != Script::Edges).all(|g| g.blur.is_none()));
+    }
+
+    #[test]
+    fn a_transparent_outline_is_relevant() {
+        // A black disc on a transparent background: the color step at its outline is nothing,
+        // the opacity step is all.
+        let mut sc = Scene::new(320, 240, [0.0, 0.0, 0.0]);
+        sc.background_alpha = 0.0;
+        sc.shapes.push(Shape::solid(Geom::Circle { center: (160.0, 120.0), r: 80.0 }, [0.0, 0.0, 0.0]));
+        let set = session(&sc.image()).guide_set();
+        let best = set
+            .guides
+            .iter()
+            .filter(|g| g.script == Script::Edges)
+            .map(|g| g.relevance)
+            .fold(0.0f32, f32::max);
+        assert!(best >= AUTO_MIN_RELEVANCE[0], "outline {best}");
     }
 
     #[test]

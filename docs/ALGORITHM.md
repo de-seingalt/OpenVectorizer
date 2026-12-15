@@ -529,7 +529,8 @@ gets a relevance R in 0..1, the weighted geometric mean (weights 0.4, 0.15, 0.15
 factors in 0..1 (a zero factor is floored at 10⁻⁶ in the logarithm):
 
 - **scale**: min(1, L / (0.15 · D)), L the length (perimeter of a closed shape), D the diagonal;
-- **contrast**: c / (c + 0.05), c the mean color step (Oklab) of its edge points; 1 for spots;
+- **contrast**: c / (c + 0.05), c the mean visible step √(ΔE² + Δα²) of its edge points (Oklab step
+  and opacity step: a shape on a transparent background has only the latter); 1 for spots;
 - **significance**: min(1, −log₁₀ NFA / 10) for a detected shape; 1 for edge chains and thin
   strokes, which passed the noise thresholds but have no a contrario test;
 - **persistence**: E / (E + 8 px), E the extent (L for an open line, L/π for a closed contour), what
