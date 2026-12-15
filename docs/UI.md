@@ -26,7 +26,9 @@ top to bottom, are the stages in the order they run. A module may use what the m
 the earlier tabs produced, never what a module below it or a later tab produces, and never the
 source image once Pre-processing has run: the pre-processing (size, pixel art, clean-up with a
 strength decided from signals measured before it) is the first stage, and every later stage reads its
-output. A setting therefore only affects the sections below it and the later tabs. Conversely, every module
+output. A module may read the outputs of all the earlier modules, not only the one just before it, so the
+order is set by the dependencies: an analysis that a module needs to shape its result must run, and be
+placed, before it. A setting therefore only affects the sections below it and the later tabs. Conversely, every module
 uses the conclusions of the modules before it to shape its own result (the edges use the clean-up's
 output, the noise left after it, the JPEG and pixel-art findings; the shapes use the edges; and so
 on), and turning a module off removes its influence on every later module, which then works as if it
