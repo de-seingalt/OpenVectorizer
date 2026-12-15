@@ -22,9 +22,17 @@ use crate::edgebench::{
 /// Stage D on `image` as the engine runs it (the edges read the cleaned image under `--cleaned`).
 fn run(image: &RgbaImage, config: &DetectConfig) -> Detections {
     let (cleaned, analysis) = crate::edgebench::reading(image);
+    let edge_config = EdgeConfig::default();
+    let (edge_config, config) = if cleaned.is_some() {
+        let e = crate::edgebench::cleaned_config(&edge_config);
+        let d = DetectConfig { tables: e.tables.clone(), ..config.clone() };
+        (e, d)
+    } else {
+        (edge_config, config.clone())
+    };
     let image = cleaned.as_ref().unwrap_or(image);
-    let (e, _) = edges(image, &analysis, &EdgeConfig::default(), &mut || 0.0);
-    detect(image, &analysis, &e, config, &mut || 0.0).0
+    let (e, _) = edges(image, &analysis, &edge_config, &mut || 0.0);
+    detect(image, &analysis, &e, &config, &mut || 0.0).0
 }
 
 /// The default settings; under `--cleaned`, the linear chain with its clean-up at `--strength`

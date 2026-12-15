@@ -966,7 +966,14 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let blur = options.detection.edges.input.blur;
     let blurred = (blur > 0.0).then(|| raster::gauss::blur_image(base.unwrap_or(image), f64::from(blur)));
     let input = blurred.as_ref().or(base);
-    let input_analysis = input.map(|input| input_analysis(input, &analysis));
+    let mut input_analysis = input.map(|input| input_analysis(input, &analysis));
+    // The noise the clean-up left, predicted from its strength (research 14 §8 item 6).
+    if prepared.is_some()
+        && options.experimental.residual_noise
+        && let Some(a) = input_analysis.as_mut()
+    {
+        a.noise = raster::cleanup::residual_noise(&a.noise, signature.strength(&options));
+    }
     let input_image = input.unwrap_or(image);
     let read = input_analysis.as_ref().unwrap_or(&analysis);
     // Thin strokes (Steger): a Shapes analysis, which the topology repair reads (§8.2); turning
@@ -976,6 +983,12 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         erf: options.experimental.erf,
         local_thresholds: det.edges.local_thresholds,
         threshold_factor: f64::from(det.edges.threshold_factor()),
+        // The linear chain: a cleaned image has its own tables (research 14 §8 item 5).
+        tables: if prepared.is_some() && options.experimental.cleaned_tables {
+            calib::Tables::calibrated_cleaned()
+        } else {
+            calib::Tables::calibrated()
+        },
         ..edges::EdgeConfig::default()
     };
     let (edges, laps) = edges::detect(input_image, read, &config, clock);
@@ -1004,6 +1017,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let config = detect::DetectConfig {
         shapes: det.shapes.enabled,
         blobs: det.strokes,
+        tables: config.tables.clone(),
         ..detect::DetectConfig::default()
     };
     let (raw, _) = detect::detect_with_levels(input_image, read, &edges, &config, &halved_l, &mut || 0.0);

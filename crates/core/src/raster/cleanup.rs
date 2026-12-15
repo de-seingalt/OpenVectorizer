@@ -131,6 +131,72 @@ pub fn settings_key(o: &Options) -> (Option<u32>, u32) {
     (o.preprocessing.clean_strength.map(f32::to_bits), detail)
 }
 
+/// \[technique] Side of the flat patch of the residual noise simulation (px), and its seed.
+const RESIDUAL_PATCH: u32 = 64;
+const RESIDUAL_SEED: u64 = 14;
+/// \[definition] The scale at which the attenuation is measured: that of the edge detection on
+/// ordinary images (σ₀, §4.1).
+const RESIDUAL_SIGMA: f64 = 1.0;
+
+/// The attenuation of the noise of one channel by the clean-up at `strength`, in the gradient
+/// domain the edge tensor reads: a flat gray patch at encoded level `level` with independent
+/// Gaussian noise of `sigma` (encoded units) on R, G and B, quantized to 8 bits, cleaned; the RMS
+/// of the σ₀ gradient of `channel` after over before (research 14 §3.5, §8 item 6). Deterministic.
+pub fn attenuation(level: f64, sigma: f64, strength: f32, channel: usize) -> f64 {
+    use crate::num::math::{ln, sin_cos};
+    let n = RESIDUAL_PATCH;
+    let mut rng = crate::num::rng::Pcg32::new(RESIDUAL_SEED, 0);
+    let mut gaussian = || {
+        let u1 = 1.0 - rng.next_f64();
+        let (_, c) = sin_cos(2.0 * std::f64::consts::PI * rng.next_f64());
+        (-2.0 * ln(u1)).sqrt() * c
+    };
+    let mut data = Vec::with_capacity((n * n * 4) as usize);
+    for _ in 0..n * n {
+        for _ in 0..3 {
+            data.push(((level + sigma * gaussian()) * 255.0).round().clamp(0.0, 255.0) as u8);
+        }
+        data.push(255);
+    }
+    let Ok(raw) = crate::RgbaImage::new(n, n, data) else { return 1.0 };
+    let Some(cleaned) = crate::denoise::denoise(&raw, strength) else { return 1.0 };
+    let gradient = |image: &crate::RgbaImage| {
+        let plane: Vec<f32> =
+            image.data().as_chunks::<4>().0.iter().map(|p| f32::from(p[channel]) / 255.0).collect();
+        let Some(plane) = crate::raster::Plane::from_vec(n, n, plane) else { return 0.0 };
+        let kernel = crate::raster::gauss::Kernel::new(RESIDUAL_SIGMA);
+        let (mut sum, mut count) = (0.0f64, 0.0f64);
+        crate::raster::gauss::derivatives(&plane, &kernel, |_, _, dx, dy| {
+            for (x, y) in dx.iter().zip(dy) {
+                sum += f64::from(x * x + y * y);
+                count += 1.0;
+            }
+        });
+        (sum / count.max(1.0)).sqrt()
+    };
+    let before = gradient(&raw);
+    if before <= 0.0 { 1.0 } else { (gradient(&cleaned) / before).min(1.0) }
+}
+
+/// The noise model of the image left by the clean-up at `strength`: each measured class of each
+/// color channel attenuated by [`attenuation`] at its level and noise (research 14 §3.5, §8 item
+/// 6). The floors and the local factors are kept.
+pub fn residual_noise(
+    model: &crate::raster::noise::NoiseModel,
+    strength: f32,
+) -> crate::raster::noise::NoiseModel {
+    let mut channels = model.channels;
+    for (c, f) in channels.iter_mut().enumerate() {
+        for k in 0..f.centers.len() {
+            let (level, sigma) = (f.centers[k], f.sigmas[k]);
+            if level.is_finite() && sigma.is_finite() && sigma > 0.0 {
+                f.sigmas[k] = sigma * attenuation(level, sigma, strength, c);
+            }
+        }
+    }
+    model.with_channels(channels)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,6 +218,17 @@ mod tests {
         };
         assert_eq!(pixel.strength(&forced), 0.0, "pixel art is never cleaned");
         assert_eq!(sig(false, 0.5).strength(&forced), 0.4, "the override wins");
+    }
+
+    #[test]
+    fn the_clean_up_attenuates_the_noise_it_removes() {
+        // Noise of 10 codes at mid gray: the clean-up at 0.7 leaves a fraction of it; strong noise
+        // (far above the color scale) passes almost untouched; deterministic.
+        let g = attenuation(0.5, 10.0 / 255.0, CLEANED_STRENGTH, 0);
+        assert!(g > 0.05 && g < 0.8, "{g}");
+        assert_eq!(g.to_bits(), attenuation(0.5, 10.0 / 255.0, CLEANED_STRENGTH, 0).to_bits());
+        assert!(attenuation(0.5, 60.0 / 255.0, CLEANED_STRENGTH, 1) > g);
+        assert!(attenuation(0.5, 10.0 / 255.0, 1.0, 0) <= g + 1e-9);
     }
 
     #[test]

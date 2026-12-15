@@ -155,6 +155,12 @@ impl NoiseModel {
         }
     }
 
+    /// The model with the color channels replaced by `channels` (the local factors and alpha kept).
+    #[must_use]
+    pub fn with_channels(&self, channels: [LevelFunction; 3]) -> NoiseModel {
+        NoiseModel { channels, ..self.clone() }
+    }
+
     /// Noise covariance of (L, a, b) at a pixel of linear color `rgb` and SVG position (x, y):
     /// J · diag(σ²) · Jᵀ.
     pub fn oklab_covariance(&self, rgb: [f64; 3], x: f64, y: f64) -> [[f64; 3]; 3] {

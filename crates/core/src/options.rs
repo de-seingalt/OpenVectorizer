@@ -521,6 +521,12 @@ pub struct Experimental {
     /// output (edges, shapes, strokes and spots, association, zones); the palette smooths it at
     /// [`Options::denoise`]. `detection.edges.input.image` is then ignored.
     pub linear_chain: bool,
+    /// Under the linear chain, the edges of a cleaned image read the calibration tables of cleaned
+    /// images (research 14 §8 item 5); off: those of the images as they are.
+    pub cleaned_tables: bool,
+    /// Under the linear chain, the edges of a cleaned image read the noise the clean-up left,
+    /// predicted from its strength (research 14 §8 item 6); off: the noise before it.
+    pub residual_noise: bool,
     /// The parts of Detail measured apart (docs/research/08-detail-slider.md), in the units of the
     /// former single Detail: the initial number of colors of the palette, the merging of close
     /// colors and the tracing tolerance; `None`: from the slider's table ([`Driven`]).
@@ -540,6 +546,8 @@ impl Default for Experimental {
             busy: false,
             relevant_guides: false,
             linear_chain: false,
+            cleaned_tables: true,
+            residual_noise: false,
             detail_k0: None,
             detail_merge: None,
             detail_tolerance: None,
@@ -586,6 +594,8 @@ impl Experimental {
             "busy" => self.busy = flag,
             "relevant_guides" => self.relevant_guides = flag,
             "linear_chain" => self.linear_chain = flag,
+            "cleaned_tables" => self.cleaned_tables = flag,
+            "residual_noise" => self.residual_noise = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())

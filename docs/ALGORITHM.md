@@ -255,6 +255,14 @@ strength (inside a band with High quality off, always for an image whose base is
 raster stages. A sharp drawing's prepared image is the analyzed image itself: its output is
 unchanged bit for bit. `detection.edges.input.image` is ignored under the chain.
 
+Under the chain the localizers, the blur estimate and Steger read a **second calibration set**
+(`calib::Tables::calibrated_cleaned`, generated with the first by `calibrate --write` on the same
+scenes passed through the clean-up at 0.7): on a cleaned image the first set underestimates the
+position error up to five times (research 14 §8.1). The noise model stays that of the image
+before the clean-up: predicting the noise it left (`raster::cleanup::residual_noise`,
+`--experiment residual_noise`) lowers the thresholds below the outliers the filter keeps and
+multiplies the false edges.
+
 ---
 
 ## 5. Stages B and C — Sub-pixel color edges

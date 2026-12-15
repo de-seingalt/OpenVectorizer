@@ -126,6 +126,10 @@ pub(crate) static STRENGTH: AtomicU32 = AtomicU32::new(0x7fc0_0000);
 /// noise left after the clean-up) instead of being that of the image before it.
 pub(crate) static NOISE_AFTER: AtomicBool = AtomicBool::new(false);
 
+/// `--residual` with `--cleaned`: the noise model predicted from the clean-up's strength
+/// (research 14 §8 item 6) instead of that of the image before it.
+pub(crate) static RESIDUAL: AtomicBool = AtomicBool::new(false);
+
 /// The reading of `edges` and `detect`: `--cleaned`, `--strength`, `--noise-after`.
 pub(crate) fn set_reading(cleaned: bool, strength: Option<f32>, noise_after: bool) {
     CLEANED.store(cleaned, Ordering::Relaxed);
@@ -154,6 +158,11 @@ pub(crate) fn reading(image: &RgbaImage) -> (Option<RgbaImage>, Analysis) {
             let after = analyze_classified(&cleaned, analysis.info.clone(), true, &mut clock).0;
             return (Some(cleaned), after);
         }
+        if RESIDUAL.load(Ordering::Relaxed) {
+            let mut a = a;
+            a.noise = openvectorizer_core::raster::cleanup::residual_noise(&a.noise, s);
+            return (Some(cleaned), a);
+        }
         return (Some(cleaned), a);
     }
     (None, analysis)
@@ -161,8 +170,24 @@ pub(crate) fn reading(image: &RgbaImage) -> (Option<RgbaImage>, Analysis) {
 
 fn run(image: &RgbaImage, config: &EdgeConfig) -> Edges {
     let (cleaned, analysis) = reading(image);
-    detect(cleaned.as_ref().unwrap_or(image), &analysis, config, &mut || 0.0).0
+    match &cleaned {
+        // The tables of a cleaned image, as the linear chain reads them.
+        Some(c) => detect(c, &analysis, &cleaned_config(config), &mut || 0.0).0,
+        None => detect(image, &analysis, config, &mut || 0.0).0,
+    }
 }
+
+/// `config` with the calibration tables of a cleaned image (research 14 §8 item 5), unless
+/// `--raw-tables` keeps the tables of the images as they are.
+pub(crate) fn cleaned_config(config: &EdgeConfig) -> EdgeConfig {
+    if RAW_TABLES.load(Ordering::Relaxed) {
+        return config.clone();
+    }
+    EdgeConfig { tables: Tables::calibrated_cleaned(), ..config.clone() }
+}
+
+/// `--raw-tables` with `--cleaned`: the tables of the images as they are on a cleaned image.
+pub(crate) static RAW_TABLES: AtomicBool = AtomicBool::new(false);
 
 fn measure(
     c: Condition,
@@ -441,7 +466,7 @@ fn comparison(scenes: u32, size: u32) -> Result<()> {
     for (name, mut config, recalibrate) in variants {
         if recalibrate {
             // Tables measured with the variant itself, at reduced effort.
-            config.tables = generate(&config, 1, Some(&jpeg50), &mut |_| {});
+            config.tables = generate(&config, 1, Some(&jpeg50), 0.0, &mut |_| {});
         }
         print!("{name:<40}");
         for c in conditions {
@@ -504,9 +529,12 @@ pub fn edges(scenes: u32, size: u32, compare: bool) -> Result<()> {
 pub fn calibrate(write: bool, effort: u32) -> Result<()> {
     let base = EdgeConfig { tables: Tables::identity(), ..EdgeConfig::default() };
     let start = Instant::now();
-    let tables = generate(&base, effort, Some(&jpeg50), &mut |line| eprintln!("{line}"));
+    let tables = generate(&base, effort, Some(&jpeg50), 0.0, &mut |line| eprintln!("{line}"));
     eprintln!("calibrated in {:.1} s", start.elapsed().as_secs_f64());
-    let source = to_rust(&tables);
+    let strength = openvectorizer_core::raster::cleanup::CLEANED_STRENGTH;
+    let cleaned = generate(&base, effort, Some(&jpeg50), strength, &mut |line| eprintln!("cleaned: {line}"));
+    eprintln!("calibrated both sets in {:.1} s", start.elapsed().as_secs_f64());
+    let source = to_rust(&tables, &cleaned);
     if write {
         let path = "crates/core/src/calib/tables.rs";
         fs::write(path, source).with_context(|| format!("writing {path} (run from the repository root)"))?;

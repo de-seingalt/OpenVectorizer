@@ -135,6 +135,14 @@ enum Command {
         /// With `--cleaned`: measure the noise model again on the cleaned image.
         #[arg(long)]
         noise_after: bool,
+        /// With `--cleaned`: the calibration tables of the images as they are, not those of
+        /// cleaned images (research 14 §8 item 5).
+        #[arg(long)]
+        raw_tables: bool,
+        /// With `--cleaned`: the noise model predicted from the clean-up's strength (research 14
+        /// §8 item 6).
+        #[arg(long)]
+        residual: bool,
     },
     /// Measure the primitive detectors of the custom algorithm (segments, corners, circles,
     /// ellipses, blobs) on synthetic scenes with an exact ground truth, their false detections
@@ -162,6 +170,14 @@ enum Command {
         /// With `--cleaned`: measure the noise model again on the cleaned image.
         #[arg(long)]
         noise_after: bool,
+        /// With `--cleaned`: the calibration tables of the images as they are, not those of
+        /// cleaned images (research 14 §8 item 5).
+        #[arg(long)]
+        raw_tables: bool,
+        /// With `--cleaned`: the noise model predicted from the clean-up's strength (research 14
+        /// §8 item 6).
+        #[arg(long)]
+        residual: bool,
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
@@ -395,12 +411,27 @@ fn main() -> Result<()> {
             variants: &variants,
             filter: filter.as_deref(),
         }),
-        Command::Edges { scenes, size, compare, cleaned, strength, noise_after } => {
+        Command::Edges { scenes, size, compare, cleaned, strength, noise_after, raw_tables, residual } => {
             edgebench::set_reading(cleaned, strength, noise_after);
+            edgebench::RAW_TABLES.store(raw_tables, std::sync::atomic::Ordering::Relaxed);
+            edgebench::RESIDUAL.store(residual, std::sync::atomic::Ordering::Relaxed);
             edgebench::edges(scenes, size, compare)
         }
-        Command::Detect { scenes, size, no_timings, dump, images, cleaned, strength, noise_after } => {
+        Command::Detect {
+            scenes,
+            size,
+            no_timings,
+            dump,
+            images,
+            cleaned,
+            strength,
+            noise_after,
+            raw_tables,
+            residual,
+        } => {
             edgebench::set_reading(cleaned, strength, noise_after);
+            edgebench::RAW_TABLES.store(raw_tables, std::sync::atomic::Ordering::Relaxed);
+            edgebench::RESIDUAL.store(residual, std::sync::atomic::Ordering::Relaxed);
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
         Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, detail_moves, sites, opts } => {

@@ -741,3 +741,73 @@ strength is unchanged (always for an image whose base is 0).
 Not done here (§7.1): a strength graded by the noise (needs a family of 2–7 codes); a looser JPEG
 test; the noise model of two-level images (uniform noise on black-and-white drawings reads 0.5–2.4
 codes, §3.4): a noise-model item of its own.
+
+### 8.1 Measurements
+
+Benchmark: 687 cases, `eval --jobs 1` by category; ΔE and p95 are differences, nodes and bytes
+relative changes, against the run named in each table.
+
+**Items 1–4, switches off**: identical to `testdata/baseline.json` on every field but the times,
+on all 687 cases.
+
+**Item 4, `linear_chain` on, against the default** (401 cases identical; §3.4 `--pre-clean auto`
+gave ΔE −0.0018, nodes −14.4 %, bytes −13 %):
+
+| Set | n | ΔE | p95 | nodes | bytes | SVG/PNG | time | salient ΔE | salient lost (pt) |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 687 | −0.0019 | −0.066 | −14.5 % | −13.2 % | 0.434 → 0.423 | −2.4 % | +0.0125 | +0.20 |
+| drawings | 3 | −0.0184 | −0.520 | −5.8 % | −5.4 % | 3.065 → 3.107 | +2.5 % | +0.510 | +34.9 |
+| graphics clean | 85 | −0.0106 | −0.045 | −0.0 % | −0.0 % | 0.553 → 0.556 | +0.5 % | +0.046 | 0 |
+| graphics jpeg75 | 85 | +0.0075 | 0.000 | −3.8 % | −2.1 % | 0.163 → 0.165 | +3.7 % | +0.074 | +0.73 |
+| graphics jpeg35 | 85 | −0.0037 | −0.016 | −11.4 % | −10.6 % | 0.184 → 0.182 | +5.5 % | −0.071 | −0.30 |
+| graphics noise | 85 | −0.0086 | −0.076 | −26.5 % | −22.3 % | 0.032 → 0.031 | +7.2 % | +0.003 | −0.23 |
+| photos clean | 26 | +0.0253 | −0.279 | −14.6 % | −13.6 % | 2.917 → 2.868 | −6.2 % | +0.185 | +1.54 |
+| photos half | 26 | +0.0430 | +0.005 | −13.2 % | −11.8 % | 3.316 → 2.740 | −4.7 % | −0.036 | +0.27 |
+| photos jpeg75 | 26 | −0.0231 | −0.340 | −16.7 % | −15.7 % | 2.732 → 2.383 | −3.2 % | +0.051 | +2.05 |
+| photos jpeg35 | 26 | +0.0066 | −0.227 | −15.8 % | −14.7 % | 3.347 → 2.901 | −0.6 % | −0.014 | −0.96 |
+| photos noise | 26 | −0.0507 | −0.408 | −19.4 % | −17.8 % | 2.896 → 2.359 | −5.5 % | −0.099 | −2.85 |
+
+Graphics blur and half, photos blur and pixel art: unchanged (strength 0). The chain reproduces
+the study's rule within 0.0001 ΔE and 0.1 point of nodes.
+
+**Item 5, the tables of cleaned images.** `calibrate --write` now generates two sets; the second
+runs the same scenes through the clean-up at 0.7 with the noise model of the scene before it
+(50 s for both). Regenerating also moved the JPEG systematic error of the first set by up to 0.009
+px (drift of the generator since its last run, not of this change: its code path is unchanged);
+the committed first set is kept so that the output with the switch off stays bit-identical.
+`edges --cleaned --strength 0.7`, predicted RMS over measured, first set → second set:
+
+| Condition | RMS (px) | predicted / measured |
+|---|---|---|
+| sharp | 0.0442 → 0.0307 | 0.19 → 0.97 |
+| sharp, 30 dB | 0.0500 → 0.0357 | 0.49 → 0.99 |
+| sharp, 20 dB | 0.0575 → 0.0618 | 0.86 → 0.91 |
+| blur 0.5 | 0.0337 → 0.0301 | 0.26 → 1.04 |
+| blur 1 | 0.0398 → 0.0291 | 0.34 → 1.31 |
+| blur 2 | 0.0673 → 0.0419 | 0.62 → 1.57 |
+| blur 1, 30 dB | 0.0447 → 0.0466 | 0.69 → 0.95 |
+| JPEG q90 | 0.0614 → 0.0616 | 1.84 → 1.85 |
+| JPEG q50 | 0.1174 → 0.1138 | 0.98 → 1.01 |
+| JPEG q30, blur 1 | 0.1548 → 0.1512 | 0.82 → 0.82 |
+| JPEG q50 4:2:0 | 0.1526 → 0.1447 | 0.78 → 0.81 |
+
+The first set underestimates the error on a cleaned image up to five times; the second is within
+25 % on 11 of 14 conditions, conservative on blur 1 and 2, and JPEG q90 is unchanged (the first set
+already overestimates it). The blur estimates of cleaned sharp and blurred scenes lose their bias
+(blur 1: 0.93 → 1.03, blur 2: 1.87 → 2.02); those of blurred JPEG gain one (true 1: 1.06 → 1.18).
+False edges unchanged. At the engine's strength (`--strength -1`) the clean scenes are not cleaned
+and the noisy ones move the same way (30 dB: 0.54 → 1.09); the ridges of noise σ = 10 compressed
+at q50 rise (86 → 106 per MP). Benchmark, chain with the second set against the chain with the
+first: ΔE −0.0006, p95 −0.003, nodes −0.2 %, bytes 0.0 %, every family within ±0.002 but drawings
+(+0.0098 on 3 cases: one drawing +0.03 at ΔE 9.2) and photos jpeg35 (−0.013). Kept, on under the
+chain (`--experiment cleaned_tables=false` turns it off).
+
+**Item 6, the residual noise model.** `raster::cleanup::residual_noise` predicts it from the
+strength: each measured class of the model scaled by the attenuation of the σ₀ gradient of a flat
+64 px patch with that noise, quantized, through the clean-up (deterministic simulation, a few ms).
+`edges --cleaned --strength -1 --residual`: false edges rise, 20 dB from 0 to 404 per MP, white
+noise σ = 10 from 0 to 546 points per MP (130 ridges per MP); the clean-up flattens the noise below
+the color scale but leaves its outliers, whose gradients then pass the lowered thresholds. Per the
+plan, the model of the image before the clean-up is kept; the prediction stays behind
+`--experiment residual_noise` (off) for a later noise-model item.
+

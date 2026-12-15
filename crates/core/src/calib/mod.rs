@@ -169,6 +169,13 @@ impl Tables {
         tables::CALIBRATED
     }
 
+    /// The committed tables of the images cleaned by the linear chain: the scenes read through the
+    /// clean-up at [`crate::raster::cleanup::CLEANED_STRENGTH`] (docs/research/14-linear-chain.md
+    /// §8 item 5).
+    pub fn calibrated_cleaned() -> Self {
+        tables::CALIBRATED_CLEANED
+    }
+
     pub fn identity() -> Self {
         Tables { scales: [ScaleTables::identity(1.0), ScaleTables::identity(0.7)] }
     }
