@@ -830,6 +830,67 @@ files · tests · acceptance check. Deviations are recorded under the item with 
    The later tabs' preview, with no section open, is the prepared image. · `crates/core/src/{options.rs,lib.rs}`,
    `crates/cli/src/{edgebench.rs,detectbench.rs,main.rs}`, `docs/ALGORITHM.md`, app, locales ·
    core test (the edges read the cleaned image under the flag) · as stated.
+   *Measured; not adopted: it stays off, for the operator's decision.* Under the variant the
+   clean-up is computed once and shared with the palette (`RasterStages.cleaned`); the edges, the
+   base shapes, the thin strokes and the spots read it, with the noise model of the image before
+   it. Benchmark (687 cases, `--jobs 1`, against `testdata/baseline.json`; the default output was
+   checked identical to the baseline on the 531 cases of a run cut by a crash):
+
+   | Set | cases | mean ΔE | p95 | nodes | bytes | SVG/PNG | salient ΔE | salient lost | seams |
+   |---|---|---|---|---|---|---|---|---|---|
+   | all | 687 | 1.5895 → 1.5889 (−0.0006) | −0.009 | −0.01 % | +0.16 % | 1.081 → 1.082 | 0.000 | −0.03 pt | −0.2 % |
+   | emblems | 36 | 2.1370 → 2.1426 (+0.0056) | +0.017 | +0.26 % | +0.30 % | 1.125 → 1.129 | +0.005 | −0.27 pt | −0.5 % |
+   | flags | 60 | 0.3640 → 0.3641 | 0.000 | −0.66 % | −0.86 % | 0.304 → 0.302 | −0.002 | 0 | −90 % (of very few) |
+   | icons | 66 | 0.8656 → 0.8657 | −0.004 | −0.53 % | −0.85 % | 0.312 → 0.311 | 0.000 | 0 | +33 % (of very few) |
+   | illustrations | 108 | 0.4881 → 0.4868 (−0.0014) | −0.002 | −0.66 % | +0.02 % | 0.450 → 0.451 | −0.001 | +0.14 pt | −0.1 % |
+   | lettering | 36 | 0.6743 → 0.6730 (−0.0013) | −0.014 | +0.01 % | −0.03 % | 0.664 → 0.663 | −0.020 | −0.15 pt | −13 % |
+   | logos | 90 | 0.5120 → 0.5093 (−0.0027) | −0.050 | −0.75 % | −0.33 % | 0.314 → 0.311 | −0.005 | 0 | −9.7 % |
+   | photos | 156 | 4.5276 → 4.5259 (−0.0017) | −0.009 | −0.01 % | +0.16 % | 3.152 → 3.159 | +0.001 | −0.02 pt | −0.2 % |
+   | pictograms | 30 | 0.3449 → 0.3447 | 0.000 | +1.02 % | +0.65 % | 0.132 → 0.132 | +0.004 | 0 | 0 |
+   | signatures, drawings, synthetic, pixel art | 105 | within ±0.016 | ≤ +0.075 | ≤ ±0.22 % | ≤ ±0.2 % | = | ≤ +0.31 | ≤ 0 | ≤ 0 |
+
+   By variant the mean ΔE moves by −0.0015 to +0.0003; 579 cases change, the worst by +0.207
+   (great seal @half), the best by −0.103 (IBM @half). Time, against the same day's default run on
+   the 531 common cases: −0.2 % overall (photos −1.9 %: one clean-up instead of two; drawings
+   +0.3 to +3.7 %: the planes of the cleaned image are computed in addition; a +2.5 s outlier was
+   a machine stall, 121 ms on rerun).
+
+   The benchmark does not see it, but the localization on synthetic ground truth worsens on sharp
+   and slightly blurred images (`edges` / `edges --cleaned`):
+
+   | Condition | RMS px | predicted | σ_b | false/MP |
+   |---|---|---|---|---|
+   | sharp | 0.0057 → **0.0442** | 0.0080 → 0.0082 | 0.04 → 0.11 | 0 → 0 |
+   | sharp, 40 dB | 0.0092 → **0.0449** | 0.0104 → 0.0107 | 0.05 → 0.11 | 0 → 0 |
+   | sharp, 20 dB | 0.0617 → 0.0575 | 0.0614 → 0.0496 | 0.08 → 0.14 | 50.9 → 0 |
+   | blur 0.5 | 0.0056 → **0.0337** | 0.0086 → 0.0088 | 0.50 → 0.44 | 0 → 0 |
+   | blur 1 | 0.0070 → **0.0398** | 0.0133 → 0.0137 | 1.00 → 0.93 | 0 → 0 |
+   | blur 2 | 0.0220 → **0.0673** | 0.0465 → 0.0416 | 2.01 → 1.87 | 0 → 1.3 |
+   | JPEG q90 | 0.0454 → 0.0614 | 0.1133 → 0.1127 | 0.14 → 0.17 | 3.8 → 0 |
+   | JPEG q50 | 0.1209 → 0.1174 | 0.1244 → 0.1147 | 0.56 → 0.54 | 366 → **5** |
+   | JPEG q30, blur 1 | 0.1819 → 0.1548 | 0.1430 → 0.1272 | 1.19 → 1.10 | 876 → **32** |
+
+   On clean edges the error grows 5–8× and exceeds the predicted variance about fivefold, so the
+   tracing would trust the points too much (the variances come from the noise model of the image
+   before the clean-up). The bilateral filter bends the edge profile, the localizers and the blur
+   estimate are calibrated for Gaussian-blurred steps. On JPEG it helps: the compression false
+   points almost vanish. Edge-free images: white noise at 10 codes 55 → 0 points/MP, but upscaled
+   noise 38 → 336 and texture 109 → 345; thin strokes lose recall at 0.75 px (88.6 → 82.2 %) and
+   2.5 px, and wide strokes give false ones (4 px: 15 → 171). The raster detectors (`detect` /
+   `detect --cleaned`) fail on sharp scenes: segments 113/113 → **44/113**, circles 12/12 →
+   **0/12**, ellipses 12/12 → **0/12** (sharp, 30 dB: 100/113, 0/12, 1/12); their a contrario
+   tests read gradient orientations that the filter flattens. From blur 1 and on JPEG they hold
+   (JPEG q30 + blur 1: segments 107 → 112, circle centers 0.122 → 0.049 px), spots without
+   structure 0.36 → 1.43 per MP. The traced shapes (targets G) stay at 99.5–100 % because the
+   tracing recovers them from the boundaries.
+
+   Decision for the operator: not adopted (localization and the raster detectors regress on
+   sharp drawings), kept as `--experiment edges_on_cleaned`; the edges keep reading the image
+   before the clean-up. The interface says so: each section of Edges, Shapes and Zones names the
+   image it reads ("Reads the image before the clean-up, at the size analyzed" or "the prepared
+   image"), and the Clean-up and Edges descriptions say why. Possible follow-up, not done: read
+   the cleaned image only on JPEG inputs, where it removes the compression false edges, with
+   localization tables calibrated on cleaned profiles.
 4. **JPEG noise tolerance first in Edges.** The "JPEG grain filter" section becomes the first
    section of the Edges tab, renamed "JPEG noise tolerance" (FR « Tolérance au bruit JPEG »), help:
    "On a JPEG, makes edges harder to detect in areas of compression noise." (FR « Sur un JPEG, rend
