@@ -106,12 +106,21 @@ fn coverage_truth(cov: &Plane<f64>) -> Truth {
 /// docs/research/14-linear-chain.md, as `eval --pre-clean auto` does.
 pub(crate) static PRE_CLEAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// `--linear-chain`: the engine's linear chain (research 14 §8 item 7).
+pub(crate) static CHAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn session(image: &RgbaImage) -> Result<Session> {
     if PRE_CLEAN.load(std::sync::atomic::Ordering::Relaxed) {
         let (prepared, options, _) = crate::bench::pre_clean(image, &Options::default(), -1.0, "relevance");
         return Session::new(prepared.as_ref().unwrap_or(image), &options, &mut || 0.0).context("session");
     }
-    Session::new(image, &Options::default(), &mut || 0.0).context("session")
+    let mut options = Options::default();
+    options.experimental.linear_chain = CHAIN.load(std::sync::atomic::Ordering::Relaxed);
+    if options.experimental.linear_chain {
+        let strength = openvectorizer_core::clean_up_signature(image, &options).strength(&options);
+        eprintln!("chain\trelevance\t{strength}");
+    }
+    Session::new(image, &options, &mut || 0.0).context("session")
 }
 
 /// The chains of a session for the measurements: points in the reference's pixels, relevance,

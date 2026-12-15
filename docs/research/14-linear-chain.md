@@ -831,3 +831,20 @@ the color scale but leaves its outliers, whose gradients then pass the lowered t
 plan, the model of the image before the clean-up is kept; the prediction stays behind
 `--experiment residual_noise` (off) for a later noise-model item.
 
+**Item 7, the JPEG tolerance and the relevance on the chain.** Local JPEG thresholds off, chain on,
+JPEG variants (228 cases, against the chain with them): ΔE −0.0053, p95 −0.026, nodes +4.2 %,
+bytes +4.5 % (graphics +3.3 / +2.9 %, photos +5.0 / +3.4 %): they still trade nodes for little
+error, as UI §9.3 item 4 measured on the cleaned edges: **kept**.
+`relevance --linear-chain` (the engine's chain: the same strengths as the study's rule on all 132
+texture scenes) against `relevance --pre-clean-auto` (the study's harness): graphics recall outside
+the lowest class 99.86 % (JPEG q35) and 99.70 % (noise; was 99.67), the dense-texture ranking 83.4–87.1
+%: the targets of research 13 (≥ 99.5 %, ≥ 74 %) hold, the constants are kept. Noisy cases gain
+(graphics noise chains 164 → 135, precision 90.4 → 94.0 %; photos noise 8,327 → 7,039 chains,
+precision 69.8 → 74.9 %; texture noise precision 49.2 → 73.4 %, chains 646 → 320): the noise model
+of the image before the clean-up bounds the blobs the filter leaves, which the harness's rescaled
+model did not (§3.5). JPEG textures lose what the harness had gained (texture q35 precision 68.4 →
+42.1 %, chains 311 → 684; dense sharp 42.4 → 14.9 %, near the uncleaned 12 %); not the second
+table set (the same without it: 42.4 %). The harness re-measures the noise on the cleaned image,
+whose JPEG classification and tile noise (the local thresholds) differ from those of the image
+before; which of them bounds the cleaned JPEG texture is left to the noise-model item (§7.1).
+

@@ -94,7 +94,8 @@ impl Signature {
             return s;
         }
         let (base, _) = self.base();
-        (base * detail_factor(o.detail, o.hq)).clamp(0.0, 1.0)
+        let factor = o.experimental.clean_factor.unwrap_or_else(|| detail_factor(o.detail, o.hq));
+        (base * factor).clamp(0.0, 1.0)
     }
 }
 

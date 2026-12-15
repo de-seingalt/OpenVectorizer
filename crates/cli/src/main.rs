@@ -246,6 +246,9 @@ enum Command {
         /// docs/research/14-linear-chain.md.
         #[arg(long)]
         pre_clean_auto: bool,
+        /// Measurement of the linear chain as the engine runs it (`--experiment linear_chain`).
+        #[arg(long)]
+        linear_chain: bool,
     },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
@@ -311,8 +314,9 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `linear_chain`; numbers: `detail_k0`, `detail_merge`,
-    /// `detail_tolerance` (docs/ALGORITHM.md §16, §18.2, §20).
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `linear_chain`, `cleaned_tables`,
+    /// `residual_noise`; numbers: `detail_k0`, `detail_merge`, `detail_tolerance`, `clean_factor`
+    /// (docs/ALGORITHM.md §4.5, §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
 }
@@ -451,8 +455,9 @@ fn main() -> Result<()> {
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Score { reference, svgs } => score(&reference, &svgs),
-        Command::Relevance { corpus, filter, only, pre_clean_auto } => {
+        Command::Relevance { corpus, filter, only, pre_clean_auto, linear_chain } => {
             relevancebench::PRE_CLEAN.store(pre_clean_auto, std::sync::atomic::Ordering::Relaxed);
+            relevancebench::CHAIN.store(linear_chain, std::sync::atomic::Ordering::Relaxed);
             relevancebench::run(&relevancebench::RelevanceArgs {
                 corpus: &corpus,
                 filter: filter.as_deref(),

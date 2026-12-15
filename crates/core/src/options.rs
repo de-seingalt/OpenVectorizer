@@ -533,6 +533,9 @@ pub struct Experimental {
     pub detail_k0: Option<f32>,
     pub detail_merge: Option<f32>,
     pub detail_tolerance: Option<f32>,
+    /// The factor of the clean-up's strength in place of Detail's (research 14 §8 item 8): an image
+    /// whose base is 0 stays uncleaned; `None`: from Detail.
+    pub clean_factor: Option<f32>,
 }
 
 impl Default for Experimental {
@@ -551,6 +554,7 @@ impl Default for Experimental {
             detail_k0: None,
             detail_merge: None,
             detail_tolerance: None,
+            clean_factor: None,
         }
     }
 }
@@ -570,6 +574,7 @@ impl Experimental {
             "detail_k0" => Some(&mut self.detail_k0),
             "detail_merge" => Some(&mut self.detail_merge),
             "detail_tolerance" => Some(&mut self.detail_tolerance),
+            "clean_factor" => Some(&mut self.clean_factor),
             _ => None,
         } {
             let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
