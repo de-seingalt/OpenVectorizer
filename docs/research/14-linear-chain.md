@@ -11,8 +11,8 @@ at its items 5–7 (research/13-relevance.md §7.1).
 
 **Nothing in the engine or the app changed.** The measurements come from dev-only code in
 `crates/cli` (the `chain` command, `eval --pre-clean`, `edges`/`detect --strength`,
-`--noise-after`) and one accessor of the engine's clean-up (`clean_up`, which the engine itself
-does not call). The note ends with an implementation plan for approval (§6) and the decisions
+`--noise-after`, `relevance --pre-clean-auto`) and one accessor of the engine's clean-up
+(`clean_up`, which the engine itself does not call). The note ends with an implementation plan for approval (§6) and the decisions
 needed from the operator (§7).
 
 ## 1. Dependency audit
@@ -308,7 +308,7 @@ fixed-strength run that the rule picks) and then **run as such** (`eval --pre-cl
   q35 −0.0003 ΔE instead of −0.0035; the ringing of sharp drawings and of noise is not that of
   compression.
 - **A looser JPEG flag** (score ≥ 1.05 and 2 SE): 108 of the 170 compressed graphics instead of
-  about 92, but 6 of the 340 uncompressed ones flagged; not adopted (decision 6 of §7).
+  91, but 6 of the 340 uncompressed ones flagged; not adopted (decision 6 of §7).
 
 **What it selects** (cases cleaned at 0.7 / cases): graphics clean 7 / 85 (flat-shaded renders
 with a measured grain of 3–5 codes), blur 1 / 85, half 0 / 85, JPEG q75 42 / 85 and q35 49 / 85
@@ -439,3 +439,198 @@ rules both can hold if they are two modules:
 All the `--pre-clean` measurements of §3.3–§3.4 are this design: the palette smooths the prepared
 image at the Detail strength. For sharp, blurred and reduced images the rule gives 0 and the output
 is today's, bit for bit; for JPEG and noisy images the palette sees two filters in a row.
+
+**Is the palette's smoothing still needed once the image is prepared?** The cases the rule cleans,
+run once more with the palette's smoothing off (`--pre-clean auto --denoise 0`): the palette then
+reads the prepared image only, one filter at 0.7, the same filter it applies today. Change of mean
+ΔE and nodes against today:
+
+| Cleaned cases | n | rule, palette smoothing on (the design) | rule, palette smoothing off |
+|---|---|---|---|
+| graphics JPEG q35 | 49 | −0.0060 · −12.2 % | −0.0004 · +0.6 % |
+| graphics JPEG q75 | 42 | +0.0155 · −4.1 % | −0.0005 · −0.4 % |
+| graphics noise | 74 | −0.0075 · −26.4 % | −0.0002 · +0.9 % |
+| photos JPEG q35 | 26 | +0.0063 · −15.8 % | +0.0144 · +0.3 % |
+| photos JPEG q75 | 26 | −0.0246 · −16.6 % | +0.0024 · +0.1 % |
+| photos noise | 26 | −0.0506 · −19.3 % | −0.0065 · 0.0 % |
+
+With one filter the output is today's within 0.015 ΔE and 1 % of the nodes: **the edges reading the
+prepared image are neutral on the benchmark** (as UI §9.3 item 3 found), and the benchmark gains of
+§3.3–§3.4 come from the palette reading a doubly smoothed image on JPEG and noisy inputs. The
+edges' gain is elsewhere: false points and detector recall (§3.2), and the relevance on JPEG
+textures (§4.1). So the palette keeps its Detail-driven smoothing on top of the prepared image;
+its strength could later be retuned for prepared images (the q75 graphics, +0.0155, would prefer
+less), a Detail-table question for research 08's protocol, not a Preparation one.
+
+## 4. What must be recalibrated, and what the chain costs interactively
+
+### 4.1 Recalibration
+
+The rule has **two strengths** (0 and 0.7). Everything calibrated on raw images stays valid for the
+images it leaves at 0 (sharp, blurred, reduced, textured, pixel art: their output is today's, bit
+for bit). What must be measured again concerns only the cleaned images, at one strength:
+
+| What | Where | Today calibrated on | What changes | How |
+|---|---|---|---|---|
+| Devernay bias, blur map, σ_sys, curvature residuals, correlation lengths, variance ratio (`calib::Tables`) | `calib/generate.rs`, `calibrate --write` | Gaussian-blurred steps, raw, with noise | a cleaned profile is sharper at the center and flatter on the sides (bilateral); the localizers' bias and spread change (§3.2: sharp RMS 0.0057 → 0.0442 at 0.7) | a second table set, **"after the clean-up at 0.7"**, generated from the same scenes passed through the filter; the localizer reads the set of the strength the chain applied |
+| σ_sys of JPEG | same, `sigma_sys_jpeg` | JPEG q50, raw | every recognized JPEG is cleaned at 0.7 | regenerate it on q50 cleaned at 0.7 (it replaces the raw one: a recognized JPEG is always cleaned) |
+| Steger σ and width tables, ridge maximum width | same | raw strokes | thin strokes of cleaned images (stroke 4 px: false ridge points 15 → 171 at 0.7) | in the "after clean-up" set |
+| Residual noise attenuation g(s, σ/σ_c) | new table, §3.5 | — | replaces the source noise model for the thresholds of a cleaned image | simulation of white and JPEG noise through the filter, M2 statistic of λ− at σ₀ |
+| Local JPEG thresholds (P7) and the M2 factor | `edges/thresholds.rs` | raw JPEG | they keep measuring their own input | measure their effect again with g (§3.6) |
+| Relevance constants (weights, minimum 0.35, guard) | `relevance.rs`, research 13 §5 | edges of raw images | the chains of cleaned images | `openvectorizer relevance --pre-clean-auto` (below); constants kept unless a target is missed |
+| Palette Detail table (`Driven::denoise`, research 08) | `options.rs`, `slider.ts` | one clean-up | cleaned images get two filters | §3.7 and the measurement below; the anchors re-measured only if the palette's smoothing changes |
+| The memory estimate | `lib.rs`, §14.5 | — | the prepared image is held next to the source while the raster stages run (one more RGBA image, 4 B/px, for the cleaned images only) | `perf --memory` on large photos; recalibrate if the peak moves |
+| Golden hashes, `testdata/baseline.json` | `scripts/golden-wasm.sh`, `testdata/` | — | every cleaned case changes | new baseline in a dedicated commit |
+
+**Relevance on the new chain** (`relevance --pre-clean-auto`, the protocol of research 13 §3; the
+input cleaned by the rule, nothing recalibrated). Graphics: recall outside the lowest class
+unchanged (clean 99.74 %, JPEG q35 99.86 %, noise 99.68 → 99.67 %); the chains of JPEG graphics
+fewer (105 → 101) and more precise (86.7 → 87.9 %). Photos: chains −17 % on the clean photos
+(JPEG sources; 8,766 → 7,279), length kept at R ≥ 0.35 60.7 % (was 57.4), class 83.8 → 85.7 %.
+Subject over texture: the **JPEG** cases gain the most (dense sharp texture precision 12.1 →
+42.4 %, sparse blurred 48.9 → 90.5 %, all texture 33.7 → 68.4 %), the **noisy** ones lose a little
+(dense blurred background 65.3 → 55.1 %, chains 238 → 562; texture noise 54.3 → 49.2 %): the
+clean-up turns white noise into blobs a few pixels wide, the correlated-texture case of §3.2, and
+the noise model of the image before the clean-up no longer bounds them. Rankings hold (82–99.9 %),
+so the score's constants need no change for JPEG; the noisy texture case is the first check of
+the residual noise model (it lowers the thresholds: it could make this worse) and of a gentler
+strength for noise (§7, decision 3).
+
+### 4.2 Interactive cost: Detail and the clean-up
+
+The session caches the raster stages (analysis, edges, detection) under a key; a move of a
+vector-side setting reruns only the palette and what follows. Under `edges_on_cleaned` the key
+holds the clean-up's strength, and Detail sets it, so **every move of Detail reruns the raster
+chain**. `perf` (best of 1, 2 MP scenes, and one benchmark photo of 0.61 MP), with the stages a
+Detail move reruns:
+
+| Image | whole run | Detail move today (clean-up + palette … tracing) | Detail move if Detail drives the edges' clean-up | |
+|---|---|---|---|---|
+| sharp 2 MP | 777 ms | 388 ms | 777 ms | ×2.0 |
+| blur + noise 2 MP | 1,078 ms | 604 ms | 1,078 ms | ×1.8 |
+| JPEG q60 2 MP | 846 ms | 445 ms | 846 ms | ×1.9 |
+| blurred, noisy, JPEG q50 2 MP | 1,208 ms | 612 ms | 1,208 ms | ×2.0 |
+| photo 0.61 MP (137k edge points) | 2,412 ms | 1,707 ms | 2,412 ms | ×1.4 |
+
+**Decoupling** (§3.7) removes the cost: the Preparation clean-up depends only on the image (its
+strength comes from the rule), so it belongs to the raster key and is computed once; Detail moves
+the palette's own smoothing, which is where today's clean-up already sits (the `denoise` stage of
+the table, 29–204 ms). A Detail move then costs what it costs today. A manual override of the
+Preparation strength (Expert) reruns the raster chain, as a change of Size does today.
+
+## 5. Research 13 items 5–7 on the new chain
+
+Items 5–7 of research 13 (the relevance of boundary pieces, the tracing that spends precision by
+class, the Minimum relevance driven by Detail) were stopped because the relevance would have been
+fitted on edges that read the source. On the chain of §2 they read the prepared image: for the
+images the rule leaves at 0 nothing changes (the graphics, where items 6–7 must leave the output
+identical, are almost all among them), and for the cleaned ones the chains are fewer and the
+relevance holds its targets (§4.1). The noisy texture case is the one to watch: the clean-up makes
+more texture chains there (§4.1), exactly what items 6–7 are meant to simplify. They are re-run as
+written (research 13 §7, sweeps of k_s, k_a, R_min), last in the plan below, on the chain once its
+tables are recalibrated, so that their constants are fitted only once.
+
+## 6. Implementation plan (for approval; not started)
+
+Each item: goal · files · tests · acceptance. Engine items through `eval --baseline` (`--jobs 1`,
+by category, `scripts/safe-run.sh`), `cargo test`, clippy and the golden test; a new baseline only
+in its own commit when an item is accepted. Items 1–3 leave every SVG bit-identical; item 4 is
+behind an experiment switch until item 8 adopts it.
+
+1. **Interface order (no engine change).** Goal: the tabs follow the chain (§2.2). Pixel art above
+   Size, Grain below Size; Smallest shape moves from Regions to Palette; Cut-outs and seams from
+   Regions to Finishing; the Regions tab before Tracing; the stroke-flank count from Edges ›
+   Technical details to Shapes › Thin strokes. · `app/src/lib/` (inspector tabs and sections),
+   locales, docs/UI.md · tests: `pnpm check`, `pnpm test`, e2e of the tab order (screenshots for
+   the operator) · acceptance: SVG unchanged; every setting reachable where §2.2 places it.
+2. **Thin strokes independent of the repair switch.** Goal: turning Regions › Repair off no longer
+   removes a Shapes analysis (§1.4 item 5). · `lib.rs` (`experimental.repair && strokes`
+   condition), docs/ALGORITHM.md · tests: with `repair=false` the ridges are still in the inspect
+   output; determinism · acceptance: default SVG bit-identical (repair is on by default).
+3. **Pre-clean signals and the strength rule as an engine module.** Goal: `Preprocessing` computes
+   the signals of §3.4 (JPEG flag, noise at mid gray; the others as display only) and the strength
+   (pixel art 0; JPEG or noise ≥ 3 codes: 0.7; else 0), shown in Preparation › Clean-up with its
+   reason; an Expert override (`preprocessing.cleanStrength`, auto by default). Nothing reads it
+   yet. · `crates/core/src/denoise.rs` or a new `raster/cleanup.rs`, `options.rs`, `inspect.rs`,
+   generated TS, `DEFAULT_OPTIONS`, locales, docs/ALGORITHM.md §4 · tests: a sharp logo → 0, its
+   JPEG q35 → 0.7, its noisy version → 0.7, pixel art → 0; deterministic; constants tagged
+   `[calibration]` · acceptance: SVG unchanged; the strengths equal those of
+   `chainbench::auto_strength` on every benchmark case (`chain` output).
+4. **The prepared image feeds the whole chain** (experiment `linear_chain`, off). Goal: §2.1: the
+   Preparation clean-up at the rule's strength runs before the edges; edges, per-point windows,
+   ¼ level and cues, shapes, strokes, spots, association F″, salient zones and smooth areas read
+   the prepared image; the noise model stays that of the image before the clean-up (§3.5, until
+   item 6); the palette applies its Detail-driven smoothing to the prepared image (§3.7); the
+   raster key holds the rule's strength, not Detail (§4.2). Retire `edges_on_cleaned`. · `lib.rs`
+   (`raster_stages`, `RasterKey`, `InputImage`), `assoc.rs`, `inspect.rs`, `palette.rs`,
+   `options.rs`, docs/ALGORITHM.md §4–§8 · tests: with the switch on, a sharp logo's SVG equals
+   the default (strength 0); a noisy disc's edges have no false chain; a Detail change does not
+   rebuild the raster stages (session test counting raster runs) · acceptance: `eval` with the
+   switch on reproduces the `--pre-clean auto` run of §3.4 within ±0.002 ΔE per family (all
+   −0.0018, nodes −14 %, bytes −13 %); `edges`/`detect` reproduce §3.4's synthetic table;
+   `perf`: a Detail move costs what it costs today (§4.2); `perf --memory` on the large photos
+   within the §14.5 estimate (recalibrate if not).
+5. **Tables after the clean-up.** Goal: the localizers and Steger of cleaned images use tables
+   generated on cleaned scenes (§4.1). · `calib/generate.rs` (scenes passed through the filter at
+   0.7; second table set; `sigma_sys_jpeg` on cleaned q50), `calib/tables.rs` (`calibrate
+   --write`), `edges/local.rs`, `edges/steger.rs` · tests: the calibration test (predicted vs
+   measured σ within its bound) for both sets · acceptance: `edges` on the cleaned conditions:
+   predicted RMS within 25 % of measured (today 0.0082 predicted vs 0.0442 measured on sharp at
+   0.7); stroke 4 px false ridge points back near 15; `eval` with the switch: no family worse than
+   item 4 by more than 0.005 ΔE.
+6. **Residual noise model.** Goal: §3.5: the thresholds of a cleaned image read σ_res(v) = σ(v) ·
+   g(s, σ(v)/σ_c), g tabulated by simulation; Grain shows the noise left. · `raster/noise.rs`
+   (residual function), `calib/` (g table), `edges/thresholds.rs`, `assoc.rs` · tests: white noise
+   of 10 codes cleaned at 0.7: no false point; a faint edge of 3σ_res found · acceptance: `edges`:
+   false points on white noise and JPEG stay at their item-4 level, recall of faint edges up;
+   `relevance --pre-clean-auto`-equivalent: noisy texture precision not worse than item 4;
+   `eval`: within 0.005 ΔE of item 4 per family. If false points rise, keep the model of the image
+   before the clean-up (decision 2).
+7. **JPEG tolerance and relevance constants on the chain.** Goal: §3.6, §4.1. Re-run UI §9.3 item 4
+   (local thresholds on/off) and `openvectorizer relevance` on the chain; keep or retune. ·
+   `edges/thresholds.rs`, `relevance.rs` constants only if a target is missed · acceptance:
+   research 13's targets (graphics recall ≥ 99.5 % outside the lowest class, dense-texture ranking
+   ≥ 74 %).
+8. **Adopt the chain.** Goal: `linear_chain` on by default; remove the old paths; Detail no
+   longer moves the Preparation clean-up; Preparation › Clean-up shows "automatic: 0.7, JPEG
+   compression" or "automatic: off, sharp image". · `options.rs`, `lib.rs`, generated TS,
+   `DEFAULT_OPTIONS`, `slider.ts` (Detail's denoise column now the palette smoothing), docs/UI.md,
+   docs/ALGORITHM.md, golden hashes · acceptance: `eval --baseline` passes; mean ΔE not worse
+   than today (−0.0018 measured), nodes −14 %, no family worse than +0.05; new baseline in its own
+   commit; golden native = WASM.
+9. **Research 13 items 5–7 on the new chain.** Goal: §5: the relevance of boundary pieces
+   (experiment `relevance_trace`), the tracing that spends precision by class (sweeps of k_s, k_a,
+   R_min, `--report-only`, one process), the Minimum relevance driven by Detail; as written in
+   research 13 §7 items 5–7, with their acceptance (graphics within ±0.01 ΔE and nodes unchanged;
+   photos −20 % nodes target; the +0.25 gate; salient zones not worse).
+
+Order rationale: 1–3 change no output and can land at once; 4 is the move the rules ask for,
+measured against the study; 5–7 recalibrate what 4 invalidates, each measurable alone; 8 adopts;
+9 builds the relevance on the final chain.
+
+## 7. Decisions for the operator
+
+1. **Detail no longer moves the Preparation clean-up.** Its strength comes from the image (§3.4);
+   Detail moves the palette's own smoothing, applied to the prepared image (§3.7). Without it a
+   Detail move costs ×1.4–2.0 (§4.2), and the clean-up would depend on a vector setting.
+2. **The noise model of a cleaned image**: predicted from the strength (§3.5, item 6), or kept
+   as the image's before the clean-up (simpler, conservative, measured). Re-measuring it on the
+   cleaned image is ruled out (wrong by a factor 3–9, false points ×30).
+3. **One strength (0.7) or a strength graded by the noise.** 0.7 is best on the benchmark; on
+   synthetic noise near the threshold (3 codes) it loses raster circles and ellipses (§3.4) and
+   on noisy texture it adds chains (§4.1). A graded strength (about 0.1–0.2 at 3 codes, 0.7 from 8)
+   would follow §3.2 but needs a benchmark family between 2 and 7 codes, which the benchmark lacks.
+   Proposal: 0.7 now, a graded rule as a later measured item.
+4. **Zones' place.** The zones read the prepared image and nothing reads them; they can stay
+   after Shapes (proposed) or move before Edges.
+5. **The small-region merges of Scale in Regions.** Scale (Tracing › Geometry) also merges small
+   regions before the tracing; the proposal gives the merges their place in Regions, with Scale
+   still driving them, so that Boundaries shows the topology it is given.
+6. **A looser JPEG test** (score ≥ 1.05, 2 SE): 108 / 170 compressed graphics recognized instead
+   of 91, 6 / 340 false. Not proposed now: those six would be cleaned at 0.7 and lose their
+   circles; a second look at the test belongs to the JPEG classification, not to this chain.
+7. **The noise model's blind spot on two-level images**: uniform noise on black-and-white drawings
+   reads 0.5–2.4 codes (no mid-gray level), so 11 of 85 noisy graphics are not cleaned. A fix
+   (noise measured at the levels present, clipped noise modeled) is a noise-model item of its own.
+8. **An Expert override of the Preparation strength** (auto, off, or a value): proposed, with the
+   raster rerun it implies.
