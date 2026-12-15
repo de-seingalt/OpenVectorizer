@@ -1,15 +1,7 @@
 // The sections of the Expert mode's raster tabs (docs/UI.md §9): the filters of Preparation and
 // the scripts that find guides on the raster, in pipeline order, each in one tab, whether the
 // rest of the pipeline needs it, how it is turned off, and its one view.
-import {
-  DEFAULT_OPTIONS,
-  MIN_PIXEL_CAP,
-  analyzedPixels,
-  driven,
-  type LayerKind,
-  type Options,
-  type Script,
-} from '$lib/engine';
+import { DEFAULT_OPTIONS, MIN_PIXEL_CAP, analyzedPixels, type LayerKind, type Options, type Script } from '$lib/engine';
 
 export type FilterId =
   | 'input'
@@ -103,7 +95,8 @@ export const scriptIndex = (s: Script) => SCRIPTS.indexOf(s);
 export function isOn(o: Options, id: FilterId): boolean {
   switch (id) {
     case 'cleanup':
-      return (o.denoise ?? driven(o.detail).denoise) > 0;
+      // Automatic (the image's signature may still leave it off), or a strength set by hand.
+      return o.preprocessing.cleanStrength !== 0;
     case 'pixelArt':
       return o.preprocessing.pixelArt !== 'off';
     case 'thresholds':
@@ -121,7 +114,7 @@ export function isOn(o: Options, id: FilterId): boolean {
 export function setOn(o: Options, id: FilterId, on: boolean) {
   switch (id) {
     case 'cleanup':
-      o.denoise = on ? null : 0;
+      o.preprocessing.cleanStrength = on ? null : 0;
       break;
     case 'pixelArt':
       // Off forces it off; on goes back to automatic (a grid found, or a small image).
@@ -164,7 +157,7 @@ export function isManual(o: Options, id: FilterId): boolean {
     case 'downscale':
       return o.sizeRatio !== null;
     case 'cleanup':
-      return o.denoise !== null;
+      return p.cleanStrength !== null;
     case 'edges':
       return (
         o.detection.edges.threshold !== null ||
@@ -203,7 +196,7 @@ export function resetFilter(o: Options, id: FilterId) {
       o.sizeRatio = null;
       break;
     case 'cleanup':
-      o.denoise = null;
+      p.cleanStrength = null;
       break;
     case 'edges':
       o.detection.edges.threshold = null;

@@ -21,7 +21,7 @@
     DEFAULT_OPTIONS,
     MAX_CELLS_RANGE,
     autoRounding,
-    driven,
+    type CleanupReport,
     type GridFit,
     type LayerResult,
     type Options,
@@ -120,10 +120,19 @@
 
   /** The image is traced as pixel art (its own pipeline: the other detections are skipped). */
   const pixel = $derived(r?.pixelArt ?? null);
-  /** The values that the Detail slider gives the settings left on automatic. */
-  const autoDenoise = $derived(driven(options.detail).denoise);
+  /** The value that the Detail slider gives Rounding on automatic. */
   const rounding = $derived(options.rounding ?? autoRounding(options.detail));
   const filters = $derived(FILTERS.filter((f) => f.tab === 'preparation'));
+
+  /** A clean-up strength in plain words: a percentage, or off. */
+  const cleanupValue = (s: number) => (s > 0 ? percent(s) : t('pre.cleanup.off'));
+
+  /** What the automatic clean-up decided for this image, and why (research 14 §8). */
+  const automaticCleanup = (c: CleanupReport) =>
+    t('pre.cleanup.automatic', {
+      value: cleanupValue(c.automaticStrength),
+      reason: t(`pre.cleanup.reason.${c.reason}`),
+    });
 
   /** Opens a section (its most useful view) or, with `''`, closes the open one. */
   function select(value: string) {
@@ -173,9 +182,9 @@
           { columns: pixel.grid.columns, rows: pixel.grid.rows },
         );
       case 'cleanup':
-        return isOn(options, 'cleanup')
-          ? t(`pre.cleanup.status.${cleanupLevel(r.cleanup.changed, r.cleanup.meanChange)}`)
-          : t('pre.off');
+        if (!isOn(options, 'cleanup')) return t('pre.off');
+        if (pre.cleanStrength === null) return automaticCleanup(r.cleanup);
+        return t(`pre.cleanup.status.${cleanupLevel(r.cleanup.changed, r.cleanup.meanChange)}`);
       default:
         return '';
     }
@@ -437,24 +446,26 @@
               {/if}
             </div>
           {:else if r && f.id === 'cleanup'}
+            {@const auto = r.cleanup.automaticStrength}
             <div class="flex flex-col gap-2">
-              {@render setting('denoise', t('pre.cleanup.strength'), percent(options.denoise ?? autoDenoise), {
-                manual: options.denoise !== null,
-                value: percent(autoDenoise),
-                reset: () => (options.denoise = null),
+              {@render setting('cleanStrength', t('pre.cleanup.strength'), cleanupValue(pre.cleanStrength ?? auto), {
+                manual: pre.cleanStrength !== null,
+                value: cleanupValue(auto),
+                reset: () => (options.preprocessing.cleanStrength = null),
               })}
               <Slider
-                id="denoise"
+                id="cleanStrength"
                 label={t('pre.cleanup.strength')}
                 type="single"
                 min={0}
                 max={1}
                 step={0.05}
-                value={options.denoise ?? autoDenoise}
+                value={pre.cleanStrength ?? auto}
                 onValueChange={(v) => {
-                  if (v !== (options.denoise ?? autoDenoise)) options.denoise = v;
+                  if (v !== (pre.cleanStrength ?? auto)) options.preprocessing.cleanStrength = v;
                 }}
               />
+              <p class="text-xs text-muted-foreground" data-cleanup-auto>{automaticCleanup(r.cleanup)}</p>
             </div>
           {/if}
 
@@ -596,6 +607,7 @@
                 {/if}
               {:else if f.id === 'cleanup'}
                 {@render facts([
+                  [t('pre.cleanup.noiseMid'), t('pre.noise.codes', { value: decimal(r.cleanup.noiseMid, 1) })],
                   [t('pre.cleanup.changed'), percent(r.cleanup.changed)],
                   [
                     t('pre.cleanup.change'),

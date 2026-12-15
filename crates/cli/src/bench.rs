@@ -580,6 +580,8 @@ pub(crate) fn pre_clean(
     let cleaned = openvectorizer_core::clean_up(input, strength);
     let ms = t.elapsed().as_secs_f64() * 1000.0;
     let mut o = options.clone();
+    // The engine's own clean-up is replaced by the harness's.
+    o.preprocessing.clean_strength = Some(0.0);
     if let Some(c) = &cleaned {
         o.preprocessing.jpeg = Some(signals.jpeg);
         let after = crate::chainbench::signals_noise(c);

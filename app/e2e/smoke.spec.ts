@@ -389,14 +389,17 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expect(page.locator('[data-legend="classes"]')).toContainText('Real edge');
 
   await expert(page, 'Preparation');
-  // Turning an optional filter off vectorizes again without it.
+  // The example is a sharp drawing: its clean-up is off on automatic, and turning it off by hand
+  // changes nothing (research 14 §8).
+  await expect(page.locator('[data-filter="cleanup"]')).toContainText('Automatic: off, sharp image');
   await page.getByRole('switch', { name: 'Use Clean-up' }).click();
   await expect(page.locator('[data-filter="cleanup"]')).toContainText('Off');
   await mode(page, 'Simple');
   await expect(page.getByRole('img', { name: 'Vector' })).toBeVisible();
-  await expect.poll(vectorPaths, { timeout: 15_000 }).not.toBe(vectorBefore);
+  await expect.poll(vectorPaths, { timeout: 15_000 }).toBe(vectorBefore);
   await expert(page, 'Preparation');
   await page.getByRole('switch', { name: 'Use Clean-up' }).click();
+  await expect(page.locator('[data-filter="cleanup"]')).toContainText('Automatic: off, sharp image');
   await mode(page, 'Simple');
   await expect.poll(vectorPaths, { timeout: 15_000 }).toBe(vectorBefore);
 

@@ -161,9 +161,8 @@
   });
 
   /**
-   * Which image a section's analysis reads (docs/UI.md §9.3): the edges and what comes from them
-   * read their input setting (the image before the clean-up by default); the zones theirs; the
-   * salient zones and smooth areas the image before the clean-up.
+   * Which image a section's analysis reads (docs/UI.md §9.3): every analysis after the clean-up
+   * reads the prepared image (the linear chain); the zones read their own input setting.
    */
   function readsOf(id: FilterId): 'beforeCleanup' | 'prepared' | null {
     switch (id) {
@@ -172,12 +171,11 @@
       case 'busy':
       case 'shapes':
       case 'strokes':
-        return det.edges.input.image === 'preprocessed' ? 'prepared' : 'beforeCleanup';
-      case 'zones':
-        return zoneSettings.image === 'preprocessed' ? 'prepared' : 'beforeCleanup';
       case 'salient':
       case 'smooth':
-        return 'beforeCleanup';
+        return 'prepared';
+      case 'zones':
+        return zoneSettings.image === 'preprocessed' ? 'prepared' : 'beforeCleanup';
       default:
         return null;
     }
@@ -296,36 +294,40 @@
 
 {#snippet inputSettings(
   id: string,
-  image: 'original' | 'preprocessed',
+  image: 'original' | 'preprocessed' | null,
   blur: number,
-  defaults: { image: string; blur: number },
-  set: (image: 'original' | 'preprocessed', blur: number) => void,
+  defaults: { image?: string; blur: number },
+  set: (image: 'original' | 'preprocessed' | null, blur: number) => void,
 )}
   <div class="flex flex-col gap-2 text-foreground" data-input={id}>
     <div class="flex items-center justify-between gap-2">
-      <span id="{id}-image-label" class="text-xs font-medium">{t('det.input.image')}</span>
+      <span id="{id}-image-label" class="text-xs font-medium">
+        {image === null ? t('det.input.title') : t('det.input.image')}
+      </span>
       <AutoReset
         quiet
-        manual={image !== defaults.image || blur !== defaults.blur}
-        value={t(`det.input.${defaults.image as 'original'}`)}
+        manual={(image !== null && image !== defaults.image) || blur !== defaults.blur}
+        value={image === null ? `${decimal(defaults.blur, 2)} px` : t(`det.input.${defaults.image as 'original'}`)}
         setting={t('det.input.title')}
-        onReset={() => set(defaults.image as 'original', defaults.blur)}
+        onReset={() => set(image === null ? null : (defaults.image as 'original'), defaults.blur)}
       />
     </div>
-    <ToggleGroup.Root
-      type="single"
-      variant="outline"
-      size="sm"
-      class="w-full"
-      aria-labelledby="{id}-image-label"
-      value={image}
-      onValueChange={(v) => {
-        if (v) set(v as 'original', blur);
-      }}
-    >
-      <ToggleGroup.Item value="original" class="flex-1 text-xs">{t('det.input.original')}</ToggleGroup.Item>
-      <ToggleGroup.Item value="preprocessed" class="flex-1 text-xs">{t('det.input.preprocessed')}</ToggleGroup.Item>
-    </ToggleGroup.Root>
+    {#if image !== null}
+      <ToggleGroup.Root
+        type="single"
+        variant="outline"
+        size="sm"
+        class="w-full"
+        aria-labelledby="{id}-image-label"
+        value={image}
+        onValueChange={(v) => {
+          if (v) set(v as 'original', blur);
+        }}
+      >
+        <ToggleGroup.Item value="original" class="flex-1 text-xs">{t('det.input.original')}</ToggleGroup.Item>
+        <ToggleGroup.Item value="preprocessed" class="flex-1 text-xs">{t('det.input.preprocessed')}</ToggleGroup.Item>
+      </ToggleGroup.Root>
+    {/if}
     <div class="flex items-center gap-3">
       <Label for="{id}-blur" class="shrink-0 text-xs font-normal">{t('det.input.blur')}</Label>
       <Slider
@@ -661,10 +663,10 @@
                 <p>{t('pre.edges.hint')}</p>
                 {@render inputSettings(
                   'edges',
-                  det.edges.input.image,
+                  null,
                   det.edges.input.blur,
                   DEFAULT_OPTIONS.detection.edges.input,
-                  (image, blur) => (options.detection.edges.input = { image, blur }),
+                  (_, blur) => (options.detection.edges.input = { blur }),
                 )}
                 <p>{t('det.input.edgesHint')}</p>
                 <p class="font-medium text-foreground">{t('det.sharpness.caption')}</p>
@@ -792,7 +794,7 @@
                   zoneSettings.image,
                   zoneSettings.blur,
                   DEFAULT_ZONE_SETTINGS,
-                  (image, blur) => (zoneSettings = { ...zoneSettings, image, blur }),
+                  (image, blur) => (zoneSettings = { ...zoneSettings, image: image ?? 'preprocessed', blur }),
                 )}
                 <div class="flex flex-col gap-2 text-foreground">
                   {@render setting('zones-grayChroma', t('pre.zones.grayChroma'), decimal(zoneSettings.grayChroma, 3), {

@@ -106,8 +106,9 @@ fn coverage_truth(cov: &Plane<f64>) -> Truth {
 /// docs/research/14-linear-chain.md, as `eval --pre-clean auto` does.
 pub(crate) static PRE_CLEAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// `--linear-chain`: the engine's linear chain (research 14 §8 item 7).
-pub(crate) static CHAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `--raw`: the sessions read the image without the Preparation clean-up (the measurements of
+/// research 13, before the linear chain of research 14).
+pub(crate) static RAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn session(image: &RgbaImage) -> Result<Session> {
     if PRE_CLEAN.load(std::sync::atomic::Ordering::Relaxed) {
@@ -115,8 +116,9 @@ fn session(image: &RgbaImage) -> Result<Session> {
         return Session::new(prepared.as_ref().unwrap_or(image), &options, &mut || 0.0).context("session");
     }
     let mut options = Options::default();
-    options.experimental.linear_chain = CHAIN.load(std::sync::atomic::Ordering::Relaxed);
-    if options.experimental.linear_chain {
+    if RAW.load(std::sync::atomic::Ordering::Relaxed) {
+        options.preprocessing.clean_strength = Some(0.0);
+    } else {
         let strength = openvectorizer_core::clean_up_signature(image, &options).strength(&options);
         eprintln!("chain\trelevance\t{strength}");
     }

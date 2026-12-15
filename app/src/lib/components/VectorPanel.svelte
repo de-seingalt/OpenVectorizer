@@ -86,7 +86,7 @@
   const totalPixels = $derived(palette?.groups.reduce((n, g) => n + g.pixels, 0) || 1);
 
   const manual: Record<VectorSection, () => boolean> = {
-    palette: () => options.paletteEdit !== null,
+    palette: () => options.paletteEdit !== null || options.denoise !== null,
     boundaries: () => false,
     geometry: () => options.geometry !== null || options.smoothness !== null,
     smallest: () => options.minAreaPx !== null,
@@ -139,6 +139,7 @@
     switch (s) {
       case 'palette':
         options.paletteEdit = null;
+        options.denoise = null;
         break;
       case 'geometry':
         options.geometry = null;
@@ -257,6 +258,19 @@
                 </li>
               {/each}
             </ul>
+          {/if}
+          {#if s === 'palette'}
+            <!-- The palette's own smoothing of the prepared image (research 14 §3.7). -->
+            {@render slider(
+              'denoise',
+              t('vector.palette.smoothing'),
+              v.denoise,
+              auto.denoise,
+              options.denoise !== null,
+              (x) => (options.denoise = x),
+              [0, 1, 0.05],
+              percent,
+            )}
           {:else if s === 'boundaries'}
             <ViewControls view="status" {info} {error} bind:opacity bind:dim />
           {:else if s === 'geometry'}
@@ -362,6 +376,7 @@
                 ...(r ? [[t('pre.features.colors'), int(r.features.colors)] as [string, string]] : []),
               ])}
               <p>{t('vector.palette.mainHint')}</p>
+              <p>{t('vector.palette.smoothingHint')}</p>
             {:else if s === 'boundaries'}
               {#if r}{@render facts([[t('pre.features.soft'), percent(r.features.soft)]])}{/if}
               <p>{t('pre.views.status.hint')}</p>

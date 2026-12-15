@@ -32,11 +32,11 @@ placed, before it. A setting therefore only affects the sections below it and th
 uses the conclusions of the modules before it to shape its own result (the edges use the clean-up's
 output, the noise left after it, the JPEG and pixel-art findings; the shapes use the edges; and so
 on), and turning a module off removes its influence on every later module, which then works as if it
-had not run. Until now the edges ignored the stages before them (they read the source and did not
-use the clean-up): a design defect to fix, not a choice. Where today's
-engine or layout breaks this rule (edges read before the clean-up; a relevance that would use
-later-tab analyses such as salient zones), it is recorded as a deviation to remove, not a
-precedent.
+had not run. The edges used to ignore the stages before them (they read the source and did not
+use the clean-up); since research 14 (§8 item 8) every stage after the clean-up reads the prepared
+image. Where today's engine or layout still breaks this rule (a relevance that would use later-tab
+analyses such as salient zones; the noise model, still that of the image before the clean-up, see
+research 14 §8.1), it is recorded as a deviation to remove, not a precedent.
 
 **Automatic by default, every setting overridable.** The engine always chooses every setting itself;
 each one can be set by hand, and a setting changed by hand shows a small "Auto" reset control
@@ -105,7 +105,7 @@ Purpose: prepare the raster. Fixed order; its output is the image the posterizat
 | Noise model | required: every threshold is in units of noise | `noiseScale`: auto (×1) or ×¼…×4 | per channel mean and range, alpha, floor, local factor of the 64 px tiles | local noise |
 | Downscale | required: time and memory grow with the pixels | the quality mode of the Simple tab | source and analyzed sizes, the cap | original |
 | Pixel art | optional (off: never pixel art) | `pixelArt`; grid `pixelGrid` (auto, snapped from a selection, drawn, or typed); color merging `pixelMerge` (auto from the spread inside the cells); `rounding` 0–100 % | cell, offset, cells, fit quality, drift, detected or set by hand, colors (cells → output) | normalized pixel art against the original (split), grid drawn over it; original |
-| Clean-up | optional (off: strength 0); not used in pixel-art mode | `denoise`: auto (30 %) or 0…100 % | pixels changed, mean and largest change | before/after split; what it removed (×8) |
+| Clean-up | optional (off: strength 0); not used in pixel-art mode | `preprocessing.cleanStrength`: automatic from the image ("Automatic: 70 %, JPEG compression", "Automatic: off, sharp image"; Detail moves it by bands, research 14) or 0…100 % | the automatic strength and why, noise at mid gray, pixels changed, mean and largest change | before/after split; what it removed (×8) |
 
 **Pixel-art grid tool.** "Draw a square around one pixel", then a drag on the preview draws a
 rectangle; on release the grid is **snapped** from it (the default action, `pixel::snap`): a
@@ -126,8 +126,9 @@ worker *renews* its session, keeping the stages a change does not reach, `Sessio
   art with that grid. When pixel art is active, the base shapes, thin strokes, the repair, the
   sub-pixel edge machinery and the fine palette settings are skipped; their cards say "Not used in
   pixel-art mode".
-- Clean-up off: the palette and the coverage are measured on the original (the analysis and edges are
-  kept).
+- Clean-up off: every later stage (edges, shapes, strokes and spots, zones, palette) reads the
+  analyzed image as it is. On automatic a sharp drawing or pixel art is never cleaned; the palette's
+  own smoothing of the prepared image (`denoise`, Detail-driven) is set in Palette › Color smoothing.
 
 ### 3.2 Step 2 — Guide detection
 
@@ -711,7 +712,7 @@ vector outlines), **I** internal only.
 | 23 | Relevance (`relevance/`) | edge chains and shapes → a contrario gate, length, contrast, persistence (measured on the ¼ level), texture, sharpness; strokes and spots → scale, contrast, significance, persistence, isolation | display (tracing only under the experiment `relevant_guides`, off) | G: overview filter, clicked guide | **G** as today (research 13) |
 | 24 | Image pyramids (`raster/pyramid.rs`, `Analysis.pyramids`) | Oklab planes → halved levels | **not built by the vectorization** (only `analysis::analyze` for the CLI); the blobs halve L themselves | — | **I**: nothing to show |
 | 25 | Thin strokes per MP (`ImageFeatures.strokes`) | ridges → count per MP | nothing (information) | P: Input classification TD | **G**: moves to Thin strokes and spots TD |
-| 26 | Script input image (`Input` layer) | analyzed or cleaned image, blurred → the image a script reads | edges, zones | G: "Image read" view | **G** as today |
+| 26 | Script input image (`Input` layer) | the prepared image (edges) or the zones' choice, blurred → the image a script reads | edges, zones | G: "Image read" view | **G** as today |
 
 **Missing today, from eval (item 3)**
 
@@ -745,7 +746,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Pixel art (pixels) [5] | grid, drift, quality, colors |
 | | Size (original) [4] | source and analyzed sizes, cap |
 | | Grain (grain map) [3] | noise per channel, alpha, floor, local factor |
-| | Clean-up (cleaned image, split) [6] | pixels changed, mean and largest change |
+| | Clean-up (prepared image, split) [6] | automatic strength and its reason, override; noise at mid gray, pixels changed, mean and largest change |
 | Edges | Edges (edge guides over the image read, the kept ones colored by their sharpness σ_b [14], the others gray; legend "Sharp edge" … "Blurred edge") [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags (crowded, fallback), input settings; blur median and p90, range, share of points measured, color scale in px |
 | | JPEG grain filter (raised areas) [12] | raised tiles |
 | | Texture (busyness map) [21] | busy tiles and their share, largest κ |
@@ -756,7 +757,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Salient zones (salient map: zones by hue family, texture elements light) [27] | zones, texture elements set aside, share, contrast median · max |
 | | Smooth areas (smooth map: gradients by slope, flat areas light) [28] | gradients and flat areas, their shares, slope and span median · max |
 | Overview | All guides (every script, each toggleable) [23]; under them, one map at a time: similar-color zones, salient zones, smooth areas, texture, JPEG grain filter (the last two not for pixel art); edge sharpness is drawn on the edges of the Edges section instead | retained / all per script |
-| Palette | Palette (result) [31] | colors, main colors [32], sources |
+| Palette | Palette (result) [31] | colors, main colors [32], sources; Color smoothing (the palette's own smoothing of the prepared image) |
 | | Smallest shape (result) | minimum area |
 | Regions | Repair (result with the repair guides) [35] | strokes and spots repaired |
 | | Small regions (result) | Scale, which sets them |
@@ -924,6 +925,13 @@ files · tests · acceptance check. Deviations are recorded under the item with 
    image"), and the Clean-up and Edges descriptions say why. Possible follow-up, not done: read
    the cleaned image only on JPEG inputs, where it removes the compression false edges, with
    localization tables calibrated on cleaned profiles.
+
+   **Superseded by research 14 (the linear chain, adopted).** The clean-up's strength is now
+   decided from the image (0 for sharp drawings and pixel art, 0.7 for JPEG or grainy images, moved
+   by Detail in bands), so sharp drawings are never cleaned and the regressions above do not
+   reach them; the cleaned images have their own localization tables. Every stage after the
+   clean-up reads the prepared image; `detection.edges.input.image` and `edges_on_cleaned` are
+   removed; the Edges input keeps its blur only. Measurements: research 14 §8.1.
 4. **JPEG noise tolerance first in Edges.** The "JPEG grain filter" section becomes the first
    section of the Edges tab, renamed "JPEG noise tolerance" (FR « Tolérance au bruit JPEG »), help:
    "On a JPEG, makes edges harder to detect in areas of compression noise." (FR « Sur un JPEG, rend

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUDGET_PIXELS,
+  CLEANED_STRENGTH,
+  CLEAN_BANDS,
+  CLEAN_BAND_FACTORS,
+  CLEAN_BAND_POSITIONS,
+  cleanFactor,
   DEFAULT_MAX_CELLS,
   MIN_PIXEL_CAP,
   PIXEL_CAP,
@@ -12,6 +17,7 @@ import {
 } from './slider';
 // The engine's own source: the table here must mirror it.
 import rust from '../../../../crates/core/src/options.rs?raw';
+import cleanup from '../../../../crates/core/src/raster/cleanup.rs?raw';
 
 const constant = (name: string) => rust.match(new RegExp(`const ${name}: \\w+ = ([^;]+);`))?.[1];
 
@@ -62,5 +68,37 @@ describe('the Detail slider', () => {
     expect(autoRounding(0)).toBe(ROUNDING_AT_ZERO);
     expect(autoRounding(0.6)).toBe(0);
     expect(autoRounding(1)).toBe(0);
+  });
+
+  it('mirrors the clean-up strength of raster/cleanup.rs', () => {
+    // Numbers, fractions and `DEFAULT_DETAIL` as the engine writes them.
+    const value = (x: string) => {
+      const e = x.trim();
+      if (e === 'DEFAULT_DETAIL') return 0.6;
+      const [a, b] = e.split('/').map(Number);
+      return b === undefined ? a! : a! / b;
+    };
+    const list = (name: string) =>
+      cleanup
+        .match(new RegExp(`const ${name}: \\[f32; \\d\\] = \\[([^\\]]+)\\];`))![1]!
+        .split(',')
+        .map(value);
+    expect(list('DETAIL_BANDS')).toEqual([...CLEAN_BANDS]);
+    expect(list('BAND_POSITIONS')).toEqual([...CLEAN_BAND_POSITIONS]);
+    expect(list('BAND_FACTORS').map((x) => x.toFixed(6))).toEqual(CLEAN_BAND_FACTORS.map((x) => x.toFixed(6)));
+    expect(Number(cleanup.match(/const CLEANED_STRENGTH: f32 = ([\d.]+);/)![1])).toBe(CLEANED_STRENGTH);
+  });
+
+  it('moves the clean-up by bands with High quality off, continuously with it on', () => {
+    expect(cleanFactor(0.2, false)).toBeCloseTo(1 / 0.7, 6);
+    expect(cleanFactor(0.5, false)).toBe(1);
+    expect(cleanFactor(0.65, false)).toBe(1);
+    expect(cleanFactor(0.9, false)).toBeCloseTo(0.5 / 0.7, 6);
+    expect(cleanFactor(0.6, true)).toBe(1);
+    expect(cleanFactor(0.05, true)).toBeCloseTo(1 / 0.7, 6);
+    expect(cleanFactor(0.95, true)).toBeCloseTo(0.5 / 0.7, 6);
+    const middle = cleanFactor(0.75, true);
+    expect(middle).toBeLessThan(1);
+    expect(middle).toBeGreaterThan(0.5 / 0.7);
   });
 });

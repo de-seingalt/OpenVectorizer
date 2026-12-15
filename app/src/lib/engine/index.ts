@@ -15,6 +15,7 @@ import { shouldRecycle } from './recycle';
 export type { AnalysisReport } from './generated/AnalysisReport';
 export type { BaseShape } from './generated/BaseShape';
 export type { BaseShapes } from './generated/BaseShapes';
+export type { CleanupReport } from './generated/CleanupReport';
 export type { CornerEdit } from './generated/CornerEdit';
 export type { CornerInfo } from './generated/CornerInfo';
 export type { CornerMode } from './generated/CornerMode';
@@ -76,7 +77,7 @@ export const DEFAULT_OPTIONS: Options = {
     cleanStrength: null,
   },
   detection: {
-    edges: { input: { image: 'original', blur: 0 }, threshold: null, localThresholds: true },
+    edges: { input: { blur: 0 }, threshold: null, localThresholds: true },
     strokes: true,
     shapes: {
       enabled: true,

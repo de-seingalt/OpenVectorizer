@@ -71,6 +71,33 @@ export function driven(detail: number): Driven {
   };
 }
 
+/**
+ * The Preparation clean-up (mirrors crates/core/src/raster/cleanup.rs): its strength on a
+ * compressed or grainy image at the default Detail, and the factor Detail applies to it — one
+ * value per band with High quality off (light below 1/3, middle, detailed from 2/3), continuous
+ * through the band values with it on.
+ */
+export const CLEANED_STRENGTH = 0.7;
+export const CLEAN_BANDS = [1 / 3, 2 / 3] as const;
+export const CLEAN_BAND_POSITIONS = [1 / 6, DEFAULT_DETAIL, 5 / 6] as const;
+export const CLEAN_BAND_FACTORS = [1 / 0.7, 1, 0.5 / 0.7] as const;
+
+/** The band of the slider `detail` falls in (0: light, 1: middle, 2: detailed). */
+export const cleanBand = (detail: number) => CLEAN_BANDS.filter((b) => detail >= b).length;
+
+/** The factor of Detail on the clean-up's strength (mirrors `detail_factor`). */
+export function cleanFactor(detail: number, hq: boolean): number {
+  const f = CLEAN_BAND_FACTORS;
+  if (!hq) return f[cleanBand(detail)]!;
+  const d = Math.min(1, Math.max(0, detail));
+  const p = CLEAN_BAND_POSITIONS;
+  if (d <= p[0]) return f[0];
+  for (let k = 0; k < 2; k++) {
+    if (d <= p[k + 1]!) return f[k]! + (f[k + 1]! - f[k]!) * ((d - p[k]!) / (p[k + 1]! - p[k]!));
+  }
+  return f[2];
+}
+
 /** Pixel art: Rounding on automatic. */
 export const autoRounding = (detail: number) => ROUNDING_AT_ZERO * Math.max(0, 1 - detail / DEFAULT_DETAIL);
 

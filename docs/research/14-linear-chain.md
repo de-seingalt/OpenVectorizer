@@ -848,3 +848,61 @@ table set (the same without it: 42.4 %). The harness re-measures the noise on th
 whose JPEG classification and tile noise (the local thresholds) differ from those of the image
 before; which of them bounds the cleaned JPEG texture is left to the noise-model item (§7.1).
 
+**Item 8, the Detail factor.** Measured with `--experiment clean_factor=…` (the factor in place of
+Detail's: an image whose base is 0 is never cleaned) on the cases the clean-up can touch (graphics
+JPEG and noise variants, photos but blur, drawings: 388 cases); training = two thirds of the
+sources by an md5 of the source path (224 cases), held out = the rest (164), scored once. J_k =
+mean ΔE + k · mean ln(nodes), k the slope of research 08's front in the band (light, A1–A3: 2.0;
+middle, M56–M67: 0.43; detailed, A8–A9: 0.17). Strength = 0.7 × factor.
+
+| Band (Detail) | strength | train ΔE | train ln(nodes) | train J | held-out ΔE | held-out J | MB (train) |
+|---|---|---|---|---|---|---|---|
+| light (0.2), k = 2 | 0.5 | 2.9907 | 6.8490 | 16.6886 | 3.0969 | 16.0660 | 60.7 |
+| | 0.7 | 3.0042 | 6.8334 | 16.6710 | 3.1098 | 16.0479 | 57.6 |
+| | 0.85 | 2.9955 | 6.8278 | 16.6512 | 3.1258 | 16.0262 | 56.2 |
+| | **1.0** | 3.0050 | 6.8195 | **16.6440** | 3.1248 | **16.0068** | 55.9 |
+| middle (0.6), k = 0.43 | 0.5 | 1.9963 | 7.6268 | 5.2758 | 2.0328 | 5.1742 | 249.0 |
+| | **0.7** | 1.9992 | 7.6079 | **5.2707** | 2.0333 | **5.1705** | 236.6 |
+| detailed (0.9), k = 0.17 | 0.35 | 1.6788 | 8.4667 | 3.1181 | 1.8006 | 3.2033 | 957.3 |
+| | **0.5** | 1.6873 | 8.4176 | 3.1182 | 1.7390 | **3.1320** | 896.1 |
+| | 0.7 | 1.7037 | 8.3297 | 3.1197 | 1.7563 | 3.1401 | 825.2 |
+
+The choices are the provisional values (1.0, 0.7, 0.5): the light band at the top of its
+candidates (the stronger clean-up simplifies for free at that slope), the middle at 0.7 (0.5 not
+better), the detailed band at 0.5 (0.35 ties on the training sources within 0.0001 and loses on the
+held-out ones: 3.2033 against 3.1320). The held-out sources rank every band the same way.
+
+**Item 8, adoption.** The linear chain is the engine: `experimental.linear_chain`,
+`detection.edges.input.image` and the edges-on-cleaned path are removed (the edges read the
+prepared image, their input keeps its blur), the harnesses that read the image as it is set
+`preprocessing.cleanStrength = 0` (`relevance --raw`, `detect` without `--cleaned`, `eval
+--pre-clean`). Output identical to the item 5 run (all 687 cases on every field but the times).
+Against the previous baseline (the default before research 14), per family:
+
+| Set | n | ΔE | p95 | nodes | bytes | SVG/PNG | time | salient ΔE | salient lost (pt) |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 687 | 1.5895 → −0.0025 | −0.069 | −14.6 % | −13.2 % | 0.434 → 0.423 | −1.4 % | +0.011 | +0.20 |
+| drawings | 3 | −0.0086 | −0.490 | −5.8 % | −5.3 % | 3.065 → 3.107 | +4.7 % | +0.554 | +42.1 |
+| graphics blur | 85 | +0.0001 | +0.001 | 0.0 % | 0.0 % | 0.326 → 0.326 | +0.2 % | 0 | 0 |
+| graphics clean | 85 | −0.0107 | −0.045 | 0.0 % | 0.0 % | 0.553 → 0.556 | +1.0 % | +0.044 | 0 |
+| graphics half | 85 | 0.0000 | 0.000 | 0.0 % | 0.0 % | 0.519 → 0.519 | +0.1 % | 0 | 0 |
+| graphics jpeg35 | 85 | −0.0039 | −0.016 | −11.5 % | −10.6 % | 0.184 → 0.182 | +6.2 % | −0.070 | −0.30 |
+| graphics jpeg75 | 85 | +0.0074 | +0.001 | −3.9 % | −2.2 % | 0.163 → 0.165 | +4.8 % | +0.070 | +0.73 |
+| graphics noise | 85 | −0.0075 | −0.076 | −26.8 % | −22.5 % | 0.032 → 0.031 | +8.3 % | −0.001 | −0.23 |
+| photos blur | 26 | 0.0000 | 0.000 | 0.0 % | 0.0 % | 2.651 → 2.651 | +0.6 % | 0 | 0 |
+| photos clean | 26 | +0.0237 | −0.286 | −14.8 % | −13.5 % | 2.917 → 2.868 | −4.8 % | +0.181 | +1.38 |
+| photos half | 26 | +0.0425 | +0.004 | −13.3 % | −11.6 % | 3.316 → 2.754 | −3.3 % | −0.042 | +0.22 |
+| photos jpeg35 | 26 | −0.0065 | −0.275 | −15.9 % | −14.7 % | 3.347 → 2.899 | +0.3 % | −0.026 | −1.34 |
+| photos jpeg75 | 26 | −0.0249 | −0.348 | −16.9 % | −15.8 % | 2.732 → 2.383 | −2.2 % | +0.070 | +1.93 |
+| photos noise | 26 | −0.0532 | −0.418 | −19.6 % | −17.7 % | 2.896 → 2.363 | −4.2 % | −0.120 | −2.84 |
+| pixel art | 18 | 0.0000 | 0.000 | 0.0 % | 0.0 % | 0.293 → 0.293 | −2.4 % | 0 | 0 |
+
+Acceptance: mean ΔE better (−0.0025), no family worse than +0.05 (photos half +0.0425 the
+largest), p95 better everywhere but noise level, nodes −14.6 %. Worst cases: the oyster-shell
+texture photo (clean +1.08 ΔE, jpeg75 +0.27), the great seal noise (+0.26), the coral-reef photo
+half (+0.24), the Hokusai noise (+0.24). To watch: the drawings' salient zones (the three
+engravings are cleaned at 0.7, their noise at mid gray reading 9–54 codes: salient zones lost 2 →
+3, 0 → 1 and 1 → 3, +42 points on 3 cases); and seven clean graphics (thin-line icons, a badge,
+handwriting) cleaned because their antialiasing reads as noise of 3.4–10 codes, the two-level
+noise model of §7.1: ΔE −0.011 on the family, mostly one icon (phosphor rocket 1.25 → 0.33).
+

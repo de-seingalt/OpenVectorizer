@@ -250,21 +250,30 @@
     },
     "cleanup": {
       "name": "Nettoyage",
-      "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit avant la mesure des couleurs. Les contours, formes, traits fins et taches sont cherchés sur l’image d’avant (à la taille analysée) : mesuré, lire l’image nettoyée perd la précision sous-pixel et la plupart des droites et cercles des dessins nets (docs/UI.md §9.3).",
+      "description": "Un filtre qui préserve les contours et lisse les artefacts JPEG et le bruit. Toutes les étapes suivantes lisent son résultat, l’image préparée : les contours, formes, traits fins et taches, les zones et les couleurs. Sa force est décidée d’après l’image : les images compressées ou granuleuses sont nettoyées, les dessins nets et le pixel art non ; Détail la renforce du côté léger et l’adoucit du côté détaillé.",
       "strength": "Force",
       "changed": "Pixels modifiés",
       "change": "Changement moyen",
-      "help": "Lisse le grain et les blocs JPEG avant le choix des couleurs.",
+      "help": "Lisse le grain et les blocs JPEG ; toutes les étapes suivantes lisent l’image nettoyée.",
       "status": {
         "none": "Presque rien à nettoyer",
         "light": "Nettoyage léger",
         "medium": "Nettoyage moyen",
         "strong": "Nettoyage fort"
-      }
+      },
+      "off": "désactivé",
+      "automatic": "Automatique : {value}, {reason}",
+      "reason": {
+        "pixelArt": "pixel art",
+        "jpeg": "compression JPEG",
+        "noisy": "image granuleuse",
+        "clean": "image nette"
+      },
+      "noiseMid": "Bruit au gris moyen"
     },
     "edges": {
       "name": "Contours",
-      "description": "Contours sous-pixel de l’image avant le nettoyage (à la taille analysée), avec leur force et leur flou.",
+      "description": "Contours sous-pixel de l’image préparée (après le nettoyage, à la taille analysée), avec leur force et leur flou.",
       "why": "les formes, le statut des frontières et la réparation reposent tous sur les contours.",
       "points": "Points / candidats",
       "chains": "Chaînes",
@@ -344,7 +353,7 @@
       "cleaned": {
         "label": "Image nettoyée",
         "hint": "Déplacez la séparation pour comparer avec l’original.",
-        "detail": "l’original à gauche, l’image nettoyée à droite. Les couleurs et la palette sont mesurées sur l’image nettoyée."
+        "detail": "l’original à gauche, l’image préparée à droite. Toutes les étapes suivantes la lisent ; la palette la lisse encore une fois (Palette › Lissage des couleurs)."
       },
       "removed": {
         "label": "Ce qui a été retiré",
@@ -825,7 +834,9 @@
       "help": "Les couleurs du résultat et leur part. Modifiez-les dans Retoucher.",
       "colors": "Couleurs",
       "sources": "Nuances trouvées",
-      "mainHint": "Couleurs principales : celles qui couvrent au moins 0,3 % de l’image."
+      "mainHint": "Couleurs principales : celles qui couvrent au moins 0,3 % de l’image.",
+      "smoothing": "Lissage des couleurs",
+      "smoothingHint": "La palette lisse encore l’image préparée avant de choisir les couleurs ; Détail règle combien."
     },
     "boundaries": {
       "name": "Frontières",

@@ -32,7 +32,7 @@ describe('pre-processing filters', () => {
     for (const f of FILTERS.filter((f) => f.role === 'optional')) {
       setOn(o, f.id, false);
       expect(isOn(o, f.id), f.id).toBe(false);
-      expect(isManual(o, f.id), f.id).toBe(f.id !== 'cleanup' || o.denoise === 0);
+      expect(isManual(o, f.id), f.id).toBe(true);
       setOn(o, f.id, true);
       expect(isOn(o, f.id), f.id).toBe(true);
     }

@@ -367,12 +367,11 @@ pub enum InputImage {
     Preprocessed,
 }
 
-/// What a script of the guide detection reads, and the treatment of that image before it.
+/// The treatment of the prepared image before a script of the guide detection reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct ScriptInput {
-    pub image: InputImage,
     /// Gaussian blur σ (px, 0..=[`MAX_INPUT_BLUR`]); 0: none.
     pub blur: f32,
 }
@@ -516,16 +515,11 @@ pub struct Experimental {
     /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
     /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
     pub relevant_guides: bool,
-    /// The linear chain (docs/research/14-linear-chain.md §2, §8 item 4): the Preparation clean-up
-    /// runs before the edges at the strength of `raster::cleanup`, and every later stage reads its
-    /// output (edges, shapes, strokes and spots, association, zones); the palette smooths it at
-    /// [`Options::denoise`]. `detection.edges.input.image` is then ignored.
-    pub linear_chain: bool,
-    /// Under the linear chain, the edges of a cleaned image read the calibration tables of cleaned
-    /// images (research 14 §8 item 5); off: those of the images as they are.
+    /// The edges of a cleaned image read the calibration tables of cleaned images (research 14 §8
+    /// item 5); off: those of the images as they are.
     pub cleaned_tables: bool,
-    /// Under the linear chain, the edges of a cleaned image read the noise the clean-up left,
-    /// predicted from its strength (research 14 §8 item 6); off: the noise before it.
+    /// The edges of a cleaned image read the noise the clean-up left, predicted from its strength
+    /// (research 14 §8 item 6); off (default): the noise before it.
     pub residual_noise: bool,
     /// The parts of Detail measured apart (docs/research/08-detail-slider.md), in the units of the
     /// former single Detail: the initial number of colors of the palette, the merging of close
@@ -548,7 +542,6 @@ impl Default for Experimental {
             repair: true,
             busy: false,
             relevant_guides: false,
-            linear_chain: false,
             cleaned_tables: true,
             residual_noise: false,
             detail_k0: None,
@@ -598,7 +591,6 @@ impl Experimental {
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
             "relevant_guides" => self.relevant_guides = flag,
-            "linear_chain" => self.linear_chain = flag,
             "cleaned_tables" => self.cleaned_tables = flag,
             "residual_noise" => self.residual_noise = flag,
             _ => return Err(format!("unknown variant {name}")),
@@ -689,12 +681,6 @@ impl Options {
     /// Pixel art: the factor of Detail on the automatic merging tolerance of the cell colors.
     pub fn pixel_merge_factor(&self) -> f64 {
         pow(2.0, f64::from(PIXEL_MERGE_SLOPE * (DEFAULT_DETAIL - self.detail)))
-    }
-
-    /// The image the edge detection reads, resolved: under the linear chain, the prepared image
-    /// (its own input, not the palette's clean-up), reported as the original.
-    pub fn edge_input_image(&self) -> InputImage {
-        if self.experimental.linear_chain { InputImage::Original } else { self.detection.edges.input.image }
     }
 
     /// Strength of the clean-up, resolved.

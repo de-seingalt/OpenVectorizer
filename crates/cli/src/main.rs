@@ -125,7 +125,7 @@ enum Command {
         /// calibrated for it.
         #[arg(long)]
         compare: bool,
-        /// Find the edges on the cleaned image, as the linear chain (`--experiment linear_chain`).
+        /// Find the edges on the cleaned image, as the linear chain (the engine's Preparation).
         #[arg(long)]
         cleaned: bool,
         /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
@@ -160,7 +160,7 @@ enum Command {
         /// Only list what the detectors miss under the condition of this row (0-based).
         #[arg(long)]
         dump: Option<usize>,
-        /// Find the edges on the cleaned image, as the linear chain (`--experiment linear_chain`).
+        /// Find the edges on the cleaned image, as the linear chain (the engine's Preparation).
         #[arg(long)]
         cleaned: bool,
         /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
@@ -246,9 +246,9 @@ enum Command {
         /// docs/research/14-linear-chain.md.
         #[arg(long)]
         pre_clean_auto: bool,
-        /// Measurement of the linear chain as the engine runs it (`--experiment linear_chain`).
+        /// Without the Preparation clean-up (as research 13 measured, before the linear chain).
         #[arg(long)]
-        linear_chain: bool,
+        raw: bool,
     },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
@@ -314,8 +314,7 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `linear_chain`, `cleaned_tables`,
-    /// `residual_noise`; numbers: `detail_k0`, `detail_merge`, `detail_tolerance`, `clean_factor`
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `cleaned_tables`, `residual_noise`; numbers: `detail_k0`, `detail_merge`, `detail_tolerance`, `clean_factor`
     /// (docs/ALGORITHM.md §4.5, §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
@@ -455,9 +454,9 @@ fn main() -> Result<()> {
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
         Command::Score { reference, svgs } => score(&reference, &svgs),
-        Command::Relevance { corpus, filter, only, pre_clean_auto, linear_chain } => {
+        Command::Relevance { corpus, filter, only, pre_clean_auto, raw } => {
             relevancebench::PRE_CLEAN.store(pre_clean_auto, std::sync::atomic::Ordering::Relaxed);
-            relevancebench::CHAIN.store(linear_chain, std::sync::atomic::Ordering::Relaxed);
+            relevancebench::RAW.store(raw, std::sync::atomic::Ordering::Relaxed);
             relevancebench::run(&relevancebench::RelevanceArgs {
                 corpus: &corpus,
                 filter: filter.as_deref(),

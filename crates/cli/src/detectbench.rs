@@ -35,13 +35,14 @@ fn run(image: &RgbaImage, config: &DetectConfig) -> Detections {
     detect(image, &analysis, &e, &config, &mut || 0.0).0
 }
 
-/// The default settings; under `--cleaned`, the linear chain with its clean-up at `--strength`
-/// (negative: the engine's own strength).
+/// The default settings without the Preparation clean-up; under `--cleaned`, with it at
+/// `--strength` (negative: the engine's own strength).
 fn options() -> Options {
     let mut o = Options::default();
-    o.experimental.linear_chain = crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed);
     let s = crate::edgebench::strength();
-    if o.experimental.linear_chain && s >= 0.0 {
+    if !crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed) {
+        o.preprocessing.clean_strength = Some(0.0);
+    } else if s >= 0.0 {
         o.preprocessing.clean_strength = Some(s);
     }
     o

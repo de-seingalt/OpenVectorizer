@@ -220,7 +220,7 @@ Image noise is neither uniform nor independent across channels in Oklab. The thr
 2. **Floors**: 0.5/255 in encoded sRGB (2/255 for JPEG), mapped to linear light via the derivative of the sRGB transfer curve at the pixel's level. Without a floor, a digital flat area would yield zero noise and infinite sensitivity.
 3. **Per-pixel propagation**: Σ_n(x) = J(x) · diag(σ²(I_c(x))) · J(x)ᵀ, where J(x) is the 3×3 Jacobian of the linear-light → Oklab conversion at pixel x. LMS values are clamped to ≥ 10⁻⁴ before differentiation, since the cube root has an infinite derivative at 0.
 4. **Local map**: the same estimator on tiles (at least 256 flat pixels per tile, otherwise the global value), bilinearly interpolated. It captures variations that the noise level function does not describe, such as scan grain.
-5. **Analyzed image**: edge detection (stages B to E) works on the **non-denoised** image, since the noise model is only valid on it; its own σ₀ smoothing acts as denoising. Bilateral denoising (Clean-up setting) is used only for posterization.
+5. **Analyzed image**: the noise model is measured on the image before the clean-up; the edge detection (stages B to E) and every later stage read the **prepared image**, the Preparation clean-up at the strength decided from the image (§4.5: none on sharp drawings and pixel art), with that noise model and the calibration tables of cleaned images. The palette smooths the prepared image once more (Detail-driven `denoise`, §20).
 
 ### 4.4 Alpha
 
@@ -236,13 +236,15 @@ multiplies it by a factor of its own (a 0 stays 0, so sharp drawings are never c
 quality off the slider is cut into three bands (light below 1/3, middle, detailed from 2/3) and
 the factor takes one value per band, so the strength changes only when the slider crosses a band
 boundary; with High quality on it is continuous, through the band values placed at 1/6, the
-default and 5/6. The Expert override `preprocessing.cleanStrength` replaces the result (pixel art
+default and 5/6. The band values, strengths 1.0 (light), 0.7 (middle) and 0.5 (detailed) on a base
+of 0.7, are the minima of research 08's J_k at the slope of the size/fidelity front in each band,
+on the training sources and confirmed on the held-out ones (research 14 §8.1). The Expert override `preprocessing.cleanStrength` replaces the result (pixel art
 is never cleaned). The inspection report gives the strength, its automatic value, its reason
 (pixel art, JPEG, noisy, clean) and the noise at mid gray. Measured on the benchmark: the engine
 gives the strength of the study's rule on all 687 cases (289 cleaned at the default).
 
-**The linear chain** (`--experiment linear_chain`, research 14 §2, §8 item 4). The clean-up at
-this strength runs in the raster stages, right after the analysis; its output, the **prepared
+**The linear chain** (research 14 §2, §8; the engine since item 8). The clean-up at this strength
+runs in the raster stages, right after the analysis; its output, the **prepared
 image**, is what every later stage reads: the edges (Oklab planes, tensor, per-point windows, the
 ¼ level and the relevance cues), the base shapes, the thin strokes and spots, the association F″
 (colors on both sides of a boundary), the similar-color zones, the salient zones and the smooth
@@ -252,10 +254,11 @@ the image before the clean-up (the thresholds are conservative on a cleaned imag
 two filters in a row on a cleaned image, the analyzed image's palette unchanged otherwise. The
 session's raster key holds the resolved strength, not Detail: a move of Detail that keeps the
 strength (inside a band with High quality off, always for an image whose base is 0) reuses the
-raster stages. A sharp drawing's prepared image is the analyzed image itself: its output is
-unchanged bit for bit. `detection.edges.input.image` is ignored under the chain.
+raster stages. A sharp drawing's prepared image is the analyzed image itself. The edges' input
+keeps only its blur (`detection.edges.input.blur`); the similar-color zones keep their choice of
+image (prepared or before the clean-up).
 
-Under the chain the localizers, the blur estimate and Steger read a **second calibration set**
+On a cleaned image the localizers, the blur estimate and Steger read a **second calibration set**
 (`calib::Tables::calibrated_cleaned`, generated with the first by `calibrate --write` on the same
 scenes passed through the clean-up at 0.7): on a cleaned image the first set underestimates the
 position error up to five times (research 14 §8.1). The noise model stays that of the image
@@ -1149,7 +1152,7 @@ On failure, the boundary is re-traced **once** with λ halved, then emitted as i
 | **Geometry** (0–1) | λ from 2 to λ_MDL; weight of the type prior | same direction; conversion table for saved settings and the benchmark |
 | **Scale** (0–1, default 0.3) | ρ_scale ∈ [0, 0.01], cap τ_abs, β ∈ [0, 10%] (§3.5) | replaces "relative = 0.02 × scale" |
 | **Detail** | ΔE_min and minimum area | unchanged in meaning |
-| **Clean-up** | bilateral denoising, for posterization only: it acts on colors and regions, no longer on geometry, which edges measure on the non-denoised image (§4.3) | same name, effect reduced to colors |
+| **Clean-up** | bilateral denoising of the Preparation at a strength decided from the image (§4.5), read by every later stage; the palette's own smoothing is a separate setting (Palette › Color smoothing) | same name |
 | **Smoothing** | Bézier prior, Taubin smoothing of fallback points | unchanged in meaning |
 | **Quality/time** (new) | §12.5 | — |
 | Corners, guides, palette | position-based edits (§7.3) | tested migration |
@@ -1784,7 +1787,8 @@ Every setting and threshold with an automatic value, by stage. *Role*: what it c
 | Downscale (pixel cap) | above the cap the whole pipeline runs on a reduced copy | 4 MP (Balanced) | no: set by HQ (item 5) |
 | Pixel art `preprocessing.pixelArt`, grid, `pixelMerge` | own pipeline on the cell grid; merging tolerance of the cell colors | detected; merge from the spread in the cells (0.5–8) | merge only, in pixel-art mode (item 7b) |
 | Rounding `rounding` | pixel art only: rounding of the grid's right angles | 0 | yes, in pixel-art mode (item 7b) |
-| Clean-up `denoise` | bilateral filter before the palette (colors and regions only) | 0.3 | measured (§20.2) |
+| Clean-up `preprocessing.cleanStrength` | the Preparation clean-up, read by every later stage | automatic: 0 or 0.7 × Detail's band factor (§4.5) | measured (research 14 §8.1) |
+| Color smoothing `denoise` | the palette's own smoothing of the prepared image | Detail-driven | measured (§20.2) |
 
 **Guide detection (stages B–E, §5–§7)**
 

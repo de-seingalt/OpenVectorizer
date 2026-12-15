@@ -728,8 +728,7 @@ impl Session {
     /// The image the zones read with `settings`.
     fn zone_input(&self, settings: &ZoneSettings) -> RgbaImage {
         let base = match settings.image {
-            crate::options::InputImage::Preprocessed if self.key.raster.linear_chain => self.prepared(),
-            crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
+            crate::options::InputImage::Preprocessed => self.prepared(),
             crate::options::InputImage::Original => &self.image,
         };
         if settings.blur > 0.0 {
@@ -739,15 +738,11 @@ impl Session {
         }
     }
 
-    /// The image the edge detection read (docs/UI.md §3.2): the analyzed image or its clean-up,
-    /// blurred as its input settings say.
+    /// The image the edge detection read (docs/UI.md §3.2): the prepared image, blurred as its
+    /// input settings say.
     pub fn edge_input(&self) -> RgbaImage {
         let r = &self.key.raster;
-        let base = match r.edge_input {
-            _ if r.linear_chain => self.prepared(),
-            crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
-            crate::options::InputImage::Original => &self.image,
-        };
+        let base = self.prepared();
         let blur = f32::from_bits(r.edge_blur);
         if blur > 0.0 { crate::raster::gauss::blur_image(base, f64::from(blur)) } else { base.clone() }
     }
@@ -824,7 +819,7 @@ impl Session {
             mean_change: 0.0,
             max_change: 0.0,
         };
-        // The linear chain: the Preparation clean-up (the palette's smoothing is a later step).
+        // The Preparation clean-up (the palette's smoothing is a later step).
         let Some(cleaned) = self.preparation_output() else {
             return empty;
         };
@@ -950,10 +945,9 @@ impl Session {
         }
     }
 
-    /// The output of the Preparation's clean-up, when it changed anything: the prepared image
-    /// under the linear chain, else the palette's clean-up.
+    /// The output of the Preparation's clean-up, when it changed anything: the prepared image.
     fn preparation_output(&self) -> Option<&RgbaImage> {
-        if self.key.raster.linear_chain { self.prepared.as_ref() } else { self.cleaned.as_ref() }
+        self.prepared.as_ref()
     }
 
     fn ridge_layer(&self, info: &LayerInfo) -> Layer {
@@ -1324,7 +1318,8 @@ mod tests {
         assert_eq!(r.noise.channels.len(), 3);
         assert!(r.noise.channels.iter().all(|c| c.mean >= r.noise.floor && c.levels.len() == c.sigmas.len()));
         assert!(r.edges.points > 0 && r.blur.is_some() && r.blur_measured > 0.0);
-        assert!(r.cleanup.strength > 0.0 && r.cleanup.changed > 0.0);
+        // Noise of ±3 codes, not compressed: the palette smooths it, the Preparation does not.
+        assert!(r.cleanup.strength > 0.0 && r.cleanup.prepared_strength == 0.0 && r.cleanup.changed == 0.0);
         assert!(r.timings.iter().any(|t| t.stage == "edges"));
     }
 

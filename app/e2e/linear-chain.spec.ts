@@ -35,6 +35,11 @@ test('the tabs and sections follow the chain', async ({ page }) => {
   await expert(page, 'Preparation');
   await expect.poll(() => sectionIds(page)).toEqual(['input', 'pixelArt', 'downscale', 'noise', 'cleanup']);
   await shot(page, 'preparation');
+  // The clean-up decides its strength from the image: off for a sharp drawing, with the override.
+  await openSection(page, 'cleanup');
+  await expect(page.locator('[data-cleanup-auto]')).toHaveText('Automatic: off, sharp image');
+  await expect(page.getByRole('slider', { name: 'Strength' })).toBeVisible();
+  await shot(page, 'preparation-cleanup');
   await expect(page.locator('[data-group="vector"] [role="tab"]')).toHaveText([
     'Palette',
     'Regions',
@@ -45,6 +50,10 @@ test('the tabs and sections follow the chain', async ({ page }) => {
   // The smallest shape is applied by the palette; the cut-outs and seams are the output, last.
   await expert(page, 'Palette');
   await expect.poll(() => sectionIds(page)).toEqual(['palette', 'smallest']);
+  // The palette's own smoothing of the prepared image sits with the palette.
+  await openSection(page, 'palette');
+  await expect(page.getByRole('slider', { name: 'Color smoothing' })).toBeVisible();
+  await shot(page, 'palette-smoothing');
   await openSection(page, 'smallest');
   await expect(page.getByRole('slider', { name: 'Smallest shape (px)' })).toBeVisible();
   await shot(page, 'palette-smallest');
@@ -66,4 +75,21 @@ test('the tabs and sections follow the chain', async ({ page }) => {
   await openSection(page, 'seams');
   await expect(page.getByRole('switch', { name: 'Cut-out shapes' })).toBeVisible();
   await shot(page, 'finishing-seams');
+});
+
+test('every analysis after the clean-up reads the prepared image', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.locator('footer')).toContainText('shapes', { timeout: 15_000 });
+  await expert(page, 'Edges');
+  await openSection(page, 'edges');
+  await expect(page.locator('[data-filter="edges"] [data-reads="prepared"]')).toBeVisible();
+  // The edges' input (technical details) is the prepared image, blurred or not: no choice of
+  // image left.
+  await page.getByRole('switch', { name: 'Show technical details' }).click();
+  const input = page.locator('[data-input="edges"]');
+  await expect(input.getByRole('slider', { name: 'Blur' })).toBeAttached();
+  await expect(input).not.toContainText('Image read');
+  await expect(input).not.toContainText('Pre-processed');
+  await page.getByRole('switch', { name: 'Show technical details' }).click();
 });
