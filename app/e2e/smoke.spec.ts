@@ -198,7 +198,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await expert(page, 'Tracing');
   await openSection(page, 'geometry');
   await expect(page.getByRole('slider', { name: 'Geometry' })).toHaveAttribute('aria-valuenow', '1');
-  await expert(page, 'Regions');
+  await expert(page, 'Palette');
   await openSection(page, 'smallest');
   await expect(page.getByRole('slider', { name: 'Smallest shape (px)' })).toHaveAttribute('aria-valuenow', '48');
   await mode(page, 'Simple');
@@ -259,8 +259,8 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   ]);
   await expect(page.locator('[data-group="vector"] [role="tab"]')).toHaveText([
     'Palette',
-    'Tracing',
     'Regions',
+    'Tracing',
     'Finishing',
   ]);
   // The tab row is keyboard usable: the arrows move between the tabs of a group.
@@ -273,7 +273,7 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   const preFilters = page.locator('[data-tab="preparation"] [data-filter]');
   await expect
     .poll(() => preFilters.evaluateAll((els) => els.map((e) => e.getAttribute('data-filter'))))
-    .toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
+    .toEqual(['input', 'pixelArt', 'downscale', 'noise', 'cleanup']);
   // Every section closed at first; a click on a header opens it, a second click closes it again.
   await expect(page.locator('[data-tab="preparation"] [data-selected="true"]')).toHaveCount(0);
   const inputHeader = page.locator('[data-filter="input"] [data-accordion-trigger]');

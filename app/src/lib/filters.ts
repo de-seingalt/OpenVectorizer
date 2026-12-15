@@ -41,7 +41,7 @@ export type Role = 'required' | 'optional' | 'inspection';
 
 /** The tabs of the Expert mode: the raster ones, then the vector ones (docs/UI.md §9). */
 export const RASTER_TABS = ['preparation', 'edges', 'shapes', 'zones', 'overview'] as const;
-export const VECTOR_TABS = ['palette', 'tracing', 'regions', 'finishing'] as const;
+export const VECTOR_TABS = ['palette', 'regions', 'tracing', 'finishing'] as const;
 export type RasterTab = (typeof RASTER_TABS)[number];
 export type VectorTab = (typeof VECTOR_TABS)[number];
 export type ExpertTab = RasterTab | VectorTab;
@@ -62,10 +62,12 @@ export type Filter = {
 };
 
 export const FILTERS: readonly Filter[] = [
+  // The chain's order (docs/research/14-linear-chain.md §2): pixel art reads the full-size input,
+  // the grain is measured on the image at the size analyzed.
   { id: 'input', tab: 'preparation', role: 'required', view: 'blocks' },
-  { id: 'noise', tab: 'preparation', role: 'required', view: 'noise' },
-  { id: 'downscale', tab: 'preparation', role: 'required', view: 'analyzed' },
   { id: 'pixelArt', tab: 'preparation', role: 'optional', view: 'pixelArt' },
+  { id: 'downscale', tab: 'preparation', role: 'required', view: 'analyzed' },
+  { id: 'noise', tab: 'preparation', role: 'required', view: 'noise' },
   { id: 'cleanup', tab: 'preparation', role: 'optional', view: 'cleaned', skippedInPixelArt: true },
   // The JPEG noise tolerance comes first: it sets where the edges below can be found.
   { id: 'thresholds', tab: 'edges', role: 'optional', view: 'thresholds', skippedInPixelArt: true },

@@ -656,10 +656,7 @@
                   [t('pre.edges.thresholds'), factor(r.edges.thresholdScale)],
                   [t('pre.edges.levels'), `${num(r.edges.tLow)} · ${num(r.edges.tHigh)}`],
                   [t('pre.edges.skipped'), percent(r.edges.skipped)],
-                  [
-                    t('pre.edges.flags'),
-                    `${int(r.edges.strokeFlanks)} · ${int(r.edges.crowded)} · ${int(r.edges.fallback)}`,
-                  ],
+                  [t('pre.edges.flags'), `${int(r.edges.crowded)} · ${int(r.edges.fallback)}`],
                 ])}
                 <p>{t('pre.edges.hint')}</p>
                 {@render inputSettings(
@@ -699,6 +696,7 @@
                     `${int(r.edges.ridges)} (${int(r.edges.ridgePoints)} ${t('pre.strokes.points')})`,
                   ],
                   [t('pre.strokes.perMp'), decimal(r.features.strokes, 1)],
+                  [t('pre.strokes.flanks'), int(r.edges.strokeFlanks)],
                   ...(r.edges.strokeWidth
                     ? [
                         [

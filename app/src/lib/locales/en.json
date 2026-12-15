@@ -265,7 +265,7 @@
       "strength": "Strength (median)",
       "blur": "Blur σ (median)",
       "thresholds": "Threshold factor",
-      "flags": "Stroke flanks · crowded · fallback",
+      "flags": "Crowded · fallback",
       "hint": "Lower the factor to find fainter edges, raise it to ignore weak ones. The automatic factor follows the image's own noise.",
       "levels": "Thresholds (low · high)",
       "skipped": "Flat areas skipped"
@@ -283,7 +283,8 @@
       "blobs": "Spots",
       "perMp": "Thin strokes per MP",
       "width": "Stroke width (median)",
-      "radius": "Spot radius (median)"
+      "radius": "Spot radius (median)",
+      "flanks": "Edge points on stroke flanks"
     },
     "shapes": {
       "name": "Lines and curves",
@@ -784,10 +785,10 @@
       "shapes": "Regular shapes, thin strokes and small spots found on the edges.",
       "zones": "Areas of the image grouped by color.",
       "overview": "Every guide handed to the vectorization. Hide an analysis to see the others.",
-      "palette": "The colors of the result.",
+      "palette": "The colors of the result, and the smallest shape kept.",
       "tracing": "How the outlines follow the edges, and how regular their geometry is.",
-      "regions": "The small regions: which are kept, repaired or merged, and how regions fit together.",
-      "finishing": "Corners, symmetries and repeats of the drawing."
+      "regions": "How the regions are repaired and which small ones merge, before the tracing.",
+      "finishing": "Corners, symmetries and repeats of the drawing, and how the shapes fit together in the file."
     }
   },
   "retouch": {
@@ -828,7 +829,8 @@
     "geometry": {
       "name": "Geometry",
       "help": "Straightens lines and evens out arcs and circles that the outlines follow.",
-      "junctions": "Junctions"
+      "junctions": "Junctions",
+      "scaleNote": "Scale, set in Regions › Small regions, also loosens the tolerance for large shapes."
     },
     "smallest": {
       "name": "Smallest shape",
@@ -853,6 +855,11 @@
       "help": "Shapes made symmetric, and identical shapes drawn once and repeated.",
       "status": "{symmetries} symmetries · {repeats} repeats"
     },
-    "followedLegend": "Followed · turned off · not used"
+    "followedLegend": "Followed · turned off · not used",
+    "small": {
+      "name": "Small regions",
+      "help": "Small regions merge into their neighbor before the tracing; Scale sets how small. It also lets the tracing treat large, slightly irregular shapes as regular.",
+      "status": "Scale {value}"
+    }
   }
 }

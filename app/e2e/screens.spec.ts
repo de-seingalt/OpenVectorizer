@@ -18,10 +18,10 @@ const SECTIONS: Record<string, string[]> = {
   Shapes: ['shapes', 'strokes'],
   Zones: ['zones', 'salient', 'smooth'],
   Overview: [],
-  Palette: ['palette'],
+  Palette: ['palette', 'smallest'],
+  Regions: ['repair', 'small'],
   Tracing: ['boundaries', 'geometry'],
-  Regions: ['repair'],
-  Finishing: ['corners'],
+  Finishing: ['corners', 'seams'],
 };
 
 test.use({ viewport: { width: 1280, height: 1000 } });

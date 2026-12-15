@@ -271,7 +271,7 @@
       "strength": "Force (médiane)",
       "blur": "Flou σ (médiane)",
       "thresholds": "Facteur des seuils",
-      "flags": "Flancs de trait · serrés · repli",
+      "flags": "Serrés · repli",
       "hint": "Baissez le facteur pour trouver des contours plus faibles, augmentez-le pour ignorer les contours faibles. Le facteur automatique suit le bruit propre à l’image.",
       "levels": "Seuils (bas · haut)",
       "skipped": "Zones plates sautées"
@@ -289,7 +289,8 @@
       "blobs": "Taches",
       "perMp": "Traits fins par MP",
       "width": "Largeur des traits (médiane)",
-      "radius": "Rayon des taches (médiane)"
+      "radius": "Rayon des taches (médiane)",
+      "flanks": "Points de contour sur les flancs des traits"
     },
     "shapes": {
       "name": "Lignes et courbes",
@@ -790,10 +791,10 @@
       "shapes": "Les formes régulières, les traits fins et les petites taches trouvés sur les contours.",
       "zones": "Les parties de l’image regroupées par couleur.",
       "overview": "Tous les repères remis à la vectorisation. Masquez une analyse pour voir les autres.",
-      "palette": "Les couleurs du résultat.",
+      "palette": "Les couleurs du résultat, et la plus petite forme gardée.",
       "tracing": "Comment les tracés suivent les contours, et la régularité de leur géométrie.",
-      "regions": "Les petites régions : celles gardées, réparées ou fusionnées, et l’assemblage des régions.",
-      "finishing": "Les angles, symétries et répétitions du dessin."
+      "regions": "Comment les régions sont réparées et quelles petites régions fusionnent, avant le tracé.",
+      "finishing": "Les angles, symétries et répétitions du dessin, et l’assemblage des formes dans le fichier."
     }
   },
   "retouch": {
@@ -834,7 +835,8 @@
     "geometry": {
       "name": "Géométrie",
       "help": "Redresse les lignes et régularise les arcs et cercles que suivent les tracés.",
-      "junctions": "Jonctions"
+      "junctions": "Jonctions",
+      "scaleNote": "L’échelle, réglée dans Régions › Petites régions, assouplit aussi la tolérance des grandes formes."
     },
     "smallest": {
       "name": "Plus petite forme",
@@ -859,6 +861,11 @@
       "help": "Les formes rendues symétriques, et les formes identiques dessinées une fois puis répétées.",
       "status": "{symmetries} symétries · {repeats} répétitions"
     },
-    "followedLegend": "Suivis · désactivés · non utilisés"
+    "followedLegend": "Suivis · désactivés · non utilisés",
+    "small": {
+      "name": "Petites régions",
+      "help": "Les petites régions fusionnent avec leur voisine avant le tracé ; l’échelle fixe la taille. Elle permet aussi au tracé de traiter comme régulières les grandes formes un peu irrégulières.",
+      "status": "Échelle {value}"
+    }
   }
 }

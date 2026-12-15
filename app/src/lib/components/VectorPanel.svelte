@@ -88,9 +88,10 @@
   const manual: Record<VectorSection, () => boolean> = {
     palette: () => options.paletteEdit !== null,
     boundaries: () => false,
-    geometry: () => options.geometry !== null || options.smoothness !== null || options.scale !== null,
+    geometry: () => options.geometry !== null || options.smoothness !== null,
     smallest: () => options.minAreaPx !== null,
     repair: () => false,
+    small: () => options.scale !== null,
     seams: () => options.stacking !== D.stacking || options.fillGaps !== D.fillGaps,
     corners: () =>
       options.corners.mode !== D.corners.mode ||
@@ -109,6 +110,8 @@
         return t('refine.geometry.status', { count: count(GEOMETRY_KINDS).followed });
       case 'smallest':
         return t('vector.smallest.status', { area: decimal(v.minAreaPx, 1) });
+      case 'small':
+        return t('vector.small.status', { value: percent(v.scale) });
       case 'repair': {
         return t('vector.repair.status', {
           strokes: count(REPAIR_KINDS, 'stroke').followed,
@@ -140,6 +143,8 @@
       case 'geometry':
         options.geometry = null;
         options.smoothness = null;
+        break;
+      case 'small':
         options.scale = null;
         break;
       case 'smallest':
@@ -287,6 +292,17 @@
               [0, 64, 0.5],
               (x) => decimal(x, 1),
             )}
+          {:else if s === 'small'}
+            {@render slider(
+              'scale',
+              t('geometry.scale'),
+              v.scale,
+              auto.scale,
+              options.scale !== null,
+              (x) => (options.scale = x),
+              [0, 1, 0.05],
+              percent,
+            )}
           {:else if s === 'seams'}
             <div class="flex items-center justify-between gap-3">
               <Label for="cutout">{t('advanced.cutout')}</Label>
@@ -358,19 +374,7 @@
             {:else if s === 'geometry'}
               <p>{t('geometry.hint')}</p>
               <p>{t('advanced.smoothnessHint')}</p>
-              <div class="flex flex-col gap-2 text-foreground">
-                {@render slider(
-                  'scale',
-                  t('geometry.scale'),
-                  v.scale,
-                  auto.scale,
-                  options.scale !== null,
-                  (x) => (options.scale = x),
-                  [0, 1, 0.05],
-                  percent,
-                )}
-              </div>
-              <p>{t('geometry.scaleHint')}</p>
+              <p>{t('vector.geometry.scaleNote')}</p>
               <p>{t('vector.followedLegend')}</p>
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">{@render followedFacts(GEOMETRY_KINDS)}</dl>
               {#if junctions}
@@ -378,6 +382,8 @@
               {/if}
             {:else if s === 'smallest'}
               <p>{t('refine.shapes.minAreaHint')}</p>
+            {:else if s === 'small'}
+              <p>{t('geometry.scaleHint')}</p>
             {:else if s === 'repair'}
               <p>{t('vector.followedLegend')}</p>
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">{@render followedFacts(REPAIR_KINDS)}</dl>

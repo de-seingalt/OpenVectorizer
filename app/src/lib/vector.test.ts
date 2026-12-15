@@ -11,6 +11,13 @@ describe('vector sections', () => {
     expect(vectorView(null)).toEqual({ guides: [], corners: false });
   });
 
+  it('follow the order of the chain (docs/research/14-linear-chain.md §2)', () => {
+    expect([...VECTOR_TABS]).toEqual(['palette', 'regions', 'tracing', 'finishing']);
+    expect(VECTOR_SECTIONS.palette).toEqual(['palette', 'smallest']);
+    expect(VECTOR_SECTIONS.regions).toEqual(['repair', 'small']);
+    expect(VECTOR_SECTIONS.finishing.at(-1)).toBe('seams');
+  });
+
   it('draw disjoint kinds of guides', () => {
     const kinds = [...GEOMETRY_KINDS, ...REPAIR_KINDS, ...REGULARITY_KINDS];
     expect(new Set(kinds).size).toBe(kinds.length);

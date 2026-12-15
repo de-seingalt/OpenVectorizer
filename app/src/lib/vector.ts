@@ -4,16 +4,21 @@ import type { GuideKind } from '$lib/engine';
 import type { VectorTab } from '$lib/filters';
 
 export type VectorSection =
-  'palette' | 'boundaries' | 'geometry' | 'smallest' | 'repair' | 'seams' | 'corners' | 'regularity';
+  'palette' | 'smallest' | 'repair' | 'small' | 'boundaries' | 'geometry' | 'corners' | 'regularity' | 'seams';
 
 /** The view of a vector section: a map of the analysis, or the result with some of its marks. */
 export type VectorView = { layer: 'status' } | { guides: readonly GuideKind[]; corners: boolean };
 
+/**
+ * The sections of each tab, in the order the stages run (docs/research/14-linear-chain.md §2): the
+ * palette removes the shapes under the smallest area; the regions are repaired, then the small ones
+ * merged; the tracing follows; cut-outs and seams are the output, last.
+ */
 export const VECTOR_SECTIONS: Record<VectorTab, readonly VectorSection[]> = {
-  palette: ['palette'],
+  palette: ['palette', 'smallest'],
+  regions: ['repair', 'small'],
   tracing: ['boundaries', 'geometry'],
-  regions: ['smallest', 'repair', 'seams'],
-  finishing: ['corners', 'regularity'],
+  finishing: ['corners', 'regularity', 'seams'],
 };
 
 /** The guides of the tracing drawn by the geometry section, and by the repair and regularity ones. */

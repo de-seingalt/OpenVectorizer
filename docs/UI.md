@@ -742,28 +742,37 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | Tab | Section (its one view) | What it shows (Technical details) |
 |---|---|---|
 | Preparation | Source image (JPEG blocks) [1, 2] | JPEG score and significance, small, transparent |
-| | Grain (grain map) [3] | noise per channel, alpha, floor, local factor |
-| | Size (original) [4] | source and analyzed sizes, cap |
 | | Pixel art (pixels) [5] | grid, drift, quality, colors |
+| | Size (original) [4] | source and analyzed sizes, cap |
+| | Grain (grain map) [3] | noise per channel, alpha, floor, local factor |
 | | Clean-up (cleaned image, split) [6] | pixels changed, mean and largest change |
-| Edges | Edges (edge guides over the image read, the kept ones colored by their sharpness σ_b [14], the others gray; legend "Sharp edge" … "Blurred edge") [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags, input settings; blur median and p90, range, share of points measured, color scale in px |
+| Edges | Edges (edge guides over the image read, the kept ones colored by their sharpness σ_b [14], the others gray; legend "Sharp edge" … "Blurred edge") [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags (crowded, fallback), input settings; blur median and p90, range, share of points measured, color scale in px |
 | | JPEG grain filter (raised areas) [12] | raised tiles |
 | | Texture (busyness map) [21] | busy tiles and their share, largest κ |
 | Shapes | Lines and curves (their guides) [19] | kept / found per kind, minimum significance |
-| | Thin strokes and spots (their guides) [17, 18] | strokes, points, strokes per MP [25], stroke widths, spots and their radii |
+| | Thin strokes and spots (their guides) [17, 18] | strokes, points, strokes per MP [25], edge points on stroke flanks, stroke widths, spots and their radii |
 | | Pixel-art grid (grid lines; pixel art only) [5] | cell, fit quality |
 | Zones | Similar-color zones (zones) [22] | settings, families; the source's colorfulness [29] |
 | | Salient zones (salient map: zones by hue family, texture elements light) [27] | zones, texture elements set aside, share, contrast median · max |
 | | Smooth areas (smooth map: gradients by slope, flat areas light) [28] | gradients and flat areas, their shares, slope and span median · max |
 | Overview | All guides (every script, each toggleable) [23]; under them, one map at a time: similar-color zones, salient zones, smooth areas, texture, JPEG grain filter (the last two not for pixel art); edge sharpness is drawn on the edges of the Edges section instead | retained / all per script |
 | Palette | Palette (result) [31] | colors, main colors [32], sources |
+| | Smallest shape (result) | minimum area |
+| Regions | Repair (result with the repair guides) [35] | strokes and spots repaired |
+| | Small regions (result) | Scale, which sets them |
 | Tracing | Boundaries (boundary status map) [33] | share of soft boundaries [32] |
-| | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness, Scale; junctions found and followed [34] |
-| Regions | Smallest shape (result) | minimum area |
-| | Repair (result with the repair guides) [35] | strokes and spots repaired |
-| | Cut-outs and seams (result) | |
+| | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness; junctions found and followed [34] |
 | Finishing | Corners (result with the corners, display only) | sharp / all, mode, radius |
 | | Symmetries and repeats (result with them) [37] | symmetries and repeats found and followed |
+| | Cut-outs and seams (result) | |
+
+The order of the tabs and of the sections is that of the linear chain (§1;
+research/14-linear-chain.md §2, item 1 of its §8): pixel art above Size (it reads the full-size
+input), Grain below it (measured on the image at the size analyzed); the smallest shape with the
+palette, which removes the shapes under it; Regions before Tracing, with the small regions that
+Scale merges before the tracing (Scale is set there, and the tracing reads it too); cut-outs and
+seams last, in Finishing: they are the output. The edge points flanking a thin stroke are counted
+with the thin strokes, which flag them.
 
 Not shown (intermediate data, not measurements): the clean-up's flat-tile shortcut [6] itself, the
 Oklab planes [7], ρ [9], κ_c [13], per-point localizer and variance [15] (their counts are shown),

@@ -53,7 +53,7 @@ describe('pre-processing filters', () => {
 
   it('split into the raster tabs, in pipeline order, one view each', () => {
     const ids = (tab: string) => FILTERS.filter((f) => f.tab === tab).map((f) => f.id);
-    expect(ids('preparation')).toEqual(['input', 'noise', 'downscale', 'pixelArt', 'cleanup']);
+    expect(ids('preparation')).toEqual(['input', 'pixelArt', 'downscale', 'noise', 'cleanup']);
     expect(ids('edges')).toEqual(['thresholds', 'edges', 'busy']);
     expect(ids('shapes')).toEqual(['shapes', 'strokes', 'grid']);
     expect(ids('zones')).toEqual(['zones', 'salient', 'smooth']);
