@@ -165,6 +165,47 @@ pub(crate) fn caps(runs: u32, options: &Options) -> Result<()> {
     Ok(())
 }
 
+/// \[definition] The moves of Detail timed by `perf --detail-moves`, from the default (0.6): inside
+/// the middle band, across into the detailed band, into the light band.
+const DETAIL_MOVES: [f32; 3] = [0.65, 0.7, 0.3];
+
+/// `perf --detail-moves`: the time of a move of Detail in an interactive session (a session at
+/// the settings, then renewed to the new Detail and traced), best of `runs`, on the 2 MP scenes
+/// and the given images; the whole first vectorization for reference
+/// (docs/research/14-linear-chain.md §4.2).
+pub(crate) fn detail_moves(runs: u32, options: &Options, images: &[PathBuf]) -> Result<()> {
+    let mut all: Vec<(String, RgbaImage)> = if images.is_empty() {
+        scenes()?.into_iter().map(|(n, i)| (n.to_owned(), i)).collect()
+    } else {
+        Vec::new()
+    };
+    for path in images {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        all.push((name, crate::bench::load_raster(path)?));
+    }
+    let moves: Vec<String> = DETAIL_MOVES.iter().map(|d| format!("→ {d}")).collect();
+    println!("Detail {} → … (ms, best of {runs}): first run | {}", options.detail, moves.join(" | "));
+    for (name, image) in &all {
+        let (first, ..) = best_of(image, options, runs)?;
+        let mut cells = Vec::new();
+        for &detail in &DETAIL_MOVES {
+            let to = Options { detail, ..options.clone() };
+            let mut best = f64::INFINITY;
+            for _ in 0..runs.max(1) {
+                let session = Session::new(image, options, &mut || 0.0)?;
+                let start = Instant::now();
+                let mut clock = || start.elapsed().as_secs_f64() * 1000.0;
+                let session = session.renew(image, &to, &mut clock)?;
+                session.trace(&to, false, &mut clock)?;
+                best = best.min(start.elapsed().as_secs_f64() * 1000.0);
+            }
+            cells.push(format!("{best:.0}"));
+        }
+        println!("  {name:<28} {first:>6.0} | {}", cells.join(" | "));
+    }
+    Ok(())
+}
+
 pub(crate) fn perf(runs: u32, options: &Options, images: &[PathBuf], dump: Option<&Path>) -> Result<()> {
     if let Some(dir) = dump {
         // Raw RGBA of the scenes, or of the given images (decoded as the CLI does), for the WASM

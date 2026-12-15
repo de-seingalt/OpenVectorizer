@@ -155,6 +155,11 @@ struct RasterKey {
     edge_denoise: u32,
     /// A pixel-art grid set by hand (bits of its four numbers).
     pixel_grid: Option<[u32; 4]>,
+    /// The linear chain (research 14 §8 item 4), and the strength of its clean-up once resolved
+    /// for the image ([`SessionKey::resolved`]): a move of Detail that keeps the strength keeps the
+    /// raster stages.
+    linear_chain: bool,
+    clean: Option<u32>,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -208,6 +213,8 @@ impl SessionKey {
                 pixel_grid: pre
                     .pixel_grid
                     .map(|g| [g.cell_width, g.cell_height, g.offset_x, g.offset_y].map(f32::to_bits)),
+                linear_chain: o.experimental.linear_chain,
+                clean: None,
             },
             repair: o.experimental.repair,
             clean: raster::cleanup::settings_key(o),
@@ -221,6 +228,13 @@ impl SessionKey {
             pixel_merge: pre.pixel_merge.map(f32::to_bits),
             slider: o.detail.to_bits(),
         }
+    }
+
+    /// The key with the strength of the linear chain's clean-up resolved for an image of
+    /// `signature` (the session's: one image per session).
+    fn resolved(mut self, signature: &raster::cleanup::Signature, o: &Options) -> Self {
+        self.raster.clean = o.experimental.linear_chain.then(|| signature.strength(o).to_bits());
+        self
     }
 
     /// Whether the colors (clean-up and palette) of a session with key `self` serve `other`.
@@ -261,6 +275,8 @@ struct RasterStages {
     cleaned: Option<Option<RgbaImage>>,
     /// What the strength of the Preparation clean-up is decided from (research 14 §3.4).
     signature: raster::cleanup::Signature,
+    /// The linear chain: the prepared image, when the clean-up changed anything.
+    prepared: Option<RgbaImage>,
 }
 
 /// Stages A to F″ of a vectorization (docs/ALGORITHM.md §14.6): raster analysis, edges, raster
@@ -282,6 +298,9 @@ pub struct Session {
     raw_detections: detect::Detections,
     /// The image after the clean-up, when it changed anything.
     cleaned: Option<RgbaImage>,
+    /// The linear chain: the prepared image (the Preparation clean-up of `image`, when it changed
+    /// anything), which every stage after it reads; `cleaned` is then the palette's smoothing of it.
+    prepared: Option<RgbaImage>,
     quantized: palette::Quantized,
     /// Stage F′: the overlays of the label map, the map before them, and which of them the
     /// topology holds (§8.2).
@@ -396,8 +415,8 @@ struct CachedTopology {
 }
 
 /// \[definition] Stage laps of a session, in pipeline order.
-const STAGES: [&str; 8] =
-    ["analysis", "edges", "detect", "denoise", "palette", "repair", "junctions", "topology"];
+const STAGES: [&str; 9] =
+    ["analysis", "clean-up", "edges", "detect", "denoise", "palette", "repair", "junctions", "topology"];
 
 impl Session {
     /// Run stages A to F″ on `image`.
@@ -467,7 +486,7 @@ impl Session {
     /// keyed by `options`.
     fn keyed(mut session: Session, options: &Options, at: &Options) -> Session {
         if at.max_pixels != options.max_pixels {
-            session.key = SessionKey::of(options, session.source_size);
+            session.key = SessionKey::of(options, session.source_size).resolved(&session.signature, options);
             session.memory_pixels = session.image.width() * session.image.height();
         }
         session
@@ -485,7 +504,8 @@ impl Session {
     ) -> Result<Built, Error> {
         let options = options.validated()?;
         let key = SessionKey::of(&options, (source.width(), source.height()));
-        let previous = previous.filter(|p| p.key.raster == key.raster);
+        let previous =
+            previous.filter(|p| p.key.raster == key.clone().resolved(&p.signature, &options).raster);
         let effective = |reduction: Option<Reduction>| match reduction {
             Some(r) => r.edits_to_reduced(&options),
             None => options.clone(),
@@ -497,7 +517,7 @@ impl Session {
                 let shared = p.key.raster.edge_input == InputImage::Preprocessed;
                 let (raster_cleaned, colors_cleaned) =
                     if shared { (Some(p.cleaned), None) } else { (None, Some(p.cleaned)) };
-                let colors = p.key.same_colors(&key).then(|| {
+                let colors = p.key.same_colors(&key.clone().resolved(&p.signature, &options)).then(|| {
                     let mut q = p.quantized;
                     q.labels = p.base_labels;
                     let laps: analysis::Timings = p
@@ -512,7 +532,8 @@ impl Session {
                     .timings
                     .iter()
                     .filter(|t| {
-                        matches!(t.0, "analysis" | "edges" | "detect") || (t.0 == "denoise" && shared)
+                        matches!(t.0, "analysis" | "clean-up" | "edges" | "detect")
+                            || (t.0 == "denoise" && shared)
                     })
                     .copied();
                 let raster = RasterStages {
@@ -529,11 +550,13 @@ impl Session {
                     source_size: p.source_size,
                     cleaned: raster_cleaned,
                     signature: p.signature,
+                    prepared: p.prepared,
                 };
                 (raster, colors)
             }
             None => (raster_stages(source, &options, clock), None),
         };
+        let key = key.resolved(&raster.signature, &options);
         let options = effective(raster.reduction);
         let options = if raster.pixel.is_some() { pixel_mode(&options) } else { options };
         let image = &raster.image;
@@ -552,14 +575,16 @@ impl Session {
             timings.extend(laps);
             (cleaned.or(shared).flatten(), quantized)
         } else {
+            // The linear chain: the palette smooths the prepared image.
+            let read = raster.prepared.as_ref().unwrap_or(image);
             let cleaned = if let Some(c) = shared {
                 c
             } else {
-                let c = denoise::denoise(image, options.denoise_strength());
+                let c = denoise::denoise(read, options.denoise_strength());
                 lap("denoise", &mut timings, clock);
                 c
             };
-            let quantized = palette::quantize(cleaned.as_ref().unwrap_or(image), &options);
+            let quantized = palette::quantize(cleaned.as_ref().unwrap_or(read), &options);
             lap("palette", &mut timings, clock);
             (cleaned, quantized)
         };
@@ -583,8 +608,12 @@ impl Session {
         let edges = &raster.edges;
         // Stage F′: the topology repaired by the thin strokes and the blobs (§8.2).
         let base_labels = quantized.labels.clone();
+        // What the palette read (its smoothing, or the prepared image, or the analyzed one), and
+        // what the stages after the clean-up read (the prepared image, or the analyzed one).
+        let prepared = raster.prepared.as_ref().unwrap_or(image);
+        let colors = cleaned.as_ref().unwrap_or(prepared);
         let repair = if options.experimental.repair {
-            let source = cleaned.as_ref().unwrap_or(image);
+            let source = colors;
             repair::repair(
                 source,
                 &mut quantized.labels,
@@ -621,8 +650,8 @@ impl Session {
         lap("junctions", &mut timings, clock);
         // Stages F and F″: regions, runs and their association with the edges.
         let topology = {
-            let assoc = assoc::Association::new(image, analysis, edges);
-            planar::Topology::new(&quantized, Some(cleaned.as_ref().unwrap_or(image)), Some(&assoc), false)
+            let assoc = assoc::Association::new(prepared, analysis, edges);
+            planar::Topology::new(&quantized, Some(colors), Some(&assoc), false)
         };
         lap("topology", &mut timings, clock);
         let pixels = u64::from(image.width()) * u64::from(image.height());
@@ -653,6 +682,7 @@ impl Session {
             detections,
             raw_detections: raster.raw,
             cleaned,
+            prepared: raster.prepared,
             quantized,
             repair,
             base_labels,
@@ -707,20 +737,22 @@ impl Session {
         (output, trace)
     }
 
-    /// Every boundary point of the topology of stages F and F″ (before any merge by Scale), and
-    /// whether it lies on a real edge (inspection). Builds that topology again if the last
-    /// tracing kept another one.
+    /// Every boundary point of the topology the last tracing used (after the merges of the small
+    /// regions, research 14 §8 item 4; before the first tracing, the topology of stages F and F″),
+    /// and whether it lies on a real edge (inspection).
     pub(crate) fn boundary_status(&self) -> Vec<(f64, f64, bool)> {
-        let key = TopologyKey { applied: self.applied.clone(), merges: Vec::new(), cracks: false };
-        let mut cached = self.topology.borrow_mut();
-        if cached.key != key {
-            cached.topology = planar::Topology::default();
-            let assoc = assoc::Association::new(&self.image, &self.analysis, &self.edges);
-            let cleaned = self.cleaned.as_ref().unwrap_or(&self.image);
-            cached.topology = planar::Topology::new(&self.quantized, Some(cleaned), Some(&assoc), false);
-            cached.key = key;
-        }
-        cached.topology.boundary_status()
+        self.topology.borrow().topology.boundary_status()
+    }
+
+    /// The image the stages after the clean-up read: the prepared image under the linear chain
+    /// (when the clean-up changed anything), else the analyzed image.
+    pub(crate) fn prepared(&self) -> &RgbaImage {
+        self.prepared.as_ref().unwrap_or(&self.image)
+    }
+
+    /// The image the palette read: its smoothing, or the image before it.
+    fn colors(&self) -> &RgbaImage {
+        self.cleaned.as_ref().unwrap_or_else(|| self.prepared())
     }
 
     /// Pixel art: the grid, the colors and the merging (`None`: not pixel art).
@@ -748,7 +780,8 @@ impl Session {
     /// Whether this session holds stages A to F″ for `options` (only Geometry, Scale,
     /// Smoothness, corner and guide edits, stacking and the seam filler differ).
     pub fn reusable(&self, options: &Options) -> bool {
-        SessionKey::of(&self.budgeted(options), self.source_size) == self.key
+        let options = self.budgeted(options);
+        SessionKey::of(&options, self.source_size).resolved(&self.signature, &options) == self.key
     }
 
     /// `options` within the budget of HQ off for this session's image ([`Options::budgeted`]).
@@ -806,9 +839,8 @@ impl Session {
         let mut cached = self.topology.borrow_mut();
         if cached.key != key {
             cached.topology = planar::Topology::default();
-            let assoc = assoc::Association::new(image, &self.analysis, &self.edges);
-            let cleaned = self.cleaned.as_ref().unwrap_or(image);
-            cached.topology = planar::Topology::new(quantized, Some(cleaned), Some(&assoc), cracks);
+            let assoc = assoc::Association::new(self.prepared(), &self.analysis, &self.edges);
+            cached.topology = planar::Topology::new(quantized, Some(self.colors()), Some(&assoc), cracks);
             cached.key = key;
         }
         let topology = &cached.topology;
@@ -873,7 +905,10 @@ impl Session {
 
 /// Stages A to D on `source`, reduced to the pixel cap of `options` when it is above. Pixel art:
 /// on the image of one pixel per cell, with the settings of [`pixel_mode`].
+#[allow(clippy::too_many_lines)] // the stages in order, each a few lines
 fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() -> f64) -> RasterStages {
+    #[cfg(test)]
+    tests::RASTER_RUNS.with(|n| n.set(n.get() + 1));
     let source_size = (source.width(), source.height());
     let start = clock();
     let cells = pixel::cells(source, options);
@@ -912,13 +947,22 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
     let signature = raster::cleanup::Signature::of(&analysis, cells.is_some());
     lap("analysis", &mut timings, clock);
+    // The linear chain (research 14 §8 item 4): the clean-up at the strength decided from the
+    // signature, which every later stage reads, with the noise model of the image before it.
+    let prepared = if options.experimental.linear_chain {
+        let p = denoise::denoise(image, signature.strength(&options));
+        lap("clean-up", &mut timings, clock);
+        p
+    } else {
+        None
+    };
     // The clean-up, when the edges read it (docs/UI.md §9.3): computed once, the palette reads it.
     let cleaned = (options.edge_input_image() == InputImage::Preprocessed)
         .then(|| denoise::denoise(image, options.denoise_strength()));
     if cleaned.is_some() {
         lap("denoise", &mut timings, clock);
     }
-    let base = cleaned.as_ref().and_then(Option::as_ref);
+    let base = prepared.as_ref().or(cleaned.as_ref().and_then(Option::as_ref));
     let blur = options.detection.edges.input.blur;
     let blurred = (blur > 0.0).then(|| raster::gauss::blur_image(base.unwrap_or(image), f64::from(blur)));
     let input = blurred.as_ref().or(base);
@@ -985,6 +1029,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         source_size,
         cleaned,
         signature,
+        prepared,
     }
 }
 
@@ -1305,6 +1350,8 @@ mod tests {
     std::thread_local! {
         /// Memory budget and smallest cap of a reduction for memory, in place of the engine's.
         pub(super) static MEMORY_LIMITS: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+        /// How many times the raster stages ran on this thread.
+        pub(super) static RASTER_RUNS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     }
 
     #[test]
@@ -1612,11 +1659,8 @@ mod tests {
         let edges = EdgeDetection { input, ..EdgeDetection::default() };
         let preprocessed =
             Options { detection: Detection { edges, ..Detection::default() }, ..Options::default() };
-        let mut flagged = Options::default();
-        flagged.experimental.set("edges_on_cleaned=true").expect("known variant");
         let svg = |o: &Options| vectorize(&image, o).expect("vectorize").svg;
         let reference = svg(&preprocessed);
-        assert_eq!(svg(&flagged), reference);
         assert_ne!(svg(&Options::default()), reference, "the edges read another image");
         // A renewal that keeps the raster stages but not the colors reuses the clean-up.
         let other = Options { max_colors: 6, ..preprocessed.clone() };
@@ -1625,6 +1669,106 @@ mod tests {
             .expect("session");
         assert_eq!(renewed.trace(&other, false, &mut || 0.0).expect("trace").0.svg, svg(&other));
         assert_eq!(renewed.timings.iter().filter(|t| t.0 == "denoise").count(), 1);
+    }
+
+    /// `o` under the linear chain (research 14 §8 item 4).
+    fn chain(o: Options) -> Options {
+        let mut o = o;
+        o.experimental.set("linear_chain=true").expect("known variant");
+        o
+    }
+
+    /// A noisy picture: two discs on a gradient, with uniform noise of ±`amplitude` codes.
+    fn noisy_discs(amplitude: i32) -> RgbaImage {
+        let (w, h) = (160u32, 120u32);
+        let mut seed = 4242u32;
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let d = |cx: f64, cy: f64| crate::num::math::hypot(f64::from(x) - cx, f64::from(y) - cy);
+                let base: [i32; 3] = if d(50.0, 60.0) < 30.0 {
+                    [40, 60, 150]
+                } else if d(115.0, 55.0) < 25.0 {
+                    [200, 60, 40]
+                } else {
+                    let g = 170 + x as i32 / 4;
+                    [g, g, 190]
+                };
+                for v in base {
+                    seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                    let n = ((seed >> 16) % (2 * amplitude as u32 + 1)) as i32 - amplitude;
+                    data.push((v + n).clamp(0, 255) as u8);
+                }
+                data.push(255);
+            }
+        }
+        RgbaImage::new(w, h, data).expect("valid buffer")
+    }
+
+    #[test]
+    fn the_linear_chain_leaves_a_sharp_drawing_as_it_is() {
+        // Its clean-up's strength is 0: the prepared image is the analyzed one, bit for bit.
+        let logo = synth::random::scene(3, 320, 240, 10, &synth::random::ALL_KINDS).image();
+        let svg = |o: &Options| vectorize(&logo, o).expect("vectorize").svg;
+        assert_eq!(svg(&chain(Options::default())), svg(&Options::default()));
+    }
+
+    #[test]
+    fn under_the_linear_chain_the_edges_read_the_prepared_image() {
+        let image = noisy_discs(16);
+        let report = |o: &Options| Session::new(&image, o, &mut || 0.0).expect("session").analysis_report();
+        let (before, after) = (report(&Options::default()), report(&chain(Options::default())));
+        assert_eq!(after.cleanup.prepared_strength, 0.7);
+        assert!(after.cleanup.changed > 0.5, "{:?}", after.cleanup);
+        assert!(
+            after.edges.candidates < before.edges.candidates,
+            "fewer edge candidates in the noise: {} → {}",
+            before.edges.candidates,
+            after.edges.candidates
+        );
+        // The prepared image is the Preparation's output and the edges' input.
+        let session = Session::new(&image, &chain(Options::default()), &mut || 0.0).expect("session");
+        let prepared = session.layer(inspect::LayerKind::Cleaned).data;
+        assert_eq!(session.edge_input().data(), &prepared[..]);
+        assert_ne!(&prepared[..], image.data());
+    }
+
+    #[test]
+    fn under_the_linear_chain_a_move_of_detail_inside_a_band_keeps_the_raster_stages() {
+        let image = noisy_discs(16);
+        let runs = || RASTER_RUNS.with(std::cell::Cell::get);
+        let mut s = Session::new(&image, &chain(Options::default()), &mut || 0.0).expect("session");
+        let mut last = runs();
+        // (detail, hq, raster stages run again)
+        for (detail, hq, again) in [
+            (0.5, false, false),
+            (0.65, false, false),
+            (0.7, false, true),
+            (0.9, false, false),
+            // HQ on, beyond the last band position: the same factor as the band.
+            (0.9, true, false),
+            (0.75, true, true),
+            (0.6, true, true),
+            (0.6, false, false),
+        ] {
+            let o = chain(Options { detail, hq, ..Options::default() });
+            s = s.renew(&image, &o, &mut || 0.0).expect("renew");
+            assert_eq!(runs() > last, again, "detail {detail}, hq {hq}");
+            assert_eq!(
+                s.trace(&o, false, &mut || 0.0).expect("trace").0.svg,
+                vectorize(&image, &o).expect("vectorize").svg,
+                "detail {detail}, hq {hq}"
+            );
+            last = runs();
+        }
+        // A sharp drawing is never cleaned: no move of Detail runs its raster stages again.
+        let logo = scene();
+        let mut s = Session::new(&logo, &chain(Options::default()), &mut || 0.0).expect("session");
+        let before = runs();
+        for detail in [0.1, 0.5, 0.95] {
+            s = s.renew(&logo, &chain(Options { detail, ..Options::default() }), &mut || 0.0).expect("renew");
+        }
+        assert_eq!(runs(), before);
     }
 
     /// `image` through a JPEG encoder at `quality`.

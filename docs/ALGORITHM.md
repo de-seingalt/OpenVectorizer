@@ -239,8 +239,21 @@ boundary; with High quality on it is continuous, through the band values placed 
 default and 5/6. The Expert override `preprocessing.cleanStrength` replaces the result (pixel art
 is never cleaned). The inspection report gives the strength, its automatic value, its reason
 (pixel art, JPEG, noisy, clean) and the noise at mid gray. Measured on the benchmark: the engine
-gives the strength of the study's rule on all 687 cases (289 cleaned at the default). Until the
-chain reads it (research 14 §8 item 4), it is a report only.
+gives the strength of the study's rule on all 687 cases (289 cleaned at the default).
+
+**The linear chain** (`--experiment linear_chain`, research 14 §2, §8 item 4). The clean-up at
+this strength runs in the raster stages, right after the analysis; its output, the **prepared
+image**, is what every later stage reads: the edges (Oklab planes, tensor, per-point windows, the
+¼ level and the relevance cues), the base shapes, the thin strokes and spots, the association F″
+(colors on both sides of a boundary), the similar-color zones, the salient zones and the smooth
+areas, and the Preparation views (cleaned image, what was removed). The noise model stays that of
+the image before the clean-up (the thresholds are conservative on a cleaned image; research 14
+§3.5). The palette applies its own Detail-driven smoothing (`denoise`, §20) to the prepared image:
+two filters in a row on a cleaned image, the analyzed image's palette unchanged otherwise. The
+session's raster key holds the resolved strength, not Detail: a move of Detail that keeps the
+strength (inside a band with High quality off, always for an image whose base is 0) reuses the
+raster stages. A sharp drawing's prepared image is the analyzed image itself: its output is
+unchanged bit for bit. `detection.edges.input.image` is ignored under the chain.
 
 ---
 

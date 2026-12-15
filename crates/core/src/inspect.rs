@@ -728,6 +728,7 @@ impl Session {
     /// The image the zones read with `settings`.
     fn zone_input(&self, settings: &ZoneSettings) -> RgbaImage {
         let base = match settings.image {
+            crate::options::InputImage::Preprocessed if self.key.raster.linear_chain => self.prepared(),
             crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
             crate::options::InputImage::Original => &self.image,
         };
@@ -743,6 +744,7 @@ impl Session {
     pub fn edge_input(&self) -> RgbaImage {
         let r = &self.key.raster;
         let base = match r.edge_input {
+            _ if r.linear_chain => self.prepared(),
             crate::options::InputImage::Preprocessed => self.cleaned.as_ref().unwrap_or(&self.image),
             crate::options::InputImage::Original => &self.image,
         };
@@ -822,7 +824,8 @@ impl Session {
             mean_change: 0.0,
             max_change: 0.0,
         };
-        let Some(cleaned) = &self.cleaned else {
+        // The linear chain: the Preparation clean-up (the palette's smoothing is a later step).
+        let Some(cleaned) = self.preparation_output() else {
             return empty;
         };
         let (mut changed, mut sum, mut max) = (0u64, 0.0f64, 0.0f64);
@@ -882,10 +885,10 @@ impl Session {
             LayerKind::Analyzed => Layer { info: info(Encoding::Rgba, w, h, 1), data: image.data().to_vec() },
             LayerKind::Cleaned => Layer {
                 info: info(Encoding::Rgba, w, h, 1),
-                data: self.cleaned.as_ref().unwrap_or(image).data().to_vec(),
+                data: self.preparation_output().unwrap_or(image).data().to_vec(),
             },
             LayerKind::Removed => {
-                let data = match &self.cleaned {
+                let data = match self.preparation_output() {
                     Some(c) => removed(image, c),
                     None => {
                         image.data().as_chunks::<4>().0.iter().flat_map(|p| [128, 128, 128, p[3]]).collect()
@@ -942,9 +945,15 @@ impl Session {
             LayerKind::Ridges => self.ridge_layer(&info(Encoding::Classes, w, h, 1)),
             LayerKind::Zones => self.zone_layer(&ZoneSettings::default()),
             LayerKind::Salient | LayerKind::Smooth => {
-                perception_layer(kind, info(Encoding::Rgba, w, h, 1), image)
+                perception_layer(kind, info(Encoding::Rgba, w, h, 1), self.prepared())
             }
         }
+    }
+
+    /// The output of the Preparation's clean-up, when it changed anything: the prepared image
+    /// under the linear chain, else the palette's clean-up.
+    fn preparation_output(&self) -> Option<&RgbaImage> {
+        if self.key.raster.linear_chain { self.prepared.as_ref() } else { self.cleaned.as_ref() }
     }
 
     fn ridge_layer(&self, info: &LayerInfo) -> Layer {

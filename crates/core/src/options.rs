@@ -516,9 +516,11 @@ pub struct Experimental {
     /// Only the relevant raster guides (base shapes, spots) go to the repair and the tracing
     /// (`relevance`, docs/UI.md §3.2): measured, not adopted.
     pub relevant_guides: bool,
-    /// The edge detection (and the base shapes, thin strokes and spots that come from its edges)
-    /// reads the cleaned image, whatever `detection.edges.input.image` says (docs/UI.md §9.3).
-    pub edges_on_cleaned: bool,
+    /// The linear chain (docs/research/14-linear-chain.md §2, §8 item 4): the Preparation clean-up
+    /// runs before the edges at the strength of `raster::cleanup`, and every later stage reads its
+    /// output (edges, shapes, strokes and spots, association, zones); the palette smooths it at
+    /// [`Options::denoise`]. `detection.edges.input.image` is then ignored.
+    pub linear_chain: bool,
     /// The parts of Detail measured apart (docs/research/08-detail-slider.md), in the units of the
     /// former single Detail: the initial number of colors of the palette, the merging of close
     /// colors and the tracing tolerance; `None`: from the slider's table ([`Driven`]).
@@ -537,7 +539,7 @@ impl Default for Experimental {
             repair: true,
             busy: false,
             relevant_guides: false,
-            edges_on_cleaned: false,
+            linear_chain: false,
             detail_k0: None,
             detail_merge: None,
             detail_tolerance: None,
@@ -583,7 +585,7 @@ impl Experimental {
             "repair" => self.repair = flag,
             "busy" => self.busy = flag,
             "relevant_guides" => self.relevant_guides = flag,
-            "edges_on_cleaned" => self.edges_on_cleaned = flag,
+            "linear_chain" => self.linear_chain = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())
@@ -674,13 +676,10 @@ impl Options {
         pow(2.0, f64::from(PIXEL_MERGE_SLOPE * (DEFAULT_DETAIL - self.detail)))
     }
 
-    /// The image the edge detection reads, resolved (the variant [`Experimental::edges_on_cleaned`]).
+    /// The image the edge detection reads, resolved: under the linear chain, the prepared image
+    /// (its own input, not the palette's clean-up), reported as the original.
     pub fn edge_input_image(&self) -> InputImage {
-        if self.experimental.edges_on_cleaned {
-            InputImage::Preprocessed
-        } else {
-            self.detection.edges.input.image
-        }
+        if self.experimental.linear_chain { InputImage::Original } else { self.detection.edges.input.image }
     }
 
     /// Strength of the clean-up, resolved.

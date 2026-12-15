@@ -115,7 +115,7 @@ pub(crate) fn degrade(sc: &Scene, c: Condition, seed: u64) -> Result<RgbaImage> 
 }
 
 /// `edges --cleaned` and `detect --cleaned`: the edges read the cleaned image, as under the
-/// engine variant `edges_on_cleaned` (docs/UI.md §9.3).
+/// linear chain (docs/research/14-linear-chain.md).
 pub(crate) static CLEANED: AtomicBool = AtomicBool::new(false);
 
 /// `--strength S` with `--cleaned`: the clean-up's strength (bits of an `f32`; NaN: the default

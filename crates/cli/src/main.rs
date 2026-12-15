@@ -125,7 +125,7 @@ enum Command {
         /// calibrated for it.
         #[arg(long)]
         compare: bool,
-        /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
+        /// Find the edges on the cleaned image, as the linear chain (`--experiment linear_chain`).
         #[arg(long)]
         cleaned: bool,
         /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
@@ -152,7 +152,7 @@ enum Command {
         /// Only list what the detectors miss under the condition of this row (0-based).
         #[arg(long)]
         dump: Option<usize>,
-        /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
+        /// Find the edges on the cleaned image, as the linear chain (`--experiment linear_chain`).
         #[arg(long)]
         cleaned: bool,
         /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
@@ -194,6 +194,9 @@ enum Command {
         /// Measure the heap instead: one run per image, peak and held memory by stage.
         #[arg(long)]
         memory: bool,
+        /// Time moves of Detail in an interactive session instead (research 14 §4.2).
+        #[arg(long)]
+        detail_moves: bool,
         /// With `--memory`: list this many of the largest allocation sites (build with
         /// `--features heap-sites`, and line tables for the file names).
         #[arg(long, default_value_t = 0)]
@@ -292,7 +295,7 @@ struct OptArgs {
     #[arg(long)]
     max_pixels: Option<u32>,
     /// Engine variant under measurement, `name=value` (repeatable): `ellipses`, `repeats`,
-    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `edges_on_cleaned`; numbers: `detail_k0`, `detail_merge`,
+    /// `symmetries`, `erf`, `repair`, `busy`, `relevant_guides`, `linear_chain`; numbers: `detail_k0`, `detail_merge`,
     /// `detail_tolerance` (docs/ALGORITHM.md §16, §18.2, §20).
     #[arg(long = "experiment", value_name = "NAME=VALUE")]
     experiments: Vec<String>,
@@ -400,8 +403,10 @@ fn main() -> Result<()> {
             edgebench::set_reading(cleaned, strength, noise_after);
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
-        Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, sites, opts } => {
-            if memory {
+        Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, detail_moves, sites, opts } => {
+            if detail_moves {
+                perfbench::detail_moves(runs, &opts.to_options(), &images)
+            } else if memory {
                 perfbench::memory(&opts.to_options(), &images, sites)
             } else if let Some(dir) = golden {
                 perfbench::golden(&dir)

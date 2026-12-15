@@ -27,12 +27,14 @@ fn run(image: &RgbaImage, config: &DetectConfig) -> Detections {
     detect(image, &analysis, &e, config, &mut || 0.0).0
 }
 
-/// The default settings, with the edges on the cleaned image under `--cleaned`.
+/// The default settings; under `--cleaned`, the linear chain with its clean-up at `--strength`
+/// (negative: the engine's own strength).
 fn options() -> Options {
     let mut o = Options::default();
-    o.experimental.edges_on_cleaned = crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed);
-    if o.experimental.edges_on_cleaned {
-        o.denoise = Some(crate::edgebench::strength().max(0.0));
+    o.experimental.linear_chain = crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed);
+    let s = crate::edgebench::strength();
+    if o.experimental.linear_chain && s >= 0.0 {
+        o.preprocessing.clean_strength = Some(s);
     }
     o
 }
