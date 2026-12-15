@@ -614,3 +614,112 @@ Each step behind an experiment switch first (`--experiment relevance_trace=…`)
   nothing changed (0.7894 → 0.7892 ΔE). The proposal acts on the **edge chains**, through the
   tolerance and the merge of the pieces they explain, which is where the nodes of photos are
   (research/08 §8.1: photos are the cases above the PNG size).
+
+## 7. Implementation plan (for approval; not started)
+
+Each item: goal · files · tests · acceptance. Engine items are measured with `eval --baseline`
+(`--jobs 1`, `scripts/safe-run.sh`), with a new baseline only in its own commit when an item changes
+the output. Items 1–4 change **no** SVG (display and analysis only); 5–7 change the output behind
+an experiment switch first.
+
+1. **Contrast with opacity (bug fix).** The contrast factor uses √(ΔE² + (100 Δα)²) per edge point,
+   so transparent logos and signatures get relevant outlines. · `relevance.rs` (`support_contrast`),
+   `docs/ALGORITHM.md` §7.4 · unit test: a black disc on a transparent background has an outline of
+   relevance ≥ the automatic minimum · SVG unchanged (display only); Ford, Nike, Apple and the
+   signatures show their outlines in the Overview.
+2. **Shared ¼-scale level and measured persistence.** Halve the L plane twice once per session
+   (`raster/pyramid.rs::halve`), run the tensor and non-maximum suppression on it (no localizer,
+   no chaining), store the coarse points on a grid; per chain, p¼ = share of points with a coarse
+   point within 1 coarse px + 1 px and normals within 20°. Share the halved planes with the blob
+   detector (`detect/blobs.rs`), which halves L itself today. · `raster/pyramid.rs`, `edges/`
+   (a coarse-points function), `lib.rs` (session field), `detect/blobs.rs`, `docs/ALGORITHM.md`
+   §7.4, §14.5 · tests: a disc's outline persists (p¼ ≥ 0.9), a field of 2 px dots does not
+   (≤ 0.2); determinism; golden native = WASM · `perf` on 2 MP: edge stage +≤ 10 %; `perf --memory`
+   on the large photos within the §14.5 estimate (recalibrate if not); SVG unchanged.
+3. **The other measured cues.** Per chain: the a contrario NFA (sorted histogram of the σ₀ color
+   gradient norm with opacity, H(μ) at the chain's 10th-percentile gradient, L/2 samples); the
+   continuation groups and their closure (endpoints within 4 px, tangents within 35°, contrasts
+   within ×2; union-find, deterministic order); the surround energy ρ (8 px, other chains' points);
+   the image's L* (second head/tail break), c̃, and σ_b quartiles with the spread condition.
+   · new `crates/core/src/relevance/` submodules (`cues.rs`), `relevance.rs` · unit tests on
+   synthetic scenes (a long low-contrast outline on a calm image is meaningful, a noise speck is not;
+   two collinear chains with a 3 px gap are one group; a closed ring closes; a sharp disc over a
+   2.5 px-blurred texture gets the higher sharpness factor; the spread condition is off on a
+   uniformly blurred image) · `perf`: + ≤ 5 % on 2 MP; SVG unchanged.
+4. **The new score and its display.** Replace the five factors by those of §5.2 (gate + five
+   factors, weights 2/1/2/0.5/1), show them in the clicked guide's details (plain names, numbers
+   under Technical details), the Overview's minimum default 0.35, the guard of §5.4; keep the
+   1,500-per-script listing, the most relevant first. · `relevance.rs`, `inspect.rs`, generated TS
+   types, `app/src/lib/locales/*.json` (factor names), docs/ALGORITHM.md §7.4, docs/UI.md · tests:
+   the current unit test (disc relevant, dots not) still passes; transparent disc relevant; a
+   graphics recall test on three corpus logos (every truth edge above the lowest class);
+   determinism; golden · acceptance on the study's protocol, re-run as a dev command
+   (`openvectorizer relevance`, crates/cli, the throwaway tool of this note made permanent):
+   graphics clean recall ≥ 99.5 % outside the lowest class, dense-texture ranking ≥ 74 %,
+   photos: the door's arch and the reef's fish in the Overview at the default (screenshots for the
+   operator); SVG unchanged.
+5. **Relevance of boundary pieces** (experiment `relevance_trace`, off). Each real-edge sub-piece
+   gets the length-weighted mean R of the chains of its matched points (`RunStatus.matched`,
+   `EdgePoints.chain`); the Tracing › Boundaries view shows the three classes. · `assoc.rs`,
+   `planar.rs`, `inspect.rs`, app view · tests: a piece on a relevant chain is "kept", a piece on
+   texture "detail"; determinism · SVG unchanged with the switch off.
+6. **The tracing spends precision by class** (behind the switch): "simplified" pieces get tolerance
+   and τ_perc × k_s and no whole-shape geometry; "detail" pieces are traced like posterization edges
+   (Béziers, coverage, tolerance × k_s); regions entirely bounded by "detail" pieces under k_a × the
+   Scale merge area join their most similar neighbor unless they are salient zones. Sweep k_s ∈
+   {1.5, 2, 3}, k_a ∈ {2, 4, 8}, R_min ∈ {0.25, 0.35, 0.5} with `--report-only`, one process.
+   · `trace/` (per-piece tolerance), `repair.rs` (`SmallZones` path), `options.rs`
+   (`Experimental`), docs/ALGORITHM.md §9–§10 · tests: a logo traced identically (bit-identical SVG
+   on the clean logos); a textured synthetic scene loses nodes on its texture and keeps its subject
+   within the old error · acceptance (§6.1): graphics families within ±0.01 ΔE and their node
+   counts unchanged; photos: nodes and bytes down (target −20 % at the default), mean ΔE on photos
+   reported, the whole-benchmark gate (+0.25) held; salient zones lost not worse; heatmaps read.
+7. **Minimum relevance as a Detail-driven setting.** Adopt item 6 as default if accepted, the
+   Minimum relevance of the edges becomes a Tracing setting (Expert), its automatic value a column
+   of the `SLIDER` anchors measured like research/08 (one R_min per anchor on the fidelity/size
+   front), mirrored in `slider.ts`; manual value wins. · `options.rs`, `app/src/lib/engine/slider.ts`
+   and its test, `DEFAULT_OPTIONS`, generated TS, locales, docs/UI.md, docs/ALGORITHM.md §20
+   · tests: table monotone, manual wins, old settings load; e2e of the setting · acceptance: at
+   every anchor the front is at least as good as today's (ΔE/p95 against nodes/bytes, triage
+   metrics), new baseline in its own commit.
+
+Order rationale: 1 is a bug and free; 2–3 give the measurements (and the pyramid the blobs need);
+4 makes the Overview right without touching the output; 5–7 are the output changes, each measurable
+alone.
+
+## 8. Decisions for the operator
+
+1. **Rank, then spend precision; do not delete.** The study finds no fixed minimum that both keeps
+   every graphic edge and drops photo texture (§5.4). Proposed: the relevance decides how precisely
+   a boundary is traced (three classes, §6), and the benchmark decides the minimum (item 7), rather
+   than removing edges from the tracing.
+2. **The stones of a rubble wall.** On the door, the score keeps the stone joints as structure. If
+   the operator wants them simplified at the default, that is a Detail position chosen on the
+   benchmark's size/fidelity front (item 7), not a change of the score.
+3. **Sharpness is conditional.** It acts only on images whose measured σ_b spreads (about a third of
+   the photos, §4.8). Making it act more widely needs σ_b measured on more points (research/12 §2.5),
+   a separate study of the localizer.
+4. **The dev command** of item 4 (`openvectorizer relevance`) makes this note's protocol
+   reproducible in the repo; the subject-over-texture generator would live in `synth` (it is
+   deterministic and has an exact truth).
+
+## References
+
+Arbeláez, Maire, Fowlkes & Malik 2011 (IEEE TPAMI 33(5)); Bae & Durand 2007 (Computer Graphics Forum
+26(3)); Bergholm 1987 (IEEE TPAMI 9(6)); Biederman 1987 (Psychological Review 94(2)); Biederman & Ju
+1988 (Cognitive Psychology 20(1)); Cao, Musé & Sur 2005 (JMIV 22); Clauset, Shalizi & Newman 2009
+(SIAM Review 51(4)); Cole et al. 2008 (ACM TOG 27(3)); DeCarlo & Santella 2002 (ACM TOG 21(3));
+Desolneux, Moisan & Morel 2001 (JMIV 14(3)) and 2008 (Springer, IAM 34); Elder & Goldberg 2002
+(Journal of Vision 2(4)); Elder & Zucker 1998 (IEEE TPAMI 20(7)); Enns & MacDonald 2013 (J. Exp.
+Psychol. HPP 39(2), doi:10.1037/a0029877); Field, Hayes & Hess 1993 (Vision Research 33(2)); Geisler,
+Perry, Super & Gallogly 2001 (Vision Research 41(6)); Grigorescu, Petkov & Westenberg 2003 (IEEE TIP
+12(7)); Grompone von Gioi, Jakubowicz, Morel & Randall 2010 (IEEE TPAMI 32(4)); Grompone von Gioi &
+Randall 2016 (IPOL 6); Jiang 2013 (The Professional Geographer 65(3)); Kittler & Illingworth 1986
+(Pattern Recognition 19(1)); Kovács & Julesz 1993 (PNAS 90(16)); Lindeberg 1993 (IJCV 11(3)) and 1998
+(IJCV 30(2)); Marshall, Burbeck, Ariely, Rolland & Martin 1996 (JOSA A 13(4)); Martin, Fowlkes, Tal &
+Malik 2001 (ICCV); Martin, Fowlkes & Malik 2004 (IEEE TPAMI 26(5)); Otsu 1979 (IEEE Trans. SMC 9(1));
+Peli 1990 (JOSA A 7(10)); Pentland 1987 (IEEE TPAMI 9(4)); Rosin 2001 (Pattern Recognition 34(11));
+Satopää, Albrecht, Irwin & Raghavan 2011 (ICDCS Workshops); Tepper, Musé & Almansa 2013 (JMIV,
+doi:10.1007/s10851-012-0411-6); Walther, Chai, Caddigan, Beck & Fei-Fei 2011 (PNAS 108(23)); Walther
+& Shen 2014 (Psychological Science 25(4)); Witkin 1983 (IJCAI); Zack, Rogers & Latt 1977 (J.
+Histochem. Cytochem. 25(7)); and those of research/10.
