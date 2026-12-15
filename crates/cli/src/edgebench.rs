@@ -2,11 +2,11 @@
 //! sub-pixel edge detection on synthetic scenes (docs/ALGORITHM.md §13.1).
 
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use openvectorizer_core::analysis::{Analysis, analyze};
+use openvectorizer_core::analysis::{Analysis, analyze, analyze_classified};
 use openvectorizer_core::calib::Tables;
 use openvectorizer_core::calib::generate::{calibrate as generate, to_rust};
 use openvectorizer_core::edges::eval::{
@@ -118,14 +118,42 @@ pub(crate) fn degrade(sc: &Scene, c: Condition, seed: u64) -> Result<RgbaImage> 
 /// engine variant `edges_on_cleaned` (docs/UI.md §9.3).
 pub(crate) static CLEANED: AtomicBool = AtomicBool::new(false);
 
-/// The image the edges are found on and its planes: `image`, or its clean-up at the default
-/// strength when `--cleaned` is set (the noise model stays that of `image`).
+/// `--strength S` with `--cleaned`: the clean-up's strength (bits of an `f32`; NaN: the default
+/// strength). Measurement of the linear chain, docs/research/14-linear-chain.md.
+pub(crate) static STRENGTH: AtomicU32 = AtomicU32::new(0x7fc0_0000);
+
+/// `--noise-after` with `--cleaned`: the noise model is measured again on the cleaned image (the
+/// noise left after the clean-up) instead of being that of the image before it.
+pub(crate) static NOISE_AFTER: AtomicBool = AtomicBool::new(false);
+
+/// The reading of `edges` and `detect`: `--cleaned`, `--strength`, `--noise-after`.
+pub(crate) fn set_reading(cleaned: bool, strength: Option<f32>, noise_after: bool) {
+    CLEANED.store(cleaned, Ordering::Relaxed);
+    STRENGTH.store(strength.unwrap_or(f32::NAN).to_bits(), Ordering::Relaxed);
+    NOISE_AFTER.store(noise_after, Ordering::Relaxed);
+}
+
+/// The clean-up's strength of `--cleaned`.
+pub(crate) fn strength() -> f32 {
+    let s = f32::from_bits(STRENGTH.load(Ordering::Relaxed));
+    if s.is_nan() { Options::default().denoise_strength() } else { s }
+}
+
+/// The image the edges are found on and its planes: `image`, or its clean-up when `--cleaned` is
+/// set (the noise model stays that of `image` unless `--noise-after`).
 pub(crate) fn reading(image: &RgbaImage) -> (Option<RgbaImage>, Analysis) {
     let mut clock = || 0.0;
     let (analysis, _) = analyze(image, &mut clock);
+    // A negative strength: the study's adaptive rule (docs/research/14-linear-chain.md §3.4).
+    let s = strength();
+    let s = if s < 0.0 { crate::chainbench::auto_strength(&crate::chainbench::signals(image)) } else { s };
     if CLEANED.load(Ordering::Relaxed)
-        && let Some((cleaned, a)) = cleaned_reading(image, &analysis, Options::default().denoise_strength())
+        && let Some((cleaned, a)) = cleaned_reading(image, &analysis, s)
     {
+        if NOISE_AFTER.load(Ordering::Relaxed) {
+            let after = analyze_classified(&cleaned, analysis.info.clone(), true, &mut clock).0;
+            return (Some(cleaned), after);
+        }
         return (Some(cleaned), a);
     }
     (None, analysis)

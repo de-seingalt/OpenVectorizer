@@ -31,6 +31,9 @@ fn run(image: &RgbaImage, config: &DetectConfig) -> Detections {
 fn options() -> Options {
     let mut o = Options::default();
     o.experimental.edges_on_cleaned = crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed);
+    if o.experimental.edges_on_cleaned {
+        o.denoise = Some(crate::edgebench::strength().max(0.0));
+    }
     o
 }
 

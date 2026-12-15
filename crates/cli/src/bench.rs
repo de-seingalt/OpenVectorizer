@@ -127,16 +127,16 @@ pub(crate) fn svg_size(svg: &str) -> Option<(u32, u32)> {
     Some((attr("width")?, attr("height")?))
 }
 
-struct Source {
-    path: PathBuf,
+pub(crate) struct Source {
+    pub(crate) path: PathBuf,
     /// Report key prefix, e.g. `corpus/flags/fr.svg`.
-    name: String,
+    pub(crate) name: String,
     /// Parent directory name, e.g. `flags`.
-    category: String,
-    ground_truth: bool,
+    pub(crate) category: String,
+    pub(crate) ground_truth: bool,
 }
 
-fn collect(root: &Path, dir: &Path, acc: &mut Vec<Source>) -> Result<()> {
+pub(crate) fn collect(root: &Path, dir: &Path, acc: &mut Vec<Source>) -> Result<()> {
     for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
         let path = entry?.path();
         if path.is_dir() {
@@ -332,6 +332,10 @@ pub struct EvalArgs<'a> {
     pub report_only: bool,
     /// Sources measured at once, on as many threads.
     pub jobs: usize,
+    /// Measurement of the linear chain (docs/research/14-linear-chain.md): the input is cleaned
+    /// at this strength (negative: the study's adaptive rule) before the engine reads it, with
+    /// the classification and the noise level of the image before the clean-up.
+    pub pre_clean: Option<f32>,
 }
 
 /// \[budget] Default of `eval --jobs`: a quarter of the cores, at most two, so that a benchmark
@@ -524,11 +528,16 @@ fn run_source(
     for variant in variants.iter().copied().filter(|v| degradable || *v == Variant::Clean) {
         let key = format!("{}@{}", src.name, variant.name());
         let input = variant.apply(&reference)?;
+        let (prepared, options, setup_ms) = match args.pre_clean {
+            Some(rule) => pre_clean(&input, args.options, rule, &key),
+            None => (None, args.options.clone(), 0.0),
+        };
         let t = Instant::now();
         let mut clock = || t.elapsed().as_secs_f64() * 1000.0;
         let (result, trace) =
-            vectorize_traced(&input, args.options, false, &mut clock).with_context(|| key.clone())?;
-        let ms = t.elapsed().as_secs_f64() * 1000.0;
+            vectorize_traced(prepared.as_ref().unwrap_or(&input), &options, false, &mut clock)
+                .with_context(|| key.clone())?;
+        let ms = t.elapsed().as_secs_f64() * 1000.0 + setup_ms;
         let trace_ms = trace.timings.iter().filter(|(n, _)| *n == "tracing").map(|(_, ms)| ms).sum();
         let (metrics, map) = evaluate_with_map(&reference, &result.svg)
             .with_context(|| format!("evaluating output of {key}"))?;
@@ -547,6 +556,37 @@ fn run_source(
         });
     }
     Ok(cases)
+}
+
+/// `eval --pre-clean`: the clean-up of `input` at the strength `rule` (negative: the adaptive
+/// rule of `chain`), the options that keep the classification and the noise level of `input`,
+/// and the clean-up's time (ms). Pixel art is not cleaned.
+fn pre_clean(
+    input: &RgbaImage,
+    options: &Options,
+    rule: f32,
+    key: &str,
+) -> (Option<RgbaImage>, Options, f64) {
+    let signals = crate::chainbench::signals(input);
+    let strength = if signals.pixel_art {
+        0.0
+    } else if rule < 0.0 {
+        crate::chainbench::auto_strength(&signals)
+    } else {
+        rule
+    };
+    eprintln!("pre-clean\t{key}\t{strength}");
+    let t = Instant::now();
+    let cleaned = openvectorizer_core::clean_up(input, strength);
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let mut o = options.clone();
+    if let Some(c) = &cleaned {
+        o.preprocessing.jpeg = Some(signals.jpeg);
+        let after = crate::chainbench::signals_noise(c);
+        let k = (signals.noise_mid / after.max(1e-9)) as f32;
+        o.preprocessing.noise_scale = Some(k.clamp(0.25, 4.0));
+    }
+    (cleaned, o, ms)
 }
 
 /// report.json, and the visual report unless `report_only`.

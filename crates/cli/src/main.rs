@@ -12,6 +12,7 @@
 //! ```
 
 mod bench;
+mod chainbench;
 mod detectbench;
 mod edgebench;
 mod memory;
@@ -80,8 +81,24 @@ enum Command {
         /// report is the same for any number; the times are only comparable at 1.
         #[arg(long, default_value_t = bench::default_jobs())]
         jobs: usize,
+        /// Measurement of the linear chain: clean the input at this strength (`auto`: the rule of
+        /// docs/research/14-linear-chain.md) before the engine reads it.
+        #[arg(long)]
+        pre_clean: Option<String>,
         #[command(flatten)]
         opts: OptArgs,
+    },
+    /// Measure the signals before the clean-up and the edges on the cleaned image, per case of
+    /// the benchmark (docs/research/14-linear-chain.md); one JSON line per case.
+    Chain {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
+        variants: Vec<Variant>,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long)]
+        out: PathBuf,
     },
     /// Measure the raster analysis of the custom algorithm (input classes, noise, timings).
     Analyze {
@@ -108,6 +125,13 @@ enum Command {
         /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
         #[arg(long)]
         cleaned: bool,
+        /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
+        /// the adaptive rule of docs/research/14-linear-chain.md).
+        #[arg(long)]
+        strength: Option<f32>,
+        /// With `--cleaned`: measure the noise model again on the cleaned image.
+        #[arg(long)]
+        noise_after: bool,
     },
     /// Measure the primitive detectors of the custom algorithm (segments, corners, circles,
     /// ellipses, blobs) on synthetic scenes with an exact ground truth, their false detections
@@ -128,6 +152,13 @@ enum Command {
         /// Find the edges on the cleaned image, as the engine variant `edges_on_cleaned`.
         #[arg(long)]
         cleaned: bool,
+        /// With `--cleaned`: the clean-up's strength (default: that of the default Detail; negative:
+        /// the adaptive rule of docs/research/14-linear-chain.md).
+        #[arg(long)]
+        strength: Option<f32>,
+        /// With `--cleaned`: measure the noise model again on the cleaned image.
+        #[arg(long)]
+        noise_after: bool,
         /// Only time stage D on these image files.
         images: Vec<PathBuf>,
     },
@@ -354,12 +385,12 @@ fn main() -> Result<()> {
             variants: &variants,
             filter: filter.as_deref(),
         }),
-        Command::Edges { scenes, size, compare, cleaned } => {
-            edgebench::CLEANED.store(cleaned, std::sync::atomic::Ordering::Relaxed);
+        Command::Edges { scenes, size, compare, cleaned, strength, noise_after } => {
+            edgebench::set_reading(cleaned, strength, noise_after);
             edgebench::edges(scenes, size, compare)
         }
-        Command::Detect { scenes, size, no_timings, dump, images, cleaned } => {
-            edgebench::CLEANED.store(cleaned, std::sync::atomic::Ordering::Relaxed);
+        Command::Detect { scenes, size, no_timings, dump, images, cleaned, strength, noise_after } => {
+            edgebench::set_reading(cleaned, strength, noise_after);
             detectbench::detect_report(scenes, size, !no_timings, dump, &images)
         }
         Command::Perf { runs, images, dump, caps, golden, jpeg_case, memory, sites, opts } => {
@@ -398,6 +429,7 @@ fn main() -> Result<()> {
             retrace,
             report_only,
             jobs,
+            pre_clean,
             opts,
         } => bench::run(&bench::EvalArgs {
             corpus: &corpus,
@@ -410,7 +442,12 @@ fn main() -> Result<()> {
             retrace,
             report_only,
             jobs,
+            // `auto` (any non-number): the adaptive rule, a negative strength.
+            pre_clean: pre_clean.map(|r| r.parse::<f32>().unwrap_or(-1.0)),
         }),
+        Command::Chain { corpus, variants, filter, out } => {
+            chainbench::run(&corpus, filter.as_deref(), &variants, &out)
+        }
     }
 }
 

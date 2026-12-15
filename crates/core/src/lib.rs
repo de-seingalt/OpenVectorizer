@@ -1005,6 +1005,12 @@ pub fn cleaned_reading(
     Some((cleaned, a))
 }
 
+/// The clean-up of the pre-processing at `strength` (0..=1; `None`: it changed nothing), for the
+/// measurement harnesses (docs/research/14-linear-chain.md).
+pub fn clean_up(image: &RgbaImage, strength: f32) -> Option<RgbaImage> {
+    denoise::denoise(image, strength)
+}
+
 /// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the
 /// thin strokes and spots, and are kept).
 fn filter_shapes(arena: &detect::Arena, shapes: &options::BaseShapes) -> detect::Arena {
