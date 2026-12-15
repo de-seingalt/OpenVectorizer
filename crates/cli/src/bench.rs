@@ -561,7 +561,7 @@ fn run_source(
 /// `eval --pre-clean`: the clean-up of `input` at the strength `rule` (negative: the adaptive
 /// rule of `chain`), the options that keep the classification and the noise level of `input`,
 /// and the clean-up's time (ms). Pixel art is not cleaned.
-fn pre_clean(
+pub(crate) fn pre_clean(
     input: &RgbaImage,
     options: &Options,
     rule: f32,

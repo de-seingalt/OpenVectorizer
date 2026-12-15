@@ -37,6 +37,19 @@ fn options() -> Options {
     o
 }
 
+/// The image and options the traced targets (G, I) read: with `--cleaned` and a negative
+/// `--strength`, the input cleaned by the adaptive rule of docs/research/14-linear-chain.md and
+/// the default options, as `eval --pre-clean auto` does; otherwise the input and `options()`.
+fn traced_input(image: &RgbaImage) -> (Option<RgbaImage>, Options) {
+    if crate::edgebench::CLEANED.load(std::sync::atomic::Ordering::Relaxed)
+        && crate::edgebench::strength() < 0.0
+    {
+        let (prepared, options, _) = crate::bench::pre_clean(image, &Options::default(), -1.0, "detect");
+        return (prepared, options);
+    }
+    (None, options())
+}
+
 fn conditions() -> Vec<Condition> {
     // sharp, 30 dB, 20 dB, blur 1, blur 2, JPEG q90, JPEG q50, JPEG q50 + blur 1, JPEG q30 + blur 1.
     [0, 2, 3, 5, 6, 8, 9, 10, 11].iter().map(|&k| CONDITIONS[k]).collect()
@@ -191,7 +204,8 @@ fn g_table(scenes: u32, size: u32) -> Result<()> {
         for k in 0..u64::from(scenes) {
             let sc = scene(1 + k, size, Content::Shapes, Blend::Srgb);
             let image = degrade(&sc, c, 1 + k)?;
-            let (_, trace) = vectorize_traced(&image, &options(), true, &mut || 0.0)?;
+            let (prepared, o) = traced_input(&image);
+            let (_, trace) = vectorize_traced(prepared.as_ref().unwrap_or(&image), &o, true, &mut || 0.0)?;
             let log = trace.association.pieces_log.unwrap_or_default();
             for (kind, pts) in primitives(&sc) {
                 let right = pts
@@ -488,7 +502,8 @@ fn i_table(scenes: u32, size: u32) -> Result<()> {
         for k in 0..u64::from(scenes) {
             let sc = openvectorizer_core::synth::random::relation_scene(100 + k, size);
             let image = degrade(&sc, c, 100 + k)?;
-            let (_, trace) = vectorize_traced(&image, &options(), true, &mut || 0.0)?;
+            let (prepared, o) = traced_input(&image);
+            let (_, trace) = vectorize_traced(prepared.as_ref().unwrap_or(&image), &o, true, &mut || 0.0)?;
             let log = trace.association.pieces_log.unwrap_or_default();
             // Each element: the parameters of the piece of the right kind that draws most of it.
             let mut drawn: Vec<(u8, [f64; 3], [f64; 3])> = Vec::new();
