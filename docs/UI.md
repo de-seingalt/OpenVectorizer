@@ -761,7 +761,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Smallest shape (result) | minimum area |
 | Regions | Repair (result with the repair guides) [35] | strokes and spots repaired |
 | | Small regions (result) | Scale, which sets them |
-| Tracing | Boundaries (boundary status map) [33] | share of soft boundaries [32] |
+| Tracing | Boundaries (boundary status map; under the experiment `relevance_trace` the real edges show their relevance class: kept, simplified, detail; ALGORITHM §9.5) [33] | share of soft boundaries [32] |
 | | Geometry (result with the followed guides, display only) [36] | Geometry, Smoothness; junctions found and followed [34] |
 | Finishing | Corners (result with the corners, display only) | sharp / all, mode, radius |
 | | Symmetries and repeats (result with them) [37] | symmetries and repeats found and followed |

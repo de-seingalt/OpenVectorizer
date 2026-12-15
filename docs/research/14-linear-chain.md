@@ -736,7 +736,9 @@ strength is unchanged (always for an image whose base is 0).
    goldens in their own commit; golden native = WASM; e2e with screenshots in
    `/mnt/data/dev-out/vectorizer/screens/linear-chain/`.
 9. **Research 13 items 5–7 on the chain**, as written there, if the session allows; otherwise
-   left as the next item.
+   left as the next item. Done for items 5–6 behind `--experiment relevance_trace` (research 13
+   §7.1, "Items 5–6 on the linear chain"): photos −11.6 % nodes for +0.031 ΔE (dJ −0.009), but the
+   engravings regress and more salient zones are lost: not adopted, item 7 not started.
 
 Not done here (§7.1): a strength graded by the noise (needs a family of 2–7 codes); a looser JPEG
 test; the noise model of two-level images (uniform noise on black-and-white drawings reads 0.5–2.4

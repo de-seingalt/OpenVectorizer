@@ -893,7 +893,11 @@ impl Session {
             q
         });
         let quantized = relabeled.as_ref().unwrap_or(&self.quantized);
-        let classes = options.relevance_classes().map(|settings| self.class_inputs(settings));
+        // A drawing (few chains) keeps every edge as it is (§9.5).
+        let classes = options
+            .relevance_classes()
+            .filter(|_| !self.relevance.sparse)
+            .map(|settings| self.class_inputs(settings));
         let min_area = f64::from(options.min_area());
         let detail = classes.filter(|c| c.settings.merge > 0.0 && !c.relevance.sparse).map(|c| {
             let s = c.settings;

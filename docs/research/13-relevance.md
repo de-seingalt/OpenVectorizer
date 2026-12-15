@@ -819,6 +819,91 @@ documentation commit that carries this section).
   when the sharp part and the blurred part each hold a good share of the measured chains (a test
   with half the image blurred triggers it; six sharp discs over 168 blurred dots do not).
 
+#### Items 5–6 on the linear chain (2026-12-15)
+
+Carried out on the linear chain (research 14 §8 item 9), behind `--experiment relevance_trace`
+(off by default; every SVG is unchanged with it off). The rules as built are ALGORITHM §9.5; they
+depart from §6 and §7 item 6 where a measurement decided:
+
+- **A boundary is loosened only when it has no kept piece** (a boundary is fitted as one run: one
+  tolerance per run). Its corners stay sharp only above 1.5 × the Smoothness angle and it gets no
+  raster guide; its whole-shape geometry, repeats and symmetries **stay**: on the textured
+  synthetic scene, sending the loose boundaries to the plain path added 6–9 % nodes (the `<use>`
+  copies of the texture's specks are the cheapest drawing); keeping them, −3 to −5 %.
+- **The merge is bounded by area, not thickness.** A region bounded by detail alone merges when its
+  area is at most k_a × the smallest shape (Detail-driven). A τ_perc thickness bound merged about
+  10 regions on the sailboats (886 of the candidates were "too thick"); the area bound, 692.
+- **Salient zones are approximated.** The per-pixel salient zones cost about 160 bytes per pixel:
+  the merge spares a region whose color differs from its neighbor's by the salient contrast
+  (4 JND) or that holds a thin-stroke center (rigging, hatching).
+- **An image with fewer than 300 chains is traced as it is** (the sparse-image rule of §5.4), and
+  the guard of §5.4 keeps its pieces out of the detail class.
+
+**Sweep** (photos, 156 cases, `--jobs 1`, against the baseline of `e632845`; dJ = ΔJ of research 08
+at k = 0.43, negative = better than moving along the Detail front; "salient lost" over 4,242 zones):
+
+| R_min | split | k_s | k_a | ΔE | p95 | nodes | bytes | dJ | SVG/PNG median | salient lost |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.35 | 0.5 | 2 | 4 | +0.029 | +0.091 | −8.0 % | −6.8 % | +0.0040 | 2.684 → 2.560 | +23 |
+| 0.35 | 0.5 | 3 | 4 | +0.039 | — | −8.0 % | −8.1 % | +0.0138 | — | +30 |
+| 0.35 | 0.5 | 1.5 | 4 | +0.025 | +0.073 | −8.0 % | −5.8 % | −0.0006 | 2.684 → 2.588 | +22 |
+| 0.35 | 0.5 | 1 | 4 | +0.020 | +0.057 | −7.9 % | −4.3 % | −0.0042 | 2.684 → 2.625 | +17 |
+| 0.35 | 0.5 | 1 | 8 | +0.024 | +0.061 | −8.4 % | −4.7 % | −0.0025 | 2.684 → 2.621 | +20 |
+| 0.35 | 0.5 | 1 | 16 | +0.026 | +0.064 | −8.6 % | −4.9 % | −0.0008 | 2.684 → 2.620 | +23 |
+| 0.25 | 0.5 | 1 | 4 | +0.018 | +0.047 | −7.3 % | −4.4 % | −0.0041 | 2.684 → 2.617 | +15 |
+| 0.35 | 0 | 1 | 4 | +0.006 | +0.019 | −0.4 % | +2.4 % | +0.0045 | 2.684 → 2.744 | +3 |
+| 0.35 | 0.75 | 1 | 4 | +0.025 | +0.077 | −9.6 % | −5.8 % | −0.0066 | 2.684 → 2.597 | +17 |
+| **0.35** | **1** | **1** | **4** | +0.031 | +0.104 | **−11.6 %** | **−7.5 %** | **−0.0087** | 2.684 → 2.559 | +27 |
+| 0.50 | 1 | 1 | 4 | +0.043 | +0.155 | −15.2 % | −9.7 % | −0.0135 | 2.684 → 2.521 | +40 |
+
+(The first two rows were measured before the loose boundaries kept their repeats; the k_s
+ordering is the same after.) What the sweep says: the **loosening only costs error** (k_s = 1, no
+loosening, is best); the **gain comes from the detail class** (split 0: no detail, no gain; split
+1: every piece under R_min that the guard does not protect is detail); the merge is best small
+(k_a 4: the merge alone, k_a 0 against 4, is −3.2 % nodes for +0.007 ΔE, dJ −0.0011). Raising
+R_min moves along a better front than Detail does (dJ −0.0135 at 0.5) but loses more salient
+zones. The constants (`RELEVANCE_TRACE` in `options.rs`) are set to R_min 0.35, split 1, k_s 1,
+k_a 4: the best dJ at the default minimum; a boundary with no kept piece then differs from today
+only by its corners and its raster guides.
+
+**At those values** (all 687 cases, by category):
+
+| family | cases changed | ΔE | p95 | nodes | bytes | dJ |
+|---|---|---|---|---|---|---|
+| photos | 156 / 156 | +0.031 | +0.104 | −11.6 % | −7.5 % | −0.0087 |
+| graphics (510) | 27 / 510 | +0.0006 | +0.003 | −3.0 % | −1.1 % | −0.0003 |
+| of which emblems (36) | 24 / 36 | +0.008 | — | −4.2 % | — | — |
+| drawings (3 engravings) | 3 / 3 | **+0.175** | **+0.679** | −8.6 % | −4.6 % | **+0.141** |
+| pixel art | 0 / 18 | 0 | 0 | 0 | 0 | 0 |
+
+Icons, flags, illustrations, pictograms, signatures, synthetic and pixel art: bit-identical (the
+sparse-image rule and the guard); logos and lettering, one case each within 0.0003 ΔE. The
+whole-benchmark gate (+0.25) holds. Photos, by variant: blur dJ −0.017, half −0.016, noise −0.009,
+jpeg35 −0.006, jpeg75 −0.003, clean −0.002. Worst photos: the rusty chain and the spruce forest
+(+0.09 to +0.10 ΔE for −18 % nodes), dense texture everywhere.
+
+**Time and memory.** On the rusty chain (the densest photo), a conversion takes 7.1 s instead of
+5.5 s (the topology is built twice when regions merge, and the thin-stroke map is read), with
+a lower peak (480 MB against 533 MB: fewer nodes).
+
+**Thin structures.** The sailboats (clean: 3.903 → 3.966 ΔE, 135,798 → 110,373 nodes, salient
+zones lost 0 → 0): the masts, the bowsprit and the hull's stripes are drawn as before, and the
+heatmaps around the schooner are the same; what is lost (the masts' tops above the sails, the small
+boat's mast) was already lost before the tracing, at the palette. The thin-line icons are
+bit-identical. **The engravings fail**: their hatching is dense, sharp and of low relevance (the
+texture of §5.4), so it becomes detail and its small white gaps merge: +0.12 to +0.21 ΔE each for
+−5 to −9 % nodes, a worse front than Detail's (dJ +0.14). They hold 2,000–20,000 chains, far above
+the sparse-image rule.
+
+**Verdict: not adopted; item 7 not started.** Two acceptance points of §7 item 6 fail: the node
+target (−11.6 % against −20 %) and "salient zones lost not worse" (+27 of 4,242, +0.6 point), and
+the engravings regress. The photos gain is real but modest (dJ −0.009, the SVG/PNG-24 median
+2.684 → 2.559). The switch stays as an experiment with the measured constants. Leads, for the
+operator: the engravings need a cue that tells hatching (regular, oriented, part of a drawing)
+from texture before the detail class may act on them; the salient zones lost come from the merge
+and the detail class on small high-contrast regions, which the contrast approximation does not
+fully protect.
+
 ## 8. Decisions for the operator
 
 1. **Rank, then spend precision; do not delete.** The study finds no fixed minimum that both keeps

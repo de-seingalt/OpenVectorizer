@@ -801,6 +801,18 @@ On a real edge, the boundary's points are the matched edge points, with their va
 
 **Measured in P5a, with each point's variance in the criterion** (segmented tracer of §10.6, 515-case benchmark): coverage points everywhere, ΔE 0.8813; matched edge point wherever there is one, 0.8743; edge point **only where coverage is not measurable** (transparency, third color), 0.8684: **retained**. The edge point there carries its variance v = var_n + σ_sys² (+ 0.05² for palette color mismatch); a measured coverage point takes min(variance of the matched edge point, 0.01) + 0.05²; an unmeasurable coverage point with no matched edge, 1/12 (uniform error over a pixel); a frame point, 0.02². The 0.01 cap is necessary: on the flanks of a 1.5 px stroke, edge points have a variance of 0.78 px², which removed all weight from exact coverage points. The guides attached to a boundary are those whose point deviation stays below τ_perc + 3σ + 0.5 px, over at least 6 consecutive points (§10.6).
 
+### 9.5 Relevance classes (experiment `relevance_trace`, research 13 §6)
+
+Each real-edge sub-piece takes the mean relevance R (§7.4) of the chains of its matched edge points (one crack ≈ one pixel: the length-weighted mean); a sub-piece with no matched point (the frame, a stretch absorbed next to a junction) keeps the tracing as it is. An image with fewer than 300 chains (a drawing, §7.4) is traced as it is: no class at all. With R_min the minimum relevance and the detail limit a share of it (`trace/classes.rs`):
+
+- **kept** (R ≥ R_min): traced as before;
+- **simplified** (between the detail limit and R_min), and **detail** pieces protected by the guard of the graphics (a group longer than 0.05 D or a contrast above 2 c̃ on half of the matched points): a boundary with **no kept piece** is *loose*: its tolerance and perception scale are multiplied by the loosening factor, it is offered no raster guide, and its corners stay sharp only where they turn more than 1.5 × the Smoothness angle. Whole shapes, repeats and symmetries stay (measured: removing them adds nodes, `<use>` copies of texture specks are the cheapest drawing);
+- **detail** (under the limit): the points become posterization points (Béziers only, §9.3); a boundary that becomes mostly posterization gets no whole-shape geometry.
+
+A region whose every real-edge piece is detail (at least one), off the frame, of area at most `relevance_merge` × the smallest shape, merges with its neighbor of the closest palette color, then the topology is built again (`Topology::detail_merges`). It stays when it holds a thin-stroke center point (the rigging of a boat, a hatching line) or when its color stands out from that neighbor by the salient contrast of `perception.rs` (4 JND): the per-pixel salient zones themselves cost about 160 bytes per pixel, too much for a tracing. A region that receives a merge does not merge itself. The merge is a tracing step (it reads the association F″), not one of the Regions tab.
+
+Measurements: docs/research/13-relevance.md §7.2.
+
 ---
 
 ## 10. Stages G and H — Segmentation and fitting of boundaries

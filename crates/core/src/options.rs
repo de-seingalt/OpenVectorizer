@@ -541,9 +541,12 @@ pub struct Experimental {
     pub relevance_merge: Option<f32>,
 }
 
-/// \[taste] The first values of the tracing by relevance (research 13 §6): minimum relevance, detail
+/// \[calibration] The values of the tracing by relevance (research 13 §7.2): minimum relevance, detail
 /// limit as a share of it, loosening of the simplified class, area factor of the detail merge.
-pub const RELEVANCE_TRACE: [f32; 4] = [0.35, 0.5, 2.0, 4.0];
+/// Swept on the photographs of the benchmark: the detail class makes the gain (a limit at the
+/// minimum itself, no simplified class but the guard's), the loosening only costs error (1: none),
+/// the merge is best at 4 × the smallest shape.
+pub const RELEVANCE_TRACE: [f32; 4] = [0.35, 1.0, 1.0, 4.0];
 
 impl Default for Experimental {
     fn default() -> Self {
