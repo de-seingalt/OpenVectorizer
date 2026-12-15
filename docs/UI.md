@@ -20,6 +20,17 @@ keep. The tabs read **Simple** (default), **Pre-processing**, **Guide detection*
 Refinement are designed below (§3.3, §3.4) but not built. There is no separate overview tab: the
 Simple tab compares the original with the vector, and each step tab has its own overview.
 
+**A strict linear chain (operator rule, 2026-12-15).** The pipeline is one ordered chain, and the
+interface follows its order exactly: the tabs from left to right, and within a tab the sections from
+top to bottom, are the stages in the order they run. A module may use what the modules above it and
+the earlier tabs produced, never what a module below it or a later tab produces, and never the
+source image once Pre-processing has run: the pre-processing (size, pixel art, clean-up with a
+strength decided from signals measured before it) is the first stage, and every later stage reads its
+output. A setting therefore only affects the sections below it and the later tabs. Where today's
+engine or layout breaks this rule (edges read before the clean-up; a relevance that would use
+later-tab analyses such as salient zones), it is recorded as a deviation to remove, not a
+precedent.
+
 **Automatic by default, every setting overridable.** The engine always chooses every setting itself;
 each one can be set by hand, and a setting changed by hand shows a small "Auto" reset control
 (`AutoReset.svelte`) that brings it back to the automatic value it displays. While a setting is on
