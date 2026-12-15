@@ -11,6 +11,7 @@
 
 pub mod busy;
 pub mod chain;
+pub mod coarse;
 pub mod local;
 pub mod steger;
 pub mod tensor;

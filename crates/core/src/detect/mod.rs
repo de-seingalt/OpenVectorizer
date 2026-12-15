@@ -160,6 +160,8 @@ pub(crate) struct Ctx<'a> {
     pub cell_start: Vec<u32>,
     pub cell_points: Vec<u32>,
     pub pair_tests: u64,
+    /// The halvings of L already made (levels 1, 2… of the pyramid), read by the blobs.
+    pub halved_l: &'a [crate::raster::Plane<f32>],
 }
 
 impl Ctx<'_> {
@@ -351,6 +353,19 @@ pub fn detect(
     config: &DetectConfig,
     clock: &mut dyn FnMut() -> f64,
 ) -> (Detections, Timings) {
+    detect_with_levels(image, analysis, edges, config, &[], clock)
+}
+
+/// [`detect`], with the first halvings of L already made (`halved_l`, levels 1, 2…): the blobs
+/// read them instead of halving L again.
+pub fn detect_with_levels(
+    image: &RgbaImage,
+    analysis: &Analysis,
+    edges: &Edges,
+    config: &DetectConfig,
+    halved_l: &[crate::raster::Plane<f32>],
+    clock: &mut dyn FnMut() -> f64,
+) -> (Detections, Timings) {
     let mut timings = Vec::new();
     let mut last = clock();
     let mut lap = |name: &'static str, timings: &mut Timings, clock: &mut dyn FnMut() -> f64| {
@@ -375,6 +390,7 @@ pub fn detect(
         cell_start: Vec::new(),
         cell_points: Vec::new(),
         pair_tests: 0,
+        halved_l,
     };
     ctx.index_points();
     ctx.grad = mask_gradients(image, analysis, edges);

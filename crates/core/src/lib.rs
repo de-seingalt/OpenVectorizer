@@ -240,6 +240,8 @@ struct RasterStages {
     analysis: analysis::Analysis,
     edges: edges::Edges,
     busy: edges::busy::Busy,
+    /// The relevance cues of the edge chains (§7.4).
+    cues: relevance::cues::Cues,
     /// Every guide of stage D, before the filter of the base shapes and the junctions.
     raw: detect::Detections,
     /// Laps of the stages (analysis, edges, detect) and of their parts.
@@ -290,6 +292,8 @@ pub struct Session {
     topology: std::cell::RefCell<CachedTopology>,
     /// How busy each part of the image is (§12.2, M10).
     busy: edges::busy::Busy,
+    /// The relevance cues of the edge chains (§7.4).
+    cues: relevance::cues::Cues,
     /// Costs of the spans of the last tracing (R7), for the next one.
     memo: std::cell::RefCell<trace::memo::Memo>,
     /// Raster guides (indices in `detections.arena`) that the last tracing followed.
@@ -507,6 +511,7 @@ impl Session {
                     analysis: p.analysis,
                     edges: p.edges,
                     busy: p.busy,
+                    cues: p.cues,
                     raw: p.raw_detections,
                     laps: laps.collect(),
                     inner: p.inner,
@@ -648,6 +653,7 @@ impl Session {
                 topology,
             }),
             busy: raster.busy,
+            cues: raster.cues,
             memo: std::cell::RefCell::default(),
             followed: std::cell::RefCell::default(),
             pixel_cells: raster.pixel,
@@ -915,6 +921,24 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     let (edges, laps) = edges::detect(input_image, read, &config, clock);
     let busy = edges::busy::Busy::new(&edges.points, image.width(), image.height());
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("edges", k), t)));
+    // The relevance cues of the chains (§7.4): the ¼ level (the halvings of L are the blobs'
+    // too) and its edges, then the measured cues, while the smoothed planes are alive.
+    let start = clock();
+    let alpha = read.info.transparent.then(|| raster::oklab::alpha_plane(input_image));
+    let (halved_l, others) = edges::coarse::quarter_planes(&read.oklab, alpha.as_ref());
+    let coarse = match halved_l.get(edges::coarse::LEVELS - 1) {
+        Some(l) => {
+            let channels: Vec<&raster::Plane<f32>> = std::iter::once(l).chain(&others).collect();
+            edges::coarse::Coarse::detect(&channels, edges::coarse::LEVELS, config.delta_e_min)
+        }
+        None => edges::coarse::Coarse::default(),
+    };
+    drop(others);
+    let mid = clock();
+    inner.push(("edges: coarse", mid - start));
+    let cues = relevance::cues::measure(&edges, &read.smoothed, alpha.as_ref(), &coarse);
+    drop((coarse, alpha));
+    inner.push(("edges: cues", clock() - mid));
     lap("edges", &mut timings, clock);
     // Stage D: the raster guides.
     let config = detect::DetectConfig {
@@ -922,7 +946,8 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         blobs: det.strokes,
         ..detect::DetectConfig::default()
     };
-    let (raw, _) = detect::detect(input_image, read, &edges, &config, &mut || 0.0);
+    let (raw, _) = detect::detect_with_levels(input_image, read, &edges, &config, &halved_l, &mut || 0.0);
+    drop(halved_l);
     lap("detect", &mut timings, clock);
     // The association reads the colors, not the smoothed planes: free them.
     analysis.smoothed = [0, 1, 2].map(|_| raster::Plane::new(0, 0, 0.0));
@@ -936,6 +961,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
         analysis,
         edges,
         busy,
+        cues,
         raw,
         laps: timings,
         inner,

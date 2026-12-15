@@ -39,18 +39,30 @@ pub fn halve(src: &Plane<f32>) -> Plane<f32> {
     let r = taps.len() as i64;
     // Horizontal pass on every source row, keeping even positions only.
     let mut rows = Plane::new(w2, h, 0.0f32);
-    let mut padded = Vec::new();
+    // The mirrored row split by parity: tap m of output i reads positions 2i + r + m and
+    // 2i + r + 1 − m, each a contiguous run of one parity (the loops vectorize; the sums are
+    // made in the same order as tap by tap over the padded row, hence the same bits).
+    let (mut even, mut odd) = (Vec::new(), Vec::new());
     for y in 0..h {
         let row = src.row(y);
-        padded.clear();
-        padded.extend((-r..i64::from(w) + r).map(|i| row[mirror(i, w) as usize]));
+        even.clear();
+        odd.clear();
+        for (k, i) in (-r..i64::from(w) + r).enumerate() {
+            let v = row[mirror(i, w) as usize];
+            if k % 2 == 0 { even.push(v) } else { odd.push(v) }
+        }
+        let n = w2 as usize;
+        let run = |j: i64| -> &[f32] {
+            let j = j as usize;
+            if j.is_multiple_of(2) { &even[j / 2..j / 2 + n] } else { &odd[j / 2..j / 2 + n] }
+        };
         let out = rows.row_mut(y);
         out.fill(0.0);
         for (m, &hm) in taps.iter().enumerate() {
             let m = m as i64 + 1;
-            for (i, o) in out.iter_mut().enumerate() {
-                let base = 2 * i as i64 + r;
-                *o += hm * (padded[(base + m) as usize] + padded[(base + 1 - m) as usize]);
+            let (a, b) = (run(r + m), run(r + 1 - m));
+            for ((o, &p), &q) in out.iter_mut().zip(a).zip(b) {
+                *o += hm * (p + q);
             }
         }
     }
@@ -68,6 +80,26 @@ pub fn halve(src: &Plane<f32>) -> Plane<f32> {
         }
     }
     out
+}
+
+/// The first `n` halvings of `src` (levels 1..=n), stopping early below [`MIN_SIDE`]: the
+/// levels shared by the blob detector and the ¼-scale edges (docs/ALGORITHM.md §7.4).
+pub fn halvings(src: &Plane<f32>, n: usize) -> Vec<Plane<f32>> {
+    let mut out: Vec<Plane<f32>> = Vec::with_capacity(n);
+    while out.len() < n {
+        let from = out.last().unwrap_or(src);
+        if from.width().min(from.height()) / 2 < MIN_SIDE {
+            break;
+        }
+        let next = halve(from);
+        out.push(next);
+    }
+    out
+}
+
+/// Blur variance added by one halving, in pixels² of the level halved.
+pub fn halving_variance() -> f64 {
+    halving_taps(PRE_SIGMA).1
 }
 
 /// A pyramid of one channel: `levels[0]` is the source.

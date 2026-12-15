@@ -106,13 +106,17 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
     }
     // Blur variance of one halving, in level pixels (the pyramid's own kernel).
     let halving_var = Pyramid::new(Plane::new(64, 64, 0.0f32)).variance[1];
-    let mut levels: Vec<Plane<f32>> = Vec::new();
+    // The halvings of L the session already made (the same bits), then its own.
+    let mut levels: Vec<std::borrow::Cow<'_, Plane<f32>>> = Vec::new();
     let mut scales: Vec<Scale> = Vec::new();
     for k in 0..=count {
         let sigma = crate::num::math::pow(2.0, k as f64 / 2.0);
         let level = k / 2;
         while levels.len() < level {
-            let next = halve(levels.last().unwrap_or(base));
+            let next = match ctx.halved_l.get(levels.len()) {
+                Some(shared) => std::borrow::Cow::Borrowed(shared),
+                None => std::borrow::Cow::Owned(halve(levels.last().map_or(base, |l| &**l))),
+            };
             levels.push(next);
         }
         if levels.last().is_some_and(|l| l.width().min(l.height()) < 8) {
@@ -131,7 +135,7 @@ pub(crate) fn blobs(image: &RgbaImage, analysis: &Analysis, ctx: &super::Ctx) ->
         } else {
             let (from, prev_s): (&Plane<f32>, f64) = match scales.last() {
                 Some(sc) if sc.level == level => (&sc.plane, sc.s),
-                _ => (if level == 0 { base } else { &levels[level - 1] }, intrinsic.sqrt()),
+                _ => (if level == 0 { base } else { &*levels[level - 1] }, intrinsic.sqrt()),
             };
             let add = (s * s - prev_s * prev_s).max(0.0).sqrt();
             if add > 0.05 { smooth(from, &Kernel::new(add)) } else { from.clone() }

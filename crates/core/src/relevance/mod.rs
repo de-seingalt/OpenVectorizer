@@ -22,6 +22,8 @@
 //!
 //! Weights [`WEIGHTS`]. Deterministic: no randomness, a fixed order.
 
+pub mod cues;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
