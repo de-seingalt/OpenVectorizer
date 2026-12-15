@@ -471,3 +471,87 @@ length): the outlines of the coral heads, the fish, the surface's ripples. On a 
 stones are the drawing; whether their joints are "main lines" or texture to drop is a question of
 the output's size, which only the benchmark of §6 can settle: the relevance should rank, and the
 tracing should spend precision by rank.
+
+## 5. Proposed score
+
+### 5.1 Two questions, not one
+
+The measurements separate two questions that the current score mixes:
+
+1. **Is the edge real?** (not noise, not a JPEG artifact). Answered by the a contrario test of
+   §4.5, adaptive to the image, with no free constant but ε = 1.
+2. **Is it a main line or a detail?** (structure against texture). Answered by a ranking of the
+   real edges on measured cues, relative to the image's own distributions.
+
+### 5.2 Formula
+
+R = 0 when the chain's NFA ≥ 1 (not meaningful); otherwise R is the weighted geometric mean of five
+factors in 0..1:
+
+| Factor | Definition | Weight | Grounds (§2) | Measured (§4) |
+|---|---|---|---|---|
+| **length** | L_g / (L_g + L*): L_g the length of the chain's continuation group, doubled when the group closes; L* the image's **second head/tail break** of its chain lengths (the line between medium and large) | 2 | contour integration, closure (Field et al., Kovács & Julesz); heavy-tailed breaks (Jiang) | §4.1, §4.3 |
+| **contrast** | c / (c + c̃): c the mean step √(ΔE² + (100 Δα)²), opacity included; c̃ the median chain contrast of the image, at least 2 JNDs (4 ΔE) | 1 | JND units, local contrast (Peli) | §4.2 bug, §4.4 |
+| **persistence** | max(p¼, 0.05): the share of the chain's points found again on the ¼-scale level | 2 | scale space (Witkin, Lindeberg, Arbeláez et al.) | §4.4, §4.6 |
+| **texture** | 1 / (1 + (ρ / ρ₀)²), ρ the surround energy, ρ₀ = 1.5 | 0.5 | surround suppression (Grigorescu et al.), texture gradient (Martin et al.) | §4.7 |
+| **sharpness** | 1 / (1 + s), s = max(0, σ_b − q₂₅) / max(0.5 px, q₇₅ − q₂₅) on the image's measured chain σ_b quartiles; 1 when the image's σ_b does not spread (§4.8) or the chain has no measured σ_b | 1 | depth of field, blur as depth (Pentland, Marshall et al.) | §4.8 |
+
+The weights are those of the best of five variants on the ranking test (§4.4; the variants differed
+by the persistence level, its weight, the length weight and the texture weight). Removed against
+today: the diagonal-relative **scale** (§4.1: it sinks photos), the **persistence formula**
+(it repeated length), the count-based **isolation** (blind to strength), the constant
+**significance** (now the gate). Shapes (segments, arcs, circles, ellipses) keep their own NFA in the
+gate and the same factors on their support chains; strokes and spots keep today's score until a
+study of their own (their 1,500-per-script listing is unchanged).
+
+### 5.3 How each constant is set
+
+No constant is set by eye; each has a measurement that sets it and a test that keeps it:
+
+- **ε = 1** (the gate): the a contrario convention; checked by the graphics recall (≥ 99 % kept,
+  §4.5) and the junk precision (§4.4).
+- **L*** is not a constant: the image's own second head/tail break.
+- **c̃** is the image's median chain contrast; its floor of 2 JNDs comes from research/10 §1.
+- **ρ₀ = 1.5**: the Youden point of ρ between true edges and junk on the degraded graphics (§4.7).
+- **The ¼ level** (rather than ½): §4.4, the best texture cue; ½ lets 2–8 px elements through.
+- **The sharpness quartiles and the spread condition** (≥ 15 % of chains measured, interquartile
+  range ≥ 0.5 px): the measured shares of §4.8, so that only images with a real sharp/soft contrast
+  use the factor.
+- **The weights**: fitted on the ranking test of §4.4 (synthetic truth and degraded graphics), then,
+  once the tracing uses R (§6), re-checked by the benchmark sweep of §6.1, which is the final judge:
+  the weights and the minimum are kept only where the fidelity/size front improves.
+
+### 5.4 What it does, measured
+
+Set metrics as §4.2 (recall / precision, mean over cases), the proposed score against today's:
+
+| Selection | graphics clean: recall | graphics JPEG 35: recall / precision | photos JPEG 35: length kept | texture clean: recall / precision | dense texture, ranking (precision at 95 % recall) |
+|---|---|---|---|---|---|
+| current R ≥ 0.45 | 84.3 % | 96.8 / 96.6 % | 14.5 % | 91.6 / 96.5 % | 53–65 % |
+| proposed R ≥ 0.20 | 98.9 % | 98.4 / 95.9 % | 84.5 % | 99.5 / 45.1 % | **74–82 %** |
+| proposed R ≥ 0.35 | 96.0 % | 94.1 / 98.1 % | 42.2 % | 99.3 / 52.5 % | |
+| proposed R ≥ 0.50 | 90.2 % | 89.6 / 98.6 % | 32.3 % | 99.1 / 58.5 % | |
+
+- Transparent logos and signatures get their outlines back (the opacity step in the contrast).
+- On photos the proposed score keeps the structure the operator saw at a lower minimum (the door's
+  arch, lintel, planks and steps; the reef's coral heads and fish, §4.9) instead of 0 to 12 chains.
+- The ranking is better where it matters (dense texture: +16 to +21 points of precision at equal
+  recall, §4.4 and this table); the absolute minimum is not a solved problem: at any fixed minimum,
+  graphics lose a few percent of their outline (inner lines of small icons, which persistence at ¼
+  does not see) and the synthetic texture keeps half its chains (its sparse, contrasted specks are
+  real, visible, persistent features). Two consequences for §6: the tracing must not drop what is
+  under the minimum, only simplify it, and graphics need a guard.
+- **Guard for graphics** (to measure in §7 item 4): a chain is never in the lowest class when its
+  group is longer than 0.05 D or its contrast is above 2 c̃, and an image with fewer than a few
+  hundred chains per megapixel (every logo, icon and flag of the corpus; photos have thousands) skips
+  the lowest class. The thresholds come from §4.1's distributions and are checked on the graphics
+  recall (target ≥ 99.5 % outside the lowest class).
+
+### 5.5 The Minimum relevance and per-image adaptivity
+
+The adaptivity sits in the factors (L*, c̃, the NFA's H, the sharpness quartiles are the image's
+own), so one default minimum means the same thing on a logo and a photo: "a medium-or-longer,
+contrasted-for-this-image, persistent, non-texture, in-focus edge". The display default is the
+value that keeps the subject outlines of the synthetic truth (recall ≥ 99 %) at the best precision:
+0.35 for the Overview (§5.4). For the tracing, §6 uses two thresholds derived from one setting and
+measured on the benchmark, not fixed here.
