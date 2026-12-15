@@ -54,6 +54,13 @@ test('example image is vectorized and can be compared', async ({ page }) => {
   await page.getByRole('button', { name: 'New color' }).click();
   await expect(colors).toHaveCount(4);
   await page.getByRole('button', { name: 'Undo palette changes' }).click();
+  await expect(colors).toHaveCount(4);
+
+  // Drag the orange tint itself onto the yellow color: it joins it, and the empty orange is gone.
+  await page.getByRole('button', { name: /^Shade #e6/ }).dragTo(yellow);
+  await expect(colors).toHaveCount(3);
+  await page.getByRole('button', { name: 'Undo palette changes' }).click();
+  await expect(colors).toHaveCount(4);
 
   // Limiting the number of colors regroups the tints.
   await page.getByRole('switch', { name: 'Automatic' }).click();
