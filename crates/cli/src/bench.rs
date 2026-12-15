@@ -579,6 +579,19 @@ pub(crate) fn pre_clean(
     let t = Instant::now();
     let cleaned = openvectorizer_core::clean_up(input, strength);
     let ms = t.elapsed().as_secs_f64() * 1000.0;
+    // Research 15: `FINE_PROTECT=rule` keeps the significant ridges out of the clean-up (the
+    // noise scale below still reads the unprotected clean-up, so both runs share their model).
+    let protected = std::env::var("FINE_PROTECT").ok().and_then(|rule| {
+        let c = cleaned.as_ref()?;
+        let rule = crate::finebench::Rule::parse(&rule).ok()?;
+        let (a, _) = openvectorizer_core::analysis::analyze_levels(input, true, &mut || 0.0);
+        if std::env::var("FINE_PROTECT_MODE").is_ok_and(|m| m == "along") {
+            let t = crate::finebench::protection_tangents(input, &a, rule, signals.noise_mid);
+            return Some(crate::finebench::protect_along(input, c, &t));
+        }
+        let (mask, _) = crate::finebench::protection(input, &a, rule, signals.noise_mid);
+        Some(crate::finebench::protect(input, c, &mask))
+    });
     let mut o = options.clone();
     // The engine's own clean-up is replaced by the harness's.
     o.preprocessing.clean_strength = Some(0.0);
@@ -588,7 +601,7 @@ pub(crate) fn pre_clean(
         let k = (signals.noise_mid / after.max(1e-9)) as f32;
         o.preprocessing.noise_scale = Some(k.clamp(0.25, 4.0));
     }
-    (cleaned, o, ms)
+    (protected.or(cleaned), o, ms)
 }
 
 /// report.json, and the visual report unless `report_only`.

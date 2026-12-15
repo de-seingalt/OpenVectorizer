@@ -15,6 +15,7 @@ mod bench;
 mod chainbench;
 mod detectbench;
 mod edgebench;
+mod finebench;
 mod memory;
 mod perfbench;
 mod relevancebench;
@@ -102,6 +103,36 @@ enum Command {
         /// Only the signals and the strengths (the study's and the engine's), no edges.
         #[arg(long)]
         signals_only: bool,
+    },
+    /// Measure fine detail against the clean-up (docs/research/15-fine-detail.md): thin ridges
+    /// before and after each strength, chain signals, the two-level noise, a protection mask.
+    Finedetail {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        /// Single raster files instead of the corpus.
+        #[arg(long, value_delimiter = ',')]
+        files: Vec<PathBuf>,
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
+        variants: Vec<Variant>,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long)]
+        out: PathBuf,
+        /// CSV of the ridge chains' signals.
+        #[arg(long)]
+        chains: Option<PathBuf>,
+        /// Protection rule: all | nfa:K | snr:K:C.
+        #[arg(long, default_value = "nfa:0")]
+        rule: String,
+        /// Region of the reference ridges: x0,y0,x1,y1.
+        #[arg(long, value_delimiter = ',')]
+        roi: Vec<f64>,
+        #[arg(long)]
+        vectorize: bool,
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long, value_delimiter = ',', default_values_t = vec![0.0f32, 0.35, 0.5, 0.7, 1.0])]
+        strengths: Vec<f32>,
     },
     /// Measure the raster analysis of the custom algorithm (input classes, noise, timings).
     Analyze {
@@ -407,6 +438,7 @@ impl OptArgs {
     }
 }
 
+#[allow(clippy::too_many_lines)] // one arm per command
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
@@ -496,6 +528,31 @@ fn main() -> Result<()> {
             jobs,
             // `auto` (any non-number): the adaptive rule, a negative strength.
             pre_clean: pre_clean.map(|r| r.parse::<f32>().unwrap_or(-1.0)),
+        }),
+        Command::Finedetail {
+            corpus,
+            files,
+            variants,
+            filter,
+            out,
+            chains,
+            rule,
+            roi,
+            vectorize,
+            dump,
+            strengths,
+        } => finebench::run(&finebench::FineArgs {
+            corpus: &corpus,
+            files: &files,
+            filter: filter.as_deref(),
+            variants: &variants,
+            out: &out,
+            chains_out: chains.as_deref(),
+            rule: finebench::Rule::parse(&rule)?,
+            roi: (roi.len() == 4).then(|| [roi[0], roi[1], roi[2], roi[3]]),
+            vectorize,
+            dump: dump.as_deref(),
+            strengths: &strengths,
         }),
         Command::Chain { corpus, variants, filter, out, signals_only } => {
             chainbench::run(&corpus, filter.as_deref(), &variants, &out, signals_only)
