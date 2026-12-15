@@ -899,6 +899,22 @@ files · tests · acceptance check. Deviations are recorded under the item with 
    on the JPEG variants; keep, retune or remove is proposed to the operator, nothing removed
    without approval. · `filters.ts`, `DetectionPanel.svelte`, locales · unit test of the order,
    e2e · output unchanged.
+   *Done; measured, kept for the operator's decision.* Benchmark with the tolerance off
+   (`detection.edges.localThresholds: false`) on the JPEG variants and the clean variant (the
+   photos are JPEG sources), 345 cases; the 254 cases of the JPEG variants and the photos:
+
+   | Edges read | mean ΔE | p95 | nodes | bytes | SVG/PNG | time |
+   |---|---|---|---|---|---|---|
+   | the image before the clean-up (today) | 1.7516 → 1.7453 (−0.0063) | −0.032 | +3.65 % | +3.75 % | 1.299 → 1.344 | +25 % |
+   | the cleaned image (variant) | 1.7511 → 1.7463 (−0.0048) | −0.029 | +3.19 % | +3.37 % | 1.300 → 1.340 | +26 % |
+
+   (Photos alone, today's reading: ΔE −0.019, nodes +3.7 %, time +27 %; jpeg35: nodes +5.6 %,
+   time +41 %. Non-JPEG cases do not change.) The tolerance does what its name says: it keeps
+   compression noise from making edges, hence lighter and faster results, at a cost in fidelity
+   of 0.005–0.019 ΔE, a twentieth of a just-noticeable difference. It is not redundant with the
+   clean-up: with the edges on the cleaned image it acts almost as much. Proposal: **keep it**, on
+   by default; a retune (a lower raise in the tiles) would trade some of the size for the small
+   fidelity gain, not worth it for now. Nothing removed.
 5. **Verification.** `scripts/check.sh` passes; golden native = WASM; e2e updated (size choices,
    Preparation base image, JPEG section first in Edges); screenshots in
    `/mnt/data/dev-out/vectorizer/screens/preparation/` (`SCREENSHOTS_DIR`); benchmark
