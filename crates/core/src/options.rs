@@ -544,6 +544,9 @@ pub struct Experimental {
     pub two_level_noise: bool,
     /// The noise at mid gray, vetoed where the two-level noise reads none (research 15 §7 item 2).
     pub two_level_veto: bool,
+    /// The base strength of an image cleaned for its noise alone grows with its noise at mid
+    /// gray up to `FULL_NOISE_CODES` (research 14 §9; off: the single strength).
+    pub graded_noise: bool,
     /// Added to the palette's automatic smoothing of an image whose noise the veto rejected (its
     /// antialiasing read as grain; research 15 §7 item 3).
     pub vetoed_smoothing: Option<f32>,
@@ -585,6 +588,7 @@ impl Default for Experimental {
             relevance_merge: None,
             two_level_noise: false,
             two_level_veto: false,
+            graded_noise: false,
             vetoed_smoothing: None,
             stroke_guard: false,
             stroke_hatching: false,
@@ -651,6 +655,7 @@ impl Experimental {
             "relevance_trace" => self.relevance_trace = flag,
             "two_level_noise" => self.two_level_noise = flag,
             "two_level_veto" => self.two_level_veto = flag,
+            "graded_noise" => self.graded_noise = flag,
             "stroke_guard" => self.stroke_guard = flag,
             "stroke_hatching" => self.stroke_hatching = flag,
             _ => return Err(format!("unknown variant {name}")),

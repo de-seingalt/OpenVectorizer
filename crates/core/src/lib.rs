@@ -164,6 +164,8 @@ struct RasterKey {
     two_level_noise: bool,
     two_level_veto: bool,
     vetoed_smoothing: Option<u32>,
+    /// The clean-up's strength graded by the noise (research 14 §9).
+    graded_noise: bool,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -218,6 +220,7 @@ impl SessionKey {
                 two_level_noise: o.experimental.two_level_noise,
                 two_level_veto: o.experimental.two_level_veto,
                 vetoed_smoothing: o.experimental.vetoed_smoothing.map(f32::to_bits),
+                graded_noise: o.experimental.graded_noise,
             },
             repair: o.experimental.repair,
             clean: raster::cleanup::settings_key(o),

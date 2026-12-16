@@ -4,8 +4,8 @@
 //! clean-up feeds it back.
 //!
 //! The base strength is 0 for sharp, blurred, reduced and textured images and for pixel art, and
-//! [`CLEANED_STRENGTH`] for JPEG and noisy ones; Detail multiplies it by a factor of its own
-//! ([`detail_factor`]), so a 0 stays 0 at every Detail. With High quality off the factor moves
+//! [`CLEANED_STRENGTH`] for JPEG and noisy ones (under the experiment `graded_noise`, a noisy
+//! image's grows with its noise, research 14 §9); Detail multiplies it by a factor of its own ([`detail_factor`]), so a 0 stays 0 at every Detail. With High quality off the factor moves
 //! only by steps (three bands of the slider), so that a small move of Detail never runs the raster
 //! stages again; with High quality on it is continuous.
 
@@ -25,6 +25,10 @@ pub const NOISY_CODES: f64 = 3.0;
 /// \[calibration] Base strength of the clean-up of a JPEG or noisy image (research 14 §3.3: the
 /// best fixed strength on every such family but the heaviest JPEG).
 pub const CLEANED_STRENGTH: f32 = 0.7;
+/// \[calibration] Under the experiment `graded_noise`, the noise at mid gray (codes) from which a
+/// noisy image is cleaned at the full [`CLEANED_STRENGTH`]; below it the base strength is
+/// proportional to the noise (research 14 §9: the best of 8, 10 and 12 on the training sources).
+pub const FULL_NOISE_CODES: f64 = 8.0;
 
 /// \[taste] The bands of the Detail slider with High quality off: light below the first
 /// boundary, middle, detailed from the second.
@@ -71,6 +75,9 @@ pub struct Signature {
     pub noise_factor: f64,
     /// Which noise the rule reads (experiments of research 15 §7 item 2).
     pub rule: NoiseRule,
+    /// The base strength of a noisy image grows with its noise (experiment `graded_noise`,
+    /// research 14 §9).
+    pub graded: bool,
 }
 
 /// Which noise the clean-up's rule reads (research 15 §7 item 2).
@@ -111,6 +118,7 @@ impl Signature {
             } else {
                 NoiseRule::MidGray
             },
+            graded: o.experimental.graded_noise,
         }
     }
 
@@ -134,14 +142,25 @@ impl Signature {
             && self.two_level.level() * self.noise_factor < VETO_CODES
     }
 
-    /// The base strength of the rule (research 14 §3.4), and why.
+    /// The base strength of an image cleaned for its noise alone: [`CLEANED_STRENGTH`]; under the
+    /// experiment `graded_noise`, proportional to its noise at mid gray up to
+    /// [`FULL_NOISE_CODES`], [`CLEANED_STRENGTH`] from there (research 14 §9). The experiments of
+    /// research 15 §7 keep the single strength they were measured with.
+    fn noisy_strength(&self) -> f32 {
+        if !self.graded || self.rule != NoiseRule::MidGray {
+            return CLEANED_STRENGTH;
+        }
+        CLEANED_STRENGTH * (self.noise_mid / FULL_NOISE_CODES).min(1.0) as f32
+    }
+
+    /// The base strength of the rule (research 14 §3.4, §9), and why.
     pub fn base(&self) -> (f32, CleanupReason) {
         if self.pixel_art {
             (0.0, CleanupReason::PixelArt)
         } else if self.jpeg {
             (CLEANED_STRENGTH, CleanupReason::Jpeg)
         } else if self.noisy() {
-            (CLEANED_STRENGTH, CleanupReason::Noisy)
+            (self.noisy_strength(), CleanupReason::Noisy)
         } else {
             (0.0, CleanupReason::Clean)
         }
@@ -273,6 +292,7 @@ mod tests {
             two_level: TwoLevelNoise::default(),
             noise_factor: 1.0,
             rule: NoiseRule::MidGray,
+            graded: false,
         }
     }
 
@@ -289,6 +309,31 @@ mod tests {
         };
         assert_eq!(pixel.strength(&forced), 0.0, "pixel art is never cleaned");
         assert_eq!(sig(false, 0.5).strength(&forced), 0.4, "the override wins");
+    }
+
+    #[test]
+    fn under_the_experiment_a_noisy_image_is_cleaned_in_proportion_to_its_noise() {
+        // research 14 §9: from the threshold up to FULL_NOISE_CODES the base grows with the noise;
+        // a JPEG is cleaned at the full strength whatever its noise.
+        let graded = |mid: f64| Signature { graded: true, ..sig(false, mid) };
+        let at = |mid: f64| graded(mid).base().0;
+        assert!((at(NOISY_CODES) - CLEANED_STRENGTH * (NOISY_CODES / FULL_NOISE_CODES) as f32).abs() < 1e-6);
+        assert!(at(4.0) < at(6.0) && at(6.0) < CLEANED_STRENGTH);
+        assert_eq!(at(FULL_NOISE_CODES), CLEANED_STRENGTH);
+        assert_eq!(at(30.0), CLEANED_STRENGTH);
+        assert_eq!(graded(3.0).base().1, CleanupReason::Noisy);
+        assert_eq!(Signature { jpeg: true, ..graded(3.0) }.base().0, CLEANED_STRENGTH);
+        assert_eq!(sig(false, 4.0).base().0, CLEANED_STRENGTH, "off by default");
+        // Detail still modulates it; the override still wins.
+        let light = Options { detail: 0.0, ..Options::default() };
+        assert!((graded(4.0).strength(&light) - at(4.0) * BAND_FACTORS[0]).abs() < 1e-6);
+        // The experiments of research 15 keep the single strength.
+        let veto = Signature {
+            rule: NoiseRule::Veto,
+            two_level: TwoLevelNoise { far: 1.0, clip: 0.0 },
+            ..graded(4.0)
+        };
+        assert_eq!(veto.base().0, CLEANED_STRENGTH);
     }
 
     #[test]
