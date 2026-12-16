@@ -23,6 +23,7 @@ use ts_rs::TS;
 use crate::color::{Lab, oklab_to_srgb, srgb_to_oklab};
 use crate::num::memo::ColorMemo;
 use crate::num::sq;
+use crate::options::{DEFAULT_DETAIL, Driven};
 use crate::{Error, Options, RgbaImage};
 
 /// \[technique] Pixel label for transparent pixels.
@@ -165,6 +166,13 @@ struct Cluster {
 
 /// Extract a palette and label every pixel.
 pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
+    quantize_guarded(image, options, None)
+}
+
+/// [`quantize`], with the thin-structure guard (research 15 §7 item 4): a connected region
+/// that holds a pixel of `guard` (the center of a significant thin stroke) is never removed as
+/// smaller than the minimum area.
+pub fn quantize_guarded(image: &RgbaImage, options: &Options, guard: Option<&[bool]>) -> Quantized {
     let (w, h) = (image.width() as usize, image.height() as usize);
     let rgba = image.data();
     let opaque: Vec<bool> = rgba.as_chunks::<4>().0.iter().map(|p| p[3] >= 128).collect();
@@ -220,11 +228,15 @@ pub fn quantize(image: &RgbaImage, options: &Options) -> Quantized {
             *l = group_of[*l as usize] as u16;
         }
     }
+    // The colors of the guarded strokes, where Detail merges colors more than at the default.
+    if let Some(g) = guard.filter(|_| detail_merge < Driven::at(DEFAULT_DETAIL).merge) {
+        keep_strokes(&mut labels, g, &labs, &group_centers);
+    }
     if min_area > 0.0 {
-        remove_specks(&mut labels, w, h, whole_area);
+        remove_specks(&mut labels, w, h, whole_area, guard);
         let share = min_area - min_area.floor();
         if share > 0.0 && whole_area >= 1 {
-            remove_some_specks(&mut labels, (w, h), whole_area, share, &group_centers);
+            remove_some_specks(&mut labels, (w, h), whole_area, share, &group_centers, guard);
         }
     }
     let palette: Vec<[u8; 3]> = group_centers
@@ -352,6 +364,33 @@ fn agglomerate(sources: &[Cluster], threshold: f32, max: usize) -> Grouping {
         }
     }
     (group_of, groups.iter().map(|g| g.0.center).collect())
+}
+
+/// \[perception] Lightness difference (Oklab L) above which the guard keeps a stroke's color
+/// apart: about the contrast of a faint line (research 15 §1.1).
+const STROKE_JUMP: f32 = 0.05;
+/// The guard against the color merges (research 15 §7 item 4): a pixel of `guard` (the center
+/// of a significant thin stroke) whose color's group was merged with a group of another
+/// lightness, more than [`STROKE_JUMP`] from its own, takes the group nearest to its color when
+/// that group's lightness is on the stroke's side.
+fn keep_strokes(labels: &mut [u16], guard: &[bool], labs: &[Lab], centers: &[Lab]) {
+    for (i, _) in guard.iter().enumerate().filter(|&(_, &g)| g) {
+        let l = labels[i];
+        if l == TRANSPARENT {
+            continue;
+        }
+        let c = labs[i];
+        let now = centers[l as usize];
+        if (c.l - now.l).abs() <= STROKE_JUMP {
+            continue;
+        }
+        let (best, _) = nearest(centers.iter().copied(), c);
+        let to = centers[best];
+        // The new color must be lighter (or darker) than the old one, as the stroke is.
+        if best != l as usize && (to.l - now.l) * (c.l - now.l) > 0.0 && (to.l - now.l).abs() > STROKE_JUMP {
+            labels[i] = best as u16;
+        }
+    }
 }
 
 fn rgb_at(rgba: &[u8], i: usize) -> [u8; 3] {
@@ -720,8 +759,19 @@ fn assign_edges_scan(
     }
 }
 
-/// Merge 4-connected components smaller than `min_area` into the neighbor label they touch most.
-fn remove_specks(labels: &mut [u16], w: usize, h: usize, min_area: usize) {
+/// The smallest region on a guarded stroke that the minimum area spares: the minimum area at
+/// the default Detail (research 15 §7 item 4), so a thin stroke is kept at the light end of Detail
+/// as it is at the default.
+fn stroke_floor() -> f32 {
+    Driven::at(DEFAULT_DETAIL).min_area_px
+}
+
+/// Merge 4-connected components smaller than `min_area` into the neighbor label they touch most,
+/// but those holding a pixel of `guard`.
+fn remove_specks(labels: &mut [u16], w: usize, h: usize, min_area: usize, guard: Option<&[bool]>) {
+    let guarded = |component: &[usize]| {
+        component.len() as f32 >= stroke_floor() && guard.is_some_and(|g| component.iter().any(|&i| g[i]))
+    };
     let mut seen = vec![false; w * h];
     let mut stack = Vec::new();
     let mut component = Vec::new();
@@ -759,6 +809,7 @@ fn remove_specks(labels: &mut [u16], w: usize, h: usize, min_area: usize) {
             }
         }
         if component.len() < min_area
+            && !guarded(&component)
             && let Some(&(target, _)) = contacts.iter().max_by_key(|(_, n)| *n)
         {
             for &i in &component {
@@ -771,7 +822,14 @@ fn remove_specks(labels: &mut [u16], w: usize, h: usize, min_area: usize) {
 /// The fractional part of the minimum area (docs/ALGORITHM.md §20): of the 4-connected components
 /// of exactly `size` px, the share `share` closest in color to the neighbor they touch most merge
 /// into it, so that the minimum area acts continuously between two whole numbers.
-fn remove_some_specks(labels: &mut [u16], (w, h): (usize, usize), size: usize, share: f32, centers: &[Lab]) {
+fn remove_some_specks(
+    labels: &mut [u16],
+    (w, h): (usize, usize),
+    size: usize,
+    share: f32,
+    centers: &[Lab],
+    guard: Option<&[bool]>,
+) {
     let mut seen = vec![false; w * h];
     let mut stack = Vec::new();
     // (color distance², first pixel, target, pixels) of each component of exactly `size` px.
@@ -811,6 +869,7 @@ fn remove_some_specks(labels: &mut [u16], (w, h): (usize, usize), size: usize, s
             }
         }
         if component.len() == size
+            && !(size as f32 >= stroke_floor() && guard.is_some_and(|g| component.iter().any(|&i| g[i])))
             && let Some(&(target, _)) = contacts.iter().max_by_key(|(_, n)| *n)
         {
             let d = centers[label as usize].dist2(centers[target as usize]);
@@ -874,6 +933,28 @@ mod tests {
         let q = quantize(&img, &Options { min_area_px: Some(1.5), ..Options::default() });
         let blue = q.palette.iter().position(|c| c[2] > 150 && c[0] < 100).expect("blue kept");
         assert!(q.labels.iter().any(|&l| l as usize == blue));
+    }
+
+    #[test]
+    fn the_stroke_guard_spares_a_thin_line_from_the_minimum_area() {
+        // A line of 8 px runs under the light end's minimum area of 24 px: removed, unless guarded.
+        let img = crate::tests::line_on_gradient();
+        let o = Options { detail: 0.2, ..Options::default() };
+        let mut guard = vec![false; 160 * 100];
+        for x in 40..120 {
+            guard[(30 + (x - 40) / 8) * 160 + x] = true;
+        }
+        let ink_share = |q: &Quantized| {
+            let ink = q.labels[80 * 160 + 20];
+            let on = (40..120).filter(|&x| q.labels[(30 + (x - 40) / 8) * 160 + x] == ink).count();
+            (on as f64 / 80.0, q.labels[80 * 160 + 140] == ink)
+        };
+        let (without, _) = ink_share(&quantize(&img, &o));
+        let guarded = quantize_guarded(&img, &o, Some(&guard));
+        let (with, speck) = ink_share(&guarded);
+        assert!(without < 0.5 && with > 0.9, "{without} -> {with}");
+        assert!(!speck, "an unguarded speck goes");
+        assert_eq!(guarded.labels, quantize_guarded(&img, &o, Some(&guard)).labels);
     }
 
     #[test]

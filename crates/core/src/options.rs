@@ -540,10 +540,19 @@ pub struct Experimental {
     pub relevance_loosen: Option<f32>,
     pub relevance_merge: Option<f32>,
     /// The clean-up's noise rule reads the two-level noise (research 15 §4, §7 item 2) instead of
-    /// the noise at mid gray; and, when set, the flat-color drawings (research 14 §3.4: top-16
-    /// share and crisp steps) are cleaned at this strength (variant c).
+    /// the noise at mid gray.
     pub two_level_noise: bool,
-    pub flat_clean: Option<f32>,
+    /// The noise at mid gray, vetoed where the two-level noise reads none (research 15 §7 item 2).
+    pub two_level_veto: bool,
+    /// Added to the palette's automatic smoothing of an image whose noise the veto rejected (its
+    /// antialiasing read as grain; research 15 §7 item 3).
+    pub vetoed_smoothing: Option<f32>,
+    /// The thin-structure guard of the vector stages (research 15 §7 item 4): a region on a
+    /// significant thin stroke is not removed by the minimum area.
+    pub stroke_guard: bool,
+    /// Under `relevance_trace`, an edge chain along a significant thin stroke is kept out of the
+    /// detail class (a hatching cue from the guard; research 15 §7 item 5).
+    pub stroke_hatching: bool,
 }
 
 /// \[calibration] The values of the tracing by relevance (research 13 §7.2): minimum relevance, detail
@@ -575,7 +584,10 @@ impl Default for Experimental {
             relevance_loosen: None,
             relevance_merge: None,
             two_level_noise: false,
-            flat_clean: None,
+            two_level_veto: false,
+            vetoed_smoothing: None,
+            stroke_guard: false,
+            stroke_hatching: false,
         }
     }
 }
@@ -596,7 +608,7 @@ impl Experimental {
             "relevance_split" => Some((&mut self.relevance_split, (0.0, 1.0))),
             "relevance_loosen" => Some((&mut self.relevance_loosen, (1.0, 16.0))),
             "relevance_merge" => Some((&mut self.relevance_merge, (0.0, 64.0))),
-            "flat_clean" => Some((&mut self.flat_clean, (0.0, 1.0))),
+            "vetoed_smoothing" => Some((&mut self.vetoed_smoothing, (0.0, 1.0))),
             _ => None,
         } {
             let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
@@ -638,6 +650,9 @@ impl Experimental {
             "residual_noise" => self.residual_noise = flag,
             "relevance_trace" => self.relevance_trace = flag,
             "two_level_noise" => self.two_level_noise = flag,
+            "two_level_veto" => self.two_level_veto = flag,
+            "stroke_guard" => self.stroke_guard = flag,
+            "stroke_hatching" => self.stroke_hatching = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())

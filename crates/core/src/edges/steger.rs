@@ -49,6 +49,10 @@ pub struct Ridges {
     pub chain: Vec<u32>,
     /// (start, length, closed) of each chain.
     pub chains: Vec<(u32, u32, bool)>,
+    /// Per chain, its a contrario significance −log₁₀ NFA (research 15 §2): the number of chains
+    /// times the chance that L/2 pixels of the image all have a line response (|λ| of the Hessian)
+    /// at least the chain's 10th percentile. At least 0 (NFA ≤ 1): significant.
+    pub significance: Vec<f32>,
 }
 
 impl Ridges {
@@ -105,13 +109,55 @@ fn bilinear(p: &Plane<f32>, x: f64, y: f64) -> f64 {
     (at(0, 0) * (1.0 - tx) + at(1, 0) * tx) * (1.0 - ty) + (at(0, 1) * (1.0 - tx) + at(1, 1) * tx) * ty
 }
 
-/// Ridge candidates of the plane: sub-pixel center, normal, strength.
-fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &LocalScale) -> Vec<Cand> {
+/// \[technique] Bins of the line-response histogram: the bits of |λ| as an `f32` shifted by this,
+/// so 2^(23 − shift) bins per octave (exact and the same on every platform).
+const RESPONSE_SHIFT: u32 = 17;
+
+/// The histogram bin of a line response.
+fn response_bin(lam: f64) -> usize {
+    ((lam.abs() as f32).to_bits() >> RESPONSE_SHIFT) as usize
+}
+
+/// The line responses of the interior pixels: a histogram by [`response_bin`].
+#[derive(Debug, Default)]
+struct Responses {
+    hist: Vec<u32>,
+    total: u64,
+}
+
+impl Responses {
+    fn add(&mut self, lam: f64) {
+        let b = response_bin(lam);
+        if b >= self.hist.len() {
+            self.hist.resize(b + 1, 0);
+        }
+        self.hist[b] += 1;
+        self.total += 1;
+    }
+
+    /// The share of the pixels whose response is in the bin of `lam` or above (at least one
+    /// pixel's share).
+    fn tail(&self, lam: f64) -> f64 {
+        let b = response_bin(lam).min(self.hist.len());
+        let above: u64 = self.hist[b..].iter().map(|&n| u64::from(n)).sum();
+        (above.max(1) as f64) / (self.total.max(1) as f64)
+    }
+}
+
+/// Ridge candidates of the plane: sub-pixel center, normal, strength; and the histogram of the
+/// line response of every interior pixel.
+fn candidates(
+    image: &RgbaImage,
+    a: &Analysis,
+    config: &EdgeConfig,
+    scale: &LocalScale,
+) -> (Vec<Cand>, Responses) {
     let l = &a.smoothed[0];
     let (w, h) = (l.width(), l.height());
     let mut out = Vec::new();
+    let mut responses = Responses::default();
     if w < 3 || h < 3 {
-        return out;
+        return (out, responses);
     }
     let gain0 = second_difference_gain(&Kernel::new(a.sigma0));
     // A stroke at the perceptual floor, half a pixel wide, gives at least this curvature: a
@@ -129,6 +175,7 @@ fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &Loca
             let mean = f64::midpoint(rxx, ryy);
             let root = (0.25 * (rxx - ryy) * (rxx - ryy) + rxy * rxy).sqrt();
             let lam = if mean < 0.0 { mean - root } else { mean + root };
+            responses.add(lam);
             if lam.abs() < floor {
                 continue;
             }
@@ -184,7 +231,7 @@ fn candidates(image: &RgbaImage, a: &Analysis, config: &EdgeConfig, scale: &Loca
             });
         }
     }
-    out
+    (out, responses)
 }
 
 /// Chains of ridge candidates: each point has one slot on each side of its normal; links are
@@ -371,7 +418,9 @@ pub fn detect(
     edges: &mut EdgePoints,
 ) -> Ridges {
     let l = &a.smoothed[0];
-    let cands = candidates(image, a, config, scale);
+    let (cands, responses) = candidates(image, a, config, scale);
+    // |λ| of each kept point, for the significance of its chain.
+    let mut lams: Vec<f64> = Vec::new();
     let sigma = f64::from(tables.steger_sigma);
     let near = Nearby::new(edges);
     let max_width = f64::from(tables.ridge_max_width) * a.sigma0;
@@ -383,7 +432,7 @@ pub fn detect(
         // Width, center and contrast of each point; a point that is not a thin stroke cuts.
         let mut piece = out.len();
         let mut cut = false;
-        let close = |out: &mut Ridges, piece: usize, closed: bool| {
+        let close = |out: &mut Ridges, lams: &mut Vec<f64>, piece: usize, closed: bool| {
             let len = out.len() - piece;
             if len >= MIN_CHAIN {
                 let k = out.chains.len() as u32;
@@ -405,6 +454,7 @@ pub fn detect(
                     v.truncate(piece);
                 }
                 out.chain.truncate(piece);
+                lams.truncate(piece);
             }
         };
         for &p in &ids {
@@ -445,16 +495,37 @@ pub fn detect(
                 out.flank_gap.push(gap as f32);
                 out.flank_ratio.push(ratio as f32);
                 out.chain.push(0);
+                lams.push(c.lam.abs());
             } else {
-                close(&mut out, piece, false);
+                close(&mut out, &mut lams, piece, false);
                 piece = out.len();
                 cut = true;
             }
         }
-        close(&mut out, piece, closed && !cut);
+        close(&mut out, &mut lams, piece, closed && !cut);
     }
+    out.significance = significance(&out, &lams, &responses);
     mark_flanks(&out, edges);
     out
+}
+
+/// −log₁₀ NFA of each chain of `ridges` (research 15 §2.1, after research 13 §4.5 on the line
+/// response): `−log₁₀ N_chains − (L/2) log₁₀ H(μ)`, μ the 10th percentile of |λ| along the chain
+/// (`lams`, one per point), H the share of the pixels at least as strong.
+fn significance(ridges: &Ridges, lams: &[f64], responses: &Responses) -> Vec<f32> {
+    use crate::num::math::ln;
+    let log10 = |v: f64| ln(v) / core::f64::consts::LN_10;
+    let n = ridges.chains.len().max(1) as f64;
+    ridges
+        .chains
+        .iter()
+        .map(|&(start, len, _)| {
+            let mut v: Vec<f64> = lams[start as usize..(start + len) as usize].to_vec();
+            v.sort_by(f64::total_cmp);
+            let mu = v[(v.len() - 1) / 10];
+            (-log10(n) - f64::from(len) / 2.0 * log10(responses.tail(mu))) as f32
+        })
+        .collect()
 }
 
 /// \[taste] A ridge whose lightness contrast is under this share of the Oklab contrast of an edge

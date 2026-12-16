@@ -238,7 +238,9 @@ mod tests {
                 let mut want = false;
                 for (sy, sx) in (0..h).flat_map(|a| (0..w).map(move |b| (a, b))) {
                     let (dx, dy) = (xx as i64 - sx as i64, yy as i64 - sy as i64);
-                    want |= step[sy * w + sx] && (-NEAR..=NEAR + 1).contains(&dx) && (-NEAR..=NEAR + 1).contains(&dy);
+                    want |= step[sy * w + sx]
+                        && (-NEAR..=NEAR + 1).contains(&dx)
+                        && (-NEAR..=NEAR + 1).contains(&dy);
                 }
                 assert_eq!(near[yy * w + xx], want, "({xx}, {yy})");
             }

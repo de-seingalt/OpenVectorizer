@@ -69,55 +69,27 @@ pub struct Signature {
     /// The user's factor on the noise model, which scales the two-level noise as it scales the
     /// noise at mid gray.
     pub noise_factor: f64,
-    /// Experiments (research 15 §7 item 2): the noise rule reads the two-level noise; a
-    /// flat-color drawing (`flat`, measured only for that experiment) is cleaned at `flat_clean`.
-    pub two_level_rule: bool,
-    pub flat: bool,
-    pub flat_clean: Option<f32>,
+    /// Which noise the rule reads (experiments of research 15 §7 item 2).
+    pub rule: NoiseRule,
 }
 
-/// \[calibration] A flat-color drawing (research 14 §3.4): at least this share of the pixels in
-/// its 16 most frequent colors, and at least this share of its strong steps crisp.
-const FLAT_TOP16: f64 = 0.98;
-const FLAT_CRISP: f64 = 0.7;
-
-/// Whether `image` is a flat-color drawing: [`FLAT_TOP16`] of its pixels in its 16 most frequent
-/// colors and [`FLAT_CRISP`] of its strong luma steps (40 codes) flat on both sides within 2 px
-/// (research 14 §3.4, `chain`'s signals).
-pub fn flat_drawing(image: &RgbaImage) -> bool {
-    let px = image.data().as_chunks::<4>().0;
-    let mut colors: Vec<u32> = px.iter().map(|p| u32::from_le_bytes(*p)).collect();
-    colors.sort_unstable();
-    let mut runs: Vec<usize> = colors.chunk_by(|a, b| a == b).map(<[u32]>::len).collect();
-    drop(colors);
-    runs.sort_unstable_by(|a, b| b.cmp(a));
-    let n = px.len().max(1);
-    let top16 = runs.iter().take(16).sum::<usize>() as f64 / n as f64;
-    if top16 < FLAT_TOP16 {
-        return false;
-    }
-    let (w, h) = (image.width() as usize, image.height() as usize);
-    let luma: Vec<i32> =
-        px.iter().map(|p| (77 * i32::from(p[0]) + 150 * i32::from(p[1]) + 29 * i32::from(p[2])) >> 8).collect();
-    let (mut strong, mut crisp) = (0usize, 0usize);
-    let mut line = |get: &dyn Fn(usize) -> i32, len: usize| {
-        for x in 2..len.saturating_sub(3) {
-            if (get(x + 1) - get(x)).abs() >= 40 {
-                strong += 1;
-                let left = (get(x) - get(x - 1)).abs() <= 3 || (get(x - 1) - get(x - 2)).abs() <= 3;
-                let right = (get(x + 2) - get(x + 1)).abs() <= 3 || (get(x + 3) - get(x + 2)).abs() <= 3;
-                crisp += usize::from(left && right);
-            }
-        }
-    };
-    for y in 0..h {
-        line(&|x| luma[y * w + x], w);
-    }
-    for x in 0..w {
-        line(&|y| luma[y * w + x], h);
-    }
-    strong == 0 || crisp as f64 / strong as f64 >= FLAT_CRISP
+/// Which noise the clean-up's rule reads (research 15 §7 item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoiseRule {
+    /// The noise at mid gray of the noise model (research 14 §3.4).
+    MidGray,
+    /// The two-level noise (research 15 §4).
+    TwoLevel,
+    /// The noise at mid gray, unless the two-level noise reads none: an image without measurable
+    /// noise in its flat areas or at its clipped levels is not noisy (its outlines' antialiasing,
+    /// an engraving's hatching).
+    Veto,
 }
+
+/// \[calibration] Under [`NoiseRule::Veto`], the two-level noise (codes) under which an image is
+/// not noisy whatever its noise at mid gray: the second step of the estimator (2 codes of
+/// Immerkær response, 0.49 codes).
+const VETO_CODES: f64 = 0.45;
 
 impl Signature {
     /// The signature of the analyzed `image` from its analysis (classification and noise model).
@@ -126,24 +98,40 @@ impl Signature {
         let slope = decode_slope(0.5);
         let noise_mid =
             analysis.noise.channels.iter().map(|lf| lf.sigma(lin, 1.0) / slope * 255.0).sum::<f64>() / 3.0;
-        let flat_clean = o.experimental.flat_clean;
         Signature {
             pixel_art,
             jpeg: analysis.info.jpeg,
             noise_mid,
             two_level: TwoLevelNoise::measure(image),
             noise_factor: f64::from(o.preprocessing.noise_factor()),
-            two_level_rule: o.experimental.two_level_noise,
-            flat: flat_clean.is_some() && !pixel_art && flat_drawing(image),
-            flat_clean,
+            rule: if o.experimental.two_level_noise {
+                NoiseRule::TwoLevel
+            } else if o.experimental.two_level_veto {
+                NoiseRule::Veto
+            } else {
+                NoiseRule::MidGray
+            },
         }
     }
 
     /// Whether the image is noisy: its noise at mid gray (or, under the two-level rule, the larger
     /// of its two-level noises, research 15 §4) of at least [`NOISY_CODES`].
     pub fn noisy(&self) -> bool {
-        let noise = if self.two_level_rule { self.two_level.level() * self.noise_factor } else { self.noise_mid };
-        noise >= NOISY_CODES
+        let level = self.two_level.level() * self.noise_factor;
+        match self.rule {
+            NoiseRule::MidGray => self.noise_mid >= NOISY_CODES,
+            NoiseRule::TwoLevel => level >= NOISY_CODES,
+            NoiseRule::Veto => self.noise_mid >= NOISY_CODES && level >= VETO_CODES,
+        }
+    }
+
+    /// Whether the noise at mid gray is vetoed by the two-level noise (an antialiased flat drawing
+    /// or an engraving read as grainy, research 15 §4.3).
+    pub fn vetoed(&self) -> bool {
+        self.rule == NoiseRule::Veto
+            && !self.pixel_art
+            && self.noise_mid >= NOISY_CODES
+            && self.two_level.level() * self.noise_factor < VETO_CODES
     }
 
     /// The base strength of the rule (research 14 §3.4), and why.
@@ -154,8 +142,6 @@ impl Signature {
             (CLEANED_STRENGTH, CleanupReason::Jpeg)
         } else if self.noisy() {
             (CLEANED_STRENGTH, CleanupReason::Noisy)
-        } else if let Some(s) = self.flat_clean.filter(|_| self.flat) {
-            (s, CleanupReason::Clean)
         } else {
             (0.0, CleanupReason::Clean)
         }
@@ -286,9 +272,7 @@ mod tests {
             noise_mid,
             two_level: TwoLevelNoise::default(),
             noise_factor: 1.0,
-            two_level_rule: false,
-            flat: false,
-            flat_clean: None,
+            rule: NoiseRule::MidGray,
         }
     }
 
@@ -313,7 +297,7 @@ mod tests {
         // drawing with uniform noise read at the floor, and a noisy gray image (research 15 §4).
         let two = |mid: f64, far: f64, clip: f64| Signature {
             two_level: TwoLevelNoise { far, clip },
-            two_level_rule: true,
+            rule: NoiseRule::TwoLevel,
             ..sig(false, mid)
         };
         assert_eq!(two(4.5, 0.0, 0.0).base(), (0.0, CleanupReason::Clean));
@@ -323,9 +307,12 @@ mod tests {
         assert_eq!(sig(false, 4.5).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
         // The user's factor on the noise scales the two levels too.
         assert_eq!(Signature { noise_factor: 0.5, ..two(0.5, 1.2, 3.4) }.base().0, 0.0);
-        // Variant c: a flat drawing is cleaned at its own strength.
-        let flat = Signature { flat: true, flat_clean: Some(0.35), ..two(4.5, 0.0, 0.0) };
-        assert_eq!(flat.base(), (0.35, CleanupReason::Clean));
+        // The veto: the noise at mid gray, unless the two levels read none.
+        let veto = |mid: f64, far: f64| Signature { rule: NoiseRule::Veto, ..two(mid, far, 0.0) };
+        assert_eq!(veto(4.5, 0.0).base().1, CleanupReason::Clean);
+        assert!(veto(4.5, 0.0).vetoed());
+        assert_eq!(veto(4.5, 1.2).base().1, CleanupReason::Noisy);
+        assert_eq!(veto(0.5, 3.4).base().1, CleanupReason::Clean, "the veto adds nothing");
     }
 
     #[test]

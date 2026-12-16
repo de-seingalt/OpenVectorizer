@@ -159,10 +159,11 @@ struct RasterKey {
     /// Experiments on the edges of a cleaned image (research 14 §8 items 5 and 6).
     cleaned_tables: bool,
     residual_noise: bool,
-    /// The clean-up rule on the two-level noise, and the flat drawings' strength (research 15
-    /// §7 item 2): they change what the signature measures.
+    /// The clean-up rules on the two-level noise and the palette smoothing of the vetoed images
+    /// (research 15 §7 items 2-3).
     two_level_noise: bool,
-    flat_clean: Option<u32>,
+    two_level_veto: bool,
+    vetoed_smoothing: Option<u32>,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -177,6 +178,8 @@ struct SessionKey {
     /// Detail, by the parts that the palette and the tracing read.
     detail: [u32; 3],
     min_area_px: u32,
+    /// The thin-structure guard of the palette (research 15 §7 item 4).
+    stroke_guard: bool,
     max_colors: u32,
     palette_edit: Option<PaletteEdit>,
     /// The filter of the base shapes kept as guides (kinds, minimum significance).
@@ -213,13 +216,15 @@ impl SessionKey {
                 cleaned_tables: o.experimental.cleaned_tables,
                 residual_noise: o.experimental.residual_noise,
                 two_level_noise: o.experimental.two_level_noise,
-                flat_clean: o.experimental.flat_clean.map(f32::to_bits),
+                two_level_veto: o.experimental.two_level_veto,
+                vetoed_smoothing: o.experimental.vetoed_smoothing.map(f32::to_bits),
             },
             repair: o.experimental.repair,
             clean: raster::cleanup::settings_key(o),
             denoise: o.denoise_strength().to_bits(),
             detail: o.detail_parts().map(f32::to_bits),
             min_area_px: o.min_area().to_bits(),
+            stroke_guard: o.experimental.stroke_guard,
             max_colors: o.max_colors,
             palette_edit: o.palette_edit.clone(),
             min_significance: det.shapes.min_significance.to_bits(),
@@ -242,6 +247,7 @@ impl SessionKey {
             && self.denoise == other.denoise
             && self.detail == other.detail
             && self.min_area_px == other.min_area_px
+            && self.stroke_guard == other.stroke_guard
             && self.max_colors == other.max_colors
             && self.palette_edit == other.palette_edit
             && self.pixel_merge == other.pixel_merge
@@ -568,9 +574,12 @@ impl Session {
             (cleaned, quantized)
         } else {
             let read = raster.prepared.as_ref().unwrap_or(image);
-            let cleaned = denoise::denoise(read, options.denoise_strength());
+            let cleaned = denoise::denoise(read, palette_smoothing(&options, &raster.signature));
             lap("denoise", &mut timings, clock);
-            let quantized = palette::quantize(cleaned.as_ref().unwrap_or(read), &options);
+            // The thin-structure guard: the centers of the significant thin strokes (§8.1).
+            let guard = options.experimental.stroke_guard.then(|| stroke_guard(&raster.edges.ridges, image));
+            let quantized =
+                palette::quantize_guarded(cleaned.as_ref().unwrap_or(read), &options, guard.as_deref());
             lap("palette", &mut timings, clock);
             (cleaned, quantized)
         };
@@ -659,6 +668,10 @@ impl Session {
                 options.palette_edit.as_ref(),
             )
         });
+        let mut relevance = trace::classes::Relevance::of(&raster.cues);
+        if options.experimental.stroke_hatching {
+            hatching_cue(&mut relevance, &raster.edges, image);
+        }
         Ok(Built::Done(Box::new(Session {
             key,
             image: raster.image,
@@ -687,7 +700,7 @@ impl Session {
                 detail_merges: Vec::new(),
             }),
             busy: raster.busy,
-            relevance: trace::classes::Relevance::of(&raster.cues),
+            relevance,
             cues: raster.cues,
             memo: std::cell::RefCell::default(),
             followed: std::cell::RefCell::default(),
@@ -1154,6 +1167,85 @@ pub fn clean_up(image: &RgbaImage, strength: f32) -> Option<RgbaImage> {
     denoise::denoise(image, strength)
 }
 
+/// The palette's own smoothing (§20): Detail's, raised by the `vetoed_smoothing` experiment on an
+/// image whose noise at mid gray the two-level noise vetoed, while it is automatic.
+fn palette_smoothing(options: &Options, signature: &raster::cleanup::Signature) -> f32 {
+    let base = options.denoise_strength();
+    match options.experimental.vetoed_smoothing {
+        Some(k) if options.denoise.is_none() && signature.vetoed() => (base + k).min(1.0),
+        _ => base,
+    }
+}
+
+/// \[taste] Widest thin stroke the guard protects (px): the repair's widest stroke (§8.2).
+const GUARD_MAX_WIDTH: f32 = 3.0;
+/// \[calibration] The guard marks the pixels within this many px of a stroke's center points: a
+/// posterized one-pixel line falls beside its center as often as on it (research 15 §9.4: sailboat
+/// rigging recall at Detail 0.2, 0.58 with the centers alone, 0.69 with their neighbors).
+const GUARD_REACH: i64 = 1;
+
+/// The pixels at most [`GUARD_REACH`] from a center point of a significant thin stroke of `ridges` (a contrario
+/// −log₁₀ NFA ≥ 0, research 15 §2; median width at most [`GUARD_MAX_WIDTH`]) in `image`'s
+/// frame: the thin-structure guard of the palette (research 15 §7 item 4).
+fn stroke_guard(ridges: &edges::steger::Ridges, image: &RgbaImage) -> Vec<bool> {
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    let mut out = vec![false; w * h];
+    for (&(start, len, _), &sig) in ridges.chains.iter().zip(&ridges.significance) {
+        let range = start as usize..(start + len) as usize;
+        let mut widths: Vec<f32> = ridges.width[range.clone()].to_vec();
+        widths.sort_by(f32::total_cmp);
+        if sig < 0.0 || widths[widths.len() / 2] > GUARD_MAX_WIDTH {
+            continue;
+        }
+        for k in range {
+            let (x, y) = (ridges.x[k], ridges.y[k]);
+            for dy in -GUARD_REACH..=GUARD_REACH {
+                for dx in -GUARD_REACH..=GUARD_REACH {
+                    let (xx, yy) = (x.floor() as i64 + dx, y.floor() as i64 + dy);
+                    if xx >= 0 && yy >= 0 && (xx as usize) < w && (yy as usize) < h {
+                        out[yy as usize * w + xx as usize] = true;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// \[taste] Share of an edge chain's points on the guard (§8.1) for the chain to be a stroke's flank.
+const HATCHING_SHARE: f64 = 0.5;
+
+/// The hatching cue of the tracing by relevance (research 15 §7, item 5): an edge chain that
+/// runs along a significant thin stroke (half its points on the stroke guard) is a flank of a
+/// drawn line, kept (full relevance; the guard of the graphics alone only keeps a chain out of the
+/// detail class, which a drawing does not have).
+fn hatching_cue(relevance: &mut trace::classes::Relevance, edges: &edges::Edges, image: &RgbaImage) {
+    let guard = stroke_guard(&edges.ridges, image);
+    let w = image.width() as usize;
+    let h = image.height() as usize;
+    let n = relevance.guarded.len();
+    let (mut on, mut all) = (vec![0u32; n], vec![0u32; n]);
+    let p = &edges.points;
+    for i in 0..p.len() {
+        let c = p.chain[i] as usize;
+        if c >= n {
+            continue;
+        }
+        all[c] += 1;
+        let (x, y) = (p.x[i], p.y[i]);
+        if x >= 0.0 && y >= 0.0 && (x as usize) < w && (y as usize) < h && guard[y as usize * w + x as usize]
+        {
+            on[c] += 1;
+        }
+    }
+    for c in 0..n {
+        if all[c] > 0 && f64::from(on[c]) >= HATCHING_SHARE * f64::from(all[c]) {
+            relevance.guarded[c] = true;
+            relevance.score[c] = 1.0;
+        }
+    }
+}
+
 /// The signature the Preparation clean-up's strength is decided from, for `source` with the
 /// settings `options`, measured as the raster stages measure it (pixel art on the full-size
 /// input, then the classification and the noise model at the size analyzed), for the measurement
@@ -1327,7 +1419,7 @@ fn fit_params(o: &Options) -> fit::FitParams {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn two_color_square() -> RgbaImage {
@@ -1969,6 +2061,43 @@ mod tests {
         };
         let (e_off, e_on) = (error(&off.svg), error(&on.svg));
         assert!(e_on <= e_off * 1.05 + 1e-3, "{e_on} vs {e_off}");
+    }
+
+    /// A light noisy gradient with a dark one-pixel line, 80 px long at a slope of 1/8 (runs of
+    /// 8 px, under the light end's minimum area), a dark square of the same ink, and a dark speck.
+    pub(crate) fn line_on_gradient() -> RgbaImage {
+        let (w, h) = (160u32, 100u32);
+        let mut rng = crate::num::rng::Pcg32::new(15, 4);
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let n = (rng.next_f64() * 7.0).floor() as i32 - 3;
+                let line = (40..120).contains(&x) && y == 30 + (x - 40) / 8;
+                let square = (10..30).contains(&x) && (70..90).contains(&y);
+                let v = if line || square || (x, y) == (140, 80) { 60 } else { 170 + (x as i32) / 3 };
+                let v = (v + n).clamp(0, 255) as u8;
+                data.extend([v, v, v.saturating_add(10), 255]);
+            }
+        }
+        RgbaImage::new(w, h, data).expect("valid buffer")
+    }
+
+    #[test]
+    fn the_stroke_guard_finds_the_line_and_changes_nothing_at_the_default() {
+        let image = line_on_gradient();
+        // The line is a significant stroke, and the guard marks it, not the speck.
+        let s = Session::new(&image, &Options::default(), &mut || 0.0).expect("session");
+        let guard = stroke_guard(&s.edges.ridges, &image);
+        let on = (44..116).filter(|&x| guard[(30 + (x - 40) / 8) * 160 + x]).count();
+        assert!(on >= 65, "{on}");
+        assert!(!guard[80 * 160 + 140]);
+        // At the default Detail the guard changes nothing.
+        let default = |guard: bool| {
+            let mut o = Options::default();
+            o.experimental.stroke_guard = guard;
+            vectorize(&image, &o).expect("vectorize").svg
+        };
+        assert_eq!(default(false), default(true));
     }
 
     #[test]
