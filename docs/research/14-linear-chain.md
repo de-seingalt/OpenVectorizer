@@ -908,3 +908,197 @@ engravings are cleaned at 0.7, their noise at mid gray reading 9–54 codes: sal
 handwriting) cleaned because their antialiasing reads as noise of 3.4–10 codes, the two-level
 noise model of §7.1: ΔE −0.011 on the family, mostly one icon (phosphor rocket 1.25 → 0.33).
 
+
+## 9. Where the automatic clean-up harms, and a graded strength for noisy images
+
+The operator's request of 2026-12-16: improve the existing automatic rule (§3.4, §8) so that it
+stops harming the kinds of images it harms most, before adding anything. **Operator rule:** a change
+acts only on the signature type of groups of images, from signals measured before the clean-up; no
+per-image thresholds, names or lists; the worst cases are diagnostics, not targets; calibrated on
+the training sources and validated once on the held-out ones. The split is research 08's (one
+source in three held out by the md5 of its path, all variants together: 434 training cases, 253
+held out; research 15 §9.3 uses the same).
+
+**Result: not adopted.** A strength graded by the noise for images cleaned for their noise alone
+improves the default (ΔE −0.0011 / −0.0012 on training / held-out sources, nodes +0.2 / +0.4 %)
+but the light and detailed bands are mixed on the held-out sources (§9.5); it stays an experiment
+(`--experiment graded_noise`, off) for the operator (§9.6).
+
+### 9.1 Harm map
+
+`eval --jobs 1 --report-only` by category through `scripts/safe-run.sh`, at the default Detail,
+with the strength forced (`preprocessing.cleanStrength`) to 0, 0.35, 0.5, 0.7 and 1.0, beside
+the automatic choice (identical to `testdata/baseline.json` on all 687 cases; forced 0.7 and 0
+reproduce it on the 289 cleaned and 398 uncleaned cases bit for bit). Signals: `chain
+--signals-only` (the study's signals and the engine's two-level noise). J = ΔE + 0.43 · ln(nodes),
+the slope of the size/fidelity front at the default (§8.1 item 8).
+
+A case is **over-cleaned** when a lower strength lowers its ΔE by at least 0.02 without a worse J
+(the gain is not only paid in nodes), **under-cleaned** the same with a higher strength:
+
+| Family | n | cleaned | over-cleaned | ΔE gap (mean, worst) | under-cleaned | ΔE gap (mean, worst) |
+|---|---|---|---|---|---|---|
+| drawings | 3 | 3 | 1 | 0.171, 0.171 | 1 | 0.056, 0.056 |
+| graphics blur | 85 | 1 | 0 | — | 14 | 0.106, 0.426 |
+| graphics clean | 84 | 7 | 1 | 0.062, 0.062 | 1 | 0.028, 0.028 |
+| graphics half | 83 | 0 | 0 | — | 21 | 0.154, 0.601 |
+| graphics jpeg35 | 85 | 49 | 11 | 0.059, 0.178 | 11 | 0.121, 0.529 |
+| graphics jpeg75 | 85 | 42 | 12 | 0.055, 0.098 | 13 | 0.097, 0.286 |
+| graphics noise | 85 | 74 | 16 | 0.080, 0.502 | 2 | 0.032, 0.038 |
+| photos blur | 26 | 0 | 0 | — | 2 | 0.065, 0.110 |
+| photos clean | 26 | 24 | 1 | 1.078, 1.078 | 2 | 0.214, 0.259 |
+| photos half | 26 | 11 | 6 | 0.104, 0.242 | 5 | 0.074, 0.128 |
+| photos jpeg35 | 26 | 26 | 7 | 0.064, 0.157 | 4 | 0.133, 0.233 |
+| photos jpeg75 | 26 | 26 | 4 | 0.152, 0.268 | 5 | 0.043, 0.084 |
+| photos noise | 26 | 26 | 3 | 0.169, 0.243 | 3 | 0.090, 0.147 |
+
+(Pixel art, 18 cases, is never cleaned.) 62 over-cleaned cases (best lower strength: 0 for 32, 0.35
+for 21, 0.5 for 9) and 84 under-cleaned: **per case, the response to the strength is mostly noise**
+of the tracing (a case's ΔE is often not monotone in the strength: the great seal noise reads 2.716
+/ 2.471 / 2.698 / 2.973 at 0 / 0.35 / 0.5 / 0.7), so only what a family shares is a target. By
+family, mean change from 0.7 (ΔE · nodes · J):
+
+| Cleaned cases (auto 0.7) | n | 0 | 0.35 | 0.5 | 1.0 |
+|---|---|---|---|---|---|
+| drawings | 3 | +0.009 · +6 % · +0.019 | −0.008 · +2 % · −0.001 | +0.006 · +12 % · +0.025 | +0.012 · −6 % · +0.001 |
+| graphics clean | 7 | +0.130 · +0 % · +0.119 | −0.012 · −3 % · −0.030 | +0.002 · −2 % · −0.012 | +0.004 · +3 % · +0.006 |
+| graphics jpeg35 | 49 | +0.007 · +14 % · +0.026 | −0.003 · +9 % · +0.019 | −0.010 · +3 % · +0.001 | +0.018 · −10 % · −0.013 |
+| graphics jpeg75 | 42 | −0.015 · +4 % · −0.027 | −0.005 · +3 % · −0.002 | −0.007 · +0 % · −0.013 | +0.024 · −11 % · +0.011 |
+| graphics noise | 74 | +0.009 · +38 % · +0.065 | −0.001 · +10 % · −0.003 | −0.009 · +5 % · −0.013 | +0.012 · −11 % · −0.015 |
+| photos clean | 24 | −0.026 · +19 % · +0.053 | −0.017 · +9 % · +0.019 | −0.001 · +5 % · +0.019 | +0.063 · −9 % · +0.014 |
+| photos half | 11 | −0.100 · +27 % · +0.014 | −0.064 · +15 % · −0.004 | −0.027 · +7 % · +0.002 | +0.105 · −19 % · +0.011 |
+| photos jpeg35 | 26 | +0.006 · +19 % · +0.077 | +0.020 · +10 % · +0.052 | +0.005 · +4 % · +0.018 | +0.045 · −11 % · −0.012 |
+| photos jpeg75 | 26 | +0.025 · +20 % · +0.103 | +0.023 · +8 % · +0.045 | +0.016 · +5 % · +0.033 | +0.015 · −9 % · −0.033 |
+| photos noise | 26 | +0.053 · +24 % · +0.198 | +0.040 · +10 % · +0.101 | +0.017 · +6 % · +0.052 | +0.051 · −14 % · −0.026 |
+
+Most of the "harm" at 0.7 is the fidelity/size trade the rule was calibrated on: a lower strength
+lowers ΔE by paying nodes, and J is flat or worse. The one family harmed in both ΔE and J is
+**photos half** (the reduced photos cleaned as noisy: 9 of its 11 cleaned cases read 3.1–8.2 codes,
+and their ΔE falls monotonically from 0.7 to 0, by 0.03–0.24). On the uncleaned side, graphics
+jpeg35 that the JPEG test misses would gain at 0.7 (J −0.046 on 36 cases): adding a clean-up is not
+in this item's scope (decision 6 of §7).
+
+### 9.2 What the over-cleaned cases share
+
+Separability of the over-cleaned cases from the cases the clean-up helps (a lower strength worse by
+0.02 in J), case-weighted AUC (> 0.5: the over-cleaned read higher), by the reason of the clean-up
+and by side of the split; J at k = 0.43 unless "ΔE":
+
+| Signal | all cleaned | JPEG train | JPEG held out | noisy train | noisy held out | noisy train, ΔE | noisy held out, ΔE |
+|---|---|---|---|---|---|---|---|
+| over-cleaned / helped | 93 / 61 | 38 / 15 | 15 / 12 | 21 / 23 | 19 / 11 | 19 / 9 | 21 / 3 |
+| noise at mid gray | 0.34 | 0.37 | 0.34 | 0.33 | 0.34 | 0.14 | 0.06 |
+| far | 0.31 | 0.23 | 0.42 | 0.25 | 0.30 | 0.41 | 0.08 |
+| clip | 0.34 | 0.23 | 0.29 | 0.49 | 0.29 | 0.59 | 0.08 |
+| top-16 share | 0.83 | 0.93 | 0.71 | 0.82 | 0.87 | 0.58 | 0.76 |
+| crisp steps | 0.83 | 0.92 | 0.72 | 0.85 | 0.80 | 0.74 | 0.84 |
+| flat tiles | 0.69 | 0.89 | 0.71 | 0.55 | 0.57 | 0.46 | 0.57 |
+| ringing | 0.20 | 0.20 | 0.23 | 0.18 | 0.24 | 0.18 | 0.08 |
+| strong steps / MP | 0.33 | 0.22 | 0.29 | 0.44 | 0.39 | 0.29 | 0.25 |
+| megapixels | 0.16 | 0.09 | 0.31 | 0.13 | 0.17 | 0.24 | 0.10 |
+| JPEG score | 0.51 | 0.52 | 0.43 | 0.23 | 0.40 | 0.31 | 0.59 |
+
+- Over all cleaned cases the structure signals (top-16 share, crisp steps: 0.83) mostly tell
+  graphics from photos; within a reason they weaken on the held-out side (JPEG: 0.93 → 0.71).
+- Among the images cleaned for their noise alone (no JPEG flag), the **noise at mid gray** separates
+  the cases a lower strength helps in ΔE (AUC 0.14 / 0.06, i.e. 0.86 / 0.94 for "lower noise,
+  over-cleaned") on both sides: the cleaned cases just above the threshold (3–8 codes) are the
+  over-cleaned ones. The two-level noise does no better (far 0.41 / 0.08: unstable).
+- The worst cases at high noise (the oyster-shell texture photo clean, 11.6 codes; the great seal
+  and the Hokusai with added noise, 11.0 and 12.4) read like the noisy families the clean-up helps
+  (photos noise 9.4–21 codes, 23 of 26 best at 0.7 in J): no signal of the signature separates them
+  (the oyster clean reads far 3.0 against a noise at mid gray of 11.6, a texture read as grain, but
+  the rules on far are worse in J on the training sources, and those on the lower of the noise at
+  mid gray and a multiple of far or of max(far, clip) lose on the held-out ones, §9.3).
+
+### 9.3 Candidate rules (simulated, then run)
+
+Simulated per case from the ladder (the nearest measured strength), all cases, training then
+held-out sources (change of mean ΔE, of mean J, nodes, salient zones lost):
+
+| Rule (others unchanged) | training | held out |
+|---|---|---|
+| JPEG and top-16 share ≥ 0.8 → 0 | −0.0002 · −0.0021 · 0.0 % | −0.0007 · **+0.0012** · 0.0 % |
+| JPEG and crisp steps ≥ 0.15 → 0 | −0.0003 · −0.0032 · 0.0 % | −0.0012 · **+0.0006** · 0.0 % |
+| noisy and crisp steps ≥ 0.05 → 0.35 | −0.0022 · −0.0018 · +0.4 % | **+0.0017 · +0.0021** · +0.3 % |
+| noisy and megapixels < 0.3 → 0.35 | −0.0026 · −0.0021 · +0.4 % | **+0.0016 · +0.0020** · +0.3 % |
+| noisy and far < 3.5 → 0.35 | −0.0004 · +0.0004 · +1.2 % | −0.0025 · −0.0005 · +2.0 % |
+| noisy and noise at mid gray < 8 → 0.35 | −0.0012 · −0.0004 · +0.6 % | −0.0011 · −0.0001 · +0.8 % |
+| noisy: 0.7 × min(1, noise at mid gray / 10) | −0.0011 · −0.0004 · +0.4 % | −0.0009 · −0.0002 · +0.4 % |
+
+The rules on the structure signals and on the size win on the training sources and lose on the
+held-out ones: **rejected**. The rules on the noise at mid gray hold on both sides; the continuous
+one has no threshold of its own (a strength proportional to the noise, at the full 0.7 from the
+noise of the noisy families) and agrees with §3.2 (0.1–0.2 at 3 codes on synthetic ground truth).
+Run as such (`FULL_NOISE_CODES` = 8, 10, 12; strength = 0.7 × min(1, noise / FULL) for an image
+cleaned for its noise alone; JPEG unchanged):
+
+| FULL (codes) | training ΔE · J · nodes · salient lost | held out ΔE · J · nodes · salient lost |
+|---|---|---|
+| **8** | −0.0011 · **−0.0007** · +0.25 % · −1 | −0.0012 · +0.0002 · +0.36 % · −2 |
+| 10 | −0.0009 · −0.0002 · +0.49 % · −7 | −0.0013 · −0.0023 · +0.62 % · −10 |
+| 12 | −0.0010 · +0.0004 · +1.32 % · −5 | +0.0016 · +0.0030 · +1.00 % · −7 |
+
+8 is the best on the training sources (J and ΔE); 12 starts to lower the noisy families and loses on
+the held-out ones.
+
+### 9.4 The graded rule at the default (FULL = 8, against `testdata/baseline.json`)
+
+26 cases change (13 training, 13 held out); the families that do not change are identical:
+
+| Set | n | changed | ΔE | p95 | nodes | bytes | SVG/PNG | salient lost |
+|---|---|---|---|---|---|---|---|---|
+| training, all | 434 | 13 | −0.0011 | −0.000 | +0.2 % | +0.2 % | 0.378 → 0.375 | 725 → 724 |
+| graphics clean | 56 | 3 | −0.0015 | +0.000 | −0.0 % | −0.0 % | 0.535 → 0.545 | 6 → 6 |
+| graphics noise | 56 | 5 | +0.0000 | +0.000 | −0.0 % | −0.0 % | 0.031 → 0.031 | 8 → 8 |
+| photos clean | 15 | 1 | +0.0005 | +0.008 | +0.2 % | +0.2 % | 2.409 → 2.409 | 60 → 60 |
+| photos half | 15 | 4 | −0.0262 | −0.021 | +4.6 % | +4.2 % | 2.742 → 2.974 | 191 → 190 |
+| held out, all | 253 | 13 | −0.0012 | −0.001 | +0.4 % | +0.3 % | 0.553 → 0.529 | 530 → 528 |
+| graphics clean | 29 | 3 | −0.0007 | −0.003 | −0.0 % | −0.1 % | 0.644 → 0.644 | 9 → 9 |
+| graphics noise | 29 | 4 | −0.0001 | +0.000 | +0.1 % | +0.1 % | 0.031 → 0.031 | 9 → 9 |
+| photos clean | 11 | 2 | +0.0004 | +0.011 | +0.2 % | +0.1 % | 3.490 → 3.490 | 48 → 46 |
+| photos half | 11 | 4 | −0.0254 | −0.028 | +7.0 % | +6.3 % | 3.470 → 3.470 | 134 → 134 |
+
+The over-cleaned group of §9.1: training (35 cases) ΔE −0.0108, nodes +1.3 %; held out (27) ΔE
+−0.0044, +1.4 %; only its noisy, weakly noisy members change (photos half −0.106 / −0.040 on the
+three of each side). Diagnostics: the coral-reef photo half 9.193 → 8.979 (of a gap of 0.242), the
+autumn photo half 7.886 → 7.787, the Alhambra stucco half 6.099 → 5.938, the bike icon 0.333 →
+0.271, the phosphor rocket 0.329 → 0.334; the oyster-shell texture photo (clean and q75), the great
+seal noise and the Hokusai noise are unchanged (noise ≥ 8 codes, or JPEG). Sailboat rigging
+(`finedetail --vectorize`, Detail 0.2 / 0.6 / 0.9): 0.520 / 0.717 / 0.722, unchanged (a JPEG, not
+touched by the rule).
+
+### 9.5 The light and detailed bands
+
+The same rule at Detail 0.2 and 0.9 (the band factors multiply the graded base), against the
+default rule at the same Detail; J at the band's slope (light k = 2.0, detailed k = 0.17):
+
+| Detail | side | ΔE | nodes | salient lost | J | families that move |
+|---|---|---|---|---|---|---|
+| 0.2 | training | +0.0008 | +0.1 % | 1800 → 1804 | −0.0003 | photos half **+0.025** (one case +0.56), graphics noise +0.003 |
+| 0.2 | held out | −0.0015 | +0.4 % | 1111 → 1110 | **+0.0063** | photos half −0.032 for +9.6 % nodes |
+| 0.9 | training | −0.0012 | +0.3 % | 504 → 498 | −0.0002 | photos half −0.015, graphics clean −0.004 |
+| 0.9 | held out | +0.0008 | +0.8 % | 365 → 358 | **+0.0014** | graphics clean **+0.018** (the rocket 0.384 → 1.249 at strength 0.24) |
+
+At the light end the reduced photos trade ΔE for nodes at a slope where nodes count most (held-out
+J worse); at the detailed end the phosphor rocket loses the palette effect of research 15 §4.3 once
+its strength falls under about 0.3 (the thin-line icons gain: lucide settings 0.668 → 0.335, for 84
+→ 234 nodes). Three large photos (> 1 MP) move at Detail 0.9 with an unchanged strength (old door
+jpeg75 and noise, rusty chain clean, ±0.02 ΔE): run-to-run variation of the HQ-off budget, not of
+the rule.
+
+### 9.6 Decision for the operator
+
+The acceptance of the request holds at the default (both sides better, no family worse beyond
++0.0005, salient zones lost 725 → 724 and 530 → 528, nodes +0.2 / +0.4 %, sailboat unchanged), but
+the two other bands each have one family worse on one side, and the gain is small against the
+benchmark's noise (−0.001 ΔE overall; −0.026 on the reduced photos). **Not adopted, no baseline
+change**; the rule is kept as `--experiment graded_noise` (off; `FULL_NOISE_CODES` = 8). Options:
+
+1. Adopt it as is: the default and the reduced photos gain; the detailed end of the rocket and the
+   light end of the reduced photos lose.
+2. Adopt it with the rocket's palette effect moved where it belongs (research 15 §9.3,
+   `vetoed_smoothing`), then remeasure the detailed band.
+3. Leave the rule as it is: what the benchmark calls over-cleaning is mostly the size/fidelity trade
+   of §3.3, and the worst cases (a textured photo read as grainy, engravings and seals under added
+   noise) share no measured signal with each other that the noisy families do not share too.
