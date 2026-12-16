@@ -661,12 +661,12 @@ split 1.0, k_s 1, k_a 4) and at R_min 0.5:
 |---|---|---|---|---|---|---|---|---|---|
 | relevance_trace | +0.0336 | +0.115 | −11.5 % | −7.5 % | 2.688 → 2.576 | 985 → 1012 | +0.212 | +0.191 | +0.120 |
 | + stroke_guard | identical (0 cases differ) | | | | | | | | |
-| + guard, hatching kept out of detail | +0.0322 | +0.109 | −11.1 % | −7.2 % | 2.688 → 2.581 | 985 → 1012 | +0.209 | +0.188 | +0.116 |
+| + guard, hatching kept out of detail | +0.0324 | +0.108 | −11.2 % | −7.2 % | 2.688 → 2.581 | 985 → 1012 | +0.209 | +0.188 | +0.116 |
 | + guard, hatching kept (full relevance) | +0.0321 | +0.107 | −11.1 % | −7.2 % | 2.688 → 2.579 | 985 → 1010 | +0.203 | +0.184 | +0.114 |
 | R_min 0.5 | +0.0460 | +0.168 | −15.1 % | −9.6 % | 2.688 → 2.533 | 985 → 1025 | +0.246 | +0.283 | +0.143 |
 | R_min 0.5, guard, hatching | +0.0442 | +0.159 | −14.6 % | −9.2 % | 2.688 → 2.533 | 985 → 1022 | +0.239 | +0.279 | +0.139 |
 
-(Photos alone at the defaults: +0.0309 ΔE, −11.6 % nodes; with guard and hatching kept +0.0296,
+(Photos alone at the defaults: +0.0309 ΔE, −11.6 % nodes; with guard and hatching kept +0.0295,
 −11.1 %.)
 
 - The guard as built (§9.4) acts only under the default Detail, so at the default it changes
