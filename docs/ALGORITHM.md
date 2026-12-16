@@ -259,6 +259,8 @@ raster stages. A sharp drawing's prepared image is the analyzed image itself. Th
 keeps only its blur (`detection.edges.input.blur`); the similar-color zones keep their choice of
 image (prepared or before the clean-up).
 
+**Experiments on the noise rule** (research 15 §7 items 2–3, §9; off). `two_level_noise`: the rule reads max(far, clip) of §4.3 item 6 instead of the noise at mid gray; `two_level_veto`: the noise at mid gray, unless max(far, clip) is under 0.45 codes (an antialiased flat drawing or an engraving whose structure the model reads as grain is not cleaned); `vetoed_smoothing=k`: the palette's automatic smoothing of an image the veto rejected is raised by k. Measured: the two-level rule cleans blurred and reduced photos whose dark tiles hold texture (photos blur +0.034 ΔE) and gains nothing on the noisy black-and-white drawings; the veto with k = 0.15 gives −0.0002 ΔE overall (drawings −0.008, salient zones lost 7 → 6, the phosphor rocket 0.33 as today): kept as experiments.
+
 On a cleaned image the localizers, the blur estimate and Steger read a **second calibration set**
 (`calib::Tables::calibrated_cleaned`, generated with the first by `calibrate --write` on the same
 scenes passed through the clean-up at 0.7): on a cleaned image the first set underestimates the
@@ -415,6 +417,8 @@ A stroke of width W ≲ 3–4 px gives two edges too close to be localized separ
 - **False blending ridge**: between two colors of similar lightness, the lightness of their blend (anti-aliasing in gamma sRGB) falls outside the interval of the two, and a ridge of L runs along the edge. A ridge whose L contrast is below half the Oklab contrast of an edge point less than 0.6 px away is removed.
 - **Ridge / edge-pair threshold**: c = 2.4 (σ₀ = 1) and 2.9 (σ₀ = 0.7), measured: at 2 px, the flanks derived from the ridge are at 0.19 px and the two edges at 0.31 px; at 3 px, 0.18 versus 0.085 px.
 - **Limitations**: computing on L alone misses strokes of the same lightness as their background (recall of 88 to 91% on randomly drawn colors, over 95% on dark strokes on a light background); a few spurious ridge points remain on 3 to 4 px strokes (2% of their length) and on noise (190 points per MP for a noise of 10 codes). Edge points located on the flanks of a retained ridge are flagged.
+
+**Significance of a ridge chain** (research 15 §2, §7 item 4). While the candidates are searched, the line response |λ| of every interior pixel goes into a histogram (bins by the bits of |λ| as an `f32`, 64 per octave: the same on every platform). Each chain gets its a contrario significance −log₁₀ NFA = −log₁₀ N_chains − (L/2) log₁₀ H(μ), μ the 10th percentile of |λ| along the chain and H the share of the pixels at least as strong (`Ridges.significance`); at least 0 (NFA ≤ 1) is significant. It is read only by the thin-structure guard (§8.1), an experiment.
 
 **Measured in P3 (edge pairs of thin strokes).** Where ridge recall collapses (2.5 to 4 px), both flanks are found correctly as edges: on dark vertical strokes on a light background, one point per row on each flank, at 0.06 px (3 px), 0.03 px (3.5 px) and 0.01 px (4 px) on a sharp image, 0.14, 0.07 and 0.03 px with a blur of 0.7 px and a noise of 2 codes (the error is mostly a bias: the two windows pull on each other). Thinner, the flanks are still detected but shifted and attenuated: 0.15 and 0.26 px at 2 px width (88% contrast), 0.74 and 0.33 px at 1 px (58% contrast). The association accounts for this (§9.2).
 
@@ -671,6 +675,9 @@ are gradients (`crates/eval`).
 ### 8.1 Posterization (existing)
 
 Unchanged: adjustable bilateral denoising, Oklab k-means palette, labels, components, inter-pixel edge cycles, splitting at junctions into **shared boundaries**. Each boundary between two regions is a single object, used by both contours; this is what rules out geometric holes and overlaps. The fixed area filter is complemented by merging regions below the tolerance (§3.5).
+
+**Thin-structure guard** (experiment `stroke_guard`, off; research 15 §7 item 4, §9). The pixels within 1 px of the center points of the significant thin strokes (§5.7: NFA ≤ 1, median width ≤ 3 px) form the guard, read by the palette (the strokes are found before it in the chain). A region holding a guarded pixel is spared by the minimum area down to the minimum area of the default Detail (4.5 px), and, where Detail merges colors more than at the default (merge part under its default value), a guarded pixel whose group's lightness differs from its own by more than 0.05 takes the group nearest to its color when that group lies on the stroke's side. From the default Detail up it changes nothing; at the light end it keeps the rigging of the sailboats (recall of the significant rigging points in the SVG at Detail 0.2: 0.52 → 0.70), for +5.5 % nodes on the benchmark at Detail 0.2 (ΔE −0.016): not adopted (research 15 §9.4).
+Under `relevance_trace`, `stroke_hatching` gives the edge chains that run along the guard (half their points on it) full relevance (§9.5); measured, it recovers 0.007 of the 0.17 ΔE the engravings lose under `relevance_trace` (research 15 §9.5).
 
 ### 8.2 Guide-driven topology repair (F′)
 

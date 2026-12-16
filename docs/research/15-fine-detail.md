@@ -427,7 +427,7 @@ planned; otherwise the question is closed with numbers.
 - **E.** Feasible (TEED, MIT, 58 k parameters; deterministic only with our own runtime), not
   justified by any measurement; a dev-only trial first.
 
-## 7. Plan (for approval; not started)
+## 7. Plan (approved; items 1–4 carried out, §9)
 
 Each item: goal · files · tests · acceptance. Engine items through `eval --baseline` (`--jobs 1`,
 by category, `scripts/safe-run.sh`), `cargo test`, clippy and the golden test; a new baseline only
@@ -511,5 +511,180 @@ precision), with the one signal §2 found missing; item 6 settles the AI questio
 - `FINE_PROTECT=rule [FINE_PROTECT_MODE=along] openvectorizer eval --pre-clean auto …`: the harness
   of research 14 with the protection of §3.
 
-Both live on the study branch; proposed to keep `finedetail` as a dev command (it is the sailboat
-check of every item of §7), and to drop the `FINE_PROTECT` switch with the protection itself.
+`finedetail` is kept as a dev command (the sailboat check of every item of §7; `--detail-only`
+runs only the engine at Detail 0.2, 0.6 and 0.9, `--experiment` sets engine variants); the
+`FINE_PROTECT` switch of `eval` is removed (§9.1).
+
+## 9. Implementation (items 1–4 of §7, and research 13 items 5–6 remeasured)
+
+Benchmark runs: `eval --jobs 1 --report-only`, by category, through `scripts/safe-run.sh`. ΔE and
+p95 are differences of the means, nodes and bytes relative changes, SVG/PNG the median of the
+SVG / PNG-24 size ratio, "salient lost" the sum over the cases. Sailboat check: `finedetail
+--files …sunset-key-and-sailboats… --variants clean --roi 520,235,640,322 --vectorize
+--detail-only`, recall of the rigging's significant ridge points in the rendered SVG.
+
+### 9.1 Item 1: the two-level noise in the signature (adopted; no output change)
+
+`raster::two_level` measures far and clip (§4.2) on the luma of the analyzed image, as integers
+and order statistics (deterministic; one pass over the luma, one over the 8 × 8 tiles). The
+clean-up's `Signature` carries it, the inspection report gives it (`CleanupReport.noiseFar`,
+`noiseClipped`), and Preparation › Clean-up shows it under Technical details ("Noise away from
+edges", "Noise in pure blacks and whites"). `finedetail` reads the engine's values; `chain` writes
+them per case.
+
+- The engine's values equal the study's estimator bit for bit on all 687 cases but the 18 pixel-art
+  ones, which the engine measures on its image of one pixel per cell (they are never cleaned).
+  max(far, clip): clean graphics 0–1.35, noisy graphics 3.21–6.67 (85 / 85 at ≥ 3), engravings
+  0–0.74, as §4.2.
+- Not measured in §4.2: four reduced graphics read 6.5–11.9 codes at their clipped levels (three
+  transparent logos and a small icon: the halving leaves soft antialiasing in tiles without a
+  40-code step), and 12 of 26 reduced photos read ≥ 3 (dark tiles holding texture).
+- Benchmark identical to `testdata/baseline.json` on all 687 cases (every field but the times).
+
+### 9.2 Item 2: the noise rule (three variants; not adopted)
+
+Variant (b), the plan's rule (JPEG, or max(far, clip) ≥ 3), against today (43 cases change):
+
+| Set | n | changed | ΔE | p95 | nodes | bytes | SVG/PNG | salient lost |
+|---|---|---|---|---|---|---|---|---|
+| all | 687 | 43 | +0.0028 | +0.009 | −1.2 % | −1.1 % | 0.423 → 0.423 | 1255 → 1268 |
+| drawings | 3 | 3 | +0.0086 | +0.490 | +6.2 % | +5.6 % | 3.107 → 3.065 | 7 → 3 |
+| graphics | 510 | 22 | +0.0019 | +0.007 | 0.0 % | 0.0 % | 0.284 → 0.284 | 270 → 270 |
+| photos | 156 | 18 | +0.0062 | +0.007 | −1.3 % | −1.2 % | 2.684 → 2.670 | 978 → 995 |
+
+The eleven noisy black-and-white graphics are now cleaned, and gain nothing (+0.0002 on graphics
+noise, nodes −0.0 %: they have few nodes already); the seven antialiased graphics are no longer
+cleaned (±0.03 each, but the phosphor rocket 0.33 → 1.25); the engravings regain their salient zones
+(7 → 3) but two of three lose ΔE (Cheshire +0.07, Dürer +0.12; Alice −0.17). The photos decide
+against it: eight blurred photos are now cleaned (photos blur +0.034 ΔE, −11.6 % nodes), their
+clipped tiles hold dark texture, not noise; two photos with real grain (noise at mid gray 6.9 and
+9.0 codes) read far < 1.3 and are no longer cleaned (+0.21, +0.04). **Rejected.**
+
+Variant (c), (b) plus the flat-color drawings (top-16 share ≥ 0.98, crisp steps ≥ 0.7) cleaned at
+0.35 / 0.5 / 0.7 (measured on the veto below, graphics clean, half and JPEG; 56 cases change):
+without the rocket, +0.0010 / +0.0022 / +0.0019 ΔE per changed case for −1.2 / −0.9 / +1.4 %
+nodes and one more salient zone lost; J_k (k = 0.43) on the training sources 2.7136 → 2.7125 /
+2.7133 / 2.7123, a gain made of the rocket alone. **Rejected**: flat-color drawings are not cleaned.
+
+Variant (v), a departure from the plan measured on (b)'s cases: the noise at mid gray, **vetoed**
+when max(far, clip) is under 0.45 codes (the estimator's second step): the image has no measurable
+noise in its flat areas nor at its clipped levels, so what the model reads is its structure. It
+changes exactly the seven antialiased graphics and two engravings (Alice, Cheshire); Dürer's
+rhinoceros (0.74) and every photo keep today's rule. Alone: +0.0012 ΔE overall (drawings −0.032,
+salient lost 7 → 5; graphics clean +0.0107, the rocket).
+
+### 9.3 Item 3: the rocket's gain in the palette (with the veto; not adopted)
+
+The palette's own smoothing at the default raised for every uncleaned graphic (the `denoise`
+column at Detail 0.6, 0.7 → 0.85 or 1.0; graphics clean, blur and half under the veto, 253 cases):
+
+| Smoothing | training ΔE / J_k | held-out ΔE / J_k | nodes | salient lost | rocket |
+|---|---|---|---|---|---|
+| 0.7 (today) | 0.6858 / 2.9408 | 0.8145 / 3.1802 | | 168 | 1.252 |
+| 0.85 | 0.6995 / 2.9497 | 0.8369 / 3.2006 | −4.8 % | 190 | 0.332 |
+| 1.0 | 0.7067 / 2.9533 | 0.8476 / 3.2063 | −6.7 % | 186 | 0.333 |
+
+A stronger column is worse on both sets: the rocket's need is not the uncleaned graphics' need.
+What the rocket shares with the other vetoed images is the signal itself (antialiasing read as
+grain), so the smoothing is raised **only on the vetoed images** (`vetoed_smoothing=k`, the
+column + k while automatic). On the nine vetoed cases (training: Cheshire, bike, heart, house;
+held-out: Alice, settings, rocket, badge, note), sum of ΔE: veto alone 12.204 / 11.443, +0.15
+12.115 / 10.592, +0.3 12.213 / 10.607; +0.15 is the best on both. Veto + 0.15 against today:
+
+| Set | n | changed | ΔE | p95 | nodes | bytes | SVG/PNG | salient lost |
+|---|---|---|---|---|---|---|---|---|
+| all | 687 | 9 | −0.0002 | +0.001 | 0.0 % | −0.0 % | 0.423 → 0.423 | 1255 → 1254 |
+| drawings | 3 | 2 | −0.0083 | +0.285 | +0.4 % | −0.2 % | 3.107 → 3.107 | 7 → 6 |
+| graphics | 510 | 7 | −0.0002 | −0.000 | 0.0 % | 0.0 % | 0.284 → 0.284 | 270 → 270 |
+
+The rocket 0.332 (≤ 0.40), the clean graphics −0.0012. Against the acceptance of §7 items 2–3:
+mean ΔE better and no family worse, but graphics noise is not 0.005 better (the eleven are neutral
+under every variant) and the engravings keep 6 salient zones lost of 28 (target ≤ 3: only (b)
+reaches it, at +0.12 ΔE on Dürer). The gain (−0.0002) is within the noise of the benchmark: **not
+adopted**, the three switches stay experiments (`two_level_noise`, `two_level_veto`,
+`vetoed_smoothing`), for the operator (§9.6).
+
+### 9.4 Item 4: the thin-structure guard (`stroke_guard`; not adopted)
+
+The guard: the pixels within 1 px of the center points of the significant thin strokes (the
+Steger chains of the prepared image, NFA ≤ 1 by the line-response histogram the ridge search now
+keeps, median width ≤ 3 px). As built, after the measurements below:
+
+1. a region holding a guarded pixel is spared by the minimum area **down to the minimum area of
+   the default Detail** (4.5 px);
+2. where Detail merges colors more than at the default (the merge part under its default), a
+   guarded pixel whose group differs from its own lightness by more than 0.05 L takes the group
+   nearest to its color, when that group lies on the stroke's side.
+
+So the default and the detailed end are unchanged, and the light end draws a thin stroke as the
+default would. Sailboat (recall of the significant rigging points; ΔE; nodes):
+
+| Variant | Detail 0.2 | Detail 0.6 | Detail 0.9 |
+|---|---|---|---|
+| today | 0.520 · 6.709 · 13,027 | 0.717 · 3.903 · 135,798 | 0.722 · 2.948 · 509,432 |
+| spared by the minimum area, centers only | 0.583 · 6.682 · 14,500 | 0.749 · 3.884 · 139,789 | 0.735 · 2.946 · 510,850 |
+| + group of the source colors kept apart | no change (every source of the light palette holds guarded pixels) | | |
+| centers ± 1 px, no floor | 0.673 · 6.656 · 16,666 | 0.753 · 3.852 · 154,114 | 0.762 · 2.940 · 516,939 |
+| centers ± 1 px, NFA gate 10⁻³ | 0.605 · 6.693 · 14,111 | 0.771 · 3.888 · 141,141 | 0.740 · 2.945 · 512,154 |
+| centers ± 1 px, chains ≥ 20 points | 0.525 · 6.707 · 13,028 | 0.717 | 0.722 |
+| ± 1 px, floor 4.5 px | 0.592 · 6.671 · 14,092 | unchanged | unchanged |
+| **± 1 px, floor 4.5 px, colors (as built)** | **0.695** · 6.670 · 14,056 | **unchanged** (0.717) | **unchanged** (0.722) |
+| the colors at every Detail | 0.695 | 0.677 | 0.722 |
+
+The rigging is made of short, modestly significant chains (a length gate of 20 points removes the
+whole effect), the same kind as a photo's texture ridges: without the floor, the guard costs the
+photos +16.7 % nodes at the default for −0.050 ΔE (dJ +0.017 at k = 0.43, a worse front than
+Detail's).
+
+Benchmark at Detail 0.2 (all 687 cases), guard against none:
+
+| Set | n | changed | ΔE | p95 | nodes | bytes | SVG/PNG | salient lost |
+|---|---|---|---|---|---|---|---|---|
+| all | 687 | 378 | −0.0164 | −0.067 | +5.5 % | +5.4 % | 0.265 → 0.269 | 2911 → 2818 |
+| drawings | 3 | 3 | −0.1883 | −0.994 | +6.5 % | +6.1 % | 1.932 → 1.995 | 9 → 5 |
+| graphics | 510 | 219 | −0.0084 | −0.024 | +5.2 % | +5.0 % | 0.177 → 0.184 | 528 → 505 |
+| photos | 156 | 156 | −0.0413 | −0.199 | +5.5 % | +5.4 % | 0.486 → 0.528 | 2374 → 2308 |
+| pixel art | 18 | 0 | 0 | 0 | 0 | 0 | | 0 → 0 |
+
+Thin-line icons (lucide, 66 cases): 10 change, +0.0011 ΔE, +2.3 % nodes; the thin-lines synthetic
+scene −0.0010. Acceptance of §7 item 4: the sailboat targets hold (0.695 ≥ 0.65; 0.717 and 0.722
+unchanged), mean ΔE and salient zones are better, but **nodes +5.5 % against +2 % allowed**: at the
+light end's slope (k = 2.0) the trade is worse than moving Detail (dJ ≈ +0.09). **Not adopted**;
+the switch stays an experiment.
+
+### 9.5 Research 13 items 5–6 remeasured on the guard (report only)
+
+Photos and drawings (159 cases) against today; `relevance_trace` at its defaults (R_min 0.35,
+split 1.0, k_s 1, k_a 4) and at R_min 0.5:
+
+| Variant | ΔE | p95 | nodes | bytes | SVG/PNG | salient lost | Alice | Cheshire | Dürer |
+|---|---|---|---|---|---|---|---|---|---|
+| relevance_trace | +0.0336 | +0.115 | −11.5 % | −7.5 % | 2.688 → 2.576 | 985 → 1012 | +0.212 | +0.191 | +0.120 |
+| + stroke_guard | identical (0 cases differ) | | | | | | | | |
+| + guard, hatching kept out of detail | +0.0322 | +0.109 | −11.1 % | −7.2 % | 2.688 → 2.581 | 985 → 1012 | +0.209 | +0.188 | +0.116 |
+| + guard, hatching kept (full relevance) | +0.0321 | +0.107 | −11.1 % | −7.2 % | 2.688 → 2.579 | 985 → 1010 | +0.203 | +0.184 | +0.114 |
+| R_min 0.5 | +0.0460 | +0.168 | −15.1 % | −9.6 % | 2.688 → 2.533 | 985 → 1025 | +0.246 | +0.283 | +0.143 |
+| R_min 0.5, guard, hatching | +0.0442 | +0.159 | −14.6 % | −9.2 % | 2.688 → 2.533 | 985 → 1022 | +0.239 | +0.279 | +0.139 |
+
+(Photos alone at the defaults: +0.0309 ΔE, −11.6 % nodes; with guard and hatching kept +0.0296,
+−11.1 %.)
+
+- The guard as built (§9.4) acts only under the default Detail, so at the default it changes
+  nothing under `relevance_trace` (its benchmark with the guard on equals the one without, and the
+  default benchmark with only the guard on equals today's on all 159 cases).
+- Reading the guard in the tracing instead (`stroke_hatching`: an edge chain with half its points
+  on the guard is a stroke's flank) does not stop the engravings' loss: they are `sparse` (no
+  detail class), so their loss is in the simplified class, and even full relevance for the flanks
+  recovers 0.004–0.009 of their 0.12–0.21. **The engravings' loss is not on their thin strokes**:
+  it is on the boundaries the hatching's posterization draws between the strokes (regions of
+  mixed ink and paper), which no stroke detector marks. Research 13 item 7 should look there.
+- Nothing adopted; `relevance_trace` stays an experiment, off.
+
+### 9.6 Open decisions
+
+1. The noise rule: today's (no change), or `two_level_veto` with `vetoed_smoothing=0.15`
+   (−0.0002 ΔE, drawings −0.008, the rocket kept at 0.33): within the noise; not adopted.
+2. The guard at the light end: −0.016 ΔE and 93 fewer salient zones lost for +5.5 % nodes at
+   Detail 0.2 (sailboat rigging 0.52 → 0.70). It is outside the +2 % budget of §7; adopting it
+   would mean accepting the light end as "simpler, but the strokes stay".
+3. The engravings under `relevance_trace`: the cue is not their strokes (§9.5).
