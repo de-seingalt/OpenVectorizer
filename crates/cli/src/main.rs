@@ -133,6 +133,13 @@ enum Command {
         dump: Option<PathBuf>,
         #[arg(long, value_delimiter = ',', default_values_t = vec![0.0f32, 0.35, 0.5, 0.7, 1.0])]
         strengths: Vec<f32>,
+        /// With `--vectorize`: only the engine at Detail 0.2, 0.6 and 0.9 (the thin-structure
+        /// check of research 15 §7).
+        #[arg(long)]
+        detail_only: bool,
+        /// Engine variants for the vectorizations (`name=value`, as `eval --experiment`).
+        #[arg(long)]
+        experiment: Vec<String>,
     },
     /// Measure the raster analysis of the custom algorithm (input classes, noise, timings).
     Analyze {
@@ -541,6 +548,8 @@ fn main() -> Result<()> {
             vectorize,
             dump,
             strengths,
+            detail_only,
+            experiment,
         } => finebench::run(&finebench::FineArgs {
             corpus: &corpus,
             files: &files,
@@ -552,6 +561,14 @@ fn main() -> Result<()> {
             roi: (roi.len() == 4).then(|| [roi[0], roi[1], roi[2], roi[3]]),
             vectorize,
             dump: dump.as_deref(),
+            detail_only,
+            base: {
+                let mut o = Options::default();
+                for spec in &experiment {
+                    o.experimental.set(spec).map_err(anyhow::Error::msg)?;
+                }
+                o
+            },
             strengths: &strengths,
         }),
         Command::Chain { corpus, variants, filter, out, signals_only } => {

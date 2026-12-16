@@ -263,7 +263,9 @@
         "noisy": "grainy image",
         "clean": "sharp image"
       },
-      "noiseMid": "Noise at mid gray"
+      "noiseMid": "Noise at mid gray",
+      "noiseFar": "Noise away from edges",
+      "noiseClipped": "Noise in pure blacks and whites"
     },
     "edges": {
       "name": "Edges",

@@ -269,7 +269,9 @@
         "noisy": "image granuleuse",
         "clean": "image nette"
       },
-      "noiseMid": "Bruit au gris moyen"
+      "noiseMid": "Bruit au gris moyen",
+      "noiseFar": "Bruit loin des contours",
+      "noiseClipped": "Bruit dans les noirs et blancs purs"
     },
     "edges": {
       "name": "Contours",

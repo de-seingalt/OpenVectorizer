@@ -12,9 +12,11 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::RgbaImage;
 use crate::analysis::Analysis;
 use crate::options::{DEFAULT_DETAIL, Options};
 use crate::raster::oklab::{decode, decode_slope};
+use crate::raster::two_level::TwoLevelNoise;
 
 /// \[calibration] Noise at mid gray (8-bit codes, mean of R, G, B) from which an image is cleaned
 /// (research 14 §3.4: the noisy families of the benchmark read 10–11 codes, the clean ones 0–2.3;
@@ -52,6 +54,7 @@ pub enum CleanupReason {
 }
 
 /// The signals the strength is decided from, measured before the clean-up.
+#[allow(clippy::struct_excessive_bools)] // independent findings about the image, and switches
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Signature {
     pub pixel_art: bool,
@@ -60,16 +63,87 @@ pub struct Signature {
     /// Noise at mid gray (8-bit codes, mean of R, G, B), from the noise model (after the user's
     /// factor on it).
     pub noise_mid: f64,
+    /// The noise away from the strong steps and at the clipped levels (research 15 §4), measured
+    /// on the luma of the analyzed image.
+    pub two_level: TwoLevelNoise,
+    /// The user's factor on the noise model, which scales the two-level noise as it scales the
+    /// noise at mid gray.
+    pub noise_factor: f64,
+    /// Experiments (research 15 §7 item 2): the noise rule reads the two-level noise; a
+    /// flat-color drawing (`flat`, measured only for that experiment) is cleaned at `flat_clean`.
+    pub two_level_rule: bool,
+    pub flat: bool,
+    pub flat_clean: Option<f32>,
+}
+
+/// \[calibration] A flat-color drawing (research 14 §3.4): at least this share of the pixels in
+/// its 16 most frequent colors, and at least this share of its strong steps crisp.
+const FLAT_TOP16: f64 = 0.98;
+const FLAT_CRISP: f64 = 0.7;
+
+/// Whether `image` is a flat-color drawing: [`FLAT_TOP16`] of its pixels in its 16 most frequent
+/// colors and [`FLAT_CRISP`] of its strong luma steps (40 codes) flat on both sides within 2 px
+/// (research 14 §3.4, `chain`'s signals).
+pub fn flat_drawing(image: &RgbaImage) -> bool {
+    let px = image.data().as_chunks::<4>().0;
+    let mut colors: Vec<u32> = px.iter().map(|p| u32::from_le_bytes(*p)).collect();
+    colors.sort_unstable();
+    let mut runs: Vec<usize> = colors.chunk_by(|a, b| a == b).map(<[u32]>::len).collect();
+    drop(colors);
+    runs.sort_unstable_by(|a, b| b.cmp(a));
+    let n = px.len().max(1);
+    let top16 = runs.iter().take(16).sum::<usize>() as f64 / n as f64;
+    if top16 < FLAT_TOP16 {
+        return false;
+    }
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    let luma: Vec<i32> =
+        px.iter().map(|p| (77 * i32::from(p[0]) + 150 * i32::from(p[1]) + 29 * i32::from(p[2])) >> 8).collect();
+    let (mut strong, mut crisp) = (0usize, 0usize);
+    let mut line = |get: &dyn Fn(usize) -> i32, len: usize| {
+        for x in 2..len.saturating_sub(3) {
+            if (get(x + 1) - get(x)).abs() >= 40 {
+                strong += 1;
+                let left = (get(x) - get(x - 1)).abs() <= 3 || (get(x - 1) - get(x - 2)).abs() <= 3;
+                let right = (get(x + 2) - get(x + 1)).abs() <= 3 || (get(x + 3) - get(x + 2)).abs() <= 3;
+                crisp += usize::from(left && right);
+            }
+        }
+    };
+    for y in 0..h {
+        line(&|x| luma[y * w + x], w);
+    }
+    for x in 0..w {
+        line(&|y| luma[y * w + x], h);
+    }
+    strong == 0 || crisp as f64 / strong as f64 >= FLAT_CRISP
 }
 
 impl Signature {
-    /// The signature of an image from its analysis (classification and noise model).
-    pub fn of(analysis: &Analysis, pixel_art: bool) -> Signature {
+    /// The signature of the analyzed `image` from its analysis (classification and noise model).
+    pub fn of(analysis: &Analysis, image: &RgbaImage, pixel_art: bool, o: &Options) -> Signature {
         let lin = decode(0.5);
         let slope = decode_slope(0.5);
         let noise_mid =
             analysis.noise.channels.iter().map(|lf| lf.sigma(lin, 1.0) / slope * 255.0).sum::<f64>() / 3.0;
-        Signature { pixel_art, jpeg: analysis.info.jpeg, noise_mid }
+        let flat_clean = o.experimental.flat_clean;
+        Signature {
+            pixel_art,
+            jpeg: analysis.info.jpeg,
+            noise_mid,
+            two_level: TwoLevelNoise::measure(image),
+            noise_factor: f64::from(o.preprocessing.noise_factor()),
+            two_level_rule: o.experimental.two_level_noise,
+            flat: flat_clean.is_some() && !pixel_art && flat_drawing(image),
+            flat_clean,
+        }
+    }
+
+    /// Whether the image is noisy: its noise at mid gray (or, under the two-level rule, the larger
+    /// of its two-level noises, research 15 §4) of at least [`NOISY_CODES`].
+    pub fn noisy(&self) -> bool {
+        let noise = if self.two_level_rule { self.two_level.level() * self.noise_factor } else { self.noise_mid };
+        noise >= NOISY_CODES
     }
 
     /// The base strength of the rule (research 14 §3.4), and why.
@@ -78,8 +152,10 @@ impl Signature {
             (0.0, CleanupReason::PixelArt)
         } else if self.jpeg {
             (CLEANED_STRENGTH, CleanupReason::Jpeg)
-        } else if self.noise_mid >= NOISY_CODES {
+        } else if self.noisy() {
             (CLEANED_STRENGTH, CleanupReason::Noisy)
+        } else if let Some(s) = self.flat_clean.filter(|_| self.flat) {
+            (s, CleanupReason::Clean)
         } else {
             (0.0, CleanupReason::Clean)
         }
@@ -204,7 +280,16 @@ mod tests {
     use super::*;
 
     fn sig(jpeg: bool, noise_mid: f64) -> Signature {
-        Signature { pixel_art: false, jpeg, noise_mid }
+        Signature {
+            pixel_art: false,
+            jpeg,
+            noise_mid,
+            two_level: TwoLevelNoise::default(),
+            noise_factor: 1.0,
+            two_level_rule: false,
+            flat: false,
+            flat_clean: None,
+        }
     }
 
     #[test]
@@ -212,7 +297,7 @@ mod tests {
         assert_eq!(sig(false, 0.5).base(), (0.0, CleanupReason::Clean));
         assert_eq!(sig(true, 2.0).base(), (CLEANED_STRENGTH, CleanupReason::Jpeg));
         assert_eq!(sig(false, 10.0).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
-        let pixel = Signature { pixel_art: true, jpeg: true, noise_mid: 10.0 };
+        let pixel = Signature { pixel_art: true, ..sig(true, 10.0) };
         assert_eq!(pixel.base(), (0.0, CleanupReason::PixelArt));
         let forced = Options {
             preprocessing: crate::Preprocessing { clean_strength: Some(0.4), ..Default::default() },
@@ -220,6 +305,27 @@ mod tests {
         };
         assert_eq!(pixel.strength(&forced), 0.0, "pixel art is never cleaned");
         assert_eq!(sig(false, 0.5).strength(&forced), 0.4, "the override wins");
+    }
+
+    #[test]
+    fn the_two_level_rule_reads_the_noise_where_it_is() {
+        // An antialiased flat logo read as noisy at mid gray (its outlines), a black-and-white
+        // drawing with uniform noise read at the floor, and a noisy gray image (research 15 §4).
+        let two = |mid: f64, far: f64, clip: f64| Signature {
+            two_level: TwoLevelNoise { far, clip },
+            two_level_rule: true,
+            ..sig(false, mid)
+        };
+        assert_eq!(two(4.5, 0.0, 0.0).base(), (0.0, CleanupReason::Clean));
+        assert_eq!(two(0.5, 1.2, 3.4).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
+        assert_eq!(two(10.0, 9.8, 0.0).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
+        // The rule off: the noise at mid gray.
+        assert_eq!(sig(false, 4.5).base(), (CLEANED_STRENGTH, CleanupReason::Noisy));
+        // The user's factor on the noise scales the two levels too.
+        assert_eq!(Signature { noise_factor: 0.5, ..two(0.5, 1.2, 3.4) }.base().0, 0.0);
+        // Variant c: a flat drawing is cleaned at its own strength.
+        let flat = Signature { flat: true, flat_clean: Some(0.35), ..two(4.5, 0.0, 0.0) };
+        assert_eq!(flat.base(), (0.35, CleanupReason::Clean));
     }
 
     #[test]

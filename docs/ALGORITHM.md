@@ -221,6 +221,7 @@ Image noise is neither uniform nor independent across channels in Oklab. The thr
 3. **Per-pixel propagation**: Σ_n(x) = J(x) · diag(σ²(I_c(x))) · J(x)ᵀ, where J(x) is the 3×3 Jacobian of the linear-light → Oklab conversion at pixel x. LMS values are clamped to ≥ 10⁻⁴ before differentiation, since the cube root has an infinite derivative at 0.
 4. **Local map**: the same estimator on tiles (at least 256 flat pixels per tile, otherwise the global value), bilinearly interpolated. It captures variations that the noise level function does not describe, such as scan grain.
 5. **Analyzed image**: the noise model is measured on the image before the clean-up; the edge detection (stages B to E) and every later stage read the **prepared image**, the Preparation clean-up at the strength decided from the image (§4.5: none on sharp drawings and pixel art), with that noise model and the calibration tables of cleaned images. The palette smooths the prepared image once more (Detail-driven `denoise`, §20).
+6. **Two-level noise** (`raster::two_level`, research 15 §4), measured beside the model on the luma of the analyzed image: **far**, the Immerkær MAD over the pixels more than 2 px from a strong step (a luma difference of 40 codes or more between neighbors) whose 3×3 neighborhood is not clipped, the noise of the flat areas without the outlines' antialiasing or an engraving's hatching; **clip**, the median standard deviation of the 8×8 tiles at a clipped level (every value ≤ 40 or ≥ 215) with no strong step, noise clipped against black or white, which the model reads as its floor. On a flat-color drawing the model's flat, unclipped samples are the antialiased pixels of the outlines, whose response is their curvature (3–10 codes on seven clean icons, 9–54 on the engravings); max(far, clip) reads 0–1.35 codes on every clean graphic of the benchmark and 3.44–6.67 on every noisy one (85 / 85 each side). Integer arithmetic, one pass over the luma and one over the tiles.
 
 ### 4.4 Alpha
 
@@ -240,7 +241,7 @@ default and 5/6. The band values, strengths 1.0 (light), 0.7 (middle) and 0.5 (d
 of 0.7, are the minima of research 08's J_k at the slope of the size/fidelity front in each band,
 on the training sources and confirmed on the held-out ones (research 14 §8.1). The Expert override `preprocessing.cleanStrength` replaces the result (pixel art
 is never cleaned). The inspection report gives the strength, its automatic value, its reason
-(pixel art, JPEG, noisy, clean) and the noise at mid gray. Measured on the benchmark: the engine
+(pixel art, JPEG, noisy, clean), the noise at mid gray and the two-level noise (§4.3 item 6). Measured on the benchmark: the engine
 gives the strength of the study's rule on all 687 cases (289 cleaned at the default).
 
 **The linear chain** (research 14 §2, §8; the engine since item 8). The clean-up at this strength

@@ -196,6 +196,9 @@ struct Row<'a> {
     auto: f32,
     /// The strength the engine decides (`raster::cleanup`) with the default settings.
     engine: f32,
+    /// The engine's two-level noise (research 15 §4): away from the steps, at the clipped levels.
+    noise_far: f64,
+    noise_clip: f64,
     edges: Vec<EdgeCount>,
 }
 
@@ -233,7 +236,8 @@ pub(crate) fn run(
             let input = variant.apply(&reference)?;
             let signals = signals(&input);
             let auto = auto_strength(&signals);
-            let engine = clean_up_signature(&input, &Options::default()).strength(&Options::default());
+            let sig = clean_up_signature(&input, &Options::default());
+            let engine = sig.strength(&Options::default());
             let (analysis, _) = analyze_levels(&input, true, &mut || 0.0);
             let mut edges = Vec::new();
             for s in STRENGTHS.into_iter().filter(|_| !signals_only) {
@@ -265,6 +269,8 @@ pub(crate) fn run(
                 signals,
                 auto,
                 engine,
+                noise_far: sig.two_level.far,
+                noise_clip: sig.two_level.clip,
                 edges,
             };
             writeln!(file, "{}", serde_json::to_string(&row)?)?;

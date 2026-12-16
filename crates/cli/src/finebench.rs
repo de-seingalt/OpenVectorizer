@@ -372,102 +372,57 @@ pub(crate) fn protect(input: &RgbaImage, cleaned: &RgbaImage, mask: &[bool]) -> 
     RgbaImage::new(cleaned.width(), cleaned.height(), data).expect("same size")
 }
 
-/// Noise of the luma away from strong steps (≥ 40 codes, dilated by 2 px), unclipped, by the
-/// Immerkær MAD (codes); and the median standard deviation of the 8 × 8 tiles lying at a clipped
-/// level (all ≤ 40 or all ≥ 215) without a strong step.
-pub(crate) fn two_level_noise(img: &RgbaImage) -> (f64, f64, f64) {
-    let (w, h) = (img.width() as usize, img.height() as usize);
-    let y: Vec<i32> = img
-        .data()
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|p| (77 * i32::from(p[0]) + 150 * i32::from(p[1]) + 29 * i32::from(p[2])) >> 8)
-        .collect();
-    let mut step = vec![false; w * h];
-    for yy in 0..h {
-        for xx in 0..w {
-            let i = yy * w + xx;
-            if (xx + 1 < w && (y[i] - y[i + 1]).abs() >= 40) || (yy + 1 < h && (y[i] - y[i + w]).abs() >= 40)
-            {
-                step[i] = true;
-            }
+/// The vectorizations of `input` besides the engine at three Detail settings (research 15 §1):
+/// uncleaned, other clean-up strengths, light Detail with one part set back to the default's,
+/// and the protected clean-up of §3.
+fn vector_variants(
+    input: &RgbaImage,
+    base: &Options,
+    sig: &openvectorizer_core::raster::cleanup::Signature,
+    noise_mid: f64,
+    mask: &[bool],
+) -> Vec<(String, RgbaImage, Options)> {
+    let mut runs: Vec<(String, RgbaImage, Options)> = vec![("uncleaned".into(), input.clone(), {
+        let mut o = base.clone();
+        o.preprocessing.clean_strength = Some(0.0);
+        o
+    })];
+    for (label, detail, strength) in [("light-clean0.7", 0.2f32, 0.7f32), ("default-clean1.0", 0.6, 1.0)] {
+        let mut o = Options { detail, ..base.clone() };
+        o.preprocessing.clean_strength = Some(if sig.base().0 > 0.0 { strength } else { 0.0 });
+        runs.push((label.into(), input.clone(), o));
+    }
+    // Light Detail with one of its parts set back to the default's (research 15 §1).
+    let light = Options { detail: 0.2, ..base.clone() };
+    let parts: [(&str, SetPart); 7] = [
+        ("light+clean0.7", |o| o.preprocessing.clean_strength = Some(0.7)),
+        ("light+denoise0.7", |o| o.denoise = Some(0.7)),
+        ("light+scale0.3", |o| o.scale = Some(0.3)),
+        ("light+minarea4.5", |o| o.min_area_px = Some(4.5)),
+        ("light+k0", |o| o.experimental.detail_k0 = Some(0.2)),
+        ("light+merge", |o| o.experimental.detail_merge = Some(1.25)),
+        ("light+tolerance", |o| o.experimental.detail_tolerance = Some(0.4)),
+    ];
+    for (label, set) in parts {
+        let mut o = light.clone();
+        set(&mut o);
+        if label == "light+clean0.7" && sig.base().0 == 0.0 {
+            continue;
+        }
+        runs.push((label.into(), input.clone(), o));
+    }
+    for (label, detail) in [("protected", 0.6f32), ("protected-light", 0.2)] {
+        let s = sig.strength(&Options { detail, ..base.clone() });
+        if let Some(c) = clean_up(input, s) {
+            let mut o = Options { detail, ..base.clone() };
+            o.preprocessing.clean_strength = Some(0.0);
+            o.preprocessing.jpeg = Some(sig.jpeg);
+            let after = crate::chainbench::signals_noise(&c);
+            o.preprocessing.noise_scale = Some(((noise_mid / after.max(1e-9)) as f32).clamp(0.25, 4.0));
+            runs.push((label.into(), protect(input, &c, mask), o));
         }
     }
-    let near = {
-        let mut m = vec![false; w * h];
-        for yy in 0..h {
-            for xx in 0..w {
-                if step[yy * w + xx] {
-                    for dy in -2i64..=3 {
-                        for dx in -2i64..=3 {
-                            let (a, b) = (xx as i64 + dx, yy as i64 + dy);
-                            if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h {
-                                m[b as usize * w + a as usize] = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        m
-    };
-    let mut resp = Vec::new();
-    let n_px = (w * h) as f64;
-    for yy in 1..h.saturating_sub(1) {
-        for xx in 1..w.saturating_sub(1) {
-            let i = yy * w + xx;
-            if near[i] {
-                continue;
-            }
-            let mut clipped = false;
-            let mut r = 0;
-            for dy in -1i64..=1 {
-                for dx in -1i64..=1 {
-                    let v = y[(yy as i64 + dy) as usize * w + (xx as i64 + dx) as usize];
-                    clipped |= v <= 0 || v >= 255;
-                    let k = [[1, -2, 1], [-2, 4, -2], [1, -2, 1]][(dy + 1) as usize][(dx + 1) as usize];
-                    r += k * v;
-                }
-            }
-            if !clipped {
-                resp.push(r.unsigned_abs());
-            }
-        }
-    }
-    let far = if resp.len() < 64 {
-        0.0
-    } else {
-        resp.sort_unstable();
-        f64::from(resp[resp.len() / 2]) / (0.674_489_75 * 6.0)
-    };
-    let mut tiles = Vec::new();
-    for ty in 0..h / 8 {
-        for tx in 0..w / 8 {
-            let (mut lo, mut hi, mut s, mut s2, mut st) = (255, 0, 0.0f64, 0.0f64, false);
-            for yy in ty * 8..ty * 8 + 8 {
-                for xx in tx * 8..tx * 8 + 8 {
-                    let v = y[yy * w + xx];
-                    lo = lo.min(v);
-                    hi = hi.max(v);
-                    s += f64::from(v);
-                    s2 += f64::from(v * v);
-                    st |= step[yy * w + xx];
-                }
-            }
-            if !st && (hi <= 40 || lo >= 215) {
-                let m = s / 64.0;
-                tiles.push((s2 / 64.0 - m * m).max(0.0).sqrt());
-            }
-        }
-    }
-    let clip = if tiles.len() < 4 {
-        0.0
-    } else {
-        tiles.sort_by(f64::total_cmp);
-        tiles[tiles.len() / 2]
-    };
-    (far, clip, resp.len() as f64 / n_px)
+    runs
 }
 
 /// Line contrast (Oklab L) under which a reference point counts as faint.
@@ -525,7 +480,6 @@ struct Row {
     strength_detailed: f32,
     far_noise: f64,
     clip_noise: f64,
-    far_share: f64,
     ref_points: usize,
     ref_sig_points: usize,
     sig_chains: usize,
@@ -546,6 +500,9 @@ pub(crate) struct FineArgs<'a> {
     pub(crate) vectorize: bool,
     pub(crate) dump: Option<&'a Path>,
     pub(crate) strengths: &'a [f32],
+    pub(crate) detail_only: bool,
+    /// The settings of the vectorizations (engine variants).
+    pub(crate) base: Options,
 }
 
 fn save(path: &Path, img: &RgbaImage, roi: Option<[f64; 4]>, scale: u32) -> Result<()> {
@@ -615,7 +572,8 @@ pub(crate) fn run(a: &FineArgs) -> Result<()> {
             let sig = clean_up_signature(&input, &Options::default());
             let strength_at = |d: f32| sig.strength(&Options { detail: d, ..Options::default() });
             let noise_mid = sig.noise_mid;
-            let (far, clip, far_share) = two_level_noise(&input);
+            // The engine's two-level noise (research 15 §4), from its signature.
+            let (far, clip) = (sig.two_level.far, sig.two_level.clip);
             let maps = Maps::new(&input);
             let (e0, _) = detect(&input, &analysis, &EdgeConfig::default(), &mut || 0.0);
             let half = {
@@ -775,54 +733,14 @@ pub(crate) fn run(a: &FineArgs) -> Result<()> {
             }
             let mut vector = Vec::new();
             if a.vectorize {
-                let base = Options::default();
+                let base = a.base.clone();
                 let mut runs: Vec<(String, RgbaImage, Options)> = vec![
                     ("engine".into(), input.clone(), base.clone()),
                     ("engine-light".into(), input.clone(), Options { detail: 0.2, ..base.clone() }),
                     ("engine-detailed".into(), input.clone(), Options { detail: 0.9, ..base.clone() }),
-                    ("uncleaned".into(), input.clone(), {
-                        let mut o = base.clone();
-                        o.preprocessing.clean_strength = Some(0.0);
-                        o
-                    }),
                 ];
-                for (label, detail, strength) in
-                    [("light-clean0.7", 0.2f32, 0.7f32), ("default-clean1.0", 0.6, 1.0)]
-                {
-                    let mut o = Options { detail, ..base.clone() };
-                    o.preprocessing.clean_strength = Some(if sig.base().0 > 0.0 { strength } else { 0.0 });
-                    runs.push((label.into(), input.clone(), o));
-                }
-                // Light Detail with one of its parts set back to the default's (research 15 §1).
-                let light = Options { detail: 0.2, ..base.clone() };
-                let parts: [(&str, SetPart); 7] = [
-                    ("light+clean0.7", |o| o.preprocessing.clean_strength = Some(0.7)),
-                    ("light+denoise0.7", |o| o.denoise = Some(0.7)),
-                    ("light+scale0.3", |o| o.scale = Some(0.3)),
-                    ("light+minarea4.5", |o| o.min_area_px = Some(4.5)),
-                    ("light+k0", |o| o.experimental.detail_k0 = Some(0.2)),
-                    ("light+merge", |o| o.experimental.detail_merge = Some(1.25)),
-                    ("light+tolerance", |o| o.experimental.detail_tolerance = Some(0.4)),
-                ];
-                for (label, set) in parts {
-                    let mut o = light.clone();
-                    set(&mut o);
-                    if label == "light+clean0.7" && sig.base().0 == 0.0 {
-                        continue;
-                    }
-                    runs.push((label.into(), input.clone(), o));
-                }
-                for (label, detail) in [("protected", 0.6f32), ("protected-light", 0.2)] {
-                    let s = sig.strength(&Options { detail, ..base.clone() });
-                    if let Some(c) = clean_up(&input, s) {
-                        let mut o = Options { detail, ..base.clone() };
-                        o.preprocessing.clean_strength = Some(0.0);
-                        o.preprocessing.jpeg = Some(sig.jpeg);
-                        let after = crate::chainbench::signals_noise(&c);
-                        o.preprocessing.noise_scale =
-                            Some(((noise_mid / after.max(1e-9)) as f32).clamp(0.25, 4.0));
-                        runs.push((label.into(), protect(&input, &c, &mask), o));
-                    }
+                if !a.detail_only {
+                    runs.extend(vector_variants(&input, &base, &sig, noise_mid, &mask));
                 }
                 for (mode, img, o) in runs {
                     let out = vectorize(&img, &o)?;
@@ -863,7 +781,6 @@ pub(crate) fn run(a: &FineArgs) -> Result<()> {
                 strength_detailed: strength_at(0.9),
                 far_noise: far,
                 clip_noise: clip,
-                far_share,
                 ref_points: refs.len(),
                 ref_sig_points: refs.iter().filter(|r| r.5).count(),
                 sig_chains: kept,

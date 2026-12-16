@@ -16,6 +16,11 @@ strength: number,
  */
 preparedStrength: number, automaticStrength: number, reason: CleanupReason, noiseMid: number, 
 /**
+ * The two-level noise (research 15 §4, 8-bit codes of luma): away from the strong steps, and
+ * at the clipped levels (against black or white).
+ */
+noiseFar: number, noiseClipped: number, 
+/**
  * Share of the pixels changed, and their mean and largest change (RGB distance, codes).
  */
 changed: number, meanChange: number, maxChange: number, };

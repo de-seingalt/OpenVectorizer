@@ -608,6 +608,8 @@
               {:else if f.id === 'cleanup'}
                 {@render facts([
                   [t('pre.cleanup.noiseMid'), t('pre.noise.codes', { value: decimal(r.cleanup.noiseMid, 1) })],
+                  [t('pre.cleanup.noiseFar'), t('pre.noise.codes', { value: decimal(r.cleanup.noiseFar, 1) })],
+                  [t('pre.cleanup.noiseClipped'), t('pre.noise.codes', { value: decimal(r.cleanup.noiseClipped, 1) })],
                   [t('pre.cleanup.changed'), percent(r.cleanup.changed)],
                   [
                     t('pre.cleanup.change'),

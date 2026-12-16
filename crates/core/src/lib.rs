@@ -159,6 +159,10 @@ struct RasterKey {
     /// Experiments on the edges of a cleaned image (research 14 §8 items 5 and 6).
     cleaned_tables: bool,
     residual_noise: bool,
+    /// The clean-up rule on the two-level noise, and the flat drawings' strength (research 15
+    /// §7 item 2): they change what the signature measures.
+    two_level_noise: bool,
+    flat_clean: Option<u32>,
 }
 
 /// The settings that stages A to F″ depend on: the key of a [`Session`] (§14.6).
@@ -208,6 +212,8 @@ impl SessionKey {
                 clean: None,
                 cleaned_tables: o.experimental.cleaned_tables,
                 residual_noise: o.experimental.residual_noise,
+                two_level_noise: o.experimental.two_level_noise,
+                flat_clean: o.experimental.flat_clean.map(f32::to_bits),
             },
             repair: o.experimental.repair,
             clean: raster::cleanup::settings_key(o),
@@ -1011,7 +1017,7 @@ fn raster_stages(source: &RgbaImage, options: &Options, clock: &mut dyn FnMut() 
     }
     let (mut analysis, laps) = analyze(source, image, reduction.is_some(), pre, clock);
     inner.extend(laps.into_iter().map(|(k, t)| (sub_lap("analysis", k), t)));
-    let signature = raster::cleanup::Signature::of(&analysis, cells.is_some());
+    let signature = raster::cleanup::Signature::of(&analysis, image, cells.is_some(), &options);
     lap("analysis", &mut timings, clock);
     // The linear chain (research 14): the clean-up at the strength decided from the signature,
     // which every later stage reads, with the noise model of the image before it.
@@ -1166,7 +1172,7 @@ pub fn clean_up_signature(source: &RgbaImage, options: &Options) -> raster::clea
     .map(|(w, h)| raster::resample::reduce(source, w, h));
     let image = reduced.as_ref().unwrap_or(source);
     let (analysis, _) = analyze(source, image, reduced.is_some(), &options.preprocessing, &mut || 0.0);
-    raster::cleanup::Signature::of(&analysis, cells.is_some())
+    raster::cleanup::Signature::of(&analysis, image, cells.is_some(), &options)
 }
 
 /// The base shapes of `arena` kept as guides by the filter `shapes` (the blobs belong to the

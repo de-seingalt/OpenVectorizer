@@ -270,6 +270,10 @@ pub struct CleanupReport {
     pub automatic_strength: f32,
     pub reason: crate::raster::cleanup::CleanupReason,
     pub noise_mid: f64,
+    /// The two-level noise (research 15 §4, 8-bit codes of luma): away from the strong steps, and
+    /// at the clipped levels (against black or white).
+    pub noise_far: f64,
+    pub noise_clipped: f64,
     /// Share of the pixels changed, and their mean and largest change (RGB distance, codes).
     pub changed: f64,
     pub mean_change: f64,
@@ -816,6 +820,8 @@ impl Session {
             automatic_strength: self.clean_strength[1],
             reason: sig.base().1,
             noise_mid: sig.noise_mid,
+            noise_far: sig.two_level.far,
+            noise_clipped: sig.two_level.clip,
             changed: 0.0,
             mean_change: 0.0,
             max_change: 0.0,

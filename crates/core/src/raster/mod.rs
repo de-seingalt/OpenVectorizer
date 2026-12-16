@@ -11,6 +11,7 @@ pub mod oklab;
 pub mod plane;
 pub mod pyramid;
 pub mod resample;
+pub mod two_level;
 
 pub use coverage::Coverage;
 pub use plane::Plane;

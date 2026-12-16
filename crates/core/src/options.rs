@@ -539,6 +539,11 @@ pub struct Experimental {
     pub relevance_split: Option<f32>,
     pub relevance_loosen: Option<f32>,
     pub relevance_merge: Option<f32>,
+    /// The clean-up's noise rule reads the two-level noise (research 15 §4, §7 item 2) instead of
+    /// the noise at mid gray; and, when set, the flat-color drawings (research 14 §3.4: top-16
+    /// share and crisp steps) are cleaned at this strength (variant c).
+    pub two_level_noise: bool,
+    pub flat_clean: Option<f32>,
 }
 
 /// \[calibration] The values of the tracing by relevance (research 13 §7.2): minimum relevance, detail
@@ -569,6 +574,8 @@ impl Default for Experimental {
             relevance_split: None,
             relevance_loosen: None,
             relevance_merge: None,
+            two_level_noise: false,
+            flat_clean: None,
         }
     }
 }
@@ -589,6 +596,7 @@ impl Experimental {
             "relevance_split" => Some((&mut self.relevance_split, (0.0, 1.0))),
             "relevance_loosen" => Some((&mut self.relevance_loosen, (1.0, 16.0))),
             "relevance_merge" => Some((&mut self.relevance_merge, (0.0, 64.0))),
+            "flat_clean" => Some((&mut self.flat_clean, (0.0, 1.0))),
             _ => None,
         } {
             let v: f32 = value.parse().map_err(|_| format!("{name}: expected a number, got {value}"))?;
@@ -629,6 +637,7 @@ impl Experimental {
             "cleaned_tables" => self.cleaned_tables = flag,
             "residual_noise" => self.residual_noise = flag,
             "relevance_trace" => self.relevance_trace = flag,
+            "two_level_noise" => self.two_level_noise = flag,
             _ => return Err(format!("unknown variant {name}")),
         }
         Ok(())

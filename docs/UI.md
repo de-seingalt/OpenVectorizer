@@ -105,7 +105,7 @@ Purpose: prepare the raster. Fixed order; its output is the image the posterizat
 | Noise model | required: every threshold is in units of noise | `noiseScale`: auto (×1) or ×¼…×4 | per channel mean and range, alpha, floor, local factor of the 64 px tiles | local noise |
 | Downscale | required: time and memory grow with the pixels | the quality mode of the Simple tab | source and analyzed sizes, the cap | original |
 | Pixel art | optional (off: never pixel art) | `pixelArt`; grid `pixelGrid` (auto, snapped from a selection, drawn, or typed); color merging `pixelMerge` (auto from the spread inside the cells); `rounding` 0–100 % | cell, offset, cells, fit quality, drift, detected or set by hand, colors (cells → output) | normalized pixel art against the original (split), grid drawn over it; original |
-| Clean-up | optional (off: strength 0); not used in pixel-art mode | `preprocessing.cleanStrength`: automatic from the image ("Automatic: 70 %, JPEG compression", "Automatic: off, sharp image"; Detail moves it by bands, research 14) or 0…100 % | the automatic strength and why, noise at mid gray, pixels changed, mean and largest change | before/after split; what it removed (×8) |
+| Clean-up | optional (off: strength 0); not used in pixel-art mode | `preprocessing.cleanStrength`: automatic from the image ("Automatic: 70 %, JPEG compression", "Automatic: off, sharp image"; Detail moves it by bands, research 14) or 0…100 % | the automatic strength and why, noise at mid gray, noise away from edges and in pure blacks and whites (research 15 §4), pixels changed, mean and largest change | before/after split; what it removed (×8) |
 
 **Pixel-art grid tool.** "Draw a square around one pixel", then a drag on the preview draws a
 rectangle; on release the grid is **snapped** from it (the default action, `pixel::snap`): a
@@ -746,7 +746,7 @@ apart (§9 item 1). Placement in the Expert tabs (number of §9.1 in brackets):
 | | Pixel art (pixels) [5] | grid, drift, quality, colors |
 | | Size (original) [4] | source and analyzed sizes, cap |
 | | Grain (grain map) [3] | noise per channel, alpha, floor, local factor |
-| | Clean-up (prepared image, split) [6] | automatic strength and its reason, override; noise at mid gray, pixels changed, mean and largest change |
+| | Clean-up (prepared image, split) [6] | automatic strength and its reason, override; noise at mid gray, the two-level noise (away from edges, in pure blacks and whites), pixels changed, mean and largest change |
 | Edges | Edges (edge guides over the image read, the kept ones colored by their sharpness σ_b [14], the others gray; legend "Sharp edge" … "Blurred edge") [8, 11, 13, 15, 16] | points, chains, strength, thresholds and their factor, σ₀ [7], flat tiles skipped [10], flags (crowded, fallback), input settings; blur median and p90, range, share of points measured, color scale in px |
 | | JPEG grain filter (raised areas) [12] | raised tiles |
 | | Texture (busyness map) [21] | busy tiles and their share, largest κ |
