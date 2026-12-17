@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod contour;
 pub mod perception;
 
 use openvectorizer_core::RgbaImage;

@@ -9,10 +9,12 @@
 //! openvectorizer calibrate [--write]    # calibration tables of the edge detection
 //! openvectorizer score ref.png a.svg b.svg  # metrics of SVGs from any tool against a raster
 //! openvectorizer relevance [--filter logos]  # the relevance of the edge chains against a truth
+//! openvectorizer contour --truth t.svg a.svg b.svg  # contour quality against a truth (research 16)
 //! ```
 
 mod bench;
 mod chainbench;
+mod contourbench;
 mod detectbench;
 mod edgebench;
 mod finebench;
@@ -288,6 +290,40 @@ enum Command {
         #[arg(long)]
         raw: bool,
     },
+    /// Measure contour quality (docs/research/16-contour-quality.md, prototype): boundaries,
+    /// normals, corners and flat colors against the ground truth, supersampled; on the benchmark
+    /// (one JSON line per case) or on given SVGs (`--truth`, `--reference`).
+    Contour {
+        #[arg(default_value = "testdata")]
+        corpus: PathBuf,
+        /// Score these SVGs instead of the benchmark.
+        #[arg(long, value_delimiter = ',')]
+        svgs: Vec<PathBuf>,
+        /// Ground-truth SVG of `--svgs`.
+        #[arg(long)]
+        truth: Option<PathBuf>,
+        /// Reference raster of `--svgs` (default: the truth rendered at its size).
+        #[arg(long)]
+        reference: Option<PathBuf>,
+        /// With `--svgs`: write the supersampled renders and boundary maps here.
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = Variant::ALL)]
+        variants: Vec<Variant>,
+        #[arg(long)]
+        filter: Option<String>,
+        /// JSON lines output of the benchmark mode.
+        #[arg(long, default_value = "target/contour.jsonl")]
+        out: PathBuf,
+        /// Keep the SVGs and inputs here.
+        #[arg(long)]
+        save: Option<PathBuf>,
+        /// Only the sources with a ground-truth SVG.
+        #[arg(long)]
+        truth_only: bool,
+        #[command(flatten)]
+        opts: OptArgs,
+    },
     /// Generate the calibration tables of the edge detection (docs/ALGORITHM.md §13.1).
     Calibrate {
         /// Write the tables to `crates/core/src/calib/tables.rs` instead of printing them.
@@ -491,6 +527,33 @@ fn main() -> Result<()> {
                 perfbench::caps(runs, &opts.to_options())
             } else {
                 perfbench::perf(runs, &opts.to_options(), &images, dump.as_deref())
+            }
+        }
+        Command::Contour {
+            corpus,
+            svgs,
+            truth,
+            reference,
+            dump,
+            variants,
+            filter,
+            out,
+            save,
+            truth_only,
+            opts,
+        } => {
+            if svgs.is_empty() {
+                contourbench::run(&contourbench::ContourArgs {
+                    corpus: &corpus,
+                    filter: filter.as_deref(),
+                    variants: &variants,
+                    options: &opts.to_options(),
+                    out: &out,
+                    save: save.as_deref(),
+                    truth_only,
+                })
+            } else {
+                contourbench::files(truth.as_deref(), reference.as_deref(), &svgs, dump.as_deref())
             }
         }
         Command::Calibrate { write, effort } => edgebench::calibrate(write, effort),
